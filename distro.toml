@@ -97,7 +97,7 @@ packages = [
     "dropbear-scp", "zip", "unzip", "unrar", "7zip", "unarj", "lhasa", "cabextract", "innoextract", "rsync", "ncdu",
     "ripgrep", "setconf",
     "earlyoom",
-    "pacman", "archlinux32-keyring", "archlinux-keyring", "pacman-mirrorlist",
+    "pacman", "pacman-mirrorlist",
     "ft2-clone", "pt2-clone", "libretro-nestopia", "nasm", "mandoc", "man-pages", "sl", "tinyionice", "mc",
     "tinyhat-files", "tinyhat-mixer", "tinyhat-status", "tinyhat-fan", "virtualbox-guest-utils-nox", "soundfont-generaluser-gs",
     "beneath-a-steel-sky", "soltys", "beej-guides", "tinyhat-fennel-book", "tinyhat-sounds", "tinyhat-splash",
@@ -110,11 +110,11 @@ packages = [
     "sdl3", "sdl3_image", "sdl3_ttf", "raylib", "fluidsynth", "fontconfig", "libxml2",
     "libdisplay-info", "wlroots0.20", "dwl", "fuzzel", "swaylock", "wallutils", "tinyhat-gui", "tinyhat-system",
     "tinyhat-sudo", "tinyhat-tinybuilds", "tinyhat-alpine", "pkg", "tinyhat-desktop", "tinyhat-gtk-theme",
-    "tinyhat-notify", "tinyhat-skel", "tinyhat-wine", "tinyhat-watcom", "tinyhat-play",
+    "tinyhat-notify", "tinyhat-skel", "tinyhat-wine", "wine", "winetricks", "tinyhat-watcom", "tinyhat-play",
     "zsnes", "dosbox-x", "tinyhat-dosgames", "sasteroids", "koules", "scummvm", "mgba", "vice", "tic-80", "octo",
     "furnace",
     "schismtracker",
-    "libretro-blastem", "libretro-fuse", "z88dk", "tinyhat-midibench", "abcmidi", "testcontroller", "gnugo",
+    "libretro-blastem", "libretro-fuse", "z88dk", "tinyhat-bench", "abcmidi", "testcontroller", "gnugo",
     "monkeyjumpgo", "hattoss",
     "aquarium", "orbiton", "grafx2", "gdb", "cc65", "gba-dev", "rfxgen", "make", "llvm-libs", "clang", "pvsneslib",
     "png2xpm", "tinyxxd", "qemacs", "nvi2",
@@ -521,7 +521,7 @@ buildroot = ["go", "distcc"]
 # The firmware, kernel and device trees go on the FAT boot partition instead
 exclude = ["boot"]
 remove = [
-    "archlinux32-keyring", "archlinux-keyring", "tinyhat-wine", "virtualbox-guest-utils-nox",
+    "tinyhat-wine", "wine", "winetricks", "virtualbox-guest-utils-nox",
     "libresprite",
     # PC hardware
     "linux-firmware-radeon", "linux-firmware-intel", "linux-firmware-amdgpu", "linux-firmware-cirrus",
@@ -532,7 +532,8 @@ remove = [
 # The 64-bit x86 image (tinyhat64.img): [image] packages with these changes. It boots the 64-bit kernel and the
 # initramfs of tinyhat64x32.img. Everything is built from our TINYBUILDs; only the build environment comes prebuilt
 # from Arch Linux
-remove = ["archlinux32-keyring"]
+add = ["archlinux-keyring"]
+remove = ["wine", "winetricks"]
 # Built for the boot partition, not installed in the root file system
 boot = ["linux-tinyhat"]
 # Added to the build environment, which otherwise has what the built PKGBUILDs and TINYBUILDs need. python-sphinx:
@@ -540,7 +541,7 @@ boot = ["linux-tinyhat"]
 # takes from here ([buildroot] host_tools)
 buildroot = [
     "go", "python-sphinx", "doxygen", "xorg-bdftopcf", "xorg-xcursorgen", "gtk-update-icon-cache", "sequoia-sq",
-    "yasm",
+    "yasm", "mingw-w64-gcc",
 ]
 
 [buildroot]
@@ -563,6 +564,9 @@ host_tools = [
     "fish", "fish_indent", "git", "curl", "pacman",
     "gperf", "re2c", "jq", "doxygen", "sassc", "xa", "bdftopcf", "xcursorgen", "gtk-update-icon-cache", "yasm",
     "sq",
+    "i686-w64-mingw32-gcc", "i686-w64-mingw32-cpp", "i686-w64-mingw32-as", "i686-w64-mingw32-ld",
+    "i686-w64-mingw32-ar", "i686-w64-mingw32-ranlib", "i686-w64-mingw32-dlltool", "i686-w64-mingw32-windres",
+    "i686-w64-mingw32-strip", "i686-w64-mingw32-nm", "i686-w64-mingw32-objcopy", "i686-w64-mingw32-objdump",
 ]
 # Python programs of the x86_64 build environment that the i686 one runs, through its own Python (with its own modules,
 # so that they do not mix with the i686 Python): sphinx-build makes fish's help pages
@@ -576,6 +580,7 @@ host_dirs = [
     "usr/lib/git-core", "usr/share/git-core", "etc/ssl", "etc/ca-certificates",
     # The Go that go-tinyhat bootstraps from (no go in PATH: it would build x86_64 programs)
     "usr/lib/go",
+    "usr/i686-w64-mingw32", "usr/lib/gcc/i686-w64-mingw32",
 ]
 # The x86_64 and aarch64 build environments: prebuilt from Arch Linux (ARM)
 packages = [
@@ -1147,7 +1152,7 @@ source = "sources"
 [tinyhat-gui]
 source = "sources"
 
-[tinyhat-midibench]
+[tinyhat-bench]
 source = "sources"
 
 [tinyhat-play]

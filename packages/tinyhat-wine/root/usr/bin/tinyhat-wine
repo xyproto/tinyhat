@@ -1,12 +1,14 @@
 #!/bin/sh
-[ "$1" = --run ] || exec foot -T "Install Wine" "$0" --run
+[ "$1" = --run ] || exec foot -T "Set up Wine" "$0" --run
 . /usr/lib/tinyhat/installer
 cncurl=https://github.com/FunkyFr3sh/cnc-ddraw/releases/download/v7.1.0.0/cnc-ddraw.zip
 cncsum=0b13ab89a64c9918189b1dadd449ef6ed3cb3b7b19cabd96d8adbd95505bb908
 
-th_prepare
-th_space $((600 * 1048576)) wine-staging winetricks wine-gecko wine-mono gnutls alsa-lib alsa-plugins cabextract unzip innoextract vulkan-icd-loader
-th_install wine-staging winetricks wine-gecko wine-mono gnutls alsa-lib alsa-plugins cabextract unzip innoextract vulkan-icd-loader
+if ! command -v wine >/dev/null || ! command -v winetricks >/dev/null; then
+	th_prepare
+	th_space $((600 * 1048576)) wine-staging winetricks wine-gecko wine-mono gnutls alsa-lib alsa-plugins cabextract unzip innoextract vulkan-icd-loader
+	th_install wine-staging winetricks wine-gecko wine-mono gnutls alsa-lib alsa-plugins cabextract unzip innoextract vulkan-icd-loader
+fi
 doas modprobe binfmt_misc
 doas modprobe ntsync 2>/dev/null
 doas systemctl restart systemd-binfmt.service || fail "Could not register Windows programs with binfmt_misc."

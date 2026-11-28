@@ -201,6 +201,9 @@ func main() {
 		os.MkdirAll(work, 0o755)
 		if mount("overlay", "/newroot", "overlay", "lowerdir=/run/tinyhat/lower,upperdir="+up+",workdir="+work) == nil {
 			writeFile("/run/tinyhat/persistroot", root+"\n")
+			if olds, _ := filepath.Glob("/run/tinyhat/data/root-[0-9]*"); len(olds) > 1 {
+				writeFile("/run/tinyhat/upgraded", root+"\n")
+			}
 		}
 	}
 	if !exists("/run/tinyhat/persistroot") {

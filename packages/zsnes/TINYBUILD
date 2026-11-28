@@ -1,6 +1,7 @@
 set pkgname zsnes
-set pkgver 2.3.9
-set pkgrel 2
+set pkgver 2.3.10.r5.gdb3a881a
+set -g _commit db3a881a5866d2ad5f1c69b7f3d8bcc276cc3336
+set pkgrel 1
 set pkgdesc 'Super Nintendo emulator'
 set arch i686
 set url https://github.com/xyproto/zsnes
@@ -10,8 +11,8 @@ set options sstrip
 set makedepends_build elfkickers
 set depends sdl3 libglvnd libpng pipewire zlib
 set makedepends mesa
-set source "zsnes-$pkgver.tar.gz::https://github.com/xyproto/zsnes/archive/refs/tags/v$pkgver.tar.gz"
-set b2sums c1e8eb04b46a200413eed1ac49aa97bda952784feee9fbf2e02d3b34e0c2654d974816fa9a03f82a771fe7511a8a7b7c24f842e37483ff40bae1f8596c843e88
+set source "zsnes-$_commit.tar.gz::https://github.com/xyproto/zsnes/archive/$_commit.tar.gz"
+set b2sums 91e51ca2d6faf8badd9c188237fc5845090856381bed0a0f9b4f8deb9bb0a6bb666043e6ec2288e0b14d06d3571fb2e4bcc97d651004ee3d3c4d6fcf27872994
 
 # The extra flags for CFLAGS and CXXFLAGS
 function _zsnes_flags
@@ -25,22 +26,15 @@ function _zsnes_target
     true
 end
 
-function prepare
-    cd zsnes-$pkgver; or return
-    sed -i 's/^LDFLAGS += -lGL$/LDFLAGS += -lOpenGL/' Makefile; or return
-    sed -i 's|^export PKG_CONFIG_LIBDIR := $(CROSS_SYSROOT)/lib/pkgconfig:|export PKG_CONFIG_LIBDIR := $(CROSS_SYSROOT)/usr/lib/pkgconfig:$(CROSS_SYSROOT)/usr/share/pkgconfig:$(CROSS_SYSROOT)/lib/pkgconfig:|' Makefile; or return
-    grep -q 'PKG_CONFIG_LIBDIR := $(CROSS_SYSROOT)/usr/lib/pkgconfig:' Makefile; or return
-end
-
 function build
-    cd zsnes-$pkgver; or return
+    cd zsnes-$_commit; or return
     set -lx CFLAGS $CFLAGS (_zsnes_flags)
     set -lx CXXFLAGS $CXXFLAGS (_zsnes_flags)
     make all OPT_FLAGS="$CFLAGS" WITH_AO= PREFIX=/usr (_zsnes_target); or return
 end
 
 function package
-    cd zsnes-$pkgver; or return
+    cd zsnes-$_commit; or return
     set -lx CFLAGS $CFLAGS (_zsnes_flags)
     set -lx CXXFLAGS $CXXFLAGS (_zsnes_flags)
     make install DESTDIR="$pkgdir" OPT_FLAGS="$CFLAGS" WITH_AO= PREFIX=/usr (_zsnes_target); or return

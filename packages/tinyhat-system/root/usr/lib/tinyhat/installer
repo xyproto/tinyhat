@@ -18,7 +18,7 @@ free_bytes() {
 th_prepare() {
 	doas systemctl start tinyhat-pacman-init.service
 	doas /usr/lib/tinyhat/pacman -Sy --noconfirm || fail "Could not update the package database. Is the network connected?"
-	doas /usr/lib/tinyhat/pacman -S --needed --noconfirm $(pacman -Qq archlinux32-keyring archlinux-keyring archlinuxarm-keyring 2>/dev/null) ||
+	doas /usr/lib/tinyhat/pacman -S --needed --noconfirm $(pacman -Qq archlinux-keyring archlinuxarm-keyring 2>/dev/null) ||
 		fail "Could not update the pacman keyrings."
 }
 

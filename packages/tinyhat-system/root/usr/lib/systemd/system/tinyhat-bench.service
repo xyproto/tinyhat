@@ -1,0 +1,15 @@
+[Unit]
+Description=Measure CPU, MIDI, RAM and disk speed once per machine and tune audio and emulators
+
+[Service]
+Type=exec
+RemainAfterExit=yes
+RuntimeDirectory=tinyhat-bench
+RuntimeDirectoryMode=0755
+RuntimeDirectoryPreserve=yes
+CPUSchedulingPolicy=idle
+TimeoutStartSec=10min
+ExecStart=-/usr/lib/tinyhat/bench /run/tinyhat-bench
+
+[Install]
+WantedBy=multi-user.target

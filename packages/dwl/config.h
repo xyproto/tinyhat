@@ -281,7 +281,7 @@ static const Button buttons[] = {
     { ClkClient,   WLR_MODIFIER_ALT, BTN_LEFT,  moveresize, {.ui = CurMove} },
     { ClkClient,   WLR_MODIFIER_ALT, BTN_RIGHT, moveresize, {.ui = CurResize} },
     { ClkTagBar,   0,      BTN_LEFT,   view,           {0} },
-    { ClkTagBar,   0,      BTN_RIGHT,  toggleview,     {0} },
+    { ClkTagBar,   0,      BTN_RIGHT,  toggletagstyle, {0} },
     { ClkTagBar,   MODKEY, BTN_LEFT,   tag,            {0} },
     { ClkTagBar,   MODKEY, BTN_RIGHT,  toggletag,      {0} },
 };

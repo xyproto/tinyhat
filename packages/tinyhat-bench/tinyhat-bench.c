@@ -1,4 +1,8 @@
+#define _GNU_SOURCE
+#include <fcntl.h>
 #include <fluidsynth.h>
+#include <errno.h>
+#include <sys/stat.h>
 #include <math.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -301,27 +305,206 @@ static double measure(void)
 	return (double)active * frames / elapsed;
 }
 
+#define CACHE "/var/lib/tinyhat/bench.cache"
+#define PIPEWIRE_CONF "/etc/pipewire/pipewire.conf.d/60-tinyhat-bench.conf"
+
+static void cpuinfo_key(char *out, size_t n)
+{
+	static const char *const keys[] = {"model name", "Hardware", "Model", "CPU implementer", "CPU part"};
+	char line[512];
+	FILE *f = fopen("/proc/cpuinfo", "r");
+	size_t len = 0;
+
+	out[0] = '\0';
+	if (f) {
+		int seen[sizeof keys / sizeof *keys] = {0};
+		while (fgets(line, sizeof line, f)) {
+			for (size_t i = 0; i < sizeof keys / sizeof *keys; i++) {
+				size_t kl = strlen(keys[i]);
+				char *colon;
+				if (seen[i] || strncmp(line, keys[i], kl) != 0 || !(colon = strchr(line, ':')))
+					continue;
+				seen[i] = 1;
+				colon += strspn(colon + 1, " \t") + 1;
+				colon[strcspn(colon, "\n")] = '\0';
+				len += snprintf(out + len, len < n ? n - len : 0, "%s;", colon);
+			}
+		}
+		fclose(f);
+	}
+	if (len < n)
+		snprintf(out + len, n - len, "cores=%ld", sysconf(_SC_NPROCESSORS_ONLN));
+	for (char *c = out; *c; c++)
+		if (*c == '\n' || *c == '=')
+			*c = '_';
+}
+
+static long meminfo_mb(void)
+{
+	char line[256];
+	long kb = 0;
+	FILE *f = fopen("/proc/meminfo", "r");
+
+	if (!f)
+		return 0;
+	while (fgets(line, sizeof line, f))
+		if (sscanf(line, "MemTotal: %ld kB", &kb) == 1)
+			break;
+	fclose(f);
+	return kb / 1024;
+}
+
+static int boot_device(char *dev, size_t n, char *key, size_t kn)
+{
+	char path[512], buf[256] = "";
+	FILE *f = fopen("/run/tinyhat/bootdev", "r");
+	const char *name;
+	unsigned long long sectors = 0;
+
+	if (!f)
+		return 0;
+	if (!fgets(dev, n, f))
+		dev[0] = '\0';
+	fclose(f);
+	dev[strcspn(dev, "\n")] = '\0';
+	if (!dev[0])
+		return 0;
+	name = strrchr(dev, '/') ? strrchr(dev, '/') + 1 : dev;
+	snprintf(path, sizeof path, "/sys/class/block/%s/size", name);
+	if ((f = fopen(path, "r"))) {
+		if (fscanf(f, "%llu", &sectors) != 1)
+			sectors = 0;
+		fclose(f);
+	}
+	snprintf(path, sizeof path, "/sys/class/block/%s/../device/model", name);
+	if ((f = fopen(path, "r"))) {
+		if (!fgets(buf, sizeof buf, f))
+			buf[0] = '\0';
+		fclose(f);
+	}
+	buf[strcspn(buf, "\n")] = '\0';
+	snprintf(key, kn, "%s;%llu", buf, sectors);
+	for (char *c = key; *c; c++)
+		if (*c == '=')
+			*c = '_';
+	return 1;
+}
+
+static double disk_mbps(const char *dev)
+{
+	const size_t chunk = 1 << 20;
+	const int chunks = 8;
+	struct timespec a, b;
+	void *buf;
+	double secs;
+	int fd = open(dev, O_RDONLY | O_DIRECT | O_CLOEXEC);
+
+	if (fd < 0)
+		return 0;
+	if (posix_memalign(&buf, 4096, chunk) != 0) {
+		close(fd);
+		return 0;
+	}
+	clock_gettime(CLOCK_MONOTONIC, &a);
+	for (int i = 0; i < chunks; i++)
+		if (pread(fd, buf, chunk, (off_t)i * chunk) != (ssize_t)chunk) {
+			free(buf);
+			close(fd);
+			return 0;
+		}
+	clock_gettime(CLOCK_MONOTONIC, &b);
+	free(buf);
+	close(fd);
+	secs = (b.tv_sec - a.tv_sec) + (b.tv_nsec - a.tv_nsec) / 1e9;
+	return secs > 0 ? chunks / secs : 0;
+}
+
+static int cache_field(const char *name, char *value, size_t n)
+{
+	char line[1024];
+	size_t nl = strlen(name);
+	int found = 0;
+	FILE *f = fopen(CACHE, "r");
+
+	if (!f)
+		return 0;
+	while (!found && fgets(line, sizeof line, f)) {
+		line[strcspn(line, "\n")] = '\0';
+		if (!strncmp(line, name, nl) && line[nl] == '=') {
+			snprintf(value, n, "%s", line + nl + 1);
+			found = 1;
+		}
+	}
+	fclose(f);
+	return found;
+}
+
+static int cache_get(const char *key, const char *want, char *value, size_t n)
+{
+	char stored[1024], name[64];
+
+	if (!cache_field(key, stored, sizeof stored) || strcmp(stored, want) != 0)
+		return 0;
+	snprintf(name, sizeof name, "%s_value", key);
+	return cache_field(name, value, n);
+}
+
+static int write_file(const char *path, const char *text)
+{
+	char tmp[512];
+	FILE *f;
+
+	snprintf(tmp, sizeof tmp, "%s.tmp", path);
+	if (!(f = fopen(tmp, "w")))
+		return -1;
+	fputs(text, f);
+	if (fclose(f) != 0 || rename(tmp, path) != 0) {
+		unlink(tmp);
+		return -1;
+	}
+	return 0;
+}
+
 int main(int argc, char **argv)
 {
+	char cpukey[512], devpath[256] = "", diskkey[384] = "", value[64], path[512], text[1024];
+	double capacity = 0, mbps = 0;
+	int have_disk;
+
 	if (argc != 2) {
-		fprintf(stderr, "usage: %s OUTPUT.conf\n", argv[0]);
+		fprintf(stderr, "usage: %s OUTPUT_DIRECTORY\n", argv[0]);
 		return 2;
 	}
-
-	build_soundfont();
-	double capacity = measure();
-	if (capacity <= 0) {
-		fprintf(stderr, "%s: the benchmark failed\n", argv[0]);
-		return 1;
+	cpuinfo_key(cpukey, sizeof cpukey);
+	have_disk = boot_device(devpath, sizeof devpath, diskkey, sizeof diskkey);
+	if (cache_get("cpu", cpukey, value, sizeof value))
+		capacity = atof(value);
+	if (have_disk && cache_get("disk", diskkey, value, sizeof value))
+		mbps = atof(value);
+	int measured_cpu = capacity <= 0, measured_disk = have_disk && mbps <= 0;
+	if (measured_cpu) {
+		build_soundfont();
+		capacity = measure();
+		if (capacity <= 0) {
+			fprintf(stderr, "%s: the FluidSynth benchmark failed\n", argv[0]);
+			return 1;
+		}
+	}
+	if (measured_disk)
+		mbps = disk_mbps(devpath);
+	if (measured_cpu || measured_disk) {
+		mkdir("/var/lib/tinyhat", 0755);
+		snprintf(text, sizeof text, "cpu=%s\ncpu_value=%.0f\n", cpukey, capacity);
+		if (have_disk && mbps > 0)
+			snprintf(text + strlen(text), sizeof text - strlen(text), "disk=%s\ndisk_value=%.1f\n", diskkey, mbps);
+		write_file(CACHE, text);
 	}
 
 	long cores = sysconf(_SC_NPROCESSORS_ONLN);
 	double budget = capacity * (cores > 1 ? 0.5 : 0.2);
-
 	static const int rates[] = {44100, 32000, 22050};
 	static const int polys[] = {32, 24, 18, 16, 12, 10, 8, 6, 4};
-	int rate = 22050, poly = 4;
-	int found = 0;
+	int rate = 22050, poly = 4, found = 0;
 	for (size_t i = 0; i < sizeof rates / sizeof *rates && !found; i++) {
 		if ((double)rates[i] * polys[0] <= budget) {
 			rate = rates[i];
@@ -335,27 +518,31 @@ int main(int argc, char **argv)
 			found = 1;
 		}
 	}
+	int slow = rate < 44100 || poly < 32;
+	long mem = meminfo_mb();
 
-	size_t n = strlen(argv[1]) + 5;
-	char *tmp = malloc(n);
-	if (!tmp) {
-		perror("malloc");
-		return 1;
-	}
-	snprintf(tmp, n, "%s.tmp", argv[1]);
-	FILE *f = fopen(tmp, "w");
-	if (!f) {
-		perror(tmp);
-		return 1;
-	}
-	fprintf(f, "[mixer]\nrate=%d\nblocksize=%d\n\n[midi]\nfluid.samplerate=%d\nfluid.polyphony=%d\n",
+	snprintf(path, sizeof path, "%s/dosbox-x.conf", argv[1]);
+	snprintf(text, sizeof text, "[mixer]\nrate=%d\nblocksize=%d\n\n[midi]\nfluid.samplerate=%d\nfluid.polyphony=%d\n",
 		rate, rate < 44100 ? 1024 : 2048, rate, poly);
-	if (fclose(f) != 0 || rename(tmp, argv[1]) != 0) {
-		perror(argv[1]);
-		unlink(tmp);
+	if (write_file(path, text) != 0) {
+		perror(path);
 		return 1;
 	}
-
-	printf("capacity %.0f voice-samples/s, %ld cores: %d Hz, %d voices\n", capacity, cores, rate, poly);
+	snprintf(path, sizeof path, "%s/bench.conf", argv[1]);
+	snprintf(text, sizeof text, "capacity=%.0f\ncores=%ld\nrate=%d\npolyphony=%d\nslow=%d\nmem_mb=%ld\ndisk_mbps=%.1f\nquantum=%d\n",
+		capacity, cores, rate, poly, slow, mem, mbps, slow ? 2048 : 1024);
+	if (write_file(path, text) != 0) {
+		perror(path);
+		return 1;
+	}
+	if (slow) {
+		mkdir("/etc/pipewire", 0755);
+		mkdir("/etc/pipewire/pipewire.conf.d", 0755);
+		write_file(PIPEWIRE_CONF, "context.properties = {\n    default.clock.quantum = 2048\n    default.clock.min-quantum = 1024\n}\n");
+	} else if (unlink(PIPEWIRE_CONF) != 0 && errno != ENOENT) {
+		perror(PIPEWIRE_CONF);
+	}
+	printf("capacity %.0f voice-samples/s%s, %ld cores: %d Hz, %d voices, %ld MiB RAM, disk %.1f MiB/s%s\n", capacity,
+		measured_cpu ? "" : " (cached)", cores, rate, poly, mem, mbps, measured_disk || !have_disk ? "" : " (cached)");
 	return 0;
 }

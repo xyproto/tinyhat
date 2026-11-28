@@ -1,6 +1,6 @@
 set pkgname libisl
 set pkgver 0.28
-set pkgrel 1
+set pkgrel 2
 set pkgdesc 'Library for manipulating sets and relations of integer points bounded by linear constraints'
 set arch i686 x32
 set url https://libisl.sourceforge.io
@@ -16,7 +16,7 @@ set b2sums 8d14052a11bbba409b163e979652e489000e3ab9a13a70f9c6088757da47079eb7912
 
 function build
     cd "$srcdir/isl-$pkgver"; or return
-    ./configure --prefix=/usr; or return
+    ./configure --prefix=/usr --without-gcc-arch; or return
     make; or return
 end
 

@@ -1,0 +1,87 @@
+diff --git a/dwl.c b/dwl.c
+index 6a6fcde..b2d4086 100644
+--- a/dwl.c
++++ b/dwl.c
+@@ -472,6 +472,7 @@ static void togglefloating(const Arg *arg);
+ static void togglefullscreen(const Arg *arg);
+ static void toggletag(const Arg *arg);
+ static void toggleview(const Arg *arg);
++static void toggletagstyle(const Arg *arg);
+ static void unlocksession(struct wl_listener *listener, void *data);
+ static void unmaplayersurfacenotify(struct wl_listener *listener, void *data);
+ static void unmapnotify(struct wl_listener *listener, void *data);
+@@ -709,6 +710,7 @@ static const struct {
+ 	{ "mfact", setmfact, 'f' },
+ 	{ "view", view, 't' },
+ 	{ "toggleview", toggleview, 't' },
++	{ "toggletagstyle", toggletagstyle, 0 },
+ 	{ "tag", tag, 't' },
+ 	{ "toggletag", toggletag, 't' },
+ 	{ "layout", setlayout, 'l' },
+@@ -4093,6 +4095,7 @@ statusw(Monitor *m)
+ static uint32_t blendcolor(uint32_t a, uint32_t b, int cov);
+ 
+ static uint32_t tagscheme[3], selscheme[3];
++static int graytags;
+ 
+ static void
+ drawtagpill(Monitor *m, int x, int w)
+@@ -4162,10 +4165,13 @@ drawbar(Monitor *m)
+ 		for (i = 0; i < LENGTH(tags); i++)
+ 			tagw += TEXTW(m, tags[i]);
+ 		drwl_rect(m->drw, x, 0, tagw, m->b.height, 1, 1);
+-		drawtagpill(m, x, tagw);
+ 		tagscheme[ColFg] = colors[SchemeNorm][ColFg];
+-		tagscheme[ColBg] = 0;
++		tagscheme[ColBg] = colors[SchemeNorm][ColBg];
+ 		tagscheme[ColBorder] = colors[SchemeNorm][ColBorder];
++		if (graytags) {
++			drawtagpill(m, x, tagw);
++			tagscheme[ColBg] = 0;
++		}
+ 	}
+ 	for (i = 0; i < LENGTH(tags); i++) {
+ 		w = TEXTW(m, tags[i]);
+@@ -4312,8 +4318,9 @@ drawpill(Monitor *m, int x, int y, int w, int h, int r)
+ void
+ drawroundtag(Monitor *m, int x, int w, const char *text)
+ {
+-	uint32_t sel = tagselcolor;
+-	int h = m->b.height - 1, pad = MAX(2, m->b.height / 8), pd = h - 2 * pad, d = pd - 4;
++	uint32_t base = graytags ? tagcolor : colors[SchemeNorm][ColBg];
++	uint32_t sel = graytags ? tagselcolor : colors[SchemeSel][ColBg];
++	int h = m->b.height - 1, pad = MAX(2, m->b.height / 8), pd = h - 2 * pad, d = graytags ? pd - 4 : pd;
+ 	int tw = drwl_font_getwidth(m->drw, text), fh = m->drw->font->height;
+ 	int sw = MIN(w, MAX(d, tw + d / 2)), sx = x + (w - sw) / 2;
+ 	double r = d / 2.0;
+@@ -4330,11 +4337,13 @@ drawroundtag(Monitor *m, int x, int w, const char *text)
+ 				}
+ 			if (!cov)
+ 				continue;
+-			clr = convert_color(blendcolor(tagcolor, sel, cov));
++			clr = convert_color(blendcolor(base, sel, cov));
+ 			pixman_image_fill_rectangles(PIXMAN_OP_SRC, m->drw->image, &clr, 1,
+-				&(pixman_rectangle16_t){ sx + i, pad + 2 + j, 1, 1 });
++				&(pixman_rectangle16_t){ sx + i, pad + (graytags ? 2 : 0) + j, 1, 1 });
+ 		}
+-	selscheme[ColFg] = tagselfg; selscheme[ColBg] = 0; selscheme[ColBorder] = colors[SchemeSel][ColBorder];
++	selscheme[ColFg] = graytags ? tagselfg : colors[SchemeSel][ColFg];
++	selscheme[ColBg] = 0;
++	selscheme[ColBorder] = colors[SchemeSel][ColBorder];
+ 	drwl_setscheme(m->drw, selscheme);
+ 	drwl_text(m->drw, x + (w - tw) / 2, (m->b.height - fh) / 2, tw, fh, 0, text, 0);
+ }
+@@ -6389,6 +6398,13 @@ toggletag(const Arg *arg)
+ 	drawbars();
+ }
+ 
++void
++toggletagstyle(const Arg *arg)
++{
++	graytags = !graytags;
++	drawbars();
++}
++
+ void
+ toggleview(const Arg *arg)
+ {

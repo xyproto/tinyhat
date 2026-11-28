@@ -1,9 +1,8 @@
 # The boot splash, its animations and the tools to write new ones. The Boot Animations gallery (a GTK 4 program) is
 # packaged on its own, by packages/tinyhat-boot-animations, so that the splash needs nothing from GTK
 set pkgname tinyhat-splash
-set pkgver 1.0.2.r1.g018ff5e
-set -g _commit 018ff5e819d6510557ab4e7f492054e0a8d42fc2
-set pkgrel 3
+set pkgver 1.0.3
+set pkgrel 1
 set pkgdesc 'Tiny Hat boot splash, and the boot and shutdown animations in C'
 set arch i686 x32
 set url https://github.com/xyproto/tinyhat-bootsplash
@@ -13,20 +12,13 @@ set makedepends_build kbd python
 set optdepends 'tcc: building animations' 'make: building animations' 'orbiton: editing animations' \
     'tinyhat-boot-animations: choosing and previewing animations'
 set provides tinyhat-bootsplash
-set source "tinyhat-bootsplash-$_commit.tar.gz::https://github.com/xyproto/tinyhat-bootsplash/archive/$_commit.tar.gz" \
-    boot-timeout.patch
-set sha256sums cbe45ea33a776fe05058eaa5a8302b4c4c1953ac268c919147509d6659aaa83b \
-    40adfed154d6425527bd168a60928c6041543bc0d84f3ea0cfb13231fcf4cae0
+set source "tinyhat-bootsplash-$pkgver.tar.gz::https://github.com/xyproto/tinyhat-bootsplash/archive/refs/tags/v$pkgver.tar.gz"
+set sha256sums f843dd71a32c1ed06c76e06daafe67dee61ce5c8c69b038a22146d0d55d9c485
 
 set -g _animations tinyhat orbits
 
-function prepare
-    cd tinyhat-bootsplash-$_commit; or return
-    patch -Np1 -i ../boot-timeout.patch
-end
-
 function build
-    cd tinyhat-bootsplash-$_commit; or return
+    cd tinyhat-bootsplash-$pkgver; or return
     # The theme colours come from the environment, as #rrggbb
     set -l hat (string replace -r '^#' '' -- "$TINYHAT_THEME_HAT_COLOR")
     set -l highlight (string replace -r '^#' '' -- "$TINYHAT_THEME_HAT_HIGHLIGHT_COLOR")
@@ -36,7 +28,7 @@ function build
 end
 
 function package
-    cd tinyhat-bootsplash-$_commit; or return
+    cd tinyhat-bootsplash-$pkgver; or return
     # The install target of the Makefile, without the gallery
     set -l data "$pkgdir"/usr/share/tinyhat-bootsplash
     set -l lib "$pkgdir"/usr/lib/tinyhat-bootsplash

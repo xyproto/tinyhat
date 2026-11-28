@@ -1,0 +1,40 @@
+set pkgname wine
+set pkgver 11.23
+set pkgrel 1
+set pkgdesc 'A compatibility layer for running Windows programs'
+set arch i686
+set url https://www.winehq.org
+set license LGPL-2.1-or-later
+set depends alsa-lib fontconfig freetype2 gcc-libs glibc gnutls libpcap libunwind libxkbcommon mesa systemd-libs wayland
+set makedepends_build bison flex
+set options !lto
+set source "https://dl.winehq.org/wine/source/11.x/wine-$pkgver.tar.xz" \
+    30-win32-aliases.conf \
+    wine-binfmt.conf
+set sha256sums b3eeee8837383b3eefb65e5b95851a2568d1dc54702cb100207dd0082b1a227f \
+    9901a5ee619f24662b241672a7358364617227937d5f6d3126f70528ee5111e7 \
+    6dfdefec305024ca11f35ad7536565f5551f09119dda2028f194aee8f77077a4
+set flags arch
+
+function build
+    mkdir -p build; or return
+    cd build; or return
+    env CROSSCFLAGS="-O2 -pipe -march=i686 -mtune=generic -mno-sse -mno-sse2" CROSSLDFLAGS="-Wl,-O1" \
+        ../wine-$pkgver/configure \
+        --prefix=/usr \
+        --libdir=/usr/lib \
+        --enable-archs=i386 \
+        --without-x \
+        --disable-tests \
+        --enable-build-id; or return
+    make; or return
+end
+
+function package
+    cd build; or return
+    make prefix="$pkgdir/usr" libdir="$pkgdir/usr/lib" dlldir="$pkgdir/usr/lib/wine" install; or return
+    install -d "$pkgdir"/usr/share/fontconfig/conf.avail "$pkgdir"/usr/share/fontconfig/conf.default; or return
+    install -m644 "$srcdir/30-win32-aliases.conf" "$pkgdir/usr/share/fontconfig/conf.avail"; or return
+    ln -s ../conf.avail/30-win32-aliases.conf "$pkgdir/usr/share/fontconfig/conf.default/30-win32-aliases.conf"; or return
+    install -Dm644 "$srcdir/wine-binfmt.conf" "$pkgdir/usr/lib/binfmt.d/wine.conf"; or return
+end

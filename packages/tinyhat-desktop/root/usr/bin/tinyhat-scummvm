@@ -9,7 +9,7 @@ if [ -f "$ini" ] && [ ! -e "$HOME/.config/scummvm/.tinyhat-windowed" ]; then
 	sed -i 's/^fullscreen=true$/fullscreen=false/' "$ini"
 	: >"$HOME/.config/scummvm/.tinyhat-windowed"
 fi
-bench=/run/tinyhat-midi/dosbox-x.conf
+bench=/run/tinyhat-bench/dosbox-x.conf
 rate=$(sed -n 's/^rate=//p' "$bench" 2>/dev/null)
 frames=$(sed -n 's/^blocksize=//p' "$bench" 2>/dev/null)
 [ -n "$rate" ] && set -- --output-rate="$rate" "$@"

@@ -15,6 +15,23 @@ if command -v gdb >/dev/null && command -v cc >/dev/null; then
 	cc -g -o /tmp/th-gdb /tmp/th-gdb.c && check gdb gdb -batch -ex run /tmp/th-gdb
 fi
 command -v wine >/dev/null && check wine wine --version
+command -v luajit >/dev/null && check luajit luajit -e 'local s = 0 for i = 1, 100000 do s = s + i * 0.5 end assert(s > 0)'
+command -v lua >/dev/null && check lua lua -e 'assert(math.sqrt(2) > 1.41)'
+if command -v love >/dev/null; then
+	mkdir -p /tmp/th-love
+	printf '%s\n' 'function love.conf(t) t.window = false t.modules.graphics = false t.modules.window = false t.modules.audio = false t.modules.sound = false end' >/tmp/th-love/conf.lua
+	printf '%s\n' 'local w = love.physics.newWorld(0, 600, true) local b = love.physics.newBody(w, 0, 0, "dynamic") love.physics.newFixture(b, love.physics.newCircleShape(8), 1) for i = 1, 60 do w:update(1 / 60) end assert(love.math.noise(0.5) >= 0) love.event.quit()' >/tmp/th-love/main.lua
+	check love love /tmp/th-love
+fi
+for p in scummvm dosbox-x x64sc fluidsynth gnugo clang tcc nasm git fish foot orbiton ffmpeg; do
+	command -v $p >/dev/null || continue
+	case $p in
+	nasm) check $p $p -v ;;
+	tcc) check $p $p -v ;;
+	dosbox-x) check $p sh -c "dosbox-x -version 2>&1 | grep -q \"^DOSBox-X version\"" ;;
+	*) check $p $p --version ;;
+	esac
+done
 for f in /usr/share/applications/*.desktop; do
 	[ -f "$f" ] || continue
 	cmd=$(sed -n 's/^Exec=//p' "$f" | head -n 1)

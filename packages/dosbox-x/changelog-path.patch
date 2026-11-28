@@ -1,0 +1,38 @@
+diff --git a/Makefile.am b/Makefile.am
+index d3fa96680..4a56be982 100644
+--- a/Makefile.am
++++ b/Makefile.am
+@@ -145,7 +145,7 @@ install: src/dosbox-x
+ 	mkdir -p $(DESTDIR)$(prefix)/share/dosbox-x/drivez
+ 	mkdir -p $(DESTDIR)$(prefix)/share/dosbox-x/glshaders
+ 	mkdir -p $(DESTDIR)$(prefix)/share/dosbox-x/languages
+-	install -m 644 $(srcdir)/CHANGELOG $(DESTDIR)$(prefix)/share/dosbox-x
++	install -m 644 $(srcdir)/doc/CHANGELOG $(DESTDIR)$(prefix)/share/dosbox-x
+ 	install -m 644 $(srcdir)/contrib/fonts/FREECG98.BMP $(DESTDIR)$(prefix)/share/dosbox-x
+ 	install -m 644 $(srcdir)/dosbox-x.reference.conf $(DESTDIR)$(prefix)/share/dosbox-x
+ 	install -m 644 $(srcdir)/dosbox-x.reference.full.conf $(DESTDIR)$(prefix)/share/dosbox-x
+diff --git a/contrib/linux/dosbox-x.spec.in b/contrib/linux/dosbox-x.spec.in
+index c768cdcb0..7f66ff66e 100644
+--- a/contrib/linux/dosbox-x.spec.in
++++ b/contrib/linux/dosbox-x.spec.in
+@@ -73,6 +73,6 @@ appstream-util validate-relax --nonet %{buildroot}%{_metainfodir}/*.metainfo.xml
+ %{_datadir}/metainfo/com.dosbox_x.DOSBox-X.metainfo.xml
+ %{_mandir}/man1/dosbox-x.1.gz
+ %{_datadir}/bash-completion/completions/dosbox-x
+-%doc CHANGELOG
++%doc doc/CHANGELOG
+ %doc dosbox-x.reference.conf
+ %doc dosbox-x.reference.full.conf
+diff --git a/src/Makefile.am b/src/Makefile.am
+index c78cdc4d9..71472cd98 100644
+--- a/src/Makefile.am
++++ b/src/Makefile.am
+@@ -19,7 +19,7 @@ res_DATA = \
+ 	../contrib/fonts/wqy_12pt.bdf \
+ 	../contrib/fonts/Nouveau_IBM.ttf \
+ 	../contrib/fonts/SarasaGothicFixed.ttf \
+-	../CHANGELOG
++	../doc/CHANGELOG
+ 
+ if HAVE_WINDRES
+ ico_stuff = winres.rc

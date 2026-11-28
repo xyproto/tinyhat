@@ -398,6 +398,24 @@ esac
 if [ -x /usr/lib/tinyhat/pacman-first-use ] && [ "$(id -u)" = 0 ]; then
 	/usr/lib/tinyhat/pacman-first-use "$@"
 fi
+norepos=
+[ -n "$(pacman-conf --repo-list 2>/dev/null | grep -vx compat)" ] || norepos=1
+
+unavailable() {
+	for a in "$@"; do
+		echo "${withalpine:+pkg}${withalpine:-pacman}: $a is not available for this Tiny Hat: 32-bit x86 has no package repositories" >&2
+	done
+	echo "  Programs come from Tiny Hat's own TINYBUILDs (\"pkg search NAME\" lists them)." >&2
+	if [ -z "$withalpine" ]; then
+		alpine && echo "  \"pkg install NAME\" also looks in Alpine Linux." >&2
+	elif ! alpine; then
+		case $(uname -m) in i?86) grep -qw sse2 /proc/cpuinfo || echo "  Alpine Linux packages need a CPU with SSE2, and this CPU has none." >&2 ;; esac
+	else
+		echo "  Alpine Linux has no package with that name either." >&2
+	fi
+	echo "  Windows programs (32-bit) run with Wine." >&2
+	exit 1
+}
 case $1 in
 -S* | -U* | --sync | --upgrade) ;;
 *) exec $pm "$@" ;;
@@ -407,6 +425,7 @@ if [ "$(id -u)" != 0 ] || [ ! -x /usr/lib/tinyhat/pacman-compat ]; then
 fi
 tinybuilds=
 apks=
+missing=
 noconfirm=
 needed=
 case $1 in
@@ -420,10 +439,10 @@ case $1 in
 	case $op in
 	-*yy*) refresh=-Syy ;;
 	-[!-]*y*) refresh=-Sy ;;
-	*) ls "$(pacman-conf DBPath 2>/dev/null || echo /var/lib/pacman/)sync"/*.db >/dev/null 2>&1 || refresh=-Sy ;;
+	*) [ -n "$norepos" ] || ls "$(pacman-conf DBPath 2>/dev/null || echo /var/lib/pacman/)sync"/*.db >/dev/null 2>&1 || refresh=-Sy ;;
 	esac
 	if [ -n "$refresh" ]; then
-		$pm $refresh || exit 1
+		[ -n "$norepos" ] || $pm $refresh || exit 1
 		[ -n "$withalpine" ] && alpine && "$al" --apk update >/dev/null
 		op=$(echo "$op" | tr -d y)
 		[ "$op" = - ] && op=-S
@@ -451,10 +470,24 @@ case $1 in
 			alpine || no_alpine pkg
 			apks="$apks ${a#alpine/}"
 			;;
-		arch/*) rest="$rest ${a#arch/}" ;;
+		arch/*)
+			if [ -n "$norepos" ]; then
+				missing="$missing $a"
+			else
+				rest="$rest ${a#arch/}"
+			fi
+			;;
 		*)
 			if [ -x "$tb" ] && tinybuild "$a"; then
 				tinybuilds="$tinybuilds $a"
+			elif [ -n "$norepos" ]; then
+				if [ -n "$needed" ] && $pm -Q "$a" >/dev/null 2>&1; then
+					:
+				elif [ -n "$withalpine" ] && alpine && alpine_index && alpine_has "$a"; then
+					apks="$apks $a"
+				else
+					missing="$missing $a"
+				fi
 			elif [ -z "$withalpine" ] || ours "$a" || ! alpine; then
 				rest="$rest $a"
 			elif $pm -Si "$a" >/dev/null 2>&1; then
@@ -471,8 +504,10 @@ case $1 in
 			;;
 		esac
 	done
+	[ -z "$missing" ] || unavailable $missing
 	set -- $op $keep $rest
 	[ -z "$rest$tinybuilds$apks" ] && [ "$op" = -S ] && [ -n "$refresh" ] && exit 0
+	[ -z "$rest$tinybuilds$apks" ] && [ -n "$norepos" ] && exit 0
 	if [ -z "$rest" ] && [ "$op" = -S ] && { [ -n "$tinybuilds" ] || [ -n "$apks" ]; }; then
 		rc=0
 		[ -z "$tinybuilds" ] || "$tb" $noconfirm $needed $tinybuilds || rc=1

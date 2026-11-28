@@ -1,7 +1,7 @@
 set pkgname love
 set pkgver 12.0.r1853.gdef2451
 set -g _commit def245102c67909f9902095af613b1ae05249b62
-set pkgrel 1
+set pkgrel 2
 set pkgdesc 'An open-source 2D game engine which uses the versatile Lua scripting language to create dynamic gaming experiences'
 set arch i686
 set url http://love2d.org/
@@ -19,11 +19,6 @@ function prepare
 end
 
 function build
-    switch $CARCH
-        case i686
-            set -a CFLAGS -msse2 -mfpmath=sse
-            set -a CXXFLAGS -msse2 -mfpmath=sse
-    end
     cmake -S love -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr \
         -DCMAKE_SHARED_LINKER_FLAGS="$LDFLAGS -Wl,--start-group"; or return
     ninja -C build; or return

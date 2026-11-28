@@ -21,7 +21,7 @@ if [ -f "${1-}" ]; then
 	case $p in "$dos"/*) prog=${p#"$dos"/} && shift ;; esac
 fi
 set -- -conf /etc/tinyhat/dosbox-x.conf -userconf -fastlaunch "$@"
-[ ! -f /run/tinyhat-midi/dosbox-x.conf ] || set -- "$@" -conf /run/tinyhat-midi/dosbox-x.conf
+[ ! -f /run/tinyhat-bench/dosbox-x.conf ] || set -- "$@" -conf /run/tinyhat-bench/dosbox-x.conf
 set -- "$@" -set "midi fluid.soundfont=$(tinyhat-soundfont)"
 mt32=$HOME/.local/share/tinyhat/mt32
 if [ -f "$mt32/MT32_CONTROL.ROM" ] || [ -f "$mt32/CM32L_CONTROL.ROM" ]; then
