@@ -216,6 +216,7 @@ $(B)/pkgs.ninja $(B)/plan.json &: scripts/build_planner.py scripts/pkg.py script
 	python3 scripts/build_planner.py lock-arch x86_64
 	python3 scripts/build_planner.py lock-arch aarch64
 	python3 scripts/build_planner.py mk
+	@touch $(B)/pkgs.ninja $(B)/plan.json
 
 # How many packages build at once (PKG_JOBS, a heavy build counting as one), and one heavy build at a time
 $(B)/pools.ninja: FORCE
@@ -304,7 +305,7 @@ $(B)/.theme.toml.stamp $(B)/.image.toml.stamp: $(B)/.%.toml.stamp: distro.toml s
 
 
 $(B)/buildroot.lock $(B)/buildroot-aarch64.lock $(B)/buildroot-x86_64.lock: $(B)/%.lock: $(B)/.%.lock.stamp ;
-$(B)/.buildroot.lock.stamp $(B)/.buildroot-aarch64.lock.stamp $(B)/.buildroot-x86_64.lock.stamp: $(B)/.%.lock.stamp: distro.lock scripts/distro.py
+$(B)/.buildroot.lock.stamp $(B)/.buildroot-aarch64.lock.stamp $(B)/.buildroot-x86_64.lock.stamp: $(B)/.%.lock.stamp: distro.lock $(B)/plan.json scripts/distro.py
 	@mkdir -p $(B)
 	python3 scripts/distro.py lockfile $* $(B)/$*.lock
 	@touch $@
@@ -386,7 +387,16 @@ vendor/src/%:
 
 # The i686 build environment, from our own packages ([buildroot] i686, built by "make cross"), with the x86_64 build
 # environment at /host for what only runs at build time (scripts/mkbuildroot.sh), and the Rust toolchain
-$(B)/.buildroot: $(B)/pkg/group/cross $(B)/.buildroot-x86_64 scripts/mkbuildroot.sh scripts/makeinfo-stub scripts/postinstall.sh scripts/installrust.sh scripts/rust-i586/cargo $(RUST_DIST) $(RUST_STD_I586) distro.toml
+$(B)/squashfs.mode: FORCE
+	@mkdir -p $(B)
+	@echo "fast=$(TINYHAT_FAST_SQUASHFS)" >$@.new
+	@if cmp -s $@.new $@; then rm -f $@.new; else mv -f $@.new $@; fi
+
+$(B)/buildroot.inputs: $(B)/pkg/group/cross FORCE
+	@scripts/mkbuildroot.sh --inputs >$@.new
+	@if cmp -s $@.new $@; then rm -f $@.new; else mv -f $@.new $@; fi
+
+$(B)/.buildroot: $(B)/buildroot.inputs $(B)/.buildroot-x86_64 scripts/mkbuildroot.sh scripts/makeinfo-stub scripts/postinstall.sh scripts/installrust.sh scripts/rust-i586/cargo $(RUST_DIST) $(RUST_STD_I586)
 	scripts/mkbuildroot.sh
 	scripts/installrust.sh $(B)/buildroot $(RUST_DIST) $(RUST_STD_I586)
 	@touch $@
@@ -498,7 +508,7 @@ $(B)/.licenses-rpi4: $(B)/rootfs-rpi4.lock $(B)/pkg/i686/licenses $(SOURCES) scr
 	@touch $@
 
 ROOTFS_BASE_DEPS := $(B)/.buildroot-x86_64 scripts/x86_64-tool.sh $(B)/image.toml $(B)/theme.toml scripts/mkrootfs.sh scripts/pkg.py scripts/inrootfs.sh scripts/mklocaldb.py scripts/fwprune.sh scripts/elfshrink.py
-ROOTFS_FINAL_DEPS := $(B)/version $(B)/theme.toml $(ETC_CONFIG) scripts/forbidcheck.py scripts/sonamecheck.py scripts/elfcheck.py scripts/symcheck.sh scripts/elfshrink.py
+ROOTFS_FINAL_DEPS := $(B)/squashfs.mode $(B)/version $(B)/theme.toml $(ETC_CONFIG) scripts/forbidcheck.py scripts/sonamecheck.py scripts/elfcheck.py scripts/symcheck.sh scripts/elfshrink.py
 
 $(B)/rootfs.base.stamp: $(ROOTFS_BASE_DEPS) $(B)/rootfs.lock
 	$(MKROOTFS) base $(B)/rootfs $(B)/root.sfs $(B)/rootfs.lock $(B)/licenses

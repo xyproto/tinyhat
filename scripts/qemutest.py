@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-import os, re, shutil, socket, subprocess, sys, time
+import functools, http.server, os, re, shutil, socket, subprocess, sys, threading, time
 
 TOP = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 QMT = os.path.join(TOP, "build", "qmt")
@@ -160,9 +160,35 @@ def desktop_up(ppm):
     return r > 120 and g < 80 and b < 80
 
 
+class QuietHandler(http.server.SimpleHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+
+def run_install(sock, serial):
+    scripts = os.path.dirname(os.path.abspath(__file__))
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(QuietHandler, directory=scripts))
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        type_text(sock, f"curl -sf http://10.0.2.2:{server.server_address[1]}/installtest.sh | doas sh\n")
+        for _ in range(3600):
+            time.sleep(1)
+            text = open(serial, errors="replace").read().replace("\r", "") if os.path.exists(serial) else ""
+            if "TH-INSTALL-END" in text:
+                block = text[text.rindex("TH-INSTALL"):]
+                return ([l.split(" ", 3)[1:] for l in block.splitlines() if l.startswith("TH-RESULT ")],
+                        [l[8:] for l in block.splitlines() if l.startswith("TH-INFO ")])
+        return None
+    finally:
+        server.shutdown()
+
+
 def main():
-    args = [a for a in sys.argv[1:] if a != "--uefi"]
+    args = [a for a in sys.argv[1:] if a not in ("--uefi", "--install")]
     uefi = "--uefi" in sys.argv[1:]
+    install = "--install" in sys.argv[1:]
+    if install:
+        os.environ.setdefault("QEMU_MEM", "2048")
     img = args[0]
     k = kind(img)
     limit = int(args[1]) if len(args) > 1 else (1200 if k in ("aarch64", "rpi4") else 240)
@@ -178,7 +204,7 @@ def main():
     shot = os.path.join(QMT, f"{tag}.ppm")
     web = [os.path.join(QMT, f"{tag}-{name}.ppm") for name in ("search", "lobsters")]
     subprocess.run(["cp", "--sparse=always", "-f", img, disk], check=True)
-    os.truncate(disk, 4 << 30)
+    os.truncate(disk, (8 if install else 4) << 30)
     if k != "rpi4":
         with open(disk, "rb") as f:
             f.seek(446 + 8)
@@ -195,6 +221,7 @@ def main():
     ok = False
     report = None
     web_report = None
+    install_report = None
     start = time.time()
     try:
         while time.time() - start < limit and proc.poll() is None:
@@ -233,6 +260,8 @@ def main():
                         web_report = tinysurf_report(serial)
                         if web_report:
                             break
+                if install:
+                    install_report = run_install(sock, serial)
                 break
         if proc.poll() is None:
             monitor(sock, "quit")
@@ -300,6 +329,20 @@ def main():
                     print("qemutest: TinySurf failed (screenshots in build/qmt)")
                     for line in web_report[2]:
                         print("  " + line.strip())
+                    ok = False
+        if install:
+            if install_report is None:
+                print("qemutest: no install report on the serial port")
+                ok = False
+            else:
+                results, infos = install_report
+                for line in infos:
+                    print(f"qemutest: install: {line}")
+                failed = [r for r in results if r[0] != "ok"]
+                print(f"qemutest: install checks that pass: {len(results) - len(failed)} of {len(results)}")
+                for r in results:
+                    print("  " + " ".join(x for x in r if x))
+                if not results or failed:
                     ok = False
     else:
         print(f"qemutest: {label} did not reach the desktop within {limit} s (last screen in build/qmt)")

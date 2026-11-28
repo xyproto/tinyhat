@@ -21,6 +21,11 @@ without=$(python3 scripts/build_planner.py query provided-bases | paste -sd,)
 files=$(python3 scripts/build_planner.py pkgfiles --image --without "$without" build/repo i686 $names)
 # filesystem first: it has the links (like usr/sbin -> bin) that the other packages' paths go through
 files="$(printf '%s\n' $files | grep '/filesystem-[^/]*$') $(printf '%s\n' $files | grep -v '/filesystem-[^/]*$')"
+if [ "${1:-}" = --inputs ]; then
+  python3 -c 'import json, sys; sys.path.insert(0, "scripts"); import distro; print(json.dumps(distro.section("buildroot"), sort_keys=True))'
+  stat -c '%n %s %Y' $files
+  exit 0
+fi
 
 chmod -R u+rwX "$root" 2> /dev/null || true
 rm -rf "$root"

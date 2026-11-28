@@ -90,10 +90,17 @@ open(sys.argv[1], "wb").write(d.replace(old, b"\0\x1b[0;36m\0  OK  \0"))
 EOF
 
     case $arch in
-      i686 | x32) sed -i -E 's@^#(Server = https://(mirror\.archlinux32\.org|de\.mirror\.archlinux32\.org|archlinux32\.andreasbaumann\.cc|mirror\.math\.princeton\.edu)/)@\1@' "$root/etc/pacman.d/mirrorlist" ;;
-      x86_64) sed -i -E 's@^#(Server = https://(geo\.mirror\.pkgbuild\.com|mirrors\.kernel\.org/archlinux)/)@\1@' "$root/etc/pacman.d/mirrorlist" ;;
+      i686 | x32)
+        awk '/^\[/ { skip = ($0 ~ /^\[(core|extra|community|compat)\]$/) } !skip' "$root/etc/pacman.conf" > "$root/etc/pacman.conf.new"
+        mv "$root/etc/pacman.conf.new" "$root/etc/pacman.conf"
+        ! grep -qE '^\[(core|extra|community|compat)\]' "$root/etc/pacman.conf"
+        ;;
+      x86_64)
+        sed -i -E 's@^#(Server = https://(geo\.mirror\.pkgbuild\.com|mirrors\.kernel\.org/archlinux)/)@\1@' "$root/etc/pacman.d/mirrorlist"
+        grep -q '^Server' "$root/etc/pacman.d/mirrorlist"
+        ;;
+      *) grep -q '^Server' "$root/etc/pacman.d/mirrorlist" ;;
     esac
-    grep -q '^Server' "$root/etc/pacman.d/mirrorlist"
     sed -i 's|^HoldPkg .*|&\nNoExtract = usr/share/man/[a-z][a-z]/* usr/share/man/[a-z][a-z]_*/* usr/share/doc/* usr/share/info/* usr/share/locale/* usr/share/gtk-doc/* usr/share/help/*|' "$root/etc/pacman.conf"
     grep -q '^NoExtract' "$root/etc/pacman.conf"
     sed -i 's|^SigLevel *= *Required DatabaseOptional$|& TrustAll|' "$root/etc/pacman.conf"
@@ -198,7 +205,7 @@ systemctl set-default multi-user.target
     python3 scripts/forbidcheck.py "$root"
     python3 scripts/sonamecheck.py "$root" "$lock" "$arch"
     python3 scripts/elfcheck.py "$root"
-    scripts/inrootfs.sh "$root" /bin/sh -c "$(cat scripts/symcheck.sh)"
+    scripts/symcheck.sh "$root"
 
     find "$root/usr/share/man" -type l -name "*.gz" | while IFS= read -r l; do
       t=$(readlink "$l")
@@ -210,7 +217,12 @@ systemctl set-default multi-user.target
     python3 scripts/elfshrink.py "$root"
     rm -f "$sfs"
     python3 scripts/distro.py caps "$root" > "$sfs.caps"
-    scripts/x86_64-tool.sh mksquashfs "$root" "$sfs" -comp xz -Xbcj "$bcj" -b 128K -noappend -quiet -no-progress \
+    if [ "${TINYHAT_FAST_SQUASHFS:-}" = 1 ]; then
+      comp="-comp zstd -Xcompression-level 3"
+    else
+      comp="-comp xz -Xbcj $bcj"
+    fi
+    scripts/x86_64-tool.sh mksquashfs "$root" "$sfs" $comp -b 128K -noappend -quiet -no-progress \
       -xattrs-include '^security\.capability$' -pf "$sfs.caps" \
       -wildcards -e 'dev/*' 'proc/*' 'sys/*' 'run/*' 'tmp/*'
     rm -f "$sfs.caps"

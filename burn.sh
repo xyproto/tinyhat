@@ -3,6 +3,7 @@
 DRIVE=${1:-sdN}
 EDITION=${2:-32}
 DRIVE=${DRIVE#/dev/}
+[ "$DRIVE" != sdcard ] || DRIVE=mmcblk0
 
 fail() {
   echo "REFUSING: $*"
