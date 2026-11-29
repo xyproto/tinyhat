@@ -1,6 +1,6 @@
 #!/bin/bash
 set -o pipefail
-root=${TINYHAT_SLACKWARE_ROOT:-}
+root=${TINYHAT_SLACK_ROOT:-}
 state=$root/var/lib/tinyhat/slackware
 cache=$root/var/cache/tinyhat/slackware
 key=/usr/share/tinyhat/slackware/GPG-KEY
@@ -8,24 +8,26 @@ mirrors=(https://ftp.osuosl.org/pub/slackware/slackware-current https://slackwar
 	https://mirrors.kernel.org/slackware/slackware-current)
 [ -f "$root/etc/tinyhat/slackware-mirrors" ] && mapfile -t mirrors < <(grep -v -e '^#' -e '^$' "$root/etc/tinyhat/slackware-mirrors")
 export LC_ALL=C
+owner=
+[ "$(awk 'NR == 1 { print $1, $2, $3 }' /proc/self/uid_map 2>/dev/null)" = "0 0 4294967295" ] || owner=--no-same-owner
 
 die() {
-	echo "tinyhat-slackware: $*" >&2
+	echo "tinyhat-slack: $*" >&2
 	exit 1
 }
 
 usage() {
 	cat >&2 <<'EOF'
-usage: tinyhat-slackware update                  download and check the Slackware package lists
-       tinyhat-slackware install [--noconfirm] NAME...
+usage: tinyhat-slack update                  download and check the Slackware package lists
+       tinyhat-slack install [--noconfirm] NAME...
                                                  install packages and what they need
-       tinyhat-slackware remove NAME...          remove packages and the dependencies nothing else needs
-       tinyhat-slackware upgrade [--noconfirm]   upgrade the installed packages
-       tinyhat-slackware has NAME                exit 0 if Slackware has a package called NAME
-       tinyhat-slackware installed [NAME]        list the installed packages, or test for one
-       tinyhat-slackware search WORD...          search names and descriptions
-       tinyhat-slackware info NAME               show a package description
-       tinyhat-slackware list NAME               list the files an installed package added
+       tinyhat-slack remove NAME...          remove packages and the dependencies nothing else needs
+       tinyhat-slack upgrade [--noconfirm]   upgrade the installed packages
+       tinyhat-slack has NAME                exit 0 if Slackware has a package called NAME
+       tinyhat-slack installed [NAME]        list the installed packages, or test for one
+       tinyhat-slack search WORD...          search names and descriptions
+       tinyhat-slack info NAME               show a package description
+       tinyhat-slack list NAME               list the files an installed package added
 EOF
 	exit 1
 }
@@ -91,8 +93,8 @@ update() {
 		for (i = 2; i <= n - 3; i++) s = s "-" a[i]
 		return s
 	}
-	/^\|\|   Package:/ { nm = nameof($3); next }
-	$1 ~ /^[-l]/ && NF >= 6 {
+	/^\|\|   Package:/ { nm = nameof($3); skip = nm ~ /^(kernel-.*|glibc|aaa_.*|devs|etc|pkgtools)$/; next }
+	!skip && $1 ~ /^[-l]/ && NF >= 6 {
 		p = $6; b = p; sub(/.*\//, "", b)
 		if (p ~ /^(usr\/)?s?bin\/[^\/]+$/) print "cmd:" b "\t" nm
 		else if (p ~ /^usr\/games\/[^\/]+$/) print "path:/" p "\t" nm
@@ -133,7 +135,7 @@ present() {
 }
 
 isdenied() {
-	case $1 in kernel-* | glibc | aaa_base | aaa_libraries | devs | etc | pkgtools) return 0 ;; esac
+	case $1 in kernel-* | glibc | aaa_* | devs | etc | pkgtools) return 0 ;; esac
 	return 1
 }
 
@@ -147,33 +149,44 @@ stage() {
 	mkdir -p "$s" || return 1
 	if [ ! -f "$f" ] || ! checked "$loc/$full" "$f"; then
 		printf 'Downloading %s\n' "$full" >&2
-		fetch "$loc/$full" "$f" || { echo "tinyhat-slackware: could not download $full" >&2; return 1; }
-		checked "$loc/$full" "$f" || { rm -f -- "$f"; echo "tinyhat-slackware: wrong checksum for $full" >&2; return 1; }
+		fetch "$loc/$full" "$f" || { echo "tinyhat-slack: could not download $full" >&2; return 1; }
+		checked "$loc/$full" "$f" || { rm -f -- "$f"; echo "tinyhat-slack: wrong checksum for $full" >&2; return 1; }
 	fi
-	tar -xpf "$f" -C "$s" || return 1
+	tar $owner -xpf "$f" -C "$s" || return 1
 	if [ -f "$s/install/doinst.sh" ]; then
 		sed -n 's/^( cd \([^ ;]*\) ; ln -sf \([^ )]*\) \([^ )]*\) )$/\1 \2 \3/p' "$s/install/doinst.sh" |
 			while read -r d t n; do
-				case "$d/$t/$n" in *..*) [[ $t == ../* && $d/$n != *..* ]] || continue ;; esac
+				[[ $d == *..* || $n == *..* || $n == */* || $d == /* ]] && continue
 				mkdir -p "$s/$d" && ln -sfn "$t" "$s/$d/$n"
 			done
 	fi
 	echo "$full" >"$s/.full"
 }
 
-libview() {
-	local v=$cache/libs s f
-	rm -rf -- "$cache/libs"
-	mkdir -p "$v"
-	for s in "$cache"/stage/*/; do
-		for f in "$s"usr/lib/*.so* "$s"lib/*.so*; do
-			[ -e "$f" ] || continue
-			present "${f#"$s"}" && continue
-			present "usr/lib/${f##*/}" && continue
-			ln -sfn "$f" "$v/${f##*/}"
+libdirs() {
+	printf '%s\n' usr/lib lib
+	cat "$root"/etc/ld.so.conf "$root"/etc/ld.so.conf.d/*.conf 2>/dev/null | grep '^/' | sed 's|^/||'
+}
+
+sonames() {
+	local d s
+	while read -r d; do
+		ls -A "$root/$d" 2>/dev/null
+		for s in "$cache"/stage/*/; do
+			ls -A "$s$d" 2>/dev/null
 		done
-	done
-	echo "$v"
+	done < <(libdirs) | sort -u
+}
+
+inbin() {
+	case $1 in usr/bin/* | usr/sbin/* | bin/* | sbin/* | usr/games/*) return 0 ;; esac
+	return 1
+}
+
+hardelf() {
+	inbin "$1" && return 0
+	case $1 in usr/libexec/*.so | usr/libexec/*.so.*) return 1 ;; usr/libexec/*) return 0 ;; esac
+	[[ $1 =~ ^(usr/)?lib/[^/]+\.so ]]
 }
 
 isstaged_or_present() {
@@ -186,30 +199,34 @@ isstaged_or_present() {
 }
 
 needs() {
-	local name=$1 deep=$2 s=$cache/stage/$1 v f first interp w inc
-	v=$(libview)
+	local name=$1 deep=$2 s=$cache/stage/$1 f rel magic first interp w
+	local -a elves=()
 	while IFS= read -r -d '' f; do
-		if [ "$(head -c4 "$f" 2>/dev/null | tail -c3)" = ELF ]; then
-			LD_LIBRARY_PATH=$v ldd "$f" 2>/dev/null | awk -v f="${f#"$s/"}" '$2 == "=>" && $3 == "not" { print "so:" $1 "\t" f " needs " $1 }'
-			if [ -n "$deep" ]; then
-				strings -n 6 "$f" 2>/dev/null | grep -oE '^/(usr/)?(s?bin|games)/[A-Za-z0-9._+-]+$' | sort -u |
-					while read -r w; do printf 'ref\t%s\t%s\n' "$w" "${f#"$s/"} runs $w"; done
-			fi
+		rel=${f#"$s/"}
+		magic=
+		IFS= read -r -n 4 magic <"$f" 2>/dev/null
+		if [ "$magic" = $'\x7fELF' ]; then
+			hardelf "$rel" && elves+=("$f")
+			continue
+		fi
+		inbin "$rel" || continue
+		IFS= read -r first <"$f" 2>/dev/null || continue
+		case $first in '#!'*) ;; *) continue ;; esac
+		read -r interp w _ <<<"${first#'#!'}"
+		if [ "${interp##*/}" = env ] && [ -n "$w" ]; then
+			printf 'ref\t/usr/bin/%s\t%s\n' "$w" "$rel is run by $w"
 		else
-			IFS= read -r first <"$f" 2>/dev/null || continue
-			case $first in '#!'*) ;; *) continue ;; esac
-			read -r interp w _ <<<"${first#'#!'}"
-			if [ "${interp##*/}" = env ] && [ -n "$w" ]; then
-				printf 'ref\t/usr/bin/%s\t%s\n' "$w" "${f#"$s/"} is run by $w"
-			else
-				printf 'ref\t%s\t%s\n' "$interp" "${f#"$s/"} is run by $interp"
-			fi
-			if [ -n "$deep" ]; then
-				grep -ohE '(^|[^A-Za-z0-9_./-])/(usr/)?(s?bin|games)/[A-Za-z0-9._+-]+' "$f" 2>/dev/null | sed 's/^[^/]//' | sort -u |
-					while read -r w; do printf 'ref\t%s\t%s\n' "$w" "${f#"$s/"} runs $w"; done
-			fi
+			printf 'ref\t%s\t%s\n' "$interp" "$rel is run by $interp"
+		fi
+		if [ -n "$deep" ]; then
+			grep -ohE '(^|[^A-Za-z0-9_./-])/(usr/)?(s?bin|games)/[A-Za-z0-9._+-]+' "$f" 2>/dev/null | sed 's/^[^/]//' | sort -u |
+				while read -r w; do printf 'ref\t%s\t%s\n' "$w" "$rel runs $w"; done
 		fi
 	done < <(find "$s" -path "$s/install" -prune -o -type f \( -perm /111 -o -name '*.so*' \) -print0)
+	if [ ${#elves[@]} -gt 0 ]; then
+		readelf -d "${elves[@]}" 2>/dev/null | sed -n 's/.*(NEEDED).*\[\(.*\)\]$/\1/p' | sort -u |
+			comm -23 - <(sonames) | while read -r so; do printf 'so:%s\t%s needs %s\n' "$so" "$name" "$so"; done
+	fi
 	[ -n "$deep" ] || return 0
 	if [ -d "$s/usr/include" ]; then
 		find "$s/usr/include" -type f -print0 | xargs -0r grep -ohE '^[[:space:]]*#[[:space:]]*include[[:space:]]*<[^>]+>' |
@@ -241,13 +258,13 @@ wants() {
 }
 
 providers() {
-	awk -F '\t' 'NR == FNR { if (!($1 in why)) why[$1] = $2; next } ($1 in why) { print $2 "\t" why[$1]; delete why[$1] }
+	awk -F '\t' 'FILENAME == "-" { if (!($1 in why)) why[$1] = $2; next } ($1 in why) { print $2 "\t" why[$1]; delete why[$1] }
 	END { for (k in why) print "-\t" why[k] }' - "$state/index"
 }
 
 resolve() {
 	local queue=("$@") explicit=" $* " name dep why missing=
-	declare -gA reason=()
+	declare -gA reason=() uses=()
 	declare -ga order=()
 	while [ ${#queue[@]} -gt 0 ]; do
 		name=${queue[0]}
@@ -263,6 +280,7 @@ resolve() {
   $why (not in Slackware)"
 				continue
 			fi
+			case " ${uses[$name]} " in *" $dep "*) ;; *) uses[$name]="${uses[$name]} $dep" ;; esac
 			isinstalled "$dep" && continue
 			[ -d "$cache/stage/$dep" ] && continue
 			[ -n "${reason[$dep]}" ] && continue
@@ -275,36 +293,65 @@ resolve() {
 			queue+=("$dep")
 		done < <(needs "$name" "$deep" | wants | sort -u | providers)
 	done
-	[ -z "$missing" ] || printf 'tinyhat-slackware: not found:%s\n' "$missing" >&2
+	[ -z "$missing" ] || printf 'tinyhat-slack: not found:%s\n' "$missing" >&2
 	return 0
 }
 
+declare -A merged=()
+for d in lib bin sbin usr/sbin lib64; do
+	[ -L "$root/$d" ] || continue
+	t=$(readlink "$root/$d")
+	case $t in /*) merged[$d]=${t#/} ;; *) merged[$d]=$(dirname "$d" | sed 's|^\.$||')${t:+/}$t ;; esac
+	merged[$d]=${merged[$d]#/}
+done
+
+canon() {
+	local p=$1 d
+	for d in "${!merged[@]}"; do
+		case $p in "$d"/*) p=${merged[$d]}/${p#"$d"/} ;; esac
+	done
+	printf '%s' "$p"
+}
+
 merge() {
-	local name=$1 s=$cache/stage/$1 how=$2 full list p t d
+	local name=$1 s=$cache/stage/$1 how=$2 full p t pass
 	full=$(cat "$s/.full")
-	list=$state/installed/$name.new
+	local new=$cache/$name.files
+	local -A taken=()
+	: >"$new"
 	{
-		printf '# %s %s %s\n' "$full" "$how" "$(cat "$cache/deps.$name" 2>/dev/null)"
-		(cd "$s" && find . -mindepth 1 -path ./install -prune -o -print | sed 's|^\./||' | sort) | while IFS= read -r p; do
-			[ "$p" = .full ] && continue
-			t=$p
-			if [ -f "$s/$p" ] && [[ $p == *.new ]] && [[ $p == etc/* ]]; then
-				t=${p%.new}
-			fi
-			if [ -d "$s/$p" ] && [ ! -L "$s/$p" ]; then
+		printf '# %s %s\n# uses%s\n' "$full" "$how" "${uses[$name]}"
+		for pass in real link; do
+			while IFS= read -r -d '' p; do
+				p=${p#./}
+				case $p in install | install/* | .full) continue ;; esac
+				if [ -L "$s/$p" ]; then [ $pass = link ] || continue; else [ $pass = real ] || continue; fi
+				t=$(canon "$p")
+				[[ $t == etc/*.new && -f $s/$p && ! -L $s/$p ]] && t=${t%.new}
+				[ -n "${taken[$t]}" ] && continue
+				taken[$t]=1
+				if [ -d "$s/$p" ] && [ ! -L "$s/$p" ]; then
+					[ -e "$root/$t" ] || printf 'd %s\n' "$t"
+					continue
+				fi
 				present "$t" && continue
-				mkdir -p "$root/$t" && printf 'd %s\n' "$t"
-				continue
-			fi
-			present "$t" && continue
-			d=$(dirname "$t")
-			[ -d "$root/$d" ] || mkdir -p "$root/$d"
-			if cp -a --no-dereference "$s/$p" "$root/$t"; then
+				printf '%s\0' "$p" >>"$new"
 				printf 'f %s\n' "$t"
-			fi
+			done < <(cd "$s" && find . -mindepth 1 -print0 | sort -z)
 		done
-	} >"$list"
-	mv -f "$list" "$state/installed/$name"
+	} >"$state/installed/$name.new"
+	if [ -s "$new" ] && ! tar -C "$s" --null -T "$new" -cf - | tar -C "$root/" --keep-directory-symlink $owner -xpf -; then
+		mv -f "$state/installed/$name.new" "$state/installed/$name"
+		removefiles "$name"
+		rm -f -- "$new"
+		return 1
+	fi
+	while IFS= read -r -d '' p; do
+		t=$(canon "$p")
+		[[ $t == etc/*.new ]] && [ ! -e "$root/${t%.new}" ] && mv -f "$root/$t" "$root/${t%.new}"
+	done <"$new"
+	rm -f -- "$new"
+	mv -f "$state/installed/$name.new" "$state/installed/$name"
 }
 
 triggers() {
@@ -321,6 +368,7 @@ triggers() {
 verify() {
 	local name f list=$state/installed/$1 out
 	grep '^f ' "$list" | cut -c3- | while IFS= read -r f; do
+		hardelf "$f" || continue
 		[ -f "$root/$f" ] && [ ! -L "$root/$f" ] || continue
 		[ "$(head -c4 "$root/$f" 2>/dev/null | tail -c3)" = ELF ] || continue
 		out=$(ldd -r "$root/$f" 2>&1 | grep -E 'not found|undefined symbol' | sed 's/ (.*)$//' | sort -u | head -n 3)
@@ -340,15 +388,15 @@ install_cmd() {
 	for n in "${names[@]}"; do
 		has "$n" || die "$n is not a Slackware package"
 		if isinstalled "$n" && [ "$(head -n1 "$state/installed/$n" | cut -d' ' -f2)" = "$(pkgline "$n" | cut -f2)" ]; then
-			echo "tinyhat-slackware: $n is already installed" >&2
+			echo "tinyhat-slack: $n is already installed" >&2
 			continue
 		fi
 		todo+=("$n")
 	done
 	[ ${#todo[@]} -gt 0 ] || return 0
-	rm -rf -- "$cache/stage" "$cache/libs"
+	rm -rf -- "$cache/stage"
 	mkdir -p "$cache/stage" "$state/installed" || exit 1
-	resolve "${todo[@]}" || { rm -rf -- "$cache/stage" "$cache/libs"; exit 1; }
+	resolve "${todo[@]}" || { rm -rf -- "$cache/stage"; exit 1; }
 	echo >&2
 	echo "Slackware packages to install:" >&2
 	for n in "${order[@]}"; do
@@ -358,17 +406,8 @@ install_cmd() {
 	if [ -z "$noconfirm" ] && [ -t 0 ]; then
 		printf 'Install them? [Y/n] ' >&2
 		read -r n
-		case $n in [nN]*) rm -rf -- "$cache/stage" "$cache/libs"; exit 1 ;; esac
+		case $n in [nN]*) rm -rf -- "$cache/stage"; exit 1 ;; esac
 	fi
-	for n in "${order[@]}"; do
-		: >"$cache/deps.$n"
-	done
-	for n in "${order[@]}"; do
-		[ -n "${reason[$n]}" ] || continue
-		for s in "${order[@]}"; do
-			case ${reason[$n]} in "$s "* | *" $s "*) ;; esac
-		done
-	done
 	for n in "${order[@]}"; do
 		how=dep
 		case " ${todo[*]} " in *" $n "*) how=explicit ;; esac
@@ -376,18 +415,18 @@ install_cmd() {
 		if isinstalled "$n"; then
 			removefiles "$n" keep
 		fi
-		merge "$n" "$how"
+		merge "$n" "$how" || die "could not install $n"
 		echo "installed ${n}" >&2
 	done
-	rm -rf -- "$cache/stage" "$cache/libs"
-	rm -f -- "$cache"/deps.* "$cache"/*.t[gx]z
+	rm -rf -- "$cache/stage"
+	rm -f -- "$cache"/*.t[gx]z
 	triggers
 	local problems=
-	for n in "${order[@]}"; do
+	for n in "${todo[@]}"; do
 		problems=$problems$(verify "$n")
 	done
 	if [ -n "$problems" ]; then
-		echo "tinyhat-slackware: some programs may not start:" >&2
+		echo "tinyhat-slack: some programs may not start:" >&2
 		echo "$problems" >&2
 	fi
 	return 0
@@ -405,18 +444,6 @@ removefiles() {
 	[ "$2" = keep ] || rm -f -- "$list"
 }
 
-needed_by_others() {
-	local dep=$1 f p
-	for f in "$state"/installed/*; do
-		[ -f "$f" ] || continue
-		p=${f##*/}
-		[ "$p" = "$dep" ] && continue
-		head -n1 "$f" | grep -q "^# [^ ]* explicit" || continue
-		return 0
-	done
-	return 1
-}
-
 remove_cmd() {
 	local n
 	[ $# -gt 0 ] || usage
@@ -428,15 +455,19 @@ remove_cmd() {
 		removefiles "$n"
 		echo "removed $n" >&2
 	done
-	local f p
-	if ! ls "$state"/installed/* >/dev/null 2>&1 || ! grep -lq '^# [^ ]* explicit' "$state"/installed/* 2>/dev/null; then
+	local f p again=1
+	while [ -n "$again" ]; do
+		again=
 		for f in "$state"/installed/*; do
 			[ -f "$f" ] || continue
 			p=${f##*/}
+			head -n1 "$f" | grep -q '^# [^ ]* dep$' || continue
+			grep -qx "# uses.* $p\( .*\)\?" "$state"/installed/* && continue
 			removefiles "$p"
 			echo "removed $p (no longer needed)" >&2
+			again=1
 		done
-	fi
+	done
 	triggers
 }
 

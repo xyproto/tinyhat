@@ -84,7 +84,7 @@ packages = [
     "bluez", "bluez-utils", "bluetui",
     "iwd", "wireless-regdb", "impala",
     "wayland", "libxkbcommon", "compose-tables", "libinput", "pixman", "libdrm", "seatd", "hwdata", "fcft", "foot",
-    "foot-terminfo", "ttf-dejavu", "terminus-font", "mesa", "libglvnd", "xcursor-vanilla-dmz",
+    "foot-terminfo", "ttf-dejavu", "terminus-font", "mesa", "libglvnd-wayland", "xcursor-vanilla-dmz",
     "a52dec", "faad2", "libmad", "libmpeg2", "giflib", "fribidi", "libtheora", "libmikmod", "libjpeg-turbo", "libpng",
     "libvorbis", "flac", "freetype2", "libsndfile", "libslirp",
     "linux-firmware-radeon", "linux-firmware-intel", "linux-firmware-realtek", "linux-firmware-atheros",
@@ -98,7 +98,7 @@ packages = [
     "ripgrep", "setconf",
     "earlyoom",
     "pacman", "pacman-mirrorlist",
-    "ft2-clone", "pt2-clone", "libretro-nestopia", "nasm", "mandoc", "man-pages", "sl", "tinyionice", "mc",
+    "ft2-clone", "pt2-clone", "libretro-nestopia", "nasm", "mandoc", "man-pages", "sl", "tinyionice", "lazygit",
     "tinyhat-files", "tinyhat-mixer", "tinyhat-status", "tinyhat-fan", "virtualbox-guest-utils-nox", "soundfont-generaluser-gs",
     "beneath-a-steel-sky", "soltys", "beej-guides", "tinyhat-fennel-book", "tinyhat-sounds", "tinyhat-splash",
     "tinyhat-boot-animations", "fastfetch", "algernon", "brightnessctl", "grim", "gcc", "patch", "fakeroot", "makep",
@@ -109,13 +109,13 @@ packages = [
     "arm-none-eabi-gcc", "arm-none-eabi-newlib", "tinysurf", "nftables",
     "sdl3", "sdl3_image", "sdl3_ttf", "raylib", "fluidsynth", "fontconfig", "libxml2",
     "libdisplay-info", "wlroots0.20", "dwl", "fuzzel", "swaylock", "wallutils", "tinyhat-gui", "tinyhat-system",
-    "tinyhat-sudo", "tinyhat-tinybuilds", "tinyhat-alpine", "pkg", "tinyhat-desktop", "tinyhat-gtk-theme",
+    "tinyhat-sudo", "tinyhat-tinybuilds", "tinyhat-alpine", "tinyhat-slack", "tinyhat-cowsay", "tinyhat-xdg-open", "pkg", "tinyhat-desktop", "tinyhat-gtk-theme",
     "tinyhat-notify", "tinyhat-skel", "tinyhat-wine", "wine", "winetricks", "tinyhat-watcom", "tinyhat-play",
     "zsnes", "dosbox-x", "tinyhat-dosgames", "sasteroids", "koules", "scummvm", "mgba", "vice", "tic-80", "octo",
     "furnace",
     "schismtracker",
     "libretro-blastem", "libretro-fuse", "z88dk", "tinyhat-bench", "abcmidi", "testcontroller", "gnugo",
-    "monkeyjumpgo", "hattoss",
+    "monkeyjumpgo", "tinybanana",
     "aquarium", "orbiton", "grafx2", "gdb", "cc65", "gba-dev", "rfxgen", "make", "llvm-libs", "clang", "pvsneslib",
     "png2xpm", "tinyxxd", "qemacs", "nvi2",
 ]
@@ -521,7 +521,7 @@ buildroot = ["go", "distcc"]
 # The firmware, kernel and device trees go on the FAT boot partition instead
 exclude = ["boot"]
 remove = [
-    "tinyhat-wine", "wine", "winetricks", "virtualbox-guest-utils-nox",
+    "tinyhat-wine", "wine", "winetricks", "tinyhat-slack", "virtualbox-guest-utils-nox",
     "libresprite",
     # PC hardware
     "linux-firmware-radeon", "linux-firmware-intel", "linux-firmware-amdgpu", "linux-firmware-cirrus",
@@ -533,7 +533,7 @@ remove = [
 # initramfs of tinyhat64x32.img. Everything is built from our TINYBUILDs; only the build environment comes prebuilt
 # from Arch Linux
 add = ["archlinux-keyring"]
-remove = ["wine", "winetricks"]
+remove = ["wine", "winetricks", "tinyhat-slack"]
 # Built for the boot partition, not installed in the root file system
 boot = ["linux-tinyhat"]
 # Added to the build environment, which otherwise has what the built PKGBUILDs and TINYBUILDs need. python-sphinx:
@@ -589,7 +589,7 @@ packages = [
     "squashfs-tools", "xfsprogs", "libisoburn", "qemu-img", "elfkickers",
     "gcc", "binutils", "make", "uthash", "gperf", "pkgconf", "autoconf", "automake", "libtool", "cmake", "meson",
     "ninja", "nasm", "ccache", "python", "linux-api-headers", "bison", "m4",
-    "wayland", "wayland-protocols", "libglvnd", "mesa", "libxkbcommon", "libinput", "pixman", "libdrm", "seatd",
+    "wayland", "wayland-protocols", "libglvnd-wayland", "mesa", "libxkbcommon", "libinput", "pixman", "libdrm", "seatd",
     "hwdata", "fcft", "tllist", "cairo", "pam", "scdoc",
     "alsa-lib", "pipewire", "libpng", "zlib", "freetype2", "libslirp", "ncurses", "libsndfile",
     "a52dec", "faad2", "libmad", "libmpeg2", "giflib", "fribidi", "libtheora", "libvorbis", "flac", "libjpeg-turbo",
@@ -765,17 +765,16 @@ xdg-desktop-portal-impl = "xdg-desktop-portal-gtk"
 # means the TINYBUILD was ported from Arch's PKGBUILD at the version recorded in distro.lock, and
 # follows Arch's updates (importpkg.py update); "sources" means it is Tiny Hat's own. A version here
 # pins the Arch version; a package directory with no version anywhere is maintained by hand.
-# build_from_source = true builds even if a prebuilt package exists; skip_for_now = true
-# leaves the package directory out of everything; pin* picks the archlinux32 package used in the
-# build environment. Dependencies belong in the TINYBUILD: a build gets the local version
-# of each dependency that is built from source or that the seed lacks or has broken.
+# build_from_source = true makes builds use the package built from this directory instead of the
+# build environment's copy; skip_for_now = true leaves the package directory out of everything.
+# Dependencies belong in the TINYBUILD: a build gets the local version of each dependency that is
+# built from source or that the build environment lacks.
 
 [abcmidi]
 build_from_source = true
 
 [aget]
 source = "sources"
-arch = "i686"
 
 [algernon]
 build_from_source = true
@@ -939,7 +938,6 @@ build_from_source = true
 
 [lazygit]
 source = "sources"
-arch = "i686"
 
 [libassuan]
 version = "3.0.0-1"
@@ -1012,7 +1010,7 @@ source = "sources"
 [mgba]
 source = "sources"
 
-[hattoss]
+[tinybanana]
 source = "sources"
 
 [monkeyjumpgo]
@@ -1184,7 +1182,16 @@ theme = true
 [tinyhat-status]
 source = "sources"
 
+[tinyhat-cowsay]
+source = "sources"
+
 [tinyhat-fan]
+source = "sources"
+
+[tinyhat-slack]
+source = "sources"
+
+[tinyhat-xdg-open]
 source = "sources"
 
 [tinyhat-keyring]
@@ -1278,7 +1285,6 @@ source = "sources"
 
 [wallutils]
 source = "sources"
-arch = "i686"
 
 ["wlroots0.20"]
 source = "sources"

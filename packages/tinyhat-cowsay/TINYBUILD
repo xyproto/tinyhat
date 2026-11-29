@@ -1,0 +1,17 @@
+set pkgname tinyhat-cowsay
+set pkgver 1
+set pkgrel 1
+set pkgdesc 'A small cowsay and cowthink in sh'
+set arch any
+set url https://github.com/xyproto/tinyhat
+set license BSD-3-Clause
+set provides cowsay
+set conflicts cowsay
+set groups tinyhat-replaceable
+set source cowsay
+set sha256sums b1c78cfaedbaa33c1ec2cbd5c28aebb372bed68e77e30ffb0f93019086ef61e1
+
+function package
+    install -Dm755 cowsay "$pkgdir/usr/bin/cowsay"; or return
+    ln -s cowsay "$pkgdir/usr/bin/cowthink"; or return
+end

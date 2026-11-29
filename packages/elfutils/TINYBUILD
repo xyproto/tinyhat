@@ -1,7 +1,7 @@
 set pkgbase elfutils
 set pkgname elfutils libelf
-set pkgver 0.196
-set pkgrel 3
+set pkgver 0.197
+set pkgrel 1
 set pkgdesc 'Handle ELF object files and DWARF debugging information'
 set arch i686 x32
 set url https://sourceware.org/elfutils/
@@ -12,7 +12,8 @@ set makedepends bzip2 libgcc libstdc++ xz zlib zstd
 set flags arch
 set options staticlibs
 set source https://sourceware.org/elfutils/ftp/$pkgver/$pkgbase-$pkgver.tar.bz2{,.sig}
-set sha256sums fd5cc6b77ad6773cac93cb3f415f9318ac3b3455eecf801f6b4a742c4f6c7209 07ea310d4624ebfa325d6e744f373dbf4309cb372a992eaffd31c7f4956eb1fb
+set sha256sums 1fdf525f22dcf796d99a99ba3ea00a1f7b1ae5421bc62e8443a708920b99b904 \
+    27dd16df22b5deeef8e92cb81bbb620a90345451c5c44f48b4495df3d4d873bb
 
 function build
     # fat-lto-objects is required for non-mangled .a files in libelf

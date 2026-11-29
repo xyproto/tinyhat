@@ -1,7 +1,7 @@
 set pkgbase libepoxy
 set pkgname libepoxy
 set pkgver 1.5.10
-set pkgrel 5
+set pkgrel 7
 set pkgdesc 'Library handling OpenGL function pointer management'
 set arch i686 x32
 set url https://github.com/anholt/libepoxy
@@ -9,7 +9,7 @@ set nvchecker source=git git=https://github.com/anholt/libepoxy.git prefix=v
 set license MIT
 set depends glibc libglvnd
 # No documentation (doxygen, graphviz)
-set makedepends git meson mesa-libgl systemd
+set makedepends git meson mesa-libgl systemd libx11
 set checkdepends xorg-server-xvfb
 set source 'git+https://github.com/anholt/libepoxy#commit=c84bc9459357a40e46e2fec0408d04fbdde2c973'
 set sha256sums bd602cf72497cc02b8ce5726715b10d957642aa0e22840f2c7541149fe3f07f8
@@ -21,12 +21,13 @@ function prepare
 end
 
 function build
-    arch-meson libepoxy build -D docs=false -D x11=false -D glx=no; or return
+    arch-meson libepoxy build -D docs=false -D x11=true -D glx=yes; or return
     meson compile -C build; or return
 end
 
 function package_libepoxy
     set provides libepoxy.so
     meson install -C build --destdir "$pkgdir"; or return
+    sed -i 's/^Requires.private: x11, /Requires.private: /' "$pkgdir/usr/lib/pkgconfig/epoxy.pc"; or return
     install -Dt "$pkgdir/usr/share/licenses/$pkgname" -m644 libepoxy/COPYING; or return
 end

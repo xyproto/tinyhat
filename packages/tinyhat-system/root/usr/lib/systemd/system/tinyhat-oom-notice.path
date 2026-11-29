@@ -1,0 +1,9 @@
+[Unit]
+Description=Watch for programs that ran out of memory
+
+[Path]
+PathChanged=/run/earlyoom/killed
+PathModified=/sys/fs/cgroup/user.slice/memory.events
+
+[Install]
+WantedBy=multi-user.target

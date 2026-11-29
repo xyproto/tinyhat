@@ -894,6 +894,17 @@ func memTotal() int64 {
 // hypervisor tells if this is a virtual machine, where the disk is a file the host already caches, so that a copy to
 // RAM would only cost memory and boot time
 func hypervisor() bool {
+	if strings.TrimSpace(readString("/sys/hypervisor/type")) != "" {
+		return true
+	}
+	for _, f := range []string{"sys_vendor", "product_name", "bios_vendor"} {
+		v := strings.ToLower(readString("/sys/class/dmi/id/" + f))
+		for _, name := range []string{"qemu", "kvm", "virtualbox", "innotek", "vmware", "virtual machine", "xen", "bochs", "parallels", "bhyve", "utm"} {
+			if strings.Contains(v, name) {
+				return true
+			}
+		}
+	}
 	for _, line := range strings.Split(readString("/proc/cpuinfo"), "\n") {
 		if strings.HasPrefix(line, "flags") {
 			for _, f := range strings.Fields(line) {

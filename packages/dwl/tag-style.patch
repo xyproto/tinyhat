@@ -1,8 +1,7 @@
-diff --git a/dwl.c b/dwl.c
-index 6a6fcde..b2d4086 100644
---- a/dwl.c
-+++ b/dwl.c
-@@ -472,6 +472,7 @@ static void togglefloating(const Arg *arg);
+diff -ruN base/dwl.c dwl/dwl.c
+--- base/dwl.c	2026-11-29 13:46:52.741603181 +0100
++++ dwl/dwl.c	2026-11-29 13:47:11.306899704 +0100
+@@ -472,6 +472,7 @@
  static void togglefullscreen(const Arg *arg);
  static void toggletag(const Arg *arg);
  static void toggleview(const Arg *arg);
@@ -10,7 +9,7 @@ index 6a6fcde..b2d4086 100644
  static void unlocksession(struct wl_listener *listener, void *data);
  static void unmaplayersurfacenotify(struct wl_listener *listener, void *data);
  static void unmapnotify(struct wl_listener *listener, void *data);
-@@ -709,6 +710,7 @@ static const struct {
+@@ -709,6 +710,7 @@
  	{ "mfact", setmfact, 'f' },
  	{ "view", view, 't' },
  	{ "toggleview", toggleview, 't' },
@@ -18,15 +17,16 @@ index 6a6fcde..b2d4086 100644
  	{ "tag", tag, 't' },
  	{ "toggletag", toggletag, 't' },
  	{ "layout", setlayout, 'l' },
-@@ -4093,6 +4095,7 @@ statusw(Monitor *m)
+@@ -4093,6 +4095,8 @@
  static uint32_t blendcolor(uint32_t a, uint32_t b, int cov);
  
  static uint32_t tagscheme[3], selscheme[3];
 +static int graytags;
++static uint32_t graysaved = 1;
  
  static void
  drawtagpill(Monitor *m, int x, int w)
-@@ -4162,10 +4165,13 @@ drawbar(Monitor *m)
+@@ -4162,10 +4166,13 @@
  		for (i = 0; i < LENGTH(tags); i++)
  			tagw += TEXTW(m, tags[i]);
  		drwl_rect(m->drw, x, 0, tagw, m->b.height, 1, 1);
@@ -42,7 +42,7 @@ index 6a6fcde..b2d4086 100644
  	}
  	for (i = 0; i < LENGTH(tags); i++) {
  		w = TEXTW(m, tags[i]);
-@@ -4312,8 +4318,9 @@ drawpill(Monitor *m, int x, int y, int w, int h, int r)
+@@ -4312,8 +4319,9 @@
  void
  drawroundtag(Monitor *m, int x, int w, const char *text)
  {
@@ -54,7 +54,7 @@ index 6a6fcde..b2d4086 100644
  	int tw = drwl_font_getwidth(m->drw, text), fh = m->drw->font->height;
  	int sw = MIN(w, MAX(d, tw + d / 2)), sx = x + (w - sw) / 2;
  	double r = d / 2.0;
-@@ -4330,11 +4337,13 @@ drawroundtag(Monitor *m, int x, int w, const char *text)
+@@ -4330,11 +4338,13 @@
  				}
  			if (!cov)
  				continue;
@@ -71,7 +71,16 @@ index 6a6fcde..b2d4086 100644
  	drwl_setscheme(m->drw, selscheme);
  	drwl_text(m->drw, x + (w - tw) / 2, (m->b.height - fh) / 2, tw, fh, 0, text, 0);
  }
-@@ -6389,6 +6398,13 @@ toggletag(const Arg *arg)
+@@ -5856,7 +5866,7 @@
+ 	if (m) {
+ 		/* Make sure window actually overlaps with the monitor */
+ 		resize(c, c->geom, 0);
+-		c->tags = newtags ? newtags : m->tagset[m->seltags]; /* assign tags of target monitor */
++		c->tags = newtags ? newtags : graytags && m->tagset[m->seltags] == TAGMASK ? graysaved : m->tagset[m->seltags]; /* assign tags of target monitor */
+ 		setfullscreen(c, c->isfullscreen); /* This will call arrange(c->mon) */
+ 		setfloating(c, c->isfloating);
+ 	}
+@@ -6389,6 +6399,19 @@
  	drawbars();
  }
  
@@ -79,6 +88,12 @@ index 6a6fcde..b2d4086 100644
 +toggletagstyle(const Arg *arg)
 +{
 +	graytags = !graytags;
++	if (selmon && graytags) {
++		graysaved = selmon->tagset[selmon->seltags];
++		view(&(Arg){.ui = TAGMASK});
++	} else if (selmon && selmon->tagset[selmon->seltags] == TAGMASK) {
++		view(&(Arg){.ui = graysaved});
++	}
 +	drawbars();
 +}
 +

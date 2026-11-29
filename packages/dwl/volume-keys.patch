@@ -1,0 +1,38 @@
+diff -ruN base2/dwl.c dwl/dwl.c
+--- base2/dwl.c	2026-11-29 13:47:11.306899704 +0100
++++ dwl/dwl.c	2026-11-29 13:47:32.885230265 +0100
+@@ -473,6 +473,7 @@
+ static void toggletag(const Arg *arg);
+ static void toggleview(const Arg *arg);
+ static void toggletagstyle(const Arg *arg);
++static void volumestep(const Arg *arg);
+ static void unlocksession(struct wl_listener *listener, void *data);
+ static void unmaplayersurfacenotify(struct wl_listener *listener, void *data);
+ static void unmapnotify(struct wl_listener *listener, void *data);
+@@ -711,6 +712,7 @@
+ 	{ "view", view, 't' },
+ 	{ "toggleview", toggleview, 't' },
+ 	{ "toggletagstyle", toggletagstyle, 0 },
++	{ "volumestep", volumestep, 'i' },
+ 	{ "tag", tag, 't' },
+ 	{ "toggletag", toggletag, 't' },
+ 	{ "layout", setlayout, 'l' },
+@@ -1802,6 +1804,18 @@
+ }
+ 
+ void
++volumestep(const Arg *arg)
++{
++	int muted, pct = volwant >= 0 ? volwant : volumeinfo(&muted);
++	if (volwant >= 0)
++		muted = volwantmuted;
++	if (arg->i)
++		volumehint(MAX(0, MIN(100, pct + arg->i)), muted);
++	else
++		volumehint(pct, !muted);
++}
++
++void
+ axisnotify(struct wl_listener *listener, void *data)
+ {
+ 	/* This event is forwarded by the cursor when a pointer emits an axis event,

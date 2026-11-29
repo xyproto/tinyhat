@@ -167,6 +167,41 @@ static const char *apeup[] = {
 	"..aa.....aa..",
 };
 
+static const char *apepound[2][14] = {
+	{
+		"....aaaaa....",
+		"...aaaaaaa...",
+		"...afffffa...",
+		"...af.f.fa...",
+		"...afffffa...",
+		"....aaaaa....",
+		"..aaaaaaaaa..",
+		".aaffaaaaaaa.",
+		".aaffaaaaa.aa",
+		"...aaaaaaa.aa",
+		"...aaaaaaa...",
+		"...aaa.aaa...",
+		"..aaa...aaa..",
+		"..aa.....aa..",
+	},
+	{
+		"....aaaaa....",
+		"...aaaaaaa...",
+		"...afffffa...",
+		"...af.f.fa...",
+		"...afffffa...",
+		"....aaaaa....",
+		"..aaaaaaaaa..",
+		".aaaaaaaffaa.",
+		"aa.aaaaaffaa.",
+		"aa.aaaaaaa...",
+		"...aaaaaaa...",
+		"...aaa.aaa...",
+		"..aaa...aaa..",
+		"..aa.....aa..",
+	},
+};
+
 static const char *hat[] = {
 	".rrrrr.",
 	".rrrrr.",
@@ -313,6 +348,9 @@ static void sfx(int kind)
 		case 3:
 			tone(0x2ae, 6, 0, 5);
 			break;
+		case 4:
+			tone(0x158, 1, 6, 7);
+			break;
 		}
 		return;
 	}
@@ -338,6 +376,11 @@ static void sfx(int kind)
 		rest(50);
 		beep(1760);
 		rest(90);
+		nobeep();
+		break;
+	case 4:
+		beep(90);
+		rest(35);
 		nobeep();
 		break;
 	}
@@ -472,6 +515,21 @@ static void drawape(int p, int up)
 {
 	rect(gx[p], gy[p], 13, 14, SKY);
 	drawsprite(up ? apeup : ape, 14, gx[p], gy[p]);
+}
+
+static void pound(void)
+{
+	int k, p;
+	for (k = 0; k < 6; k++) {
+		for (p = 0; p < 2; p++) {
+			rect(gx[p], gy[p], 13, 14, SKY);
+			drawsprite(apepound[(k + p) & 1], 14, gx[p], gy[p]);
+		}
+		sfx(4);
+		rest(140);
+	}
+	for (p = 0; p < 2; p++)
+		drawape(p, 0);
 }
 
 static void city(void)
@@ -684,6 +742,71 @@ static void explode(int x, int y, int r)
 	quiet();
 }
 
+#define PARTS 48
+
+static void burst(int x, int y)
+{
+	static const unsigned char colors[] = { FUR, FUR, FACE, HATRED, HATBAND, 64, 66, 68, 70, 71 };
+	static int px[PARTS], py[PARTS], vx[PARTS], vy[PARTS], ox[PARTS], oy[PARTS];
+	static unsigned char col[PARTS], under[PARTS], alive[PARTS], shown[PARTS];
+	int i, f;
+	for (i = 0; i < PARTS; i++) {
+		px[i] = x << 4;
+		py[i] = y << 4;
+		vx[i] = rand() % 97 - 48;
+		vy[i] = -(rand() % 72 + 12);
+		col[i] = colors[rand() % sizeof colors];
+		alive[i] = 1;
+		shown[i] = 0;
+	}
+	for (f = 0; f < 70; f++) {
+		int left = 0;
+		for (i = PARTS - 1; i >= 0; i--)
+			if (shown[i]) {
+				pset(ox[i], oy[i], under[i]);
+				shown[i] = 0;
+			}
+		for (i = 0; i < PARTS; i++) {
+			int ix, iy;
+			if (!alive[i])
+				continue;
+			vy[i] += 4;
+			px[i] += vx[i];
+			py[i] += vy[i];
+			ix = px[i] >> 4;
+			iy = py[i] >> 4;
+			if (ix < 0 || ix >= W || iy >= H) {
+				alive[i] = 0;
+				continue;
+			}
+			left++;
+			if (iy < 0)
+				continue;
+			if (vy[i] > 0 && pget(ix, iy) != SKY) {
+				pset(ix, iy - 1, col[i]);
+				alive[i] = 0;
+				continue;
+			}
+			under[i] = (unsigned char)pget(ix, iy);
+			pset(ix, iy, col[i]);
+			ox[i] = ix;
+			oy[i] = iy;
+			shown[i] = 1;
+		}
+		if (soundon && !adlib && f < 24 && f % 3 == 0)
+			beep(120 + rand() % 500);
+		else if (!adlib)
+			nobeep();
+		if (!left)
+			break;
+		frame();
+	}
+	nobeep();
+	for (i = PARTS - 1; i >= 0; i--)
+		if (shown[i])
+			pset(ox[i], oy[i], under[i]);
+}
+
 static int throwhat(int p, double angle, double speed)
 {
 	double a = angle * 3.14159265 / 180, vx = cos(a) * speed, vy = -sin(a) * speed;
@@ -754,6 +877,7 @@ static int throwhat(int p, double angle, double speed)
 	quiet();
 	if (result == 2) {
 		explode(gx[!p] + 6, gy[!p] + 7, 14);
+		burst(gx[!p] + 6, gy[!p] + 7);
 		return 1;
 	}
 	return 0;
@@ -798,6 +922,7 @@ static int round_(int first)
 	showscore();
 	text(0, 0, cpu ? "You" : "Player 1", TEXT);
 	text(32, 0, cpu ? "Computer" : "Player 2", TEXT);
+	pound();
 	for (;;) {
 		int angle, speed, col = p ? 24 : 0;
 		if (cpu && p == 1) {
@@ -854,7 +979,7 @@ static int title(void)
 	rect(36, 46, 248, 132, HATBAND);
 	rect(38, 48, 244, 128, HATRED);
 	rect(40, 50, 240, 124, SKY);
-	text(12, 8, "H A T   T O S S", HATRED);
+	text(9, 8, "T I N Y   B A N A N A", HATRED);
 	drawsprite(ape, 14, 104, 86);
 	drawbig(hat, 4, 143, 82, 5);
 	drawsprite(apeup, 14, 203, 86);

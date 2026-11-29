@@ -1,0 +1,16 @@
+set pkgname tinyhat-xdg-open
+set pkgver 1
+set pkgrel 1
+set pkgdesc 'A small xdg-open for Tiny Hat, without X'
+set arch any
+set url https://github.com/xyproto/tinyhat
+set license BSD-3-Clause
+set provides xdg-utils
+set conflicts xdg-utils
+set groups tinyhat-replaceable
+set source xdg-open
+set sha256sums 2c884c6cd8fe7a1f7b2e5322eee3984fbb85ff2732577b534c8b7f3dbe135331
+
+function package
+    install -Dm755 xdg-open "$pkgdir/usr/bin/xdg-open"; or return
+end

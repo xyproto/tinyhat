@@ -46,7 +46,7 @@ Remove programs you do not use (pkg remove NAME), or use a larger USB stick."
 th_install() {
 	log=$(mktemp) || fail "Could not make a temporary file."
 	{
-		doas /usr/lib/tinyhat/pacman -S --needed --noconfirm --ask 4 "$@" 2>&1
+		doas /usr/lib/tinyhat/pacman -S --needed --noconfirm "$@" 2>&1
 		echo $? >"$log.rc"
 	} | tee "$log"
 	rc=$(cat "$log.rc")

@@ -4,7 +4,6 @@ systemctl --user import-environment $vars
 dbus-update-activation-environment --systemd $vars 2>/dev/null
 command -v tinyhat-notify >/dev/null && tinyhat-notify &
 [ -p /run/tinyhat-splash ] && timeout 1 sh -c 'echo handoff >/run/tinyhat-splash' 2>/dev/null
-[ -e "$HOME/.config/mc/ini" ] || { mkdir -p "$HOME/.config/mc" && cp /etc/skel/.config/mc/ini "$HOME/.config/mc/ini"; }
 for kind in cprojects asmprojects; do
 	mkdir -p "$HOME/$kind"
 	for d in "/etc/skel/$kind"/*/; do

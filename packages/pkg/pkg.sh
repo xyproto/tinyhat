@@ -2,6 +2,7 @@
 pm=/usr/lib/pacman/pacman
 al=/usr/bin/tinyhat-alpine
 tb=/usr/lib/tinyhat/pacman-tinybuild
+sl=/usr/bin/tinyhat-slack
 
 alpine() {
 	[ -x "$al" ] && [ -d /usr/lib/alpine/etc/apk ] || return 1
@@ -39,6 +40,20 @@ alpine_world() {
 	done
 }
 
+slack() {
+	[ -x "$sl" ] || return 1
+	case $(uname -m) in
+	i?86) ! grep -qw sse2 /proc/cpuinfo ;;
+	*) return 1 ;;
+	esac
+}
+
+slack_has() {
+	slack || return 1
+	[ -s /var/lib/tinyhat/slackware/packages ] || asroot "$sl" update >/dev/null || return 1
+	"$sl" has "$1"
+}
+
 tinybuild() {
 	[ -d "/var/lib/tinyhat/tinybuilds/$1" ] || [ -d "/usr/share/tinyhat/tinybuilds/$1" ]
 }
@@ -60,18 +75,20 @@ asroot() {
 usage() {
 	cat <<'EOF'
 pkg install PACKAGE...   install packages, or package files
-                         (alpine/PACKAGE installs from Alpine Linux, arch/PACKAGE from Arch Linux)
+                         (alpine/PACKAGE installs from Alpine Linux, arch/PACKAGE from Arch Linux,
+                         slackware/PACKAGE from Slackware)
 pkg remove PACKAGE...    remove packages and the dependencies nothing else needs
 pkg update               download the latest package lists
 pkg upgrade              upgrade the installed packages
 pkg sourceupgrade        rebuild the installed TINYBUILD packages that have a newer version
-pkg search WORD...       search all packages: TINYBUILDs, Tiny Hat, Arch Linux and Alpine Linux
+pkg search WORD...       search all packages: TINYBUILDs, Tiny Hat, Arch Linux, Alpine Linux and Slackware
 pkg info PACKAGE         show information about a package
 pkg list PACKAGE         list the files in an installed package
 pkg listinstalled        list the installed packages
 
 Packages come from Tiny Hat first, then from the Arch Linux repositories (archlinux32 on i686),
 and from Alpine Linux (in /usr/lib/alpine) only when there is no installable Arch Linux package.
+On 32-bit x86 without SSE2 (like a Pentium II), other packages come from Slackware (tinyhat-slack).
 Packages with a TINYBUILD or PKGBUILD in /usr/share/tinyhat/tinybuilds are built from source and
 then installed. Alpine programs run directly, or with tinyhat-alpine.
 
@@ -102,14 +119,18 @@ pkg_install() {
 pkg_remove() {
 	[ "$(id -u)" = 0 ] || exec doas /usr/bin/pkg remove "$@"
 	apk=
+	slk=
 	rest=
 	for a in "$@"; do
 		case $a in
 		alpine/*) apk="$apk ${a#alpine/}" ;;
+		slackware/*) slk="$slk ${a#slackware/}" ;;
 		arch/*) rest="$rest ${a#arch/}" ;;
 		*)
 			if alpine_installed "$a"; then
 				apk="$apk $a"
+			elif [ -x "$sl" ] && "$sl" installed "$a"; then
+				slk="$slk $a"
 			else
 				rest="$rest $a"
 			fi
@@ -119,6 +140,7 @@ pkg_remove() {
 	rc=0
 	[ -z "$rest" ] || /usr/bin/pacman -Rs $rest || rc=1
 	[ -z "$apk" ] || "$al" --apk del $apk || rc=1
+	[ -z "$slk" ] || "$sl" remove $slk || rc=1
 	exit $rc
 }
 
@@ -235,6 +257,12 @@ search_alpine() {
 	' | matching "$@"
 }
 
+search_slackware() {
+	slack || return 0
+	inst=$("$sl" installed | cut -d' ' -f1 | tr '\n' ' ')
+	"$sl" search "$@" | awk -F '\t' -v inst=" $inst" '{ printf "slackware\t%s\t%s\t%s\t%s\n", $1, $2, $3, index(inst, " " $1 " ") ? "installed" : "" }'
+}
+
 pkg_search() {
 	[ $# -gt 0 ] || { echo "usage: pkg search WORD..." >&2; exit 1; }
 	{
@@ -242,6 +270,7 @@ pkg_search() {
 		search_tinyhat "$@"
 		search_arch "$@"
 		search_alpine "$@"
+		search_slackware "$@"
 	} | show "$@"
 	exit 0
 }
@@ -258,6 +287,10 @@ pkg_info() {
 			$pm -Si "${a#arch/}"
 			continue
 			;;
+		slackware/*)
+			"$sl" info "${a#slackware/}"
+			continue
+			;;
 		esac
 		if $pm -Q "$a" >/dev/null 2>&1; then
 			$pm -Qi "$a"
@@ -267,6 +300,8 @@ pkg_info() {
 			$pm -Si "$a"
 		elif alpine_has "$a"; then
 			"$al" apk info -a "$a"
+		elif slack_has "$a"; then
+			"$sl" info "$a"
 		else
 			echo "error: package '$a' was not found" >&2
 		fi
@@ -279,6 +314,8 @@ pkg_list() {
 	for a in "$@"; do
 		if alpine_installed "$a"; then
 			"$al" apk info -L "$a"
+		elif [ -x "$sl" ] && "$sl" installed "$a"; then
+			"$sl" list "$a"
 		else
 			$pm -Ql "$a"
 		fi
@@ -293,6 +330,9 @@ pkg_listinstalled() {
 			"$al" apk info -e -v "$a" 2>/dev/null | sed 's|^|alpine/|'
 		done
 	fi
+	if [ -x "$sl" ] && [ $# = 0 ]; then
+		"$sl" installed | awk '{ print "slackware/" $1 " " $2 }'
+	fi
 	exit 0
 }
 
@@ -302,11 +342,17 @@ pkg_main() {
 	case $cmd in
 	install) pkg_install "$@" ;;
 	remove) pkg_remove "$@" ;;
-	update) asroot /usr/bin/pkg sync-with-alpine -Sy "$@"; exit ;;
+	update)
+		rc=0
+		asroot /usr/bin/pkg sync-with-alpine -Sy "$@" || rc=1
+		! slack || asroot "$sl" update || rc=1
+		exit $rc
+		;;
 	sync-with-alpine) withalpine=1 ;;
 	upgrade)
 		asroot /usr/bin/pacman -Syu --noconfirm "$@" || exit 1
 		alpine && { asroot "$al" --apk upgrade --update-cache || exit 1; }
+		slack && { asroot "$sl" upgrade --noconfirm || exit 1; }
 		exit 0
 		;;
 	sourceupgrade) asroot "$tb" --upgrade "$@"; exit ;;
@@ -408,6 +454,8 @@ unavailable() {
 	echo "  Programs come from Tiny Hat's own TINYBUILDs (\"pkg search NAME\" lists them)." >&2
 	if [ -z "$withalpine" ]; then
 		alpine && echo "  \"pkg install NAME\" also looks in Alpine Linux." >&2
+	elif slack; then
+		echo "  Slackware has no package with that name either (\"pkg search WORD\" searches it too)." >&2
 	elif ! alpine; then
 		case $(uname -m) in i?86) grep -qw sse2 /proc/cpuinfo || echo "  Alpine Linux packages need a CPU with SSE2, and this CPU has none." >&2 ;; esac
 	else
@@ -425,6 +473,7 @@ if [ "$(id -u)" != 0 ] || [ ! -x /usr/lib/tinyhat/pacman-compat ]; then
 fi
 tinybuilds=
 apks=
+slacks=
 missing=
 noconfirm=
 needed=
@@ -470,6 +519,14 @@ case $1 in
 			alpine || no_alpine pkg
 			apks="$apks ${a#alpine/}"
 			;;
+		slackware/*)
+			if [ -z "$withalpine" ]; then
+				echo "pacman: $a is a Slackware package, install it with \"pkg install $a\"" >&2
+				exit 1
+			fi
+			slack || { echo "pkg: Slackware packages are only used on 32-bit x86 without SSE2" >&2; exit 1; }
+			slacks="$slacks ${a#slackware/}"
+			;;
 		arch/*)
 			if [ -n "$norepos" ]; then
 				missing="$missing $a"
@@ -485,6 +542,8 @@ case $1 in
 					:
 				elif [ -n "$withalpine" ] && alpine && alpine_index && alpine_has "$a"; then
 					apks="$apks $a"
+				elif [ -n "$withalpine" ] && slack_has "$a"; then
+					slacks="$slacks $a"
 				else
 					missing="$missing $a"
 				fi
@@ -506,12 +565,13 @@ case $1 in
 	done
 	[ -z "$missing" ] || unavailable $missing
 	set -- $op $keep $rest
-	[ -z "$rest$tinybuilds$apks" ] && [ "$op" = -S ] && [ -n "$refresh" ] && exit 0
-	[ -z "$rest$tinybuilds$apks" ] && [ -n "$norepos" ] && exit 0
-	if [ -z "$rest" ] && [ "$op" = -S ] && { [ -n "$tinybuilds" ] || [ -n "$apks" ]; }; then
+	[ -z "$rest$tinybuilds$apks$slacks" ] && [ "$op" = -S ] && [ -n "$refresh" ] && exit 0
+	[ -z "$rest$tinybuilds$apks$slacks" ] && [ -n "$norepos" ] && exit 0
+	if [ -z "$rest" ] && [ "$op" = -S ] && { [ -n "$tinybuilds" ] || [ -n "$apks" ] || [ -n "$slacks" ]; }; then
 		rc=0
 		[ -z "$tinybuilds" ] || "$tb" $noconfirm $needed $tinybuilds || rc=1
 		[ -z "$apks" ] || "$al" --apk add $apks || rc=1
+		[ -z "$slacks" ] || "$sl" install $noconfirm $slacks || rc=1
 		exit $rc
 	fi
 	;;
@@ -524,5 +584,6 @@ new=$($pm -Qq 2>/dev/null | grep -vxF "$before")
 if [ $rc -eq 0 ]; then
 	[ -z "$tinybuilds" ] || "$tb" $noconfirm $needed $tinybuilds || rc=1
 	[ -z "$apks" ] || "$al" --apk add $apks || rc=1
+	[ -z "$slacks" ] || "$sl" install $noconfirm $slacks || rc=1
 fi
 exit $rc

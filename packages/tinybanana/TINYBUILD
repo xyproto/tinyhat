@@ -1,0 +1,36 @@
+set pkgname tinybanana
+set pkgver 1.0
+set pkgrel 1
+set pkgdesc 'Tiny Banana, a DOS artillery game on the rooftops, with a launcher for DOSBox-X'
+set provides hattoss
+set conflicts hattoss
+set replaces hattoss
+set arch any
+set url https://github.com/xyproto/tinyhat
+set license BSD-3-Clause
+set optdepends 'dosbox-x: to play it on Linux'
+set -g _ow 2026-10-01
+set source "open-watcom-$_ow.tar.xz::https://github.com/open-watcom/open-watcom-v2/releases/download/$_ow-Build/ow-snapshot.tar.xz" \
+    tinybanana.c \
+    tinybanana.sh \
+    tinybanana.desktop
+set noextract open-watcom-$_ow.tar.xz
+set sha256sums e6aa1b1e40ac8bbf97658d2c70fff8a4242d6ca4a1c60806f2baa5317083d4fe \
+    a356781e254df657b7c710975fcb1fe7bfd87416f8301c78d0625d1ba0ab3c7c \
+    ef42a6fc1b825b1b9fa27f308d3959a6cf20b453ae97571cda8d072e716aa1b9 \
+    785ac784f1bfa9e3c7a2ceb879eb16917ad106a91aa9e4f12817c98540bf2a5c
+
+function build
+    rm -rf ow
+    mkdir -p ow; or return
+    bsdtar -xf open-watcom-$_ow.tar.xz -C ow ./binl ./h ./lib286; or return
+    env WATCOM=$srcdir/ow INCLUDE=$srcdir/ow/h PATH=$srcdir/ow/binl:$PATH \
+        wcl -q -bt=dos -ms -ox -fe=TBANANA.EXE tinybanana.c; or return
+end
+
+function package
+    install -Dm644 TBANANA.EXE $pkgdir/usr/share/tinyhat/dos/TBANANA.EXE; or return
+    install -Dm644 tinybanana.c $pkgdir/usr/share/tinybanana/TBANANA.C; or return
+    install -Dm755 tinybanana.sh $pkgdir/usr/bin/tinybanana; or return
+    install -Dm644 tinybanana.desktop $pkgdir/usr/share/applications/tinybanana.desktop
+end

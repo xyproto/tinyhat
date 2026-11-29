@@ -1,6 +1,6 @@
 set pkgname 7zip
-set pkgver 26.04
-set pkgrel 2
+set pkgver 26.06
+set pkgrel 1
 set pkgdesc 'File archiver for extremely high compression'
 set arch i686 x32
 set url https://www.7-zip.org
@@ -10,9 +10,9 @@ set depends sh libgcc libstdc++ glibc
 set provides p7zip
 set conflicts p7zip
 set replaces p7zip
-set source "https://7-zip.org/a/7z"(string replace -a . '' -- $pkgver)"-src.tar.xz"
-set sha512sums 83140cff3d3ac28b1e2d3e7ad86c13785365269a25b47fb8cbc66a7c90eb5e22a57107f73564b89c3df4d1d8cd78c8913f6e7c985c761e054bac37c6de61dd08
-set b2sums 05c86b6716157e6add403fa1e04a561bec50107c9daca2fbcc49c55480b1dff3ee3ce66542c141db8fd84116c968e8a718e77cbede63dd48b1b0f9692e39a36f
+set source "https://github.com/ip7z/7zip/releases/download/$pkgver/7z"(string replace -a . '' -- $pkgver)"-src.tar.xz"
+set sha512sums fba4d4b8630d2501fd53a1709231623a1a5d365128eb084ca8ab9aa9f9e04dccf8d97bc47ef50e63a7cf1281e677c43c47c2ee70a706dc67d3def9cfb1761bea
+set b2sums 23c75453953028bdb175c5f7cec92b19d6008b97905aa9a7c0adf90ad4479cc787d8ac5abbf72bb2c449bbf4cbb78c26363bb7b3fc32bf7889a484e9f8bc4343
 set flags arch
 
 switch $CARCH

@@ -2,9 +2,9 @@ set pkgbase sqlite
 # No sqlite-doc package: the HTML documentation is on sqlite.org, and Tiny Hat has no -doc packages.
 # No sqlite-tcl or sqlite-analyzer either: nothing in Tiny Hat uses them, and they need Tcl to build
 set pkgname sqlite lemon
-set pkgver 3.54.0
+set pkgver 3.54.1
 set -g _srcver (echo $pkgver | awk -F. '{ printf "%d%02d%02d00", $1, $2, $3 }')
-set pkgrel 3
+set pkgrel 1
 set pkgdesc 'A C library that implements an SQL database engine'
 set arch i686 x32
 set license LicenseRef-Sqlite
@@ -16,7 +16,7 @@ set source https://www.sqlite.org/2026/sqlite-src-$_srcver.zip \
     sqlite-lemon-system-template.patch \
     license.txt
 # upstream now switched to sha3sums - currently not supported by makepkg
-set sha256sums 8847659821e0c5116bd14a94644c82ba932b2d9a05ac81af2e34af814aad7c58 \
+set sha256sums 387e7f6cad4797b17848c07d453dc6606917bb356a6cfe5a3abafd38c240c71b \
     ce0083835e458236c83d4f74ad398816e29859cd2f940c7aad9080835b50dcec \
     4e57d9ac979f1c9872e69799c2597eeef4c6ce7224f3ede0bf9dc8d217b1e65d
 set flags arch

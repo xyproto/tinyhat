@@ -1,7 +1,8 @@
 [Unit]
 Description=Read the local time hardware clock in the saved time zone
+DefaultDependencies=no
 After=tinyhat-persist.service
-Before=systemd-timesyncd.service tinyhat-nettime.service tinyhat-timesync-now.service
+Before=sysinit.target time-set.target systemd-timesyncd.service tinyhat-nettime.service tinyhat-timesync-now.service
 ConditionPathExists=/persist/timezone
 
 [Service]

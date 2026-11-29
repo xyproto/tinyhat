@@ -1,0 +1,17 @@
+set pkgname tinyhat-slack
+set pkgver 1
+set pkgrel 1
+set pkgdesc 'Install Slackware packages into Tiny Hat, with dependencies found by inspection'
+set arch i686
+set url https://github.com/xyproto/tinyhat
+set license BSD-3-Clause
+set depends bash binutils bzip2 coreutils curl findutils glibc gnupg grep nawk sed tar xz
+set source tinyhat-slack \
+    "slackware-GPG-KEY::https://ftp.osuosl.org/pub/slackware/slackware-current/GPG-KEY"
+set sha256sums 8117d0f34699da3d1539c752aacf6016668cdae8e44571b80e9e19d1e8c194d4 \
+    82af92f3a9abdae815534912e7c438f1bad50b8516bb8d75fe9e08444f727daf
+
+function package
+    install -Dm755 tinyhat-slack "$pkgdir/usr/bin/tinyhat-slack"; or return
+    install -Dm644 slackware-GPG-KEY "$pkgdir/usr/share/tinyhat/slackware/GPG-KEY"; or return
+end

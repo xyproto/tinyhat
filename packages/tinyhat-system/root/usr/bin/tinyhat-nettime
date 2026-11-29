@@ -13,12 +13,7 @@ notify() {
 
 wait_ntp() {
 	# systemd-timesyncd is normally quick; give it up to 2 minutes to sync
-	i=0
-	while [ "$(timedatectl show -p NTPSynchronized --value)" != yes ]; do
-		[ $i -lt 30 ] || return 1
-		sleep 4
-		i=$((i + 1))
-	done
+	timeout 120 /usr/lib/systemd/systemd-time-wait-sync
 }
 
 http_time() {

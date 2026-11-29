@@ -269,6 +269,8 @@ int main(void)
 	sigaction(SIGINT, &sa, nullptr);
 	sigaction(SIGHUP, &sa, nullptr);
 	setup();
+	if (!nfan && !haverapl && noturbo < 0 && boost < 0 && !*epp && !ncpu)
+		return 0;
 	writedefault();
 
 	char mode = 0;
