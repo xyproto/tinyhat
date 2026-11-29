@@ -390,6 +390,7 @@ static void status(char *line, size_t size, const char *rundir, bool cachedvolum
 		add(line, size, text);
 	auto now = time(nullptr);
 	struct tm tm;
+	tzset();
 	strftime(text, sizeof text, clockformats[clockmode()], localtime_r(&now, &tm));
 	add(line, size, text);
 }
