@@ -98,11 +98,11 @@ build build/rootfs-x86_64.lock: check build/pkg/group/x86_64 distro.lock
   cmd = python3 scripts/pkg.py archrepo x86_64 build/repo-x86_64 build/rootfs-x86_64.lock && python3 scripts/pkg.py addpkg build/rootfs-x86_64.lock build/repo-x86_64 x86_64 linux-tinyhat
   desc = build/rootfs-x86_64.lock
 
-build build/rootfs-aarch64.lock: check build/pkg/group/aarch64 distro.lock
+build build/rootfs-aarch64.lock: check build/pkg/group/aarch64 build/pkg/group/x86_64 distro.lock
   cmd = python3 scripts/pkg.py archrepo aarch64 build/repo-aarch64 build/rootfs-aarch64.lock uefi && python3 scripts/pkg.py addpkg build/rootfs-aarch64.lock build/repo-aarch64 aarch64 linux-tinyhat
   desc = build/rootfs-aarch64.lock
 
-build build/rootfs-rpi4.lock: check build/pkg/group/aarch64 distro.lock
+build build/rootfs-rpi4.lock: check build/pkg/group/aarch64 build/pkg/group/x86_64 distro.lock
   cmd = python3 scripts/pkg.py archrepo aarch64 build/repo-aarch64 build/rootfs-rpi4.lock rpi4 && python3 scripts/pkg.py addpkg build/rootfs-rpi4.lock build/repo-aarch64 aarch64 linux-tinyhat
   desc = build/rootfs-rpi4.lock
 
