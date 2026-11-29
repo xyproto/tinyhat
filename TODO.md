@@ -1,6 +1,5 @@
 ## Plans
 
-- [x] Update the Linux kernel to 7.4 once it's out (it's 7.4-rc4 for now, because it might contain audio improvements).
 - [ ] When closing LibreSprite with alt-shift-w and it asks if the user wants to save,
       don't close the window after N seconds. LibreSprite is an exception.
 - [ ] Improve the TinySurf browser so that the Go Tutorial works well in it.
@@ -36,7 +35,6 @@
 
 ### Maybe
 
-- [ ] Add an ASCII art drawing program?
 - [ ] LLVM: libLTO.so and libRemarks.so still contain /startdir/ (the build path), so llvm has "options leakpath" for now.
       libclc has it too: its libclc.a bitcode archives contain the build path.
       Find where it comes from (readelf -d, strings) and remove it, then drop "options leakpath".
@@ -54,4 +52,3 @@
       the versioned provides above are in place), and there is a menu entry for installing and starting Lutris.
       The same goes for Wine.
 - [ ] On real hardware: the desktop doodles (flames and the faster shapes), and the GRUB "start fresh" submenu borders.
-- [ ] Hat Toss on the FreeDOS disk with an Adlib or Sound Blaster card (it is silent without one).
