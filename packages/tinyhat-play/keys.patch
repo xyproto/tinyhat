@@ -1,0 +1,117 @@
+--- a/tinyhat-retro.c
++++ b/tinyhat-retro.c
+@@ -7,6 +7,7 @@
+ #include <stdio.h>
+ #include <stdlib.h>
+ #include <string.h>
++#include <strings.h>
+ #include <sys/stat.h>
+ #include "libretro.h"
+ 
+@@ -46,6 +47,48 @@ static char data_dir[1024];
+ static char save_base[2048];
+ static bool keyboard_core;
+ 
++enum { LAYOUT_SNES, LAYOUT_GENESIS, LAYOUT_SMS };
++static int layout = LAYOUT_SNES;
++
++struct face {
++    unsigned id;
++    SDL_Scancode key, alt;
++    SDL_GamepadButton button;
++};
++
++static const struct face faces[3][6] = {
++    [LAYOUT_SNES] = {
++        { RETRO_DEVICE_ID_JOYPAD_B, SDL_SCANCODE_COMMA, SDL_SCANCODE_SPACE, SDL_GAMEPAD_BUTTON_SOUTH },
++        { RETRO_DEVICE_ID_JOYPAD_A, SDL_SCANCODE_L, SDL_SCANCODE_UNKNOWN, SDL_GAMEPAD_BUTTON_EAST },
++        { RETRO_DEVICE_ID_JOYPAD_Y, SDL_SCANCODE_K, SDL_SCANCODE_UNKNOWN, SDL_GAMEPAD_BUTTON_WEST },
++        { RETRO_DEVICE_ID_JOYPAD_X, SDL_SCANCODE_PERIOD, SDL_SCANCODE_UNKNOWN, SDL_GAMEPAD_BUTTON_NORTH },
++        { RETRO_DEVICE_ID_JOYPAD_L, SDL_SCANCODE_I, SDL_SCANCODE_UNKNOWN, SDL_GAMEPAD_BUTTON_LEFT_SHOULDER },
++        { RETRO_DEVICE_ID_JOYPAD_R, SDL_SCANCODE_O, SDL_SCANCODE_UNKNOWN, SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER },
++    },
++    [LAYOUT_GENESIS] = {
++        { RETRO_DEVICE_ID_JOYPAD_B, SDL_SCANCODE_COMMA, SDL_SCANCODE_SPACE, SDL_GAMEPAD_BUTTON_WEST },
++        { RETRO_DEVICE_ID_JOYPAD_A, SDL_SCANCODE_L, SDL_SCANCODE_UNKNOWN, SDL_GAMEPAD_BUTTON_SOUTH },
++        { RETRO_DEVICE_ID_JOYPAD_R, SDL_SCANCODE_SLASH, SDL_SCANCODE_O, SDL_GAMEPAD_BUTTON_EAST },
++        { RETRO_DEVICE_ID_JOYPAD_Y, SDL_SCANCODE_K, SDL_SCANCODE_UNKNOWN, SDL_GAMEPAD_BUTTON_LEFT_SHOULDER },
++        { RETRO_DEVICE_ID_JOYPAD_X, SDL_SCANCODE_PERIOD, SDL_SCANCODE_UNKNOWN, SDL_GAMEPAD_BUTTON_NORTH },
++        { RETRO_DEVICE_ID_JOYPAD_L, SDL_SCANCODE_I, SDL_SCANCODE_UNKNOWN, SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER },
++    },
++    [LAYOUT_SMS] = {
++        { RETRO_DEVICE_ID_JOYPAD_A, SDL_SCANCODE_COMMA, SDL_SCANCODE_SPACE, SDL_GAMEPAD_BUTTON_SOUTH },
++        { RETRO_DEVICE_ID_JOYPAD_R, SDL_SCANCODE_L, SDL_SCANCODE_UNKNOWN, SDL_GAMEPAD_BUTTON_EAST },
++    },
++};
++
++static const struct face *face_for(unsigned id)
++{
++    for (int i = 0; i < 6; i++) {
++        const struct face *f = &faces[layout][i];
++        if (f->key != SDL_SCANCODE_UNKNOWN && f->id == id)
++            return f;
++    }
++    return NULL;
++}
++
+ static void core_log(enum retro_log_level level, const char *fmt, ...)
+ {
+     if (level < RETRO_LOG_WARN) {
+@@ -202,12 +245,16 @@ static int16_t input_state(unsigned port, unsigned device, unsigned index, unsig
+         case RETRO_DEVICE_ID_JOYPAD_RIGHT:
+             if (SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_DPAD_RIGHT) || SDL_GetGamepadAxis(pad, SDL_GAMEPAD_AXIS_LEFTX) > 16000) return 1;
+             break;
+-        case RETRO_DEVICE_ID_JOYPAD_B: if (SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_SOUTH)) return 1; break;
+-        case RETRO_DEVICE_ID_JOYPAD_A: if (SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_EAST)) return 1; break;
+-        case RETRO_DEVICE_ID_JOYPAD_Y: if (SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_WEST)) return 1; break;
+-        case RETRO_DEVICE_ID_JOYPAD_X: if (SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_NORTH)) return 1; break;
+-        case RETRO_DEVICE_ID_JOYPAD_L: if (SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_LEFT_SHOULDER)) return 1; break;
+-        case RETRO_DEVICE_ID_JOYPAD_R: if (SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER)) return 1; break;
++        case RETRO_DEVICE_ID_JOYPAD_B:
++        case RETRO_DEVICE_ID_JOYPAD_A:
++        case RETRO_DEVICE_ID_JOYPAD_Y:
++        case RETRO_DEVICE_ID_JOYPAD_X:
++        case RETRO_DEVICE_ID_JOYPAD_L:
++        case RETRO_DEVICE_ID_JOYPAD_R: {
++            const struct face *f = face_for(id);
++            if (f && SDL_GetGamepadButton(pad, f->button)) return 1;
++            break;
++        }
+         case RETRO_DEVICE_ID_JOYPAD_START: if (SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_START)) return 1; break;
+         case RETRO_DEVICE_ID_JOYPAD_SELECT: if (SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_BACK)) return 1; break;
+         }
+@@ -220,12 +267,15 @@ static int16_t input_state(unsigned port, unsigned device, unsigned index, unsig
+     case RETRO_DEVICE_ID_JOYPAD_DOWN: return key(SDL_SCANCODE_DOWN, SDL_SCANCODE_UNKNOWN);
+     case RETRO_DEVICE_ID_JOYPAD_LEFT: return key(SDL_SCANCODE_LEFT, SDL_SCANCODE_UNKNOWN);
+     case RETRO_DEVICE_ID_JOYPAD_RIGHT: return key(SDL_SCANCODE_RIGHT, SDL_SCANCODE_UNKNOWN);
+-    case RETRO_DEVICE_ID_JOYPAD_B: return key(SDL_SCANCODE_Z, SDL_SCANCODE_UNKNOWN);
+-    case RETRO_DEVICE_ID_JOYPAD_A: return key(SDL_SCANCODE_X, SDL_SCANCODE_UNKNOWN);
+-    case RETRO_DEVICE_ID_JOYPAD_Y: return key(SDL_SCANCODE_A, SDL_SCANCODE_UNKNOWN);
+-    case RETRO_DEVICE_ID_JOYPAD_X: return key(SDL_SCANCODE_S, SDL_SCANCODE_UNKNOWN);
+-    case RETRO_DEVICE_ID_JOYPAD_L: return key(SDL_SCANCODE_Q, SDL_SCANCODE_UNKNOWN);
+-    case RETRO_DEVICE_ID_JOYPAD_R: return key(SDL_SCANCODE_W, SDL_SCANCODE_UNKNOWN);
++    case RETRO_DEVICE_ID_JOYPAD_B:
++    case RETRO_DEVICE_ID_JOYPAD_A:
++    case RETRO_DEVICE_ID_JOYPAD_Y:
++    case RETRO_DEVICE_ID_JOYPAD_X:
++    case RETRO_DEVICE_ID_JOYPAD_L:
++    case RETRO_DEVICE_ID_JOYPAD_R: {
++        const struct face *f = face_for(id);
++        return f && key(f->key, f->alt);
++    }
+     case RETRO_DEVICE_ID_JOYPAD_START: return start_key();
+     case RETRO_DEVICE_ID_JOYPAD_SELECT: return key(SDL_SCANCODE_RSHIFT, SDL_SCANCODE_BACKSPACE);
+     }
+@@ -395,6 +445,12 @@ int main(int argc, char **argv)
+     const char *base = strrchr(name, '/');
+     name = base ? base + 1 : name;
+     snprintf(save_base, sizeof(save_base), "%s/%s", data_dir, name);
++    const char *corename = strrchr(argv[1], '/');
++    corename = corename ? corename + 1 : argv[1];
++    if (!strncmp(corename, "blastem", 7)) {
++        const char *ext = strrchr(name, '.');
++        layout = ext && (!strcasecmp(ext, ".sms") || !strcasecmp(ext, ".gg")) ? LAYOUT_SMS : LAYOUT_GENESIS;
++    }
+ 
+     if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_GAMEPAD)) {
+         fprintf(stderr, "tinyhat-retro: %s\n", SDL_GetError());

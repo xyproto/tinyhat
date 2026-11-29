@@ -1,5 +1,5 @@
 diff --git a/CMakeLists.txt b/CMakeLists.txt
-index d5c9ccf..b85e110 100644
+index 9446788..1333c86 100644
 --- a/CMakeLists.txt
 +++ b/CMakeLists.txt
 @@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.7)
@@ -11,25 +11,21 @@ index d5c9ccf..b85e110 100644
  set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${pt2-clone_SOURCE_DIR}/release/other/")
  
  if((CMAKE_CXX_COMPILER_ID MATCHES "Clang") OR (CMAKE_CXX_COMPILER_ID MATCHES "GNU"))
-@@ -19,16 +19,10 @@ file(GLOB pt2-clone_SRC
+@@ -18,12 +18,7 @@ file(GLOB pt2-clone_SRC
+ )
  
  add_executable(pt2-clone ${pt2-clone_SRC})
- 
--target_include_directories(pt2-clone SYSTEM
--    PRIVATE ${SDL2_INCLUDE_DIRS})
--
--if("${SDL2_LIBRARIES}" STREQUAL "")
--    message(WARNING "SDL2_LIBRARIES wasn't set, manually setting to SDL2::SDL2")
--    set(SDL2_LIBRARIES "SDL2::SDL2")
--endif()
+-target_include_directories(pt2-clone SYSTEM PRIVATE ${SDL2_INCLUDE_DIRS})
 +target_compile_definitions(pt2-clone PRIVATE SDL_ENABLE_OLD_NAMES)
  
- target_link_libraries(pt2-clone
--    PRIVATE m ${SDL2_LIBRARIES})
-+    PRIVATE m SDL3::SDL3)
- 
- install(TARGETS pt2-clone
-     RUNTIME DESTINATION bin)
+-if("${SDL2_LIBRARIES}" STREQUAL "")
+-	message(WARNING "SDL2_LIBRARIES wasn't set, manually setting to SDL2::SDL2")
+-	set(SDL2_LIBRARIES "SDL2::SDL2")
+-endif()
+-
+-target_link_libraries(pt2-clone PRIVATE m ${SDL2_LIBRARIES})
++target_link_libraries(pt2-clone PRIVATE m SDL3::SDL3)
+ install(TARGETS pt2-clone RUNTIME DESTINATION bin)
 diff --git a/src/pt2_askbox.c b/src/pt2_askbox.c
 index e7039fd..0e84bba 100644
 --- a/src/pt2_askbox.c
@@ -229,7 +225,7 @@ index f753349..92581b4 100644
  #include <stdbool.h>
  
 diff --git a/src/pt2_header.h b/src/pt2_header.h
-index b79eaf4..c84a6dc 100644
+index 63ecdda..913ed77 100644
 --- a/src/pt2_header.h
 +++ b/src/pt2_header.h
 @@ -1,6 +1,10 @@
@@ -447,10 +443,10 @@ index 3082efe..947309c 100644
  // taken from the ptplay project and modified
  enum ptbuttons
 diff --git a/src/pt2_sampling.c b/src/pt2_sampling.c
-index c48fb21..e4b16f7 100644
+index 105e42e..408bb3b 100644
 --- a/src/pt2_sampling.c
 +++ b/src/pt2_sampling.c
-@@ -49,6 +49,7 @@ enum
+@@ -53,6 +53,7 @@ enum
  static volatile bool callbackBusy, displayingBuffer, samplingEnded;
  static bool audioDevOpen;
  static char *audioInputDevs[MAX_INPUT_DEVICES];
@@ -458,16 +454,16 @@ index c48fb21..e4b16f7 100644
  static uint8_t samplingNote = 33, samplingFinetune = 4; // period 124, max safe period for PAL Paula
  static int16_t displayBuffer[SAMPLING_BUFFER_SIZE];
  static int32_t samplingMode = SAMPLE_MIX, inputFrequency, roundedOutputFrequency;
-@@ -56,7 +57,7 @@ static int32_t numAudioInputDevs, audioInputDevListOffset, selectedDev;
+@@ -60,7 +61,7 @@ static int32_t numAudioInputDevs, audioInputDevListOffset, selectedDev;
  static int32_t bytesSampled, maxSamplingLength, inputBufferSize;
  static float *fSincLUT, *fSamplingBuffer, *fSamplingBufferOrig;
- static double dOutputFrequency, dResamplingRatio;
+ static double dOutputFrequency, dResamplingRatio, dTapBuffer[SINC_TAPS];
 -static SDL_AudioDeviceID recordDev;
 +static SDL_AudioStream *recordDev;
  
  static void listAudioDevices(void);
  
-@@ -220,12 +221,31 @@ static void samplingCallback(void *userdata, Uint8 *stream, int len)
+@@ -234,12 +235,31 @@ static void samplingCallback(void *userdata, Uint8 *stream, int len)
  	(void)userdata;
  }
  
@@ -502,7 +498,7 @@ index c48fb21..e4b16f7 100644
  	}
  	callbackBusy = false;
  }
-@@ -234,7 +254,7 @@ static void startInputAudio(void)
+@@ -248,7 +268,7 @@ static void startInputAudio(void)
  {
  	SDL_AudioSpec want, have;
  
@@ -511,7 +507,7 @@ index c48fb21..e4b16f7 100644
  		stopInputAudio();
  
  	if (numAudioInputDevs == 0 || selectedDev >= numAudioInputDevs)
-@@ -247,19 +267,18 @@ static void startInputAudio(void)
+@@ -261,19 +281,18 @@ static void startInputAudio(void)
  
  	memset(&want, 0, sizeof (SDL_AudioSpec));
  	want.freq = config.audioInputFrequency;
@@ -538,7 +534,7 @@ index c48fb21..e4b16f7 100644
  }
  
  static void selectAudioDevice(int32_t dev)
-@@ -302,13 +321,16 @@ static void scanAudioDevices(void)
+@@ -316,13 +335,16 @@ static void scanAudioDevices(void)
  {
  	freeAudioDeviceList();
  
@@ -557,7 +553,7 @@ index c48fb21..e4b16f7 100644
  		if (deviceName == NULL)
  		{
  			numAudioInputDevs--; // hide device
-@@ -326,6 +348,7 @@ static void scanAudioDevices(void)
+@@ -340,6 +362,7 @@ static void scanAudioDevices(void)
  
  		audioInputDevs[i][stringLen+1] = '\0'; // UTF-8 needs double null termination (XXX: citation needed)
  	}
@@ -610,10 +606,10 @@ index 855120c..0eda99c 100644
  void renderTextEditCursor(void);
  void removeTextEditCursor(void);
 diff --git a/src/pt2_visuals.c b/src/pt2_visuals.c
-index 37d3b65..ba5cdbe 100644
+index 7a1f4ad..90801fa 100644
 --- a/src/pt2_visuals.c
 +++ b/src/pt2_visuals.c
-@@ -1631,9 +1631,7 @@ void endFPSCounter(void)
+@@ -1619,9 +1619,7 @@ void endFPSCounter(void)
  
  static void drawDebugBox(void)
  {
@@ -624,7 +620,7 @@ index 37d3b65..ba5cdbe 100644
  
  	if (++videoFrameCounter >= FPS_SCAN_FRAMES)
  	{
-@@ -1673,7 +1671,7 @@ static void drawDebugBox(void)
+@@ -1661,7 +1659,7 @@ static void drawDebugBox(void)
  	    "Relative mouse coords: %d,%d\n" \
  	    "Absolute mouse coords: %d,%d\n" \
  	    "Press CTRL+SHIFT+F to close this box.\n",
@@ -633,7 +629,7 @@ index 37d3b65..ba5cdbe 100644
  	    dAvgFPS,
  	    dRefreshRate,
  	    video.vsync60HzPresent ? "yes" : "no",
-@@ -1734,9 +1732,15 @@ void flipFrame(void)
+@@ -1722,9 +1720,15 @@ void flipFrame(void)
  		SDL_RenderClear(video.renderer);
  
  	if (video.useCustomRenderRect)
@@ -651,7 +647,7 @@ index 37d3b65..ba5cdbe 100644
  
  	SDL_RenderPresent(video.renderer);
  
-@@ -1845,17 +1849,20 @@ void sinkVisualizerBars(void) // sinks visualizer bars
+@@ -1833,17 +1837,20 @@ void sinkVisualizerBars(void) // sinks visualizer bars
  	}
  }
  
@@ -680,7 +676,7 @@ index 37d3b65..ba5cdbe 100644
  
  	SDL_GetWindowSize(video.window, &video.windowW, &video.windowH);
  	video.renderX = 0;
-@@ -1884,7 +1891,7 @@ void updateRenderSizeVars(void)
+@@ -1872,7 +1879,7 @@ void updateRenderSizeVars(void)
  
  			// get hi-DPI upscale factors (returns 1.0 if no hi-DPI upscaling)
  			int32_t widthInPixels, heightInPixels;
@@ -689,7 +685,7 @@ index 37d3b65..ba5cdbe 100644
  			double dHiDPIScaleX = (double)widthInPixels / video.windowW;
  			double dHiDPIScaleY = (double)heightInPixels / video.windowH;
  
-@@ -1911,9 +1918,9 @@ void toggleFullscreen(void)
+@@ -1899,9 +1906,9 @@ void toggleFullscreen(void)
  {
  	video.fullscreen ^= 1;
  	if (video.fullscreen)
@@ -701,7 +697,7 @@ index 37d3b65..ba5cdbe 100644
  
  	SDL_Delay(15); // fixes possible issues
  
-@@ -1939,19 +1946,15 @@ bool setupVideo(void)
+@@ -1927,19 +1934,15 @@ bool setupVideo(void)
  	if (config.autoFitVideoScale)
  	{
  		int8_t i;
@@ -724,7 +720,7 @@ index 37d3b65..ba5cdbe 100644
  				{
  					config.videoScaleFactor = i;
  					break;
-@@ -1971,28 +1974,17 @@ bool setupVideo(void)
+@@ -1959,28 +1962,17 @@ bool setupVideo(void)
  	int32_t screenW = SCREEN_W * config.videoScaleFactor;
  	int32_t screenH = SCREEN_H * config.videoScaleFactor;
  
@@ -757,7 +753,7 @@ index 37d3b65..ba5cdbe 100644
  
  #ifndef SDL_HINT_VIDEO_X11_NET_WM_BYPASS_COMPOSITOR
  /* older SDL2 versions don't define this, don't fail the build for it */
-@@ -2000,8 +1992,9 @@ bool setupVideo(void)
+@@ -1988,8 +1980,9 @@ bool setupVideo(void)
  #endif
  	SDL_SetHint(SDL_HINT_VIDEO_X11_NET_WM_BYPASS_COMPOSITOR, "0");
  
@@ -769,7 +765,7 @@ index 37d3b65..ba5cdbe 100644
  
  	if (video.window == NULL)
  	{
-@@ -2009,32 +2002,18 @@ bool setupVideo(void)
+@@ -1997,32 +1990,18 @@ bool setupVideo(void)
  		return false;
  	}
  
@@ -809,7 +805,7 @@ index 37d3b65..ba5cdbe 100644
  
  	video.texture = SDL_CreateTexture(video.renderer, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, SCREEN_W, SCREEN_H);
  	if (video.texture == NULL)
-@@ -2045,6 +2024,7 @@ bool setupVideo(void)
+@@ -2033,6 +2012,7 @@ bool setupVideo(void)
  	}
  
  	SDL_SetTextureBlendMode(video.texture, SDL_BLENDMODE_NONE);
@@ -817,7 +813,7 @@ index 37d3b65..ba5cdbe 100644
  
  	// frame buffer used by SDL (for texture)
  	video.frameBuffer = (uint32_t *)malloc(SCREEN_W * SCREEN_H * sizeof (int32_t));
-@@ -2058,9 +2038,9 @@ bool setupVideo(void)
+@@ -2046,9 +2026,9 @@ bool setupVideo(void)
  	updateMouseScaling();
  
  	if (config.hwMouse)

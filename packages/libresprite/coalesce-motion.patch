@@ -1,15 +1,28 @@
 --- a/src/she/sdl3/she.cpp
 +++ b/src/she/sdl3/she.cpp
-@@ -424,6 +424,14 @@
+@@ -424,6 +424,27 @@ namespace she {
              m_events.push(ev);
            }
  
-+          if (sdlEvent.motion.state == 0) {
-+            SDL_Event next;
-+            while (SDL_PeepEvents(&next, 1, SDL_PEEKEVENT, SDL_EVENT_FIRST, SDL_EVENT_LAST) == 1 &&
-+                   next.type == SDL_EVENT_MOUSE_MOTION && next.motion.state == 0 &&
-+                   next.motion.windowID == sdlEvent.motion.windowID && next.motion.which == sdlEvent.motion.which)
-+              SDL_PeepEvents(&sdlEvent, 1, SDL_GETEVENT, SDL_EVENT_MOUSE_MOTION, SDL_EVENT_MOUSE_MOTION);
++          for (SDL_Event next; SDL_PeepEvents(&next, 1, SDL_PEEKEVENT, SDL_EVENT_FIRST, SDL_EVENT_LAST) == 1;) {
++            if (next.type == SDL_EVENT_MOUSE_MOTION) {
++              if (next.motion.windowID != sdlEvent.motion.windowID || next.motion.which != sdlEvent.motion.which ||
++                  next.motion.state != sdlEvent.motion.state)
++                break;
++            } else if (next.type == SDL_EVENT_PEN_AXIS) {
++              if (next.paxis.axis == SDL_PEN_AXIS_PRESSURE)
++                penPressure = std::max(next.paxis.value, 0.0001f);
++            } else if (next.type == SDL_EVENT_PEN_MOTION) {
++              if (penPressure == 0.0f)
++                penPressure = 0.0001f;
++            } else if (next.type == SDL_EVENT_FINGER_MOTION) {
++              penPressure = std::max<>(next.tfinger.pressure, 0.0001f);
++            } else {
++              break;
++            }
++            SDL_PeepEvents(&next, 1, SDL_GETEVENT, next.type, next.type);
++            if (next.type == SDL_EVENT_MOUSE_MOTION)
++              sdlEvent = next;
 +          }
 +
            event.setType(Event::MouseMove);

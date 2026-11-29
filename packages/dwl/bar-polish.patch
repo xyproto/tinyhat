@@ -404,12 +404,14 @@
  	drwl_text(m->drw, x + (w - tw) / 2, (m->b.height - fh) / 2, tw, fh, 0, text, 0);
  }
  
-@@ -4369,6 +4532,8 @@
+@@ -4369,6 +4532,10 @@
  	selmon = t->mon;
  	arrange(t->mon);
  	focusclient(t, 1);
-+	if (!t->isfullscreen && t->isfloating)
++	if (!t->isfullscreen && t->scene->node.parent != layers[LyrFS]) {
++		wlr_scene_node_reparent(&t->scene->node, layers[LyrFloat]);
 +		wlr_scene_node_raise_to_top(&t->scene->node);
++	}
  	drawbars();
  }
  

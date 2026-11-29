@@ -1,7 +1,9 @@
 title = "Tiny Hat"
 help_footer = """
 USB sticks and CDs show up in /media and as D: in DOSBox-X. DOS games can be placed in ~/roms/DOS,
-which is C: in DOSBox-X. A hard disk in this PC with DOS on it becomes C: and ~/roms/DOS becomes E:."""
+which is C: in DOSBox-X. A hard disk in this PC with DOS on it becomes C: and ~/roms/DOS becomes E:.
+SNES, NES and GBA keys: Y X B A = K . , L   L R = I O   Start = Enter   Select = Right Shift
+Genesis keys: A B C = , L -   X Y Z = K . I   Master System keys: 1 2 = , L"""
 
 [windows]
 layout = "float"
@@ -186,11 +188,6 @@ arg = 1
 description = "Jump between windows"
 
 [[key]]
-hotkey = "Win+F"
-action = "togglelayout"
-description = "Toggle Floating / Tiling mode"
-
-[[key]]
 hotkey = "Ctrl+Alt+Up"
 action = "volumestep"
 arg = 5
@@ -198,9 +195,8 @@ shown = "Ctrl+Alt+Up / Down"
 description = "Audio volume"
 
 [[key]]
-hotkey = "Ctrl+Alt+Right"
+hotkey = "Win+M"
 run = "tinyhat-fan next"
-shown = "Ctrl+Alt+Left / Right"
 description = "Fan/CPU mode"
 
 [[key]]
@@ -245,7 +241,12 @@ description = "System sound settings"
 [[key]]
 hotkey = "Ctrl+Alt+M"
 run = "tinyhat-run -l tinyhat-play"
-description = "Download and run a homebrew game"
+description = "Tiny Hat Play"
+
+[[key]]
+hotkey = "Ctrl+Alt+A"
+run = "tinyhat-getgame"
+description = "Download and run a game"
 
 [[key]]
 hotkey = "Ctrl+Alt+0"
@@ -340,7 +341,7 @@ run = "tinyhat-c64dev"
 description = "Example C64 program in C (2x Ctrl+Space to run)"
 
 [[key]]
-hotkey = "Ctrl+Alt+A"
+hotkey = "Ctrl+Alt+2"
 run = "tinyhat-intro"
 description = 'Example 256 byte "demoscene intro" (2x Ctrl+Space to run)'
 
@@ -377,6 +378,18 @@ shown = "Win+1..4"
 description = "Go to desktop 1-4 (combine with Shift to send a window there)"
 
 [[key]]
+hotkey = "Ctrl+Alt+Right"
+action = "viewstep"
+arg = 1
+shown = "Ctrl+Alt+Left / Right"
+description = "Previous / next desktop"
+
+[[key]]
+hotkey = "Win+F"
+action = "togglelayout"
+description = "Toggle Floating / Tiling mode"
+
+[[key]]
 separator = true
 
 [[key]]
@@ -394,7 +407,8 @@ arg = -5
 
 [[key]]
 hotkey = "Ctrl+Alt+Left"
-run = "tinyhat-fan prev"
+action = "viewstep"
+arg = -1
 
 [[key]]
 hotkey = "Alt+F4"
@@ -504,10 +518,6 @@ action = "close"
 [[key]]
 hotkey = "Win+Ctrl+Space"
 action = "layout"
-
-[[key]]
-hotkey = "Win+M"
-action = "minimize"
 
 [[key]]
 hotkey = "Win+Shift+Space"

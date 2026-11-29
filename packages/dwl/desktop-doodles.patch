@@ -38,18 +38,31 @@
  static void wallupdate(void);
  static void togglelayout(const Arg *arg);
  static void focusstack(const Arg *arg);
-@@ -386,6 +410,7 @@
+@@ -386,6 +410,8 @@
  static void handlesig(int signo);
  static int reloadkeymap(int signo, void *data);
  static void nextbackground(const Arg *arg);
++static void rootmiddle(const Arg *arg);
 +static void rootright(const Arg *arg);
  static void setfilter(struct wlr_scene_buffer *buffer, int sx, int sy, void *data);
  static void unblocksignals(void);
  static void incnmaster(const Arg *arg);
-@@ -1146,10 +1171,22 @@
+@@ -1146,10 +1171,34 @@
  }
  
  static void
++rootmiddle(const Arg *arg)
++{
++	if (doodle.count >= 6) {
++		if (doodle.node)
++			doodlestop();
++		doodle.count = 0;
++	} else {
++		doodle.count = 6;
++	}
++}
++
++static void
 +rootright(const Arg *arg)
 +{
 +	if (doodle.node) {

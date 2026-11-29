@@ -7,14 +7,18 @@ set url https://www.khronos.org/spirv/
 set nvchecker source=git git=https://github.com/KhronosGroup/SPIRV-LLVM-Translator.git prefix=v
 set license NCSA
 set depends glibc libstdc++ llvm-libs spirv-tools
-set makedepends cmake git llvm ninja spirv-headers
+set makedepends cmake git llvm ninja
 set checkdepends clang python
-set source "git+https://github.com/KhronosGroup/SPIRV-LLVM-Translator#tag=v$pkgver"
-set sha256sums 2e623e12130cfc09ff44ad581aeb38feb3770c358e78753cc80db82f9b6f9110
+set -g _spirv_headers_commit cb42dec3830d3ac67fa449ecdc0c0f73d5e74498
+set source "git+https://github.com/KhronosGroup/SPIRV-LLVM-Translator#tag=v$pkgver" \
+    "git+https://github.com/KhronosGroup/SPIRV-Headers#commit=$_spirv_headers_commit"
+set sha256sums 2e623e12130cfc09ff44ad581aeb38feb3770c358e78753cc80db82f9b6f9110 \
+    7d4bad9ba7b1d3975645a215da07e6b670fbe50a3a0f6964c1404621d9ab25ef
 set flags arch
 
 function build
-    set -l cmake_options -D BUILD_SHARED_LIBS=ON -D CMAKE_BUILD_TYPE=Release -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_INSTALL_SYSCONFDIR=/etc -D CMAKE_POSITION_INDEPENDENT_CODE=ON -D CMAKE_SKIP_RPATH=ON -D LLVM_CONFIG=llvm-config -D LLVM_EXTERNAL_LIT=/usr/bin/lit -D LLVM_EXTERNAL_SPIRV_HEADERS_SOURCE_DIR=/usr/include/spirv -D LLVM_LIBDIR_SUFFIX= -D LLVM_SPIRV_ENABLE_LIBSPIRV_DIS=ON -D LLVM_SPIRV_INCLUDE_TESTS=OFF -W no-author
+    set -l cmake_options -D BUILD_SHARED_LIBS=ON -D CMAKE_BUILD_TYPE=Release -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_INSTALL_SYSCONFDIR=/etc -D CMAKE_POSITION_INDEPENDENT_CODE=ON -D CMAKE_SKIP_RPATH=ON -D LLVM_CONFIG=llvm-config -D LLVM_EXTERNAL_LIT=/usr/bin/lit -D LLVM_EXTERNAL_SPIRV_HEADERS_SOURCE_DIR="$srcdir/SPIRV-Headers/include" -D LLVM_LIBDIR_SUFFIX= -D LLVM_SPIRV_ENABLE_LIBSPIRV_DIS=ON -D LLVM_SPIRV_INCLUDE_TESTS=OFF -W no-author
+    set -lx CXXFLAGS "$CXXFLAGS -isystem$srcdir/SPIRV-Headers/include"
     cmake -S SPIRV-LLVM-Translator -B build -G Ninja $cmake_options; or return
     cmake --build build; or return
 end

@@ -5,7 +5,7 @@ set pkgdesc 'A cross-platform open-source make system'
 set arch i686 x32
 set url https://www.cmake.org/
 set nvchecker source=gitlab gitlab=cmake/cmake host=gitlab.kitware.com use_max_tag=true prefix=v 'exclude_regex=.*rc.*'
-set license BSD-3-Clause
+set license BSD-3-Clause MIT
 # Bundled curl, jsoncpp and librhash (--no-system-curl --no-system-jsoncpp --no-system-librhash): curl is built with
 # cmake, so a cmake that needs curl would be a cycle; no cmake-gui, so no hicolor-icon-theme. jsoncpp and rhash dropped;
 # nlohmann-json is not used by this CMake version (its bundled cppdap uses jsoncpp)
@@ -26,4 +26,5 @@ function package
     cd $pkgname; or return
     make DESTDIR="$pkgdir" install; or return
     install -Dm644 LICENSE.rst -t "$pkgdir"/usr/share/licenses/$pkgname; or return
+    install -Dm644 Utilities/cmrapidhash/LICENSE "$pkgdir"/usr/share/licenses/$pkgname/LICENSE.rapidhash; or return
 end

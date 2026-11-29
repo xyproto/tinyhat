@@ -1,0 +1,40 @@
+--- a/dwl.c
++++ b/dwl.c
+@@ -474,6 +474,7 @@
+ static void toggletag(const Arg *arg);
+ static void toggleview(const Arg *arg);
+ static void toggletagstyle(const Arg *arg);
++static void viewstep(const Arg *arg);
+ static void volumestep(const Arg *arg);
+ static void unlocksession(struct wl_listener *listener, void *data);
+ static void unmaplayersurfacenotify(struct wl_listener *listener, void *data);
+@@ -713,6 +714,7 @@
+ 	{ "view", view, 't' },
+ 	{ "toggleview", toggleview, 't' },
+ 	{ "toggletagstyle", toggletagstyle, 0 },
++	{ "viewstep", viewstep, 'i' },
+ 	{ "volumestep", volumestep, 'i' },
+ 	{ "tag", tag, 't' },
+ 	{ "toggletag", toggletag, 't' },
+@@ -1817,6 +1819,21 @@
+ }
+ 
+ void
++viewstep(const Arg *arg)
++{
++	int n = LENGTH(tags), i = 0;
++	uint32_t cur;
++	if (!selmon)
++		return;
++	cur = selmon->tagset[selmon->seltags] & TAGMASK;
++	if (cur && cur != TAGMASK)
++		while (!(cur & 1u << i))
++			i++;
++	i = ((i + arg->i) % n + n) % n;
++	view(&(Arg){ .ui = 1u << i });
++}
++
++void
+ volumestep(const Arg *arg)
+ {
+ 	int muted, pct = volwant >= 0 ? volwant : volumeinfo(&muted);

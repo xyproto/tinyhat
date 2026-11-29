@@ -20,8 +20,8 @@ end
 function build
     cp -a unrar libunrar; or return
     set -a LDFLAGS -pthread
-    make -C libunrar lib; or return
-    make -C unrar -j1; or return
+    make -C libunrar CXX=$CXX AR=$AR STRIP=$STRIP lib; or return
+    make -C unrar -j1 CXX=$CXX AR=$AR STRIP=$STRIP; or return
 end
 
 function package_unrar

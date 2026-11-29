@@ -1,7 +1,7 @@
 set pkgname zsnes
 set pkgver 2.3.10.r5.gdb3a881a
 set -g _commit db3a881a5866d2ad5f1c69b7f3d8bcc276cc3336
-set pkgrel 1
+set pkgrel 3
 set pkgdesc 'Super Nintendo emulator'
 set arch i686
 set url https://github.com/xyproto/zsnes
@@ -11,8 +11,9 @@ set options sstrip
 set makedepends_build elfkickers
 set depends sdl3 libglvnd libpng pipewire zlib
 set makedepends mesa
-set source "zsnes-$_commit.tar.gz::https://github.com/xyproto/zsnes/archive/$_commit.tar.gz"
-set b2sums 91e51ca2d6faf8badd9c188237fc5845090856381bed0a0f9b4f8deb9bb0a6bb666043e6ec2288e0b14d06d3571fb2e4bcc97d651004ee3d3c4d6fcf27872994
+set source "zsnes-$_commit.tar.gz::https://github.com/xyproto/zsnes/archive/$_commit.tar.gz" keys.patch
+set b2sums 91e51ca2d6faf8badd9c188237fc5845090856381bed0a0f9b4f8deb9bb0a6bb666043e6ec2288e0b14d06d3571fb2e4bcc97d651004ee3d3c4d6fcf27872994 \
+    0fa6f620377ccbb0297e4c72fbe2c05ccdfa2cf2d01ff449c2962d6de52257021397e8714705feace86dd4c14a391cb87dddbd1f2f91d5211d2fb5065565c2e9
 
 # The extra flags for CFLAGS and CXXFLAGS
 function _zsnes_flags
@@ -24,6 +25,10 @@ end
 function _zsnes_target
     test $CARCH = aarch64; and printf "%s\n" CPU=arm64 BITS=64
     true
+end
+
+function prepare
+    patch -d zsnes-$_commit -Np1 -i "$srcdir"/keys.patch; or return
 end
 
 function build
@@ -44,5 +49,8 @@ function package
     mv "$pkgdir/usr/bin/zsnes" "$pkgdir/usr/bin/zsnes-bin"; or return
     printf '#!/bin/sh\nexec tinyhat-run -g /usr/bin/zsnes-bin "$@"\n' >"$pkgdir/usr/bin/zsnes"; or return
     chmod 755 "$pkgdir/usr/bin/zsnes"; or return
+    for f in $pkgdir/usr/share/applications/*.desktop
+        grep -q '^NoDisplay=' $f; or sed -i '/^\[Desktop Entry\]$/a NoDisplay=true' $f; or return
+    end
     install -Dm644 COPYING "$pkgdir/usr/share/licenses/$pkgname/COPYING"; or return
 end

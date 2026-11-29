@@ -1,5 +1,5 @@
 set pkgname fakeroot
-set epoch 1
+set epoch 2
 set pkgver 1.37.2
 set pkgrel 1
 set pkgdesc 'Tool for simulating superuser privileges'
@@ -11,15 +11,14 @@ set depends glibc filesystem sed util-linux sh
 # No translated man pages (po4a)
 set makedepends git systemd
 set checkdepends sharutils
-set source "git+https://salsa.debian.org/clint/fakeroot.git#tag=upstream/$pkgver"
-set sha256sums 4c71c7930f9a7977cf3feb258217164e81b1edc28272729a2cb40b3bb351880f
+set source "fakeroot-archive::git+https://github.com/eworm-de/fakeroot.git#tag=upstream/$pkgver-2026-01-17-8d7bc2eb"
+set sha256sums 46f44681cc939dd3f127761717830c0bfa72e1568191d4df071ae297013591e3
 set flags arch
 
 function prepare
     ln -s fakeroot-archive fakeroot; or return
     cd $pkgname; or return
-    # Disable t.xattr2 because it fails consistently on the buildds.
-    git cherry-pick -n f69674a9ba64de50b723b5c9b7ae76e72b9ff245; or return
+    sed -i 's/^SUBDIRS = .*/SUBDIRS =/' doc/Makefile.am; or return
     autoreconf -fi; or return
 end
 

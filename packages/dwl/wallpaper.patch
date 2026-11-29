@@ -26,7 +26,7 @@
  static struct wlr_session_lock_manager_v1 *session_lock_mgr;
  static struct wlr_scene_rect *locked_bg;
  static struct wlr_session_lock_v1 *cur_lock;
-@@ -1882,6 +1887,293 @@
+@@ -1882,6 +1887,301 @@
  	return x;
  }
  
@@ -225,24 +225,32 @@
 +	fclose(f);
 +	if (!n)
 +		return;
-+	snprintf(attrs, sizeof(attrs), "pixelsize=%d", (int)(size + 0.5));
-+	if (!(d.font = fcft_from_name(1, names, attrs)))
-+		return;
-+	lineh = d.font->height;
-+	for (int i = 0; i < n; i++) {
-+		char *tab = strchr(lines[i], '\t');
-+		if (tab) {
-+			*tab = '\0';
-+			keyw = MAX(keyw, drwl_font_getwidth(&d, lines[i]));
-+			descw = MAX(descw, drwl_font_getwidth(&d, tab + 1));
-+			*tab = '\t';
-+		} else {
-+			headw = MAX(headw, drwl_font_getwidth(&d, lines[i]));
++	for (;;) {
++		pad = size, gap = size * 1.5, margin = size * 2, r = size * 0.8;
++		keyw = descw = headw = 0;
++		snprintf(attrs, sizeof(attrs), "pixelsize=%d", (int)(size + 0.5));
++		if (!(d.font = fcft_from_name(1, names, attrs)))
++			return;
++		lineh = d.font->height;
++		for (int i = 0; i < n; i++) {
++			char *tab = strchr(lines[i], '\t');
++			if (tab) {
++				*tab = '\0';
++				keyw = MAX(keyw, drwl_font_getwidth(&d, lines[i]));
++				descw = MAX(descw, drwl_font_getwidth(&d, tab + 1));
++				*tab = '\t';
++			} else {
++				headw = MAX(headw, drwl_font_getwidth(&d, lines[i]));
++			}
 +		}
++		w = MAX(keyw + gap + descw, headw);
++		pw = w + 2 * pad;
++		ph = n * lineh + 2 * pad;
++		if (size <= 9 || (ph <= H - margin * 2.5 && pw <= W - margin * 2))
++			break;
++		fcft_destroy(d.font);
++		size -= 1;
 +	}
-+	w = MAX(keyw + gap + descw, headw);
-+	pw = w + 2 * pad;
-+	ph = n * lineh + 2 * pad;
 +	x = MAX(margin, W - pw - margin);
 +	y = margin * 1.5;
 +	bw = (int)pw + 2;

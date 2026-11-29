@@ -22,6 +22,7 @@ set flags arch
 
 function prepare
     cd $pkgname-$pkgver; or return
+    rm -f m4/pkg.m4; or return
     autoreconf -vfi; or return
 end
 

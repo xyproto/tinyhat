@@ -41,9 +41,7 @@ if mountpoint -q /persist && [ ! -f /persist/timezone ]; then
 		tz=
 	done
 	if [ -n "$tz" ]; then
-		if timedatectl set-timezone "$tz" && echo "$tz" > /persist/timezone; then
-			synced=1
-		fi
+		timedatectl set-timezone "$tz" && echo "$tz" > /persist/timezone
 	fi
 fi
 
@@ -69,6 +67,9 @@ fi
 
 if [ -z "$synced" ]; then
 	http_time http://ip-api.com http://www.gnu.org && synced=1
+fi
+if [ -z "$synced" ] && [ -n "${tz-}" ] && grep -qx LOCAL /etc/adjtime; then
+	hwclock --hctosys 2>/dev/null || true
 fi
 
 if [ -n "$synced" ]; then
