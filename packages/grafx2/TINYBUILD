@@ -1,7 +1,7 @@
 set pkgname grafx2
 set -g _commit 678a0f54ea7f3eeebc3fa4135213ea63f45a28bd
 set pkgver 0+678a0f54
-set pkgrel 2
+set pkgrel 3
 set -g _lua 5.4.9
 set pkgdesc 'Pixel art paint program, ported to SDL3'
 set arch i686 x32
@@ -52,6 +52,9 @@ function package
     string match -q -- '*-gcc' $CC; and set cross CC=$CC
     _grafx2_make PREFIX=/usr DESTDIR="$pkgdir" install $cross; or return
     ln -sf grafx2-sdl3 "$pkgdir/usr/bin/grafx2"; or return
+    for f in $pkgdir/usr/share/applications/*.desktop
+        grep -q '^NoDisplay=' $f; or sed -i '/^\[Desktop Entry\]$/a NoDisplay=true' $f; or return
+    end
     set -l l "$pkgdir/usr/share/licenses/$pkgname"
     install -Dm644 ../LICENSE ../doc/gpl-2.0.txt -t "$l/"; or return
     install -Dm644 "$srcdir/lua-$_lua/doc/readme.html" "$l/lua-readme.html"; or return

@@ -979,7 +979,7 @@ static int title(void)
 	rect(36, 46, 248, 132, HATBAND);
 	rect(38, 48, 244, 128, HATRED);
 	rect(40, 50, 240, 124, SKY);
-	text(9, 8, "T I N Y   B A N A N A", HATRED);
+	text(11, 8, "T I N Y   A P E S", HATRED);
 	drawsprite(ape, 14, 104, 86);
 	drawbig(hat, 4, 143, 82, 5);
 	drawsprite(apeup, 14, 203, 86);

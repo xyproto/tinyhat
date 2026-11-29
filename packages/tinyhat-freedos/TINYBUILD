@@ -1,11 +1,11 @@
 set pkgname tinyhat-freedos tinyhat-dosgames
 set pkgver 1.4
-set pkgrel 14
+set pkgrel 15
 set pkgdesc 'FreeDOS 1.4 live boot disk with free DOS games, EDIT, NASM and DEBUG, for the GRUB menu'
 set arch any
 set url https://www.freedos.org/
 set license GPL-2.0-or-later GPL-2.0-only BSD-2-Clause BSD-3-Clause MIT GPL-3.0-only LicenseRef-CWSDPMI LicenseRef-PSRINVAD
-set makedepends mtools tinybanana unzip
+set makedepends mtools tinyapes unzip
 set _games https://www.ibiblio.org/pub/micro/pc-stuff/freedos/files/repositories/1.4/games
 set _dosgames https://dosgames.com/files
 set source FD14-FloppyEdition.zip::https://www.ibiblio.org/pub/micro/pc-stuff/freedos/files/distributions/$pkgver/FD14-FloppyEdition.zip \
@@ -58,9 +58,9 @@ function build
     bsdtar -xf vitetris-$pkgver.zip -C games GAMES/VITETRIS/TETRIS.EXE GAMES/VITETRIS/CWSDPMI.EXE GAMES/VITETRIS/CWSDPMI.DOC GAMES/VITETRIS/LICENCE.TXT GAMES/VITETRIS/README.TXT GAMES/VITETRIS/VITETRIS.CFG; or return
     _dosfile games/BATLINKS/TETRIS.BAT '@echo off' 'cd %DOSDRV%\GAMES\VITETRIS' 'CWSDPMI.EXE -p -s- >NUL' 'vcls /fGray /bBlack' 'TETRIS.EXE %1 %2 %3' 'CWSDPMI.EXE -u >NUL' 'cd \\'
     bsdtar -xf psrinvad-$pkgver.zip -C games GAMES/PSRINVAD/INVADERS.COM GAMES/PSRINVAD/INVADERS.DOC APPINFO/PSRINVAD.LSM; or return
-    mkdir -p games/GAMES/TBANANA; or return
-    cp /usr/share/tinyhat/dos/TBANANA.EXE /usr/share/tinybanana/TBANANA.C games/GAMES/TBANANA/; or return
-    _dosfile games/BATLINKS/TBANANA.BAT '@echo off' 'cd %DOSDRV%\GAMES\TBANANA' 'TBANANA.EXE' 'cd \\'
+    mkdir -p games/GAMES/TINYAPES; or return
+    cp /usr/share/tinyhat/dos/TINYAPES.EXE /usr/share/tinyapes/TINYAPES.C games/GAMES/TINYAPES/; or return
+    _dosfile games/BATLINKS/TINYAPES.BAT '@echo off' 'cd %DOSDRV%\GAMES\TINYAPES' 'TINYAPES.EXE' 'cd \\'
     bsdtar -xf edit-$pkgver.zip -C games BIN/EDIT.EXE BIN/EDIT.HLP DOC/EDIT/COPYING; or return
     bsdtar -xf debug-$pkgver.zip -C games BIN/DEBUG.COM; or return
     bsdtar -xf nasm-$pkgver.zip -C games DEVEL/NASM/nasm.exe DEVEL/NASM/ndisasm.exe DEVEL/NASM/cwsdpmi.exe DEVEL/NASM/LICENSE; or return
@@ -68,7 +68,7 @@ function build
         'vframe /x22 /y1 /w36 /h3 /fBlack /bCyan Single Shadow' "vecho /n /fBlack /bCyan \"           FreeDOS $pkgver\"" \
         'vgotoxy /x21 /y24' 'vecho /fDarkGray /bBlack "Use the arrow keys and Enter to choose"' \
         'vframe /x18 /y4 /w44 /h15 /fLightCyan /bBlue Double Shadow' \
-        'vecho /fWhite "  Games"' 'vecho /fLightGreen "  Tiny Banana"' 'vecho /fLightGreen "  Invaders"' \
+        'vecho /fWhite "  Games"' 'vecho /fLightGreen "  Tiny Apes"' 'vecho /fLightGreen "  Invaders"' \
         'vecho /fLightGreen "  Tetris"' 'vecho /fLightGreen "  Double Pacman"' \
         vecho 'vecho /fWhite "  System"' \
         'vecho /fLightCyan "  Text editor"' 'vecho /fLightCyan "  DOS Prompt"' \
@@ -80,7 +80,7 @@ function build
         'if errorlevel 5 set GAME=DPACMAN' 'if errorlevel 5 goto Run' \
         'if errorlevel 4 set GAME=TETRIS' 'if errorlevel 4 goto Run' \
         'if errorlevel 3 set GAME=INVADERS' 'if errorlevel 3 goto Run' \
-        'if errorlevel 2 set GAME=TBANANA' 'if errorlevel 2 goto Run' \
+        'if errorlevel 2 set GAME=TINYAPES' 'if errorlevel 2 goto Run' \
         'goto Choose' ':Moved' \
         'if errorlevel 102 if not errorlevel 103 set SEL=2' \
         'if errorlevel 103 if not errorlevel 104 set SEL=3' \
