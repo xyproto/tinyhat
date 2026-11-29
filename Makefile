@@ -371,8 +371,10 @@ x86_64packages: $(NINJA_DEPS)
 licenses: $(NINJA_DEPS)
 	$(NINJA) $(B)/.licenses-i686
 
-run: $(NINJA_DEPS)
-	$(NINJA) $(B)/test-usb.img
+run:
+	@[ -f $(IMG_I686) ] || $(MAKE) --no-print-directory $(IMG_I686)
+	cp --sparse=always $(IMG_I686) $(B)/test-usb.img
+	truncate -s 4G $(B)/test-usb.img
 	qemu-system-i386 -enable-kvm -cpu host -smp 2 -m $(QEMU_MEM) \
 		-drive if=none,id=stick,file=$(B)/test-usb.img,format=raw \
 		-device qemu-xhci -device usb-storage,drive=stick,bootindex=0 \
@@ -385,21 +387,21 @@ boottest: boottest-i686 boottest-x86_64 boottest-aarch64 boottest-rpi4
 qemutest:
 	$(MAKE) -j1 boottest-i686 boottest-x86_64 boottest-aarch64
 
-boottest-i686: $(NINJA_DEPS)
-	$(NINJA) $(IMG_I686)
+boottest-i686:
+	@[ -f $(IMG_I686) ] || $(MAKE) --no-print-directory $(IMG_I686)
 	python3 scripts/qemutest.py $(IMG_I686)
 
-boottest-x86_64: $(NINJA_DEPS)
-	$(NINJA) $(IMG_X86_64)
+boottest-x86_64:
+	@[ -f $(IMG_X86_64) ] || $(MAKE) --no-print-directory $(IMG_X86_64)
 	python3 scripts/qemutest.py $(IMG_X86_64)
 	python3 scripts/qemutest.py $(IMG_X86_64) --uefi
 
-boottest-aarch64: $(NINJA_DEPS)
-	$(NINJA) $(IMG_AARCH64)
+boottest-aarch64:
+	@[ -f $(IMG_AARCH64) ] || $(MAKE) --no-print-directory $(IMG_AARCH64)
 	python3 scripts/qemutest.py $(IMG_AARCH64)
 
-boottest-rpi4: $(NINJA_DEPS)
-	$(NINJA) $(IMG_RPI4)
+boottest-rpi4:
+	@[ -f $(IMG_RPI4) ] || $(MAKE) --no-print-directory $(IMG_RPI4)
 	python3 scripts/qemutest.py $(IMG_RPI4)
 
 cleantest:
