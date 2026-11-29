@@ -6,7 +6,8 @@
    Releases that only repackage the same upstream version are reported, not applied.
 2. Tiny Hat's own TINYBUILDs that have 'set nvchecker' settings move to the latest upstream release.
 3. TINYBUILDs ported from Arch where upstream (nvchecker) is ahead of Arch are only reported.
-4. The archlinux32 package databases and the buildroot lock are refreshed (like "make lock").
+4. The prebuilt package locks of the x86_64 and aarch64 images and build environments are refreshed
+   (like "make lock-x86_64 lock-aarch64" with REFRESH=1).
 
 No requests are sent to gitlab.archlinux.org. Updates that would make the image depend on a package in
 [image] deny (X11, perl, SDL2, GTK2, Qt, ...) are reverted and reported as held back. Bumped TINYBUILDs keep
@@ -287,25 +288,28 @@ def upstream_updates(report, only, apply_bumps):
                 report["upstream"].append((base, old, new))
 
 
+LOCKED = [f"{kind}-{arch}" for arch in ("x86_64", "aarch64") for kind in ("image", "buildroot")]
+
+
+def locked_versions():
+    return {(s, n): e["version"] for s in LOCKED for n, e in distro.lock().get(s, {}).items()
+            if isinstance(e, dict) and "version" in e}
+
+
 def refresh_lock(report):
-    """Refresh the archlinux32 package databases and the buildroot lock, like "make lock" with REFRESH=1."""
-    before = {n: p["version"] for n, p in distro.lock().get("buildroot", {}).items()}
+    """Refresh the prebuilt package locks of the x86_64 and aarch64 images and build environments."""
+    before = locked_versions()
     env = dict(os.environ, REFRESH="1")
-    os.makedirs(os.path.join(TOP, "build"), exist_ok=True)
-    seed = os.path.join(TOP, "build", "seed.txt")
-    try:
-        with open(seed, "w") as f:
-            subprocess.run([sys.executable, "scripts/build_planner.py", "seed"], cwd=TOP, env=env, stdout=f, check=True)
-        subprocess.run([sys.executable, "scripts/build_planner.py", "libs"], cwd=TOP, env=env, check=True)
-        subprocess.run([sys.executable, "scripts/pkg.py", "lock", "buildroot", seed], cwd=TOP, env=env, check=True)
-    except subprocess.CalledProcessError as e:
-        report["failed"].append(("archlinux32", "buildroot lock", str(e)))
-        return
+    for arch in ("x86_64", "aarch64"):
+        try:
+            subprocess.run([sys.executable, "scripts/build_planner.py", "lock-arch", arch], cwd=TOP, env=env, check=True)
+        except subprocess.CalledProcessError as e:
+            report["failed"].append((arch, "prebuilt package lock", str(e)))
     distro._cache.clear()
-    after = {n: p["version"] for n, p in distro.lock().get("buildroot", {}).items()}
-    for n in sorted(set(before) | set(after)):
-        if before.get(n) != after.get(n):
-            report["lock"].append((n, before.get(n, "—"), after.get(n, "—")))
+    after = locked_versions()
+    for key in sorted(set(before) | set(after)):
+        if before.get(key) != after.get(key):
+            report["lock"].append((f"{key[1]} ({key[0]})", before.get(key, "—"), after.get(key, "—")))
 
 
 def table(rows, head):
@@ -324,7 +328,7 @@ def write_report(report):
         ("failed", "Failed, left unchanged", ["Package", "Step", "Error"]),
         ("repackaged", "Repackaged by Arch Linux with the same upstream version (not changed)", ["Package", "Current", "Arch"]),
         ("upstream", "Newer upstream releases, not packaged by Arch yet (not changed)", ["Package", "Current", "Upstream"]),
-        ("lock", "archlinux32 buildroot lock", ["Package", "Old", "New"]),
+        ("lock", "Prebuilt package locks", ["Package", "Old", "New"]),
     ]
     for key, title, head in sections:
         if report[key]:
@@ -343,7 +347,7 @@ def main():
     ap.add_argument("--no-arch", action="store_true", help="do not check the Arch Linux package databases")
     ap.add_argument("--no-upstream", action="store_true", help="do not run nvchecker")
     ap.add_argument("--no-bump", action="store_true", help="only report new upstream releases of Tiny Hat TINYBUILDs")
-    ap.add_argument("--no-lock", action="store_true", help="do not refresh the archlinux32 lock")
+    ap.add_argument("--no-lock", action="store_true", help="do not refresh the prebuilt package locks")
     args = ap.parse_args()
     only = set(args.packages)
     report = {k: [] for k in ("arch", "bumped", "held", "manual", "failed", "repackaged", "upstream", "lock")}

@@ -170,11 +170,6 @@ def unignored():
     return sorted(base for base, t in tables().items() if t.get("pacman_ignore") is False)
 
 
-def pins():
-    return {base: [t["pin"], f"{base}-{t['pin']}-{t.get('pin_arch', 'i686')}.pkg.tar.zst", t["pin_sha256"]]
-            for base, t in tables().items() if "pin" in t}
-
-
 def skipped():
     return {base for base, t in tables().items() if t.get("skip_for_now")}
 
@@ -293,8 +288,6 @@ def main():
     elif cmd == "sources":
         for name, (h, url) in sources().items():
             print(name, h, url)
-    elif cmd == "pins":
-        print("\n".join(pins()))
     elif cmd == "unignored":
         print("\n".join(unignored()))
     elif cmd == "packages":
@@ -309,7 +302,7 @@ def main():
     elif cmd == "caps":
         print("\n".join(caps(args[0])))
     else:
-        sys.exit("usage: distro.py view theme|image OUT | lockfile buildroot OUT | source BASE | mirrors | sources | pins | unignored | caps ROOT | heavy BASE | packages SECTION | local SECTION | theme-env BASE")
+        sys.exit("usage: distro.py view theme|image OUT | lockfile SECTION OUT | source BASE | mirrors | sources | unignored | caps ROOT | heavy BASE | packages SECTION | local SECTION | theme-env BASE")
 
 
 if __name__ == "__main__":

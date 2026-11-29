@@ -5,8 +5,8 @@ tag=vendor
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
 command -v gh >/dev/null || { echo "vendorrelease.sh: gh is not installed" >&2; exit 1; }
-python3 "$top/scripts/pkg.py" release-files | while read -r path; do
-	ln -s "$path" "$stage/$(basename "$path")"
+python3 "$top/scripts/pkg.py" release-files | while read -r sha path; do
+	ln -s "$path" "$stage/$sha"
 done
 gh release view "$tag" >/dev/null 2>&1 ||
 	gh release create "$tag" --target main --title "Vendored packages" --notes "" --latest=false

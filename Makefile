@@ -304,8 +304,8 @@ $(B)/.theme.toml.stamp $(B)/.image.toml.stamp: $(B)/.%.toml.stamp: distro.toml s
 	@touch $@
 
 
-$(B)/buildroot.lock $(B)/buildroot-aarch64.lock $(B)/buildroot-x86_64.lock: $(B)/%.lock: $(B)/.%.lock.stamp ;
-$(B)/.buildroot.lock.stamp $(B)/.buildroot-aarch64.lock.stamp $(B)/.buildroot-x86_64.lock.stamp: $(B)/.%.lock.stamp: distro.lock $(B)/plan.json scripts/distro.py
+$(B)/buildroot-aarch64.lock $(B)/buildroot-x86_64.lock: $(B)/%.lock: $(B)/.%.lock.stamp ;
+$(B)/.buildroot-aarch64.lock.stamp $(B)/.buildroot-x86_64.lock.stamp: $(B)/.%.lock.stamp: distro.lock $(B)/plan.json scripts/distro.py
 	@mkdir -p $(B)
 	python3 scripts/distro.py lockfile $* $(B)/$*.lock
 	@touch $@
@@ -508,7 +508,7 @@ $(B)/.licenses-rpi4: $(B)/rootfs-rpi4.lock $(B)/pkg/i686/licenses $(SOURCES) scr
 	@touch $@
 
 ROOTFS_BASE_DEPS := $(B)/.buildroot-x86_64 scripts/x86_64-tool.sh $(B)/image.toml $(B)/theme.toml scripts/mkrootfs.sh scripts/pkg.py scripts/inrootfs.sh scripts/mklocaldb.py scripts/fwprune.sh scripts/elfshrink.py
-ROOTFS_FINAL_DEPS := $(B)/squashfs.mode $(B)/version $(B)/theme.toml $(ETC_CONFIG) scripts/forbidcheck.py scripts/sonamecheck.py scripts/elfcheck.py scripts/symcheck.sh scripts/elfshrink.py
+ROOTFS_FINAL_DEPS := $(B)/squashfs.mode $(B)/version $(B)/theme.toml $(ETC_CONFIG) scripts/forbidcheck.py scripts/libcheck.py scripts/symcheck.sh scripts/elfshrink.py
 
 $(B)/rootfs.base.stamp: $(ROOTFS_BASE_DEPS) $(B)/rootfs.lock
 	$(MKROOTFS) base $(B)/rootfs $(B)/root.sfs $(B)/rootfs.lock $(B)/licenses

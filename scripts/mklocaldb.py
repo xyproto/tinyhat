@@ -6,7 +6,6 @@ import tarfile
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import distro
 import pkg
 
 os.umask(0o022)

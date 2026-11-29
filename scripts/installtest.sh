@@ -38,6 +38,10 @@ i?86)
 	if [ "$sse2" = yes ]; then
 		check alpine-install pkg install cowsay
 		check alpine-run sh -c 'cowsay hi | grep -q hi'
+	else
+		check slackware-install pkg install --noconfirm mutt
+		check slackware-run sh -c 'mutt -v | grep -q "^Mutt"'
+		check slackware-remove pkg remove mutt
 	fi
 	installer set-up-wine /usr/bin/tinyhat-wine --run
 	check wine-version wine --version

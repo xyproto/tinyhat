@@ -105,10 +105,7 @@ EOF
     grep -q '^NoExtract' "$root/etc/pacman.conf"
     sed -i 's|^SigLevel *= *Required DatabaseOptional$|& TrustAll|' "$root/etc/pacman.conf"
     grep -q '^SigLevel *= *Required DatabaseOptional TrustAll$' "$root/etc/pacman.conf"
-    ignore=$(
-      python3 scripts/build_planner.py query built-pkgnames
-      python3 scripts/distro.py pins
-    )
+    ignore=$(python3 scripts/build_planner.py query built-pkgnames)
     ignorepkgs=
     upgradable=" $(python3 scripts/distro.py unignored | tr '\n' ' ') "
     for p in $(printf '%s\n' $localpkgs $ignore | sort -u); do
@@ -203,8 +200,7 @@ systemctl set-default multi-user.target
     mkdir -p "$root/media" "$root/persist" "$root/etc/dropbear" "$root/var/lib/tinyhat"
 
     python3 scripts/forbidcheck.py "$root"
-    python3 scripts/sonamecheck.py "$root" "$lock" "$arch"
-    python3 scripts/elfcheck.py "$root"
+    python3 scripts/libcheck.py "$root" "$lock" "$arch"
     scripts/symcheck.sh "$root"
 
     find "$root/usr/share/man" -type l -name "*.gz" | while IFS= read -r l; do

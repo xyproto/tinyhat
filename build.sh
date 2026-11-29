@@ -158,7 +158,8 @@ remote_make() {
 	*"rc=0"*) echo "  done" ;;
 	*)
 		ssh build 'cd ~/clones/tinyhat; m=$(ls -t build/log/make-*.log | head -1); grep -E "^failfast.sh: FAILED" "$m" | tail -1 | cut -c1-240;
-			p=$(grep -oE "see build/log/[^ )]+" "$m" | tail -1 | cut -c5-); [ -n "$p" ] && [ -f "$p" ] || exit 0;
+			p=$(grep -oE "see build/log/[^ )]+" "$m" | tail -1 | cut -c5-);
+			if [ -z "$p" ] || [ ! -f "$p" ]; then echo "--- end of $m:"; grep -avE "^build_planner.py: (image|buildroot)-|^ninja: |^Created symlink" "$m" | tail -14 | cut -c1-240; exit 0; fi;
 			echo "--- last errors in $p:"; grep -aE "error|Error [0-9]|No rule|undefined reference|cannot stat|No such file|mismatch|checks failed|has the build path" "$p" |
 			grep -avE "Werror|-error|fchownat|_error\.|error_" | tail -8 | cut -c1-240'
 		die "make $* failed on the build server (the full logs are in build/log/ there)"

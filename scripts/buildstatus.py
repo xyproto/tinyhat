@@ -20,7 +20,7 @@ NOISE = re.compile(r"(checking |Werror|-error|error\.[cho]\b|errors\.|strerror|f
 
 
 def graph(target):
-    """The builds that TARGET (an image, or cross) needs, the ones of them taken prebuilt, and the ones that ninja would
+    """The builds that TARGET (an image, or cross) needs, and the ones of them that ninja would
     run (that may build, if their cache key changed), from build/plan.json."""
     plan = distro.plan()
     if plan is None:
@@ -39,13 +39,12 @@ def graph(target):
         if key not in needed:
             needed.add(key)
             stack += builds[key]["deps"]
-    prebuilt = {k for k in needed if builds[k]["mode"] == "prebuilt"}
     by_name = {b["name"]: k for k, b in builds.items()}
     # ninja's targets are relative to the top directory
     dry = subprocess.run(["ninja", "-f", "build/pkgs.ninja", "-n", f"build/pkg/group/{group}"],
                          cwd=TOP, capture_output=True, text=True).stdout
     stale = {by_name[m] for m in re.findall(r"^\[\d+/\d+\] (\S+)", dry, re.M) if m in by_name}
-    return needed, prebuilt, stale & needed
+    return needed, stale & needed
 
 
 def running():
@@ -100,10 +99,9 @@ def minutes(s):
 
 def main():
     target = sys.argv[1] if len(sys.argv) > 1 else "build/tinyhat32.img"
-    needed, prebuilt, todo = graph(target)
+    needed, todo = graph(target)
     done = needed - todo
-    print(f"{target}: {len(done)}/{len(needed)} package builds up to date "
-          f"({len(needed & prebuilt)} prebuilt, {len(needed - prebuilt)} built here), {len(todo)} left")
+    print(f"{target}: {len(done)}/{len(needed)} package builds up to date, {len(todo)} left")
     img = os.path.join(TOP, target)
     if os.path.exists(img):
         print(f"  image: {os.path.getsize(img) // 1048576} MiB, "

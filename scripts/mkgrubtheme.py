@@ -2,7 +2,7 @@
 import gzip, os, random, struct, sys, tomllib
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "packages", "tinyhat-wallpapers"))
-from hat import HAT_SCALE, LOW, SEGMENTS, png, project
+from hat import HAT_SCALE, LOW, png
 from hat import hat as hatpixels
 
 BG = (0x1a, 0x1b, 0x26)

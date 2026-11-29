@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
 from typing import NamedTuple
-import fcntl
 import fnmatch
 import hashlib
 import os
@@ -9,7 +8,6 @@ import re
 import subprocess
 import sys
 import tarfile
-import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -18,16 +16,10 @@ import distro
 
 os.umask(0o022)
 
-MIRROR = os.environ.get("MIRROR", "https://mirror.archlinux32.org/i686")
-ARCHIVE = os.environ.get("ARCHIVE", "https://archive.archlinux32.org/packages")
 RELEASE = os.environ.get("VENDOR_RELEASE", "https://github.com/xyproto/tinyhat/releases/download/vendor")
-MIRRORS = os.environ.get("MIRRORS", "https://archlinux32.andreasbaumann.cc/i686 "
-                         f"https://mirror.math.princeton.edu/pub/archlinux32/i686 {MIRROR}").split()
-REPOS = ["core", "extra"]
 TOP = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-DBDIR = os.path.join(TOP, "vendor", "db")
-VENDORDIR = os.path.join(TOP, "vendor", "archlinux32")
-# Prebuilt packages for the other architectures. The x86 images use archlinux32 (above)
+# Prebuilt packages for the build environments and the images of the 64-bit architectures. The i686 packages are all
+# built here
 ARCH_SOURCES = {
     "aarch64": {
         "mirrors": os.environ.get("ALARM_MIRRORS", "http://de.mirror.archlinuxarm.org/aarch64 "
@@ -56,18 +48,6 @@ def repo_url(arch, mirror, repo):
 
 def die(msg):
     sys.exit(f"pkg.py: {msg}")
-
-
-def read_list(path):
-    out = []
-    if not os.path.exists(path):
-        return out
-    with open(path) as f:
-        for line in f:
-            line = line.split("#", 1)[0].strip()
-            if line:
-                out.extend(line.split())
-    return out
 
 
 def download(url, dest, tries=4):
@@ -190,25 +170,13 @@ class Index(NamedTuple):
         return out
 
 
-def ensure_db(dbdir=DBDIR, repos=None):
-    """Download the package databases of dbdir that are missing, or all of them when REFRESH is set."""
-    repos = repos or REPOS
-    os.makedirs(dbdir, exist_ok=True)
-    if os.environ.get("REFRESH") or not all(os.path.exists(os.path.join(dbdir, f"{r}.db")) for r in repos):
-        for repo in repos:
-            download_any([f"{m}/{repo}/{repo}.db" for m in MIRRORS], os.path.join(dbdir, f"{repo}.db"))
-
-
-def load_db(dbdir=None, repos=None):
-    """The index of the package databases of dbdir, downloaded when it is the i686 one (the default)."""
-    if dbdir is None:
-        dbdir = DBDIR
-        ensure_db(dbdir, repos)
+def load_db(dbdir, repos):
+    """The index of the package databases REPOS in dbdir."""
     idx = Index.new()
-    for repo in repos or REPOS:
+    for repo in repos:
         path = os.path.join(dbdir, f"{repo}.db")
         if not os.path.exists(path):
-            die(f"missing {path}, run 'make lock'")
+            die(f"missing {path}")
         # Older databases (like Arch Linux ARM's) keep %DEPENDS% and %PROVIDES% in a separate "depends" file
         entries = {}
         with tarfile.open(path) as t:
@@ -252,18 +220,10 @@ _PLANNED_ARCHES = {}
 
 
 def planned_versions():
-    """The version of each package that the build plan uses, by name, as in package file names: the version
-    its TINYBUILD makes, or the pinned prebuilt version (vendor/archlinux32/pkg.lock, else the seed) when build_planner.py
-    decided to take it prebuilt."""
+    """The version of each package that its TINYBUILD makes, by name, as in package file names."""
     global _PLANNED
     if _PLANNED is None:
         _PLANNED = {}
-        seeded = {p["name"]: p["version"] for p in distro.locked("buildroot")}
-        pinned = os.path.join(TOP, "vendor", "archlinux32", "pkg.lock")
-        if os.path.exists(pinned):
-            seeded.update({p["name"]: p["version"] for p in read_lock(pinned)})
-        p = distro.plan() or {"builds": {}}
-        prebuilt = {b["base"] for b in p["builds"].values() if b["kind"] == "i686" and b["mode"] == "prebuilt"}
         for d in os.listdir(os.path.join(TOP, "packages")):
             path = os.path.join(TOP, "packages", d, ".SRCINFO")
             if not os.path.exists(path):
@@ -281,8 +241,8 @@ def planned_versions():
             if "pkgver" in base and "pkgrel" in base:
                 ver = (base["epoch"] + ":" if base.get("epoch") else "") + f"{base['pkgver']}-{base['pkgrel']}"
                 for n in names:
-                    _PLANNED[n] = seeded.get(n) if d in prebuilt else ver
-                    if arches and d not in prebuilt:
+                    _PLANNED[n] = ver
+                    if arches:
                         _PLANNED_ARCHES[n] = arches
     return _PLANNED
 
@@ -321,7 +281,7 @@ def arch_files(repodir, arch):
 
 def load_repo(repodir, arch="i686"):
     """Our built packages for ARCH in repodir (and arch any). For i686 and x32, only the versions that our TINYBUILDs
-    make: those images get nothing prebuilt (like archlinux32 packages that older builds left in the repository)."""
+    make, never older files that earlier builds left in the repository."""
     idx = Index.new()
     planned = planned_versions() if arch in ("i686", "x32") else None
     for name, path in sorted(arch_files(repodir, arch).items()):
@@ -367,7 +327,7 @@ def resolve_targets(targets, indexes, arch, prefs, skip):
     return [chosen[k] for k in sorted(chosen)]
 
 
-def list_config(name, extra=()):
+def list_config(name):
     s = distro.section(name)
     targets = list(s.get("packages", []))
     skip = set(s.get("skip", []))
@@ -379,8 +339,6 @@ def list_config(name, extra=()):
         targets += [t for v in VARIANTS for t in s.get(v, []) if t not in targets]
         skip |= set(base.get("skip", []))
         skip -= set(s.get("add", []))
-    for path in extra:
-        targets += [t for t in read_list(path) if t not in targets]
     skipped = distro.skipped()
     for mark, names in (("skip_for_now", skipped), ("excluded", distro.excluded())):
         listed = sorted(set(targets) & names)
@@ -389,55 +347,15 @@ def list_config(name, extra=()):
     return targets, distro.providers(), skip | skipped
 
 
-ANY_RE = re.compile(r"-any\.pkg\.tar\.[a-z0-9]+$")
-
-
-def python_bound(p):
-    """Whether a noarch package is tied to the Python version it was built for."""
-    return any(n == "python" or n.startswith("python-") for n in [p["name"]] + p["depends"])
-
-
-def i686_with_arch_any():
-    """The archlinux32 index, with the noarch Python packages taken from Arch Linux, since those are built for
-    the latest Python and the archlinux32 ones for an old one. Arch Linux noarch packages that archlinux32 lacks
-    are added too."""
-    idx = load_db()
-    other = arch_db("x86_64")
-    provs = {}
-    for pv, names in other.provides.items():
-        for n in names:
-            provs.setdefault(n, []).append(pv)
-    for name, p in other.pkgs.items():
-        if not ANY_RE.search(p["filename"]):
-            continue
-        mine = idx.pkgs.get(name)
-        if mine is not None and not (ANY_RE.search(mine["filename"]) and python_bound(mine)):
-            continue
-        if mine is not None:
-            idx.remove(name)
-        idx.add(name, dict(p, repo=f"x86_64:{p['repo']}"), provs.get(name, []))
-    for name, p in list(idx.pkgs.items()):
-        if ":" not in p["repo"] and ANY_RE.search(p["filename"]) and python_bound(p):
-            idx.remove(name)
-    return idx
-
-
-def resolve(name, extra=(), repodir=None, arch="i686"):
-    targets, prefs, skip = list_config(name, extra)
-    if repodir:
-        indexes = {a: load_repo(repodir, a) for a in ({"i686", arch} if arch == "x32" else {arch})}
-    elif name == "buildroot":
-        indexes = {"i686": i686_with_arch_any()}
-        conf = distro.section(name)
-        skip = skip | set(conf.get("local", [])) | set(conf.get("i686_skip", []))
-    else:
-        indexes = {"i686": load_db()}
+def resolve(name, repodir, arch="i686"):
+    targets, prefs, skip = list_config(name)
+    indexes = {a: load_repo(repodir, a) for a in ({"i686", arch} if arch == "x32" else {arch})}
     sel = resolve_targets(targets, indexes, arch, prefs, skip)
-    check_excluded(name, sel, extra)
+    check_excluded(name, sel)
     return sel
 
 
-def check_excluded(name, sel, extra=()):
+def check_excluded(name, sel):
     """Stop if a package that [deny] keeps out of images got into the selection, naming what pulled it in."""
     patterns = [e for e in distro.deny_image() if not re.search(r"[<>=]", e)] if name.startswith("image") else []
     bad = {p["name"] for p in sel if p["name"] in distro.excluded()
@@ -451,8 +369,7 @@ def check_excluded(name, sel, extra=()):
     lines = []
     for n in sorted(bad):
         users = sorted(set(by.get(n, [])))
-        lines.append(f"  {n}: needed by {', '.join(users)}" if users else f"  {n}: listed for [{name}]" +
-                     (f" (from {', '.join(extra)})" if extra else ""))
+        lines.append(f"  {n}: needed by {', '.join(users)}" if users else f"  {n}: listed for [{name}]")
     die(f"[{name}] would contain packages that [deny] keeps out:\n" + "\n".join(lines))
 
 
@@ -494,22 +411,10 @@ def arch_db(arch):
     return idx
 
 
-def cmd_lock(name, *extra):
-    ensure_db()
-    sel = resolve(name, extra)
-    pins = distro.pins()
-    for p in sel:
-        if p["name"] in pins:
-            p["version"], p["filename"], p["sha256"] = pins[p["name"]]
-    distro.write_lock(**{name: {p["name"]: {"repo": p["repo"], "version": p["version"], "file": p["filename"],
-                                            "sha256": p["sha256"]} for p in sel}})
-    print(f"distro.lock [{name}]: {len(sel)} packages", file=sys.stderr)
-
-
 def cmd_local(name, lockfile, repodir, arch="i686"):
     if arch != "i686" and f"{name}-{arch}" in distro.load():
         name = f"{name}-{arch}"
-    write_lock(resolve(name, repodir=repodir, arch=arch), lockfile)
+    write_lock(resolve(name, repodir, arch), lockfile)
 
 
 def pkgbase(path, name):
@@ -621,25 +526,12 @@ def link(src, dest):
     os.replace(tmp, dest)
 
 
-_mirrored = None
-
-
-def on_mirrors(filename):
-    global _mirrored
-    if _mirrored is None:
-        try:
-            _mirrored = {q["filename"] for q in current_db(max_age=900)[0].values()}
-        except (OSError, tarfile.TarError, SystemExit):
-            _mirrored = False
-    return _mirrored is False or filename in _mirrored
-
-
-def fetch_pkg(p, pkgdir, arch=None):
+def fetch_pkg(p, pkgdir, arch):
     dest = os.path.join(pkgdir, p["filename"])
     if os.path.exists(dest) and sha256(dest) == p["sha256"]:
         return
     cached = os.path.join(TOP, "vendor", "pkg", p["filename"])
-    vendordir = ARCH_SOURCES[arch]["vendordir"] if arch in ARCH_SOURCES else VENDORDIR
+    vendordir = ARCH_SOURCES[arch]["vendordir"]
     vendored = os.path.join(vendordir, p["name"], p["filename"])
     for src in (cached, vendored):
         if os.path.abspath(pkgdir) == os.path.dirname(os.path.abspath(src)):
@@ -652,17 +544,12 @@ def fetch_pkg(p, pkgdir, arch=None):
     repo = p["repo"]
     if ":" in repo:
         arch, repo = repo.split(":", 1)
-    if arch in ARCH_SOURCES:
-        urls = [f"{repo_url(arch, m, repo)}/{fn}" for m in ARCH_SOURCES[arch]["mirrors"]]
-        # Arch Linux mirrors only keep the newest version, the archive keeps them all
-        if "archive" in ARCH_SOURCES[arch]:
-            urls.append(f"{ARCH_SOURCES[arch]['archive']}/{p['name'][0]}/{p['name']}/{fn}")
-        else:
-            urls.append(f"{RELEASE}/{p['sha256']}")
+    urls = [f"{repo_url(arch, m, repo)}/{fn}" for m in ARCH_SOURCES[arch]["mirrors"]]
+    # Arch Linux mirrors only keep the newest version, the archive keeps them all
+    if "archive" in ARCH_SOURCES[arch]:
+        urls.append(f"{ARCH_SOURCES[arch]['archive']}/{p['name'][0]}/{p['name']}/{fn}")
     else:
-        urls = [f"{ARCHIVE}/{p['name'][0]}/{p['name']}/{fn}"]
-        if on_mirrors(p["filename"]):
-            urls = [f"{m}/{p['repo']}/{fn}" for m in MIRRORS] + urls
+        urls.append(f"{RELEASE}/{p['sha256']}")
     download_any(urls, vendored)
     if sha256(vendored) != p["sha256"]:
         os.unlink(vendored)
@@ -743,33 +630,27 @@ def prune(arch):
 
 
 def cmd_release_files():
-    """Print the local copy of each package that distro.lock or build/*.lock pins, to upload as release assets."""
-    shas = {p["sha256"] for sect in distro.lock().values() if isinstance(sect, dict)
-            for p in sect.values() if isinstance(p, dict) and "sha256" in p}
-    shas |= {sha for _, sha in build_locks()}
-    for sha in sorted(shas):
-        path = os.path.join(TOP, ".git", "lfs", "objects", sha[:2], sha[2:4], sha)
-        if os.path.exists(path):
-            print(path)
+    """Print SHA256 PATH for the local copy of each pinned package that no archive keeps (Arch Linux ARM), to upload
+    as a release asset named by its SHA256 (fetch_pkg falls back to it)."""
+    pinned = {(p["file"], p["sha256"]) for sect in distro.lock().values() if isinstance(sect, dict)
+              for p in sect.values() if isinstance(p, dict) and "sha256" in p and "file" in p}
+    pinned |= build_locks()
+    files = {}
+    for arch, src in ARCH_SOURCES.items():
+        if "archive" in src:
+            continue
+        for dirpath, _, filenames in os.walk(src["vendordir"]):
+            for fn in filenames:
+                files.setdefault(fn, os.path.join(dirpath, fn))
+    for fn, sha in sorted(pinned, key=lambda x: x[1]):
+        if fn in files:
+            print(sha, files[fn])
 
 
-def cmd_fetch(lockfile, pkgdir, arch=None):
+def cmd_fetch(lockfile, pkgdir, arch):
     os.makedirs(pkgdir, exist_ok=True)
     for p in read_lock(lockfile):
         fetch_pkg(p, pkgdir, arch)
-
-
-def current_db(max_age=6 * 3600):
-    dbdir = os.path.join(DBDIR, "current")
-    os.makedirs(dbdir, exist_ok=True)
-    with open(os.path.join(dbdir, ".lock"), "w") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
-        for repo in REPOS:
-            path = os.path.join(dbdir, f"{repo}.db")
-            if os.path.exists(path) and time.time() - os.path.getmtime(path) < max_age:
-                continue
-            download_any([f"{m}/{repo}/{repo}.db" for m in MIRRORS], path)
-    return load_db(dbdir)
 
 
 def cmd_archrepo(arch, repodir, lockfile, variant=None):
@@ -827,33 +708,6 @@ def reachable(sel, repodir, roots):
         idx.add(p["name"], info, info.get("provides", []))
     keep = idx.closure(roots, lambda n: [d for k in ("depend", "depends") for d in idx.pkgs[n].get(k, [])])
     return [p for p in sel if p["name"] in keep]
-
-
-def cmd_prebuilt(repodir, lockfile, *names):
-    os.makedirs(repodir, exist_ok=True)
-    os.makedirs(os.path.dirname(lockfile), exist_ok=True)
-    db = current_db()[0]
-    pins = distro.pins()
-    with open(lockfile, "a+") as lf:
-        fcntl.flock(lf, fcntl.LOCK_EX)
-        lf.seek(0)
-        locked = {p["name"]: p for p in (parse_lock_line(line) for line in lf if line.strip())}
-        entries = dict(locked)
-        # NAME or NAME=VERSION (the version the plan expects, so that ninja runs this again when it changes)
-        for name in (n.split("=", 1)[0] for n in names):
-            if name in locked:
-                p = dict(locked[name])
-            elif name in db:
-                p = entries[name] = dict(db[name])
-            else:
-                print(f"  prebuilt: {name}: not found", file=sys.stderr)
-                continue
-            if name in pins:
-                p["version"], p["filename"], p["sha256"] = pins[name]
-            fetch_pkg(p, repodir)
-        lf.seek(0)
-        lf.truncate()
-        lf.writelines(lock_line(entries[n]) for n in sorted(entries))
 
 
 def cmd_source(srcdir, *names):
@@ -929,12 +783,10 @@ def extract_lib32(path, root, libs_only, excludes):
 
 def main():
     if len(sys.argv) < 2:
-        die("usage: pkg.py lock SECTION [LIST...] | local SECTION LOCK REPODIR [ARCH] | repofiles REPODIR ARCH NAME... | keyfiles REPODIR ARCH NAME... | repofile REPODIR ARCH NAME | "
-            "fetch LOCK DIR [ARCH] | prebuilt REPODIR LOCK NAME... | archrepo ARCH REPODIR LOCK [uefi|rpi4] | addpkg LOCK REPODIR ARCH NAME | keep LOCK DIR ROOT SECTION | extract LOCK DIR ROOT [SECTION] | source DIR [NAME...] | prunable PKGDIR | release-files")
+        die("usage: pkg.py local SECTION LOCK REPODIR [ARCH] | repofiles REPODIR ARCH NAME... | keyfiles REPODIR ARCH NAME... | repofile REPODIR ARCH NAME | "
+            "fetch LOCK DIR ARCH | archrepo ARCH REPODIR LOCK [uefi|rpi4] | addpkg LOCK REPODIR ARCH NAME | keep LOCK DIR ROOT SECTION | extract LOCK DIR ROOT [SECTION] | source DIR [NAME...] | prunable PKGDIR | release-files")
     cmd, args = sys.argv[1], sys.argv[2:]
-    if cmd == "lock":
-        cmd_lock(*args)
-    elif cmd == "local":
+    if cmd == "local":
         cmd_local(*args)
     elif cmd == "repofiles":
         cmd_repofiles(*args)
@@ -944,8 +796,6 @@ def main():
         cmd_repofile(*args)
     elif cmd == "fetch":
         cmd_fetch(*args)
-    elif cmd == "prebuilt":
-        cmd_prebuilt(*args)
     elif cmd == "archrepo":
         cmd_archrepo(*args)
     elif cmd == "addpkg":
