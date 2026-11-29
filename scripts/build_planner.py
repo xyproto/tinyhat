@@ -573,13 +573,15 @@ def write_plan(groups, extra):
             continue
         files = " ".join(ninja_path(f) for f in package_files(b["dir"]) + (["distro.toml"] if b["theme"] else []))
         args = (["--env", "'" + " ".join(b["env"]) + "'"] if b["env"] else []) + b["args"]
-        order = " ".join(f"build/pkg/{d}" for d in b.get("order", []))
-        out += [f"build build/pkg/{key}: pkg {files}" + (f" | {deps}" if deps else "") + (f" || {order}" if order else ""),
+        root = "build/.buildroot" if b["kind"] in ("i686", "x32", "boot") else "build/.buildroot-x86_64"
+        order = " ".join([root] + [f"build/pkg/{d}" for d in b.get("order", [])])
+        out += [f"build build/pkg/{key}: pkg {files}" + (f" | {deps}" if deps else "") + f" || {order}",
                 f"  name = {b['name']}",
                 "  args = " + " ".join(args).replace("$", "$$"),
                 f"  pool = {'heavy' if b['heavy'] else 'build'}", ""]
     for g in sorted(groups):
         out += [f"build build/pkg/group/{g}: group " + " ".join(f"build/pkg/{k}" for k in sorted(groups[g])), ""]
+    out += ["include build/vars.ninja", "include images.ninja", ""]
     distro.write_if_changed(NINJA, "\n".join(out))
 
 

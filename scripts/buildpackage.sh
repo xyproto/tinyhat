@@ -254,6 +254,18 @@ inputs=$({
 })
 key=$(printf '%s\n' "$inputs" | sha256sum | cut -d' ' -f1)
 cache=$dest/.cache/$arch-$base
+shared=$top/build/pkgcache/$key
+share() {
+  [ ! -d "$shared" ] || return 0
+  mkdir -p "$top/build/pkgcache"
+  tmp=$(mktemp -d "$top/build/pkgcache/.new-XXXXXX")
+  tail -n +2 "$cache" > "$tmp/files"
+  for f in $(cat "$tmp/files"); do
+    cp --reflink=auto "$dest/$f" "$tmp/$f" || return 0
+  done
+  printf '%s\n' "$inputs" > "$tmp/inputs"
+  mv -T "$tmp" "$shared" 2> /dev/null || true
+}
 recorded() {
   [ -f "$cache.inputs" ] || return 1
   [ "$(printf '%s\n' "$inputs" | grep -v '\.pkg\.tar\.zst$')" = "$(grep -v '\.pkg\.tar\.zst$' "$cache.inputs")" ] || return 1
@@ -271,6 +283,33 @@ if [ -z "$nobuild" ] && [ -f "$cache" ] && { [ "$(head -n1 "$cache")" = "$key" ]
       mv "$cache.tmp" "$cache"
     fi
     echo "$base ($arch): up to date"
+    result=up-to-date
+    share || true
+    exit 0
+  fi
+fi
+
+if [ -z "$nobuild" ] && [ ! -f "$shared/files" ] && [ -n "${TINYHAT_CACHE_REMOTE-}" ]; then
+  mkdir -p "$top/build/pkgcache"
+  tmp=$(mktemp -d "$top/build/pkgcache/.new-XXXXXX")
+  if rsync -a "$TINYHAT_CACHE_REMOTE/$key/" "$tmp/" 2> /dev/null && [ -f "$tmp/files" ]; then
+    mv -T "$tmp" "$shared" 2> /dev/null || true
+  fi
+fi
+if [ -z "$nobuild" ] && [ -f "$shared/files" ]; then
+  hit=1
+  for f in $(cat "$shared/files"); do
+    [ -f "$shared/$f" ] || hit=
+  done
+  if [ -n "$hit" ]; then
+    mkdir -p "$dest/.cache"
+    for f in $(cat "$shared/files"); do
+      cp --reflink=auto -f "$shared/$f" "$dest/$f.tmp" && mv -f "$dest/$f.tmp" "$dest/$f"
+    done
+    { echo "$key"; cat "$shared/files"; } > "$cache.tmp"
+    printf '%s\n' "$inputs" > "$cache.inputs"
+    mv "$cache.tmp" "$cache"
+    echo "$base ($arch): from the shared package cache"
     result=up-to-date
     exit 0
   fi
@@ -422,14 +461,14 @@ if [ "$arch" = x32 ]; then
 fi
 ' sh "$rootarch" "$tc" "$i686deps" "$x32deps" "$sysdeps" "$crossdeps"
 
-# run [--nobuild | --packagelist]: makep on the TINYBUILD in the build environment
-# Network access: for downloading the sources (run --nobuild), and while building only for TINYBUILDs with
+# run [--fetch | --nobuild | --packagelist]: makep on the TINYBUILD in the build environment
+# Network access: for downloading the sources (run --fetch), and while building only for TINYBUILDs with
 # options network (like cargo fetch in prepare): other builds cannot download anything behind our back
 buildnet=
 grep -qx '	options = network' "$dir/.SRCINFO" 2> /dev/null && buildnet=--share-net
 run() {
   net=$buildnet
-  [ "${1-}" != --nobuild ] || net=--share-net
+  [ "${1-}" != --fetch ] || net=--share-net
   set -- -C /startdir -o /repo -s /srcdest -a "$arch" "$@"
   sandbox --uid 1000 --gid 1000 $net \
     --bind "$work/pkg/$base" /startdir \
@@ -456,7 +495,7 @@ run() {
 
 exec 8> "$top/vendor/src/.lock"
 flock 8
-run --nobuild
+run --fetch
 flock -u 8
 exec 8>&-
 run $nobuild
@@ -469,6 +508,7 @@ if [ -z "$nobuild" ]; then
   printf '%s\n' "$inputs" > "$cache.inputs"
   mv "$cache.tmp" "$cache"
   result=built
+  share || true
   # Remove the downloaded sources that only this package uses, unless another arch of it is building
   if [ "${KEEP_SOURCES:-0}" != 1 ] && [ -z "$(find "$top/build/chroot" -maxdepth 1 \( -name "i686-$base" -o -name "x32-$base" -o -name "aarch64-$base" -o -name "x86_64-$base" -o -name "boot-$base" -o -name "cross-$base" \) ! -path "$work")" ]; then
     exec 8> "$top/vendor/src/.lock"

@@ -19,6 +19,7 @@ field() {
 	sed -n "s/^set $1 //p" | head -n 1
 }
 
+bumped=
 for d in $dirs; do
 	t=$d/TINYBUILD
 	echo "up.sh: $d"
@@ -27,6 +28,7 @@ for d in $dirs; do
 	if [ -n "$old" ] && [ "$new" != "$old" ]; then
 		[ "$(field pkgrel < "$t")" = 1 ] || sed -i 's/^set pkgrel .*/set pkgrel 1/' "$t"
 		echo "up.sh: $d: $old -> $new, pkgrel 1"
+		bumped="$bumped ${d#packages/}"
 		if grep -q '^set -g _commit ' "$t"; then
 			url=$(grep -o 'git+https://[^#?"]*' "$t" | head -n 1 | sed 's/^git+//')
 			prefix=$(sed -n 's/^set nvchecker .*prefix=\([^ ]*\).*/\1/p' "$t" | tr -d "'")
@@ -47,6 +49,14 @@ for d in $dirs; do
 	$makep -C "$d" -s "$top/vendor/src" --updsums
 	python3 scripts/srcinfo.py "$d" > /dev/null
 done
+
+if [ -n "$bumped" ]; then
+	if [ -e build/.buildroot ]; then
+		scripts/patchcheck.sh $bumped || echo "up.sh: prepare() fails for the packages above" >&2
+	else
+		echo "up.sh: no build environment (build/.buildroot), so prepare() of$bumped is not checked" >&2
+	fi
+fi
 
 REFRESH=1 ${MAKE:-make} lock lock-x86_64 lock-aarch64
 fish scripts/sumcheck.fish

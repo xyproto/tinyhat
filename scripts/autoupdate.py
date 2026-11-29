@@ -312,6 +312,21 @@ def refresh_lock(report):
             report["lock"].append((f"{key[1]} ({key[0]})", before.get(key, "—"), after.get(key, "—")))
 
 
+def check_prepare(report):
+    names = sorted({r[0] for k in ("arch", "bumped") for r in report[k]})
+    if not names:
+        return
+    if not os.path.exists(os.path.join(TOP, "build", ".buildroot")):
+        log("no build environment (build/.buildroot), so prepare() of the updated packages is not checked")
+        return
+    log(f"checking prepare() of {len(names)} updated packages")
+    r = subprocess.run(["scripts/patchcheck.sh", *names], cwd=TOP, capture_output=True, text=True)
+    for line in r.stdout.splitlines():
+        if ": prepare() failed" in line:
+            base = line.split(":", 1)[0]
+            report["prepare"].append((base, f"build/log/patchcheck-{base}.log"))
+
+
 def table(rows, head):
     out = ["| " + " | ".join(head) + " |", "|" + "---|" * len(head)]
     out += ["| " + " | ".join(str(c).replace("|", "\\|") for c in r) + " |" for r in rows]
@@ -323,6 +338,7 @@ def write_report(report):
     sections = [
         ("arch", "Updated to the version in Arch Linux (pkgver bumped, previous Arch packaging kept)", ["Package", "Old", "New"]),
         ("bumped", "Updated to the latest upstream release (Tiny Hat TINYBUILDs)", ["Package", "Old", "New"]),
+        ("prepare", "prepare() fails after the update (patches that no longer apply?)", ["Package", "Log"]),
         ("held", "Held back by the [image] deny list", ["Package", "Update", "Would pull in"]),
         ("manual", "Needs a manual update, left unchanged", ["Package", "Update", "Reason"]),
         ("failed", "Failed, left unchanged", ["Package", "Step", "Error"]),
@@ -350,7 +366,7 @@ def main():
     ap.add_argument("--no-lock", action="store_true", help="do not refresh the prebuilt package locks")
     args = ap.parse_args()
     only = set(args.packages)
-    report = {k: [] for k in ("arch", "bumped", "held", "manual", "failed", "repackaged", "upstream", "lock")}
+    report = {k: [] for k in ("arch", "bumped", "prepare", "held", "manual", "failed", "repackaged", "upstream", "lock")}
     try:
         STATE.append(image_state())
     except SystemExit as e:
@@ -361,6 +377,7 @@ def main():
         upstream_updates(report, only, not args.no_bump)
     if not args.no_lock and not only:
         refresh_lock(report)
+    check_prepare(report)
     write_report(report)
 
 

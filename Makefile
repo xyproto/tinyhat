@@ -71,8 +71,6 @@ endif
 export SOURCE_DATE_EPOCH
 DIST_HOME ?= https://github.com/xyproto/tinyhat
 B := build
-REPO := $(B)/repo
-ETC_CONFIG := $(shell find config/etc)
 SOURCES := $(addprefix vendor/src/,$(shell python3 scripts/distro.py sources | awk '{ print $$1 }'))
 QEMU_MEM ?= 1024
 DISK_SIZE ?= 20G
@@ -95,8 +93,6 @@ export PKG_JOBS PKG_MAKE_JOBS PKG_LOAD PKG_CARGO_JOBS
 export CCACHE_MAXSIZE ?= 20G
 export KEEP_SOURCES ?= 0
 SB_KEYS ?= $(HOME)/.local/share/tinyhat/secureboot
-BOOT_PKGS := $(B)/pkg/i686/grub $(B)/pkg/i686/linux-firmware $(B)/pkg/i686/intel-ucode $(B)/pkg/i686/memtest86+ $(B)/pkg/i686/syslinux $(B)/pkg/i686/tinyhat-freedos $(B)/pkg/i686/kbd
-IMG_DEPS := $(B)/theme.toml config/grub.cfg config/grub-early.cfg scripts/mkimg.sh scripts/mkgrubtheme.py scripts/mbr.py scripts/xfsnormalize.py $(BOOT_PKGS) $(B)/.buildroot-x86_64 $(B)/pkg/x86_64/mtools
 
 ifeq (,$(findstring -j,$(MAKEFLAGS)))
 MAKEFLAGS += -j$(shell nproc)
@@ -114,11 +110,8 @@ QEMU_TARS := $(IMG_AARCH64:.img=.tar.gz)
 OVAS := $(X86_IMGS:.img=.ova)
 DIST86_FILES := $(X86_IMGS) $(X86_IMGS:.img=.iso) $(OVAS)
 DIST_FULL_FILES := $(IMGS) $(ISOS) $(OVAS) $(QEMU_TARS)
-X86_FILES := $(X86_IMGS) $(X86_IMGS:.img=.iso) $(OVAS)
-RUST_DIST := vendor/src/rust-1.99.1-i686-unknown-linux-gnu.tar.xz
-RUST_STD_I586 := vendor/src/rust-std-1.99.1-i586-unknown-linux-gnu.tar.xz
-MKROOTFS = TINYHAT_VERSION="$(VERSION)" scripts/userns.sh scripts/mkrootfs.sh
-$(shell mkdir -p $(B) && [ "$$(cat $(B)/version 2>/dev/null)" = "$(VERSION)" ] || echo "$(VERSION)" > $(B)/version)
+NINJA = flock $(B)/.ninja.lock ninja -f $(B)/pkgs.ninja
+NINJA_DEPS := $(B)/pkgs.ninja $(B)/pools.ninja $(B)/vars.ninja
 MKDIST := DIST_HOME=$(DIST_HOME) DIST_URL=$(DIST_HOME)/releases/download scripts/mkdist.sh $(VERSION)
 
 .DELETE_ON_ERROR:
@@ -166,6 +159,7 @@ help:
 	$(call target,autoupdate,"update TINYBUILDs to newer versions")
 	$(call target,latest,"list TINYBUILDs that are behind upstream (pkgctl version check)")
 	$(call target,test,"run the checks")
+	$(call target,patchcheck,"run prepare() of the packages with patches$(comma) or of PKG=\"a b\"")
 	$(call target,boottest,"boot every image headless in QEMU (also boottest-i686 and so on)")
 	$(call target,qemutest,"boot the i686$(comma) x86_64 and aarch64 images in QEMU$(comma) one at a time")
 	$(call target,run,"boot the i686 image in QEMU")
@@ -173,9 +167,11 @@ help:
 	$(call target,clean,"remove build output")
 	@printf '\n'
 
-i686: $(IMG_I686)
+i686: $(NINJA_DEPS)
+	$(NINJA) $(IMG_I686)
 
-x86_64: $(IMG_X86_64)
+x86_64: $(NINJA_DEPS)
+	$(NINJA) $(IMG_X86_64)
 
 32: i686
 
@@ -183,25 +179,35 @@ x86_64: $(IMG_X86_64)
 
 arm64: aarch64
 
-aarch64: $(IMG_AARCH64)
+aarch64: $(NINJA_DEPS)
+	$(NINJA) $(IMG_AARCH64)
 
-rpi4: $(IMG_RPI4)
+rpi4: $(NINJA_DEPS)
+	$(NINJA) $(IMG_RPI4)
 
-i686_iso: $(IMG_I686:.img=.iso)
+i686_iso: $(NINJA_DEPS)
+	$(NINJA) $(IMG_I686:.img=.iso)
 
-x86_64_iso: $(IMG_X86_64:.img=.iso)
+x86_64_iso: $(NINJA_DEPS)
+	$(NINJA) $(IMG_X86_64:.img=.iso)
 
-aarch64_iso: $(IMG_AARCH64:.img=.iso)
+aarch64_iso: $(NINJA_DEPS)
+	$(NINJA) $(IMG_AARCH64:.img=.iso)
 
-img: $(IMGS)
+img: $(NINJA_DEPS)
+	$(NINJA) $(IMGS)
 
-iso: $(ISOS)
+iso: $(NINJA_DEPS)
+	$(NINJA) $(ISOS)
 
-ova: $(OVAS)
+ova: $(NINJA_DEPS)
+	$(NINJA) $(OVAS)
 
-qemu: $(QEMU_TARS)
+qemu: $(NINJA_DEPS)
+	$(NINJA) $(QEMU_TARS)
 
-all: $(IMGS) $(ISOS) $(OVAS) $(QEMU_TARS)
+all: $(NINJA_DEPS)
+	$(NINJA) $(DIST_FULL_FILES)
 
 # The package builds run in ninja: scripts/build_planner.py writes the plan as data (build/plan.json) and as the builds
 # (build/pkgs.ninja), and make asks ninja for a build (build/pkg/KIND/BASE) or a group of them (build/pkg/group/NAME).
@@ -224,52 +230,24 @@ $(B)/pools.ninja: FORCE
 	@printf 'pool build\n  depth = %s\npool heavy\n  depth = 1\n' $$(( $(PKG_JOBS) > 1 ? $(PKG_JOBS) - 1 : 1 )) >$@.new
 	@if cmp -s $@.new $@; then rm -f $@.new; else mv -f $@.new $@; fi
 
-# One ninja at a time; each build waits for the build environment it runs in
-NINJA = flock $(B)/.ninja.lock ninja -f $(B)/pkgs.ninja
-define ninja_target
-$(1): $(B)/pkgs.ninja $(B)/pools.ninja FORCE | $(2)
-	$$(NINJA) $$@
-endef
-$(foreach k,i686 x32 boot,$(eval $(call ninja_target,$(B)/pkg/$(k)/%,$(B)/.buildroot)))
-$(foreach k,x86_64 cross cross-boot,$(eval $(call ninja_target,$(B)/pkg/$(k)/%,$(B)/.buildroot-x86_64)))
-$(foreach k,aarch64 aarch64-boot,$(eval $(call ninja_target,$(B)/pkg/$(k)/%,$(B)/.buildroot-x86_64)))
-$(foreach g,i686 x32 rootfs-i686 rootfs-x32 packages,$(eval $(call ninja_target,$(B)/pkg/group/$(g),$(B)/.buildroot)))
-$(foreach g,x86_64 cross,$(eval $(call ninja_target,$(B)/pkg/group/$(g),$(B)/.buildroot-x86_64)))
-$(eval $(call ninja_target,$(B)/pkg/group/aarch64,$(B)/.buildroot-x86_64))
+# One ninja at a time, and one ninja run for what one make asks for: the file goals on the command line (like make
+# build/tinyhat32.img build/tinyhat64.img) go to ninja together. The image steps are in images.ninja
+FILE_GOALS := $(filter-out $(NINJA_DEPS) $(B)/plan.json,$(filter $(B)/%,$(MAKECMDGOALS)))
+ifneq ($(FILE_GOALS),)
+$(firstword $(FILE_GOALS)): $(NINJA_DEPS) FORCE
+	$(NINJA) $(FILE_GOALS)
+
+$(wordlist 2,$(words $(FILE_GOALS)),$(FILE_GOALS)): $(firstword $(FILE_GOALS)) FORCE
+	@:
+endif
+
+# What the image steps take from here
+$(B)/vars.ninja: FORCE
+	@mkdir -p $(B)
+	@printf 'version = %s\nsb_keys = %s\ndisk_size = %s\n' "$(VERSION)" "$(SB_KEYS)" "$(DISK_SIZE)" >$@.new
+	@if cmp -s $@.new $@; then rm -f $@.new; else mv -f $@.new $@; fi
 
 FORCE:
-
-$(IMG_I686): $(B)/vmlinuz $(B)/initramfs.img $(B)/root.sfs $(IMG_DEPS)
-	scripts/mkimg.sh $@ $(B)/vmlinuz $(B)/initramfs.img $(B)/root.sfs
-	@ls -l $@
-
-$(IMG_RPI4): $(B)/Image-arm64 $(B)/initramfs-aarch64.img $(B)/root-rpi4.sfs $(B)/.buildroot $(B)/.buildroot-x86_64 $(B)/pkg/x86_64/mtools scripts/mkimg-rpi.sh scripts/mkdisk.sh scripts/xfsnormalize.py config/rpi/config.txt config/rpi/cmdline.txt
-	scripts/mkimg-rpi.sh $@ $(B)/initramfs-aarch64.img $(B)/root-rpi4.sfs $(B)/Image-arm64
-	@ls -l $@
-
-$(IMG_AARCH64): $(B)/Image-arm64 $(B)/initramfs-aarch64.img $(B)/root-aarch64.sfs $(B)/.buildroot $(B)/.buildroot-aarch64 $(B)/.buildroot-x86_64 $(B)/pkg/x86_64/mtools $(B)/pkg/i686/grub $(B)/pkg/aarch64/grub $(B)/pkg/i686/kbd scripts/mkimg-aarch64.sh scripts/mkdisk.sh scripts/xfsnormalize.py scripts/mkgrubtheme.py config/grub.cfg config/grub-early.cfg
-	scripts/mkimg-aarch64.sh $@ $(B)/initramfs-aarch64.img $(B)/root-aarch64.sfs $(B)/Image-arm64
-	@ls -l $@
-
-%.ova: %.img scripts/mkova.sh scripts/x86_64-tool.sh $(B)/.buildroot-x86_64
-	scripts/mkova.sh $< $@ $(if $(filter $(IMG_I686),$<),ArchLinux,ArchLinux_64) $(VERSION) $(DISK_SIZE)
-	@ls -l $@
-
-%.tar.gz: %.img scripts/mkqemutar.sh scripts/x86_64-tool.sh $(B)/.buildroot-x86_64
-	scripts/mkqemutar.sh $< $@ $(DISK_SIZE)
-	@ls -l $@
-
-$(IMG_X32): $(B)/vmlinuz-x32 $(B)/initramfs.img $(B)/root64.sfs $(IMG_DEPS) $(B)/pkg/i686/grub-efi64 $(B)/pkg/i686/sbsigntools vendor/src/shim-x64-16.1-10.x86_64.rpm $(SB_KEYS)/tinyhat.cer
-	scripts/mkimg.sh $@ $(B)/vmlinuz-x32 $(B)/initramfs.img $(B)/root64.sfs efi64 $(SB_KEYS)
-	@ls -l $@
-
-# The 64-bit x86 image boots the 64-bit kernel (vmlinuz-x32, which has x32 support) and the shared initramfs
-$(IMG_X86_64): $(B)/vmlinuz-x32 $(B)/initramfs.img $(B)/root-x86_64.sfs $(IMG_DEPS) $(B)/pkg/i686/grub-efi64 $(B)/pkg/i686/sbsigntools vendor/src/shim-x64-16.1-10.x86_64.rpm $(SB_KEYS)/tinyhat.cer
-	scripts/mkimg.sh $@ $(B)/vmlinuz-x32 $(B)/initramfs.img $(B)/root-x86_64.sfs efi64 $(SB_KEYS)
-	@ls -l $@
-
-$(SB_KEYS)/tinyhat.cer:
-	scripts/mksbkey.sh $(SB_KEYS)
 
 lock:
 	@mkdir -p $(B)
@@ -296,21 +274,6 @@ lock-check:
 vendor-release:
 	scripts/vendorrelease.sh
 
-$(B)/theme.toml $(B)/image.toml: $(B)/%.toml: $(B)/.%.toml.stamp ;
-
-$(B)/.theme.toml.stamp $(B)/.image.toml.stamp: $(B)/.%.toml.stamp: distro.toml scripts/distro.py
-	@mkdir -p $(B)
-	python3 scripts/distro.py view $* $(B)/$*.toml
-	@touch $@
-
-
-$(B)/buildroot-aarch64.lock $(B)/buildroot-x86_64.lock: $(B)/%.lock: $(B)/.%.lock.stamp ;
-$(B)/.buildroot-aarch64.lock.stamp $(B)/.buildroot-x86_64.lock.stamp: $(B)/.%.lock.stamp: distro.lock $(B)/plan.json scripts/distro.py
-	@mkdir -p $(B)
-	python3 scripts/distro.py lockfile $* $(B)/$*.lock
-	@touch $@
-
-
 import:
 	python3 scripts/importpkg.py all
 
@@ -331,8 +294,9 @@ up:
 sumcheck:
 	fish scripts/sumcheck.fish
 
-patchcheck: $(B)/.buildroot
-	scripts/patchcheck.sh
+patchcheck: $(NINJA_DEPS)
+	$(NINJA) $(B)/.buildroot
+	scripts/patchcheck.sh $(PKG)
 
 sourcecheck:
 	scripts/sourcecheck.sh
@@ -359,24 +323,23 @@ dist_nosign: dist86_nosign
 dist86: dist86_nosign
 	@$(MAKE) --no-print-directory sign
 
-dist86_nosign: $(DIST86_FILES)
-	$(MKDIST) $^
+dist86_nosign: $(NINJA_DEPS)
+	$(NINJA) $(DIST86_FILES)
+	$(MKDIST) $(DIST86_FILES)
 	@ls -l $(B)/dist
 
 dist_full: dist_full_nosign
 	@$(MAKE) --no-print-directory sign
 
-dist_full_nosign: $(DIST_FULL_FILES)
-	$(MKDIST) $^
+dist_full_nosign: $(NINJA_DEPS)
+	$(NINJA) $(DIST_FULL_FILES)
+	$(MKDIST) $(DIST_FULL_FILES)
 	@ls -l $(B)/dist
 
 sign:
 	@test -f $(B)/dist/SHA256SUMS || { echo "make sign: no $(B)/dist/SHA256SUMS, run make dist86_nosign or dist_full_nosign first" >&2; exit 1; }
 	gpg --batch --yes --armor --detach-sign $${GPG_KEY:+-u "$$GPG_KEY"} -o $(B)/dist/SHA256SUMS.asc $(B)/dist/SHA256SUMS
 	@ls -l $(B)/dist/SHA256SUMS.asc
-
-$(ISOS): %.iso: %.img scripts/mkiso.sh scripts/x86_64-tool.sh config/grub.cfg config/grub-early.cfg
-	scripts/mkiso.sh $< $@
 
 fetch: sources
 
@@ -385,176 +348,31 @@ sources: $(SOURCES)
 vendor/src/%:
 	python3 scripts/pkg.py source vendor/src $*
 
-# The i686 build environment, from our own packages ([buildroot] i686, built by "make cross"), with the x86_64 build
-# environment at /host for what only runs at build time (scripts/mkbuildroot.sh), and the Rust toolchain
-$(B)/squashfs.mode: FORCE
-	@mkdir -p $(B)
-	@echo "fast=$(TINYHAT_FAST_SQUASHFS)" >$@.new
-	@if cmp -s $@.new $@; then rm -f $@.new; else mv -f $@.new $@; fi
+packages: $(NINJA_DEPS)
+	$(NINJA) $(B)/pkg/group/packages
 
-$(B)/buildroot.inputs: $(B)/pkg/group/cross FORCE
-	@scripts/mkbuildroot.sh --inputs >$@.new
-	@if cmp -s $@.new $@; then rm -f $@.new; else mv -f $@.new $@; fi
-
-$(B)/.buildroot: $(B)/buildroot.inputs $(B)/.buildroot-x86_64 scripts/mkbuildroot.sh scripts/makeinfo-stub scripts/postinstall.sh scripts/installrust.sh scripts/rust-i586/cargo $(RUST_DIST) $(RUST_STD_I586)
-	scripts/mkbuildroot.sh
-	scripts/installrust.sh $(B)/buildroot $(RUST_DIST) $(RUST_STD_I586)
-	@touch $@
-
-
-$(B)/.fetched-buildroot-aarch64: $(B)/buildroot-aarch64.lock
-	python3 scripts/pkg.py fetch $< vendor/pkg-aarch64 aarch64
-	@touch $@
-
-$(B)/.buildroot-aarch64: $(B)/.fetched-buildroot-aarch64
-	chmod -R u+rwX $(B)/buildroot-aarch64 2>/dev/null || true
-	rm -rf $(B)/buildroot-aarch64
-	python3 scripts/pkg.py extract $(B)/buildroot-aarch64.lock vendor/pkg-aarch64 $(B)/buildroot-aarch64
-	@touch $@
-
-
-$(B)/.fetched-buildroot-x86_64: $(B)/buildroot-x86_64.lock
-	python3 scripts/pkg.py fetch $< vendor/pkg-x86_64 x86_64
-	@touch $@
-
-$(B)/.buildroot-x86_64: $(B)/.fetched-buildroot-x86_64 scripts/postinstall.sh
-	chmod -R u+rwX $(B)/buildroot-x86_64 2>/dev/null || true
-	rm -rf $(B)/buildroot-x86_64
-	python3 scripts/pkg.py extract $(B)/buildroot-x86_64.lock vendor/pkg-x86_64 $(B)/buildroot-x86_64
-	scripts/postinstall.sh $(B)/buildroot-x86_64 $(B)/buildroot-x86_64.lock vendor/pkg-x86_64
-	@touch $@
-
-packages: $(B)/pkg/group/packages
-
-cross: $(B)/pkg/group/cross
+cross: $(NINJA_DEPS)
+	$(NINJA) $(B)/pkg/group/cross
 
 # tinyhat32.img with only GRUB, Linux and Orbiton, from the packages that "make cross" builds
-orbiton: $(B)/pkg/group/cross $(B)/vmlinuz $(B)/.buildroot-x86_64 $(B)/pkg/x86_64/mtools
+orbiton: $(NINJA_DEPS)
+	$(NINJA) $(B)/pkg/group/cross $(B)/vmlinuz $(B)/.buildroot-x86_64 $(B)/pkg/x86_64/mtools
 	scripts/userns.sh scripts/mkimg-orbiton.sh
 
-x32packages: $(B)/pkg/group/rootfs-x32
+x32packages: $(NINJA_DEPS)
+	$(NINJA) $(B)/pkg/group/rootfs-x32
 
-aarch64packages: $(B)/pkg/group/aarch64
+aarch64packages: $(NINJA_DEPS)
+	$(NINJA) $(B)/pkg/group/aarch64
 
-x86_64packages: $(B)/pkg/group/x86_64
+x86_64packages: $(NINJA_DEPS)
+	$(NINJA) $(B)/pkg/group/x86_64
 
-$(B)/rootfs.lock: $(B)/.rootfs.lock.stamp ;
-$(B)/.rootfs.lock.stamp: $(B)/pkg/group/rootfs-i686 $(B)/image.toml $(B)/pkg/i686/linux-tinyhat
-	python3 scripts/pkg.py local image $(B)/rootfs.lock $(REPO)
-	python3 scripts/pkg.py addpkg $(B)/rootfs.lock $(REPO) i686 linux-tinyhat
-	@touch $@
+licenses: $(NINJA_DEPS)
+	$(NINJA) $(B)/.licenses-i686
 
-$(B)/rootfs-x32.lock: $(B)/.rootfs-x32.lock.stamp ;
-$(B)/.rootfs-x32.lock.stamp: $(B)/pkg/group/rootfs-x32 $(B)/image.toml $(B)/pkg/x86_64/linux-tinyhat
-	python3 scripts/pkg.py local image $(B)/rootfs-x32.lock $(REPO) x32
-	python3 scripts/pkg.py addpkg $(B)/rootfs-x32.lock $(REPO) x86_64 linux-tinyhat
-	@touch $@
-
-$(B)/rootfs-aarch64.lock: $(B)/.rootfs-aarch64.lock.stamp ;
-$(B)/.rootfs-aarch64.lock.stamp: $(B)/pkg/group/aarch64 distro.lock
-	python3 scripts/pkg.py archrepo aarch64 $(B)/repo-aarch64 $(B)/rootfs-aarch64.lock uefi
-	python3 scripts/pkg.py addpkg $(B)/rootfs-aarch64.lock $(B)/repo-aarch64 aarch64 linux-tinyhat
-	@touch $@
-
-$(B)/rootfs-x86_64.lock: $(B)/.rootfs-x86_64.lock.stamp ;
-$(B)/.rootfs-x86_64.lock.stamp: $(B)/pkg/group/x86_64 distro.lock
-	python3 scripts/pkg.py archrepo x86_64 $(B)/repo-x86_64 $(B)/rootfs-x86_64.lock
-	python3 scripts/pkg.py addpkg $(B)/rootfs-x86_64.lock $(B)/repo-x86_64 x86_64 linux-tinyhat
-	@touch $@
-
-$(B)/rootfs-rpi4.lock: $(B)/.rootfs-rpi4.lock.stamp ;
-$(B)/.rootfs-rpi4.lock.stamp: $(B)/pkg/group/aarch64 distro.lock
-	python3 scripts/pkg.py archrepo aarch64 $(B)/repo-aarch64 $(B)/rootfs-rpi4.lock rpi4
-	python3 scripts/pkg.py addpkg $(B)/rootfs-rpi4.lock $(B)/repo-aarch64 aarch64 linux-tinyhat
-	@touch $@
-
-$(B)/vmlinuz: $(B)/pkg/i686/linux-tinyhat scripts/kernelpkg.sh
-	scripts/kernelpkg.sh i686 $@
-
-$(B)/vmlinuz-x32: $(B)/pkg/x86_64/linux-tinyhat scripts/kernelpkg.sh
-	scripts/kernelpkg.sh x86_64 $@
-
-$(B)/Image-arm64: $(B)/pkg/aarch64/linux-tinyhat scripts/kernelpkg.sh
-	scripts/kernelpkg.sh aarch64 $@
-
-$(B)/initramfs.img: $(B)/pkg/i686/tinyhat-mountroot $(B)/pkg/i686/tinyhat-splash $(B)/pkg/i686/tinyhat-guru $(B)/rootfs.lock scripts/mkinitramfs.sh
-	scripts/mkinitramfs.sh $@
-
-$(B)/initramfs-aarch64.img: $(B)/rootfs-aarch64.lock $(B)/pkg/aarch64/tinyhat-mountroot scripts/mkinitramfs.sh
-	scripts/mkinitramfs.sh $@ aarch64
-
-licenses: $(B)/.licenses-i686
-
-LICENSE_DEPS := $(BOOT_PKGS) $(B)/pkg/i686/tinyhat-mountroot $(B)/pkg/i686/tinyhat-splash $(B)/pkg/i686/licenses $(SOURCES) scripts/mklicenses.py
-
-$(B)/.licenses-i686: $(B)/rootfs.lock $(LICENSE_DEPS) $(B)/pkg/i686/linux-tinyhat
-	python3 scripts/mklicenses.py $(B)/rootfs.lock $(B)/licenses i686 i686
-	@touch $@
-
-$(B)/.licenses-x32: $(B)/rootfs-x32.lock $(LICENSE_DEPS) $(B)/pkg/i686/grub-efi64 $(B)/pkg/x86_64/linux-tinyhat
-	python3 scripts/mklicenses.py $(B)/rootfs-x32.lock $(B)/licenses-x32 i686 x86_64
-	@touch $@
-
-$(B)/.licenses-x86_64: $(B)/rootfs-x86_64.lock $(LICENSE_DEPS) $(B)/pkg/i686/grub-efi64 $(B)/pkg/x86_64/linux-tinyhat
-	python3 scripts/mklicenses.py $(B)/rootfs-x86_64.lock $(B)/licenses-x86_64 x86_64 x86_64
-	@touch $@
-
-$(B)/.licenses-aarch64: $(B)/rootfs-aarch64.lock $(B)/pkg/i686/licenses $(SOURCES) scripts/mklicenses.py $(B)/pkg/aarch64/linux-tinyhat
-	python3 scripts/mklicenses.py $(B)/rootfs-aarch64.lock $(B)/licenses-aarch64 aarch64 aarch64
-	@touch $@
-
-$(B)/.licenses-rpi4: $(B)/rootfs-rpi4.lock $(B)/pkg/i686/licenses $(SOURCES) scripts/mklicenses.py $(B)/pkg/aarch64/linux-tinyhat
-	python3 scripts/mklicenses.py $(B)/rootfs-rpi4.lock $(B)/licenses-rpi4 aarch64 aarch64
-	@touch $@
-
-ROOTFS_BASE_DEPS := $(B)/.buildroot-x86_64 scripts/x86_64-tool.sh $(B)/image.toml $(B)/theme.toml scripts/mkrootfs.sh scripts/pkg.py scripts/inrootfs.sh scripts/mklocaldb.py scripts/fwprune.sh scripts/elfshrink.py
-ROOTFS_FINAL_DEPS := $(B)/squashfs.mode $(B)/version $(B)/theme.toml $(ETC_CONFIG) scripts/forbidcheck.py scripts/libcheck.py scripts/symcheck.sh scripts/elfshrink.py
-
-$(B)/rootfs.base.stamp: $(ROOTFS_BASE_DEPS) $(B)/rootfs.lock
-	$(MKROOTFS) base $(B)/rootfs $(B)/root.sfs $(B)/rootfs.lock $(B)/licenses
-	touch $@
-
-$(B)/rootfs-x32.base.stamp: $(ROOTFS_BASE_DEPS) $(B)/rootfs-x32.lock
-	$(MKROOTFS) base $(B)/rootfs64 $(B)/root64.sfs $(B)/rootfs-x32.lock $(B)/licenses-x32
-	touch $@
-
-$(B)/rootfs-x86_64.base.stamp: $(ROOTFS_BASE_DEPS) $(B)/rootfs-x86_64.lock
-	$(MKROOTFS) base $(B)/rootfs-x86_64 $(B)/root-x86_64.sfs $(B)/rootfs-x86_64.lock $(B)/licenses-x86_64
-	touch $@
-
-$(B)/rootfs-aarch64.base.stamp: $(ROOTFS_BASE_DEPS) $(B)/rootfs-aarch64.lock
-	$(MKROOTFS) base $(B)/rootfs-aarch64 $(B)/root-aarch64.sfs $(B)/rootfs-aarch64.lock $(B)/licenses-aarch64
-	touch $@
-
-$(B)/rootfs-rpi4.base.stamp: $(ROOTFS_BASE_DEPS) $(B)/rootfs-rpi4.lock
-	$(MKROOTFS) base $(B)/rootfs-rpi4 $(B)/root-rpi4.sfs $(B)/rootfs-rpi4.lock $(B)/licenses-rpi4
-	touch $@
-
-$(B)/root.sfs: $(B)/rootfs.base.stamp $(ROOTFS_FINAL_DEPS) $(B)/.licenses-i686
-	$(MKROOTFS) finalize $(B)/rootfs $@ $(B)/rootfs.lock $(B)/licenses
-	@ls -l $@
-
-$(B)/root64.sfs: $(B)/rootfs-x32.base.stamp $(ROOTFS_FINAL_DEPS) $(B)/.licenses-x32
-	$(MKROOTFS) finalize $(B)/rootfs64 $@ $(B)/rootfs-x32.lock $(B)/licenses-x32
-	@ls -l $@
-
-$(B)/root-x86_64.sfs: $(B)/rootfs-x86_64.base.stamp $(ROOTFS_FINAL_DEPS) $(B)/.licenses-x86_64
-	$(MKROOTFS) finalize $(B)/rootfs-x86_64 $@ $(B)/rootfs-x86_64.lock $(B)/licenses-x86_64
-	@ls -l $@
-
-$(B)/root-aarch64.sfs: $(B)/rootfs-aarch64.base.stamp $(ROOTFS_FINAL_DEPS) $(B)/.licenses-aarch64
-	$(MKROOTFS) finalize $(B)/rootfs-aarch64 $@ $(B)/rootfs-aarch64.lock $(B)/licenses-aarch64
-	@ls -l $@
-
-$(B)/root-rpi4.sfs: $(B)/rootfs-rpi4.base.stamp $(ROOTFS_FINAL_DEPS) $(B)/.licenses-rpi4
-	$(MKROOTFS) finalize $(B)/rootfs-rpi4 $@ $(B)/rootfs-rpi4.lock $(B)/licenses-rpi4
-	@ls -l $@
-
-$(B)/test-usb.img: $(IMG_I686)
-	cp --sparse=always $< $@
-	truncate -s 4G $@
-
-run: $(B)/test-usb.img
+run: $(NINJA_DEPS)
+	$(NINJA) $(B)/test-usb.img
 	qemu-system-i386 -enable-kvm -cpu host -smp 2 -m $(QEMU_MEM) \
 		-drive if=none,id=stick,file=$(B)/test-usb.img,format=raw \
 		-device qemu-xhci -device usb-storage,drive=stick,bootindex=0 \
@@ -567,18 +385,22 @@ boottest: boottest-i686 boottest-x86_64 boottest-aarch64 boottest-rpi4
 qemutest:
 	$(MAKE) -j1 boottest-i686 boottest-x86_64 boottest-aarch64
 
-boottest-i686: $(IMG_I686)
-	python3 scripts/qemutest.py $<
+boottest-i686: $(NINJA_DEPS)
+	$(NINJA) $(IMG_I686)
+	python3 scripts/qemutest.py $(IMG_I686)
 
-boottest-x86_64: $(IMG_X86_64)
-	python3 scripts/qemutest.py $<
-	python3 scripts/qemutest.py $< --uefi
+boottest-x86_64: $(NINJA_DEPS)
+	$(NINJA) $(IMG_X86_64)
+	python3 scripts/qemutest.py $(IMG_X86_64)
+	python3 scripts/qemutest.py $(IMG_X86_64) --uefi
 
-boottest-aarch64: $(IMG_AARCH64)
-	python3 scripts/qemutest.py $<
+boottest-aarch64: $(NINJA_DEPS)
+	$(NINJA) $(IMG_AARCH64)
+	python3 scripts/qemutest.py $(IMG_AARCH64)
 
-boottest-rpi4: $(IMG_RPI4)
-	python3 scripts/qemutest.py $<
+boottest-rpi4: $(NINJA_DEPS)
+	$(NINJA) $(IMG_RPI4)
+	python3 scripts/qemutest.py $(IMG_RPI4)
 
 cleantest:
 	rm -rf $(B)/qmt $(B)/test-usb.img

@@ -17,7 +17,8 @@ Platforms: 32 (tinyhat32, i686 without SSE), 64 (tinyhat64), rpi4, aarch64. Defa
                without SSE, 64: KVM, rpi4 and aarch64: emulated)
   --install-test  with --test: also install packages and run the menu installers in the x86 images
                (needs the network, and takes much longer)
-  --local      build everything on this machine instead of on the build server
+  --local      build everything on this machine instead of on the build server (packages that the build
+               server already built come from its package cache, build/pkgcache)
   --force      start even when the build server seems to be busy with another build
   -h, --help   show this help
 
@@ -167,6 +168,19 @@ remote_make() {
 	esac
 }
 
+prune_cache() {
+	find build/pkgcache -mindepth 1 -maxdepth 1 \( -mtime +60 -o -name '.new-*' -mtime +1 \) -exec rm -rf {} + 2>/dev/null
+	ssh -o ConnectTimeout=20 build "find clones/tinyhat/build/pkgcache -mindepth 1 -maxdepth 1 \\( -mtime +60 -o -name '.new-*' -mtime +1 \\) -exec rm -rf {} + 2>/dev/null"
+	return 0
+}
+
+push_cache() {
+	[ -d build/pkgcache ] || return 0
+	step "copying new packages from the package cache here to the build server"
+	rsync -a --ignore-existing --exclude='/.new-*' build/pkgcache/ build:clones/tinyhat/build/pkgcache/ ||
+		echo "  (could not copy the package cache; the build server builds them itself)"
+}
+
 finalize_here() {
 	local v=$1
 	step "$v: finalizing the root file system on this machine"
@@ -241,13 +255,20 @@ run_tests() {
 }
 
 if [ "$where" = local ]; then
+	if ssh -o ConnectTimeout=20 build true 2>/dev/null; then
+		prune_cache
+		export TINYHAT_CACHE_REMOTE=build:clones/tinyhat/build/pkgcache
+	fi
 	step "make ${x86_targets[*]} ${arm_targets[*]} $dist"
 	make "${x86_targets[@]}" "${arm_targets[@]}" $dist || die "make failed"
+	[ -z "${TINYHAT_CACHE_REMOTE-}" ] || push_cache
 else
 	ssh -o ConnectTimeout=20 build true || die "cannot reach the build server (ssh build)"
 	if [ "$force" = 0 ] && server_busy; then
 		die "the build server is busy (tmux window 0:dist has not finished); wait, or use --force to stop that build"
 	fi
+	prune_cache
+	push_cache
 	sync_tree
 	first=("${x86_targets[@]}" "${base_targets[@]}")
 	[ ${#first[@]} -gt 0 ] && remote_make "${first[@]}"
