@@ -4,9 +4,9 @@
 
 This is a Linux distro based on Arch Linux and Arch Linux ARM, with a few custom packages on top. The 32-bit x86 version is built from source, and runs fine on old CPUs without SSE, like the Pentium II.
 
-There are images for 32-bit x86, 64-bit x86, the Raspberry Pi 4 and other 64-bit ARM computers.
+There are images for 32-bit x86, 64-bit x86, the Raspberry Pi 4 and other 64-bit ARM computers (rpi4 and aarch64 will be supported when 1.0.9 is released).
 
-| Tiny Hat on a Pentium II                                                                           | Tiny Hat on x86_64                                                                             | Tiny Hat on ARM64                                                                                 |
+| Tiny Hat on a Pentium II                                                                           | Tiny Hat on x86_64                                                                             | Tiny Hat on ARM64 (will be out when 1.0.9 is released)                                                                                 |
 |----------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------|
 | <img width="1280" height="800" alt="Tiny Hat 1.0.9 on a Pentium II" src="img/tinyhat-1.0.9.png" /> | <img width="1280" height="800" alt="Tiny Hat 1.0.9 on x86_64" src="img/tinyhat64-1.0.9.png" /> | <img width="1280" height="800" alt="Tiny Hat 1.0.9 on ARM" src="img/tinyhat-aarch64-1.0.9.png" /> |
 
