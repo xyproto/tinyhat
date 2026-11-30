@@ -1,5 +1,6 @@
 ## Plans
 
+- [ ] Try out slab_tiny=1 / CONFIG_SLAB_TINY once Linux 7.5 is out.
 - [ ] When closing LibreSprite with alt-shift-w and it asks if the user wants to save,
       don't close the window after N seconds. LibreSprite is an exception.
 - [ ] Improve the TinySurf browser so that the Go Tutorial works well in it.
