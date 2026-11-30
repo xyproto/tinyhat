@@ -3,7 +3,7 @@ set -eu
 umask 022
 top=$(dirname "$(dirname "$(readlink -f "$0")")")
 nobuild=
-arch=i686
+arch=i486
 bootstrap=
 cross=
 without=
@@ -25,8 +25,8 @@ while :; do
       shift
       ;;
     --cross)
-      # i686 packages built in the x86_64 build environment with the i686-cross toolchain, so that no
-      # prebuilt i686 package is needed: i686/NAME dependencies go into the toolchain's sysroot
+      # i486 packages built in the x86_64 build environment with the i486-cross toolchain, so that no
+      # prebuilt 32-bit package is needed: i486/NAME dependencies go into the toolchain's sysroot
       cross=1
       shift
       ;;
@@ -106,7 +106,7 @@ boot=$top/build/bootstrap
 dest=$repo
 work=$top/build/chroot/$arch-$base
 [ -z "$cross" ] || work=$top/build/chroot/cross-$base
-[ -z "$cross" ] || [ "$arch" = i686 ] || work=$top/build/chroot/cross-$arch-$base
+[ -z "$cross" ] || [ "$arch" = i486 ] || work=$top/build/chroot/cross-$arch-$base
 if [ -n "$bootstrap" ]; then
   dest=$boot
   work=$top/build/chroot/boot-$base
@@ -145,10 +145,10 @@ esac
 if [ -n "$cross" ]; then
   seed=$top/build/buildroot-x86_64
   case $arch in
-    i686)
-      tc=i686-tinyhat-linux-gnu
+    i486)
+      tc=i486-tinyhat-linux-gnu
       path=/usr/$tc/bin:/usr/bin:/usr/bin/site_perl:/usr/bin/vendor_perl:/usr/bin/core_perl
-      # i686 programs that are built and run during the build find their libraries in the sysroot; 64-bit
+      # 32-bit programs that are built and run during the build find their libraries in the sysroot; 64-bit
       # programs skip those libraries, since they are 32-bit
       libpath=/usr/$tc/sysroot/usr/lib
       personality=i686
@@ -165,7 +165,7 @@ if [ -n "$cross" ]; then
       hostloader=
       ;;
     *)
-      echo "buildpackage.sh: --cross is for i686 and aarch64" >&2
+      echo "buildpackage.sh: --cross is for i486 and aarch64" >&2
       exit 1
       ;;
   esac
@@ -176,7 +176,7 @@ rootarch=$arch
 # Cross builds: glibc's iconv works on the target, but configure's test program, run on the build machine, would load
 # the build machine's 64-bit gconv modules and fail (am_cv_func_iconv_works, gnulib's iconv.m4); without it, gettext's
 # msgfmt cannot convert from ISO-8859-1
-# Builds in the i686 build environment (i686 and x32) run what only runs at build time (perl, autoconf, git, pacman,
+# Builds in the 32-bit build environment (i486 and i686) run what only runs at build time (perl, autoconf, git, pacman,
 # fish...) from the x86_64 build environment at /host (scripts/mkbuildroot.sh)
 hostenv=
 [ "$seed" != "$top/build/buildroot" ] || hostenv=$top/build/buildroot-x86_64
@@ -188,7 +188,7 @@ lookup() {
   [ $# -gt 0 ] || return 0
   files=${files:-repofiles}
   case $kind in
-    i686) out=$(python3 "$top/scripts/pkg.py" $files "$repo" i686 "$@") ;;
+    i486 | i686) out=$(python3 "$top/scripts/pkg.py" $files "$repo" "$kind" "$@") ;;
     # Our own builds of the packages and what they need at run time, never prebuilt ones, and never an older build
     # of this package directory's own packages
     cross) out=$(python3 "$top/scripts/build_planner.py" pkgfiles --without "$base${without:+,$without}" "$repo" "$arch" "$@") ;;
@@ -199,9 +199,10 @@ lookup() {
   esac
   printf '%s\n' "$out" | sed "s|^$repo/|/repo/|; s|^$boot/|/bootstrap/|"
 }
-want_i686= want_x32= want_boot= want_sysroot= want_aarch64= want_x86_64=
+want_i486= want_i686= want_x32= want_boot= want_sysroot= want_aarch64= want_x86_64=
 for d in "$@"; do
   case $d in
+    i486/*) want_i486="$want_i486 ${d#*/}" ;;
     i686/*) want_i686="$want_i686 ${d#*/}" ;;
     x32/*) want_x32="$want_x32 ${d#*/}" ;;
     boot/*) want_boot="$want_boot ${d#*/}" ;;
@@ -216,10 +217,11 @@ for d in "$@"; do
 done
 crossdeps=
 if [ -n "$cross" ]; then
-  crossdeps=$(lookup cross $want_i686 $want_aarch64)
-  want_i686= want_aarch64=
+  crossdeps=$(lookup cross $want_i486 $want_aarch64)
+  want_i486= want_aarch64=
 fi
-i686deps=$(
+pkgdeps=$(
+  lookup i486 $want_i486
   lookup i686 $want_i686
   lookup aarch64 $want_aarch64
   lookup x86_64 $want_x86_64
@@ -228,6 +230,7 @@ x32deps="$(lookup x32 $want_x32) $(lookup boot $want_boot)"
 sysdeps=$(lookup sysroot $want_sysroot)
 keydeps=$(
   files=keyfiles
+  lookup i486 $want_i486
   lookup i686 $want_i686
   lookup aarch64 $want_aarch64
   lookup x86_64 $want_x86_64
@@ -399,17 +402,17 @@ bwrap_run() {
 sandbox --uid 0 --gid 0 --ro-bind "$repo" /repo --ro-bind "$boot" /bootstrap \
   /bin/sh -euc '
 exec 2>&9 9>&-
-arch=$1 tc=$2 i686deps=$3 x32deps=$4 sysdeps=$5 crossdeps=$6
+arch=$1 tc=$2 pkgdeps=$3 x32deps=$4 sysdeps=$5 crossdeps=$6
 meta="--exclude .PKGINFO --exclude .BUILDINFO --exclude .MTREE --exclude .INSTALL --exclude .CHANGELOG"
 mkdir -p /var/lib/pacman/local /build /startdir /srcdest /tinyhat /ccache /repo
 [ -f /var/lib/pacman/local/ALPM_DB_VERSION ] || echo 9 >/var/lib/pacman/local/ALPM_DB_VERSION
 grep -q "^builder:" /etc/passwd || echo "builder:x:1000:1000:builder:/build:/bin/sh" >>/etc/passwd
 grep -q "^builder:" /etc/group || echo "builder:x:1000:" >>/etc/group
-pacargs="--arch i686"
+pacargs="--arch i486 --arch i686"
 [ "$arch" != aarch64 ] || pacargs="--arch aarch64 --disable-sandbox"
 [ "$arch" != x86_64 ] || pacargs="--arch x86_64 --disable-sandbox"
-if [ -n "$i686deps" ]; then
-  pacman -Udd --needed $pacargs --noconfirm --noscriptlet --overwrite "*" $i686deps
+if [ -n "$pkgdeps" ]; then
+  pacman -Udd --needed $pacargs --noconfirm --noscriptlet --overwrite "*" $pkgdeps
 fi
 if [ -n "$sysdeps" ]; then
   s=/usr/$tc/sysroot
@@ -423,7 +426,7 @@ if [ -n "$sysdeps" ]; then
   ln -sfn lib "$s/usr/libx32"
   ln -sfn usr/lib "$s/libx32"
 fi
-if [ "$tc" = i686-tinyhat-linux-gnu ] || [ "$tc" = aarch64-unknown-linux-gnu ]; then
+if [ "$tc" = i486-tinyhat-linux-gnu ] || [ "$tc" = aarch64-unknown-linux-gnu ]; then
   s=/usr/$tc/sysroot
   for f in $crossdeps; do
     # Owners do not matter in a sysroot, and the sandbox has only one group to give files
@@ -432,7 +435,7 @@ if [ "$tc" = i686-tinyhat-linux-gnu ] || [ "$tc" = aarch64-unknown-linux-gnu ]; 
   find "$s" -type l -lname "/*" | while IFS= read -r l; do
     ln -sfn "$(realpath -m --relative-to="$(dirname "$l")" "$s$(readlink "$l")")" "$l"
   done
-  [ "$tc" != i686-tinyhat-linux-gnu ] || ln -sfn "$s/usr/lib/ld-linux.so.2" /usr/lib/ld-linux.so.2
+  [ "$tc" != i486-tinyhat-linux-gnu ] || ln -sfn "$s/usr/lib/ld-linux.so.2" /usr/lib/ld-linux.so.2
   # The cross compiler through ccache by its full name too, as the ccache package does for the native one
   if [ -x /usr/bin/ccache ] && [ -d /usr/lib/ccache/bin ]; then
     for c in gcc g++ c++; do
@@ -459,7 +462,7 @@ if [ "$arch" = x32 ]; then
     bsdtar --no-xattrs --no-acls --no-fflags -xpf "$f" -C / $meta $ex
   done
 fi
-' sh "$rootarch" "$tc" "$i686deps" "$x32deps" "$sysdeps" "$crossdeps"
+' sh "$rootarch" "$tc" "$pkgdeps" "$x32deps" "$sysdeps" "$crossdeps"
 
 # run [--fetch | --nobuild | --packagelist]: makep on the TINYBUILD in the build environment
 # Network access: for downloading the sources (run --fetch), and while building only for TINYBUILDs with
@@ -510,7 +513,7 @@ if [ -z "$nobuild" ]; then
   result=built
   share || true
   # Remove the downloaded sources that only this package uses, unless another arch of it is building
-  if [ "${KEEP_SOURCES:-0}" != 1 ] && [ -z "$(find "$top/build/chroot" -maxdepth 1 \( -name "i686-$base" -o -name "x32-$base" -o -name "aarch64-$base" -o -name "x86_64-$base" -o -name "boot-$base" -o -name "cross-$base" \) ! -path "$work")" ]; then
+  if [ "${KEEP_SOURCES:-0}" != 1 ] && [ -z "$(find "$top/build/chroot" -maxdepth 1 \( -name "i486-$base" -o -name "i686-$base" -o -name "x32-$base" -o -name "aarch64-$base" -o -name "x86_64-$base" -o -name "boot-$base" -o -name "cross-$base" \) ! -path "$work")" ]; then
     exec 8> "$top/vendor/src/.lock"
     flock 8
     python3 "$top/scripts/pkg.py" prunable "$dir" | while IFS= read -r f; do

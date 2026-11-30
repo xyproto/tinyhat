@@ -18,7 +18,7 @@ os.umask(0o022)
 
 RELEASE = os.environ.get("VENDOR_RELEASE", "https://github.com/xyproto/tinyhat/releases/download/vendor")
 TOP = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-# Prebuilt packages for the build environments and the images of the 64-bit architectures. The i686 packages are all
+# Prebuilt packages for the build environments and the images of the 64-bit architectures. The 32-bit packages are all
 # built here
 ARCH_SOURCES = {
     "aarch64": {
@@ -280,10 +280,10 @@ def arch_files(repodir, arch):
 
 
 def load_repo(repodir, arch="i686"):
-    """Our built packages for ARCH in repodir (and arch any). For i686 and x32, only the versions that our TINYBUILDs
-    make, never older files that earlier builds left in the repository."""
+    """Our built packages for ARCH in repodir (and arch any). For i486, i686 and x32, only the versions that our
+    TINYBUILDs make, never older files that earlier builds left in the repository."""
     idx = Index.new()
-    planned = planned_versions() if arch in ("i686", "x32") else None
+    planned = planned_versions() if arch in ("i486", "i686", "x32") else None
     for name, path in sorted(arch_files(repodir, arch).items()):
         if planned is not None and split_filename(os.path.basename(path))[1] != planned.get(name):
             continue
@@ -412,7 +412,7 @@ def arch_db(arch):
 
 
 def cmd_local(name, lockfile, repodir, arch="i686"):
-    if arch != "i686" and f"{name}-{arch}" in distro.load():
+    if f"{name}-{arch}" in distro.load():
         name = f"{name}-{arch}"
     write_lock(resolve(name, repodir, arch), lockfile)
 
@@ -425,7 +425,7 @@ def pkgbase(path, name):
         return name
 
 
-SEEDS = {"i686": "buildroot", "aarch64": "buildroot-aarch64", "x86_64": "buildroot-x86_64"}
+SEEDS = {"i486": "buildroot", "i686": "buildroot", "aarch64": "buildroot-aarch64", "x86_64": "buildroot-x86_64"}
 VARIANTS = ("uefi", "rpi4")
 
 

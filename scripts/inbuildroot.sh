@@ -5,7 +5,7 @@ root=$1
 shift
 top=$(dirname "$(dirname "$(readlink -f "$0")")")
 epoch=${SOURCE_DATE_EPOCH:-$(git -C "$top" log -1 --format=%ct 2> /dev/null || echo 315532800)}
-cflags="-march=i686 -mtune=generic -Os -pipe -fno-plt -fno-asynchronous-unwind-tables"
+cflags="-march=i486 -mtune=generic -Os -pipe -fno-plt -fno-asynchronous-unwind-tables"
 mkdir -p "$HOME/.ccache"
 personality=i686
 hostenv=

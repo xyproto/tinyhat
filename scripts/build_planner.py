@@ -46,13 +46,13 @@ def parse(path):
                     constraints.setdefault(m.group(1), []).append((m.group(2), m.group(3)))
 
     def get(fields, key):
-        return fields.get(key, base.get(key, [])) + fields.get(key + "_i686", base.get(key + "_i686", []))
+        return fields.get(key, base.get(key, [])) + fields.get(key + "_i486", base.get(key + "_i486", []))
 
     epoch = base.get("epoch", ["0"])
     info = {"pkgbase": base.get("pkgbase"), "pkgnames": list(pkgs), "depends": {}, "provides": {}, "arch": {}, "groups": {},
             "makedepends": get({}, "makedepends"), "makedepends_host": get({}, "makedepends_host"),
             "makedepends_by_arch": {a: base.get("makedepends", []) + base.get(f"makedepends_{a}", [])
-                                    for a in ("i686", "x32", "x86_64", "aarch64")},
+                                    for a in ("i486", "i686", "x32", "x86_64", "aarch64")},
             "makedepends_build": get({}, "makedepends_build"),
             "bootstrap_without": get({}, "bootstrap_without"),
             "constraints": constraints,
@@ -82,7 +82,7 @@ def load():
     return out
 
 
-def package_index(infos, subs=("tinyhat",), arches=("i686", "any")):
+def package_index(infos, subs=("tinyhat",), arches=("i486", "any")):
     """The packages that the TINYBUILDs in subs make for arches, each mapped to its package directory."""
     idx = pkg.Index.new()
     for info in infos:
@@ -113,24 +113,24 @@ def exact_local(wanted, full, tinyhat, skip=frozenset()):
     return out
 
 
-# The versions of the packages in the i686 build environment (buildroot_index), for the keys of the builds
+# The versions of the packages in the 32-bit build environment (buildroot_index), for the keys of the builds
 # (tool_versions)
 ENV_VERSIONS = {}
 
 
 def buildroot_index(infos):
-    """The i686 build environment (build/buildroot, scripts/mkbuildroot.sh): [buildroot] i686 and what those need at
+    """The 32-bit build environment (build/buildroot, scripts/mkbuildroot.sh): [buildroot] i486 and what those need at
     run time, as "make cross" builds them, indexed like a package database (name, base, version, depends). The i686
     builds are planned against it."""
     by_base = {i["base"]: i for i in infos}
     idx = package_index(infos, ("arch", "tinyhat"))
     env = pkg.Index.new()
-    todo = list(distro.section("buildroot").get("i686", []))
+    todo = list(distro.section("buildroot").get("i486", []))
     while todo:
         dep = todo.pop()
         name = idx.resolve(dep)
         if name is None:
-            sys.exit(f"build_planner.py: no TINYBUILD makes {dep}, which [buildroot] i686 needs")
+            sys.exit(f"build_planner.py: no TINYBUILD makes {dep}, which [buildroot] i486 needs")
         if name in env.pkgs:
             continue
         info = by_base[idx.pkgs[name]["base"]]
@@ -223,32 +223,32 @@ def newer(local, env):
 
 
 def local_first(idx, name):
-    p = idx["i686"][0].get(name) if name else None
+    p = idx["i486"][0].get(name) if name else None
     return p is not None and name not in ENV_ONLY and (p["sub"] == "tinyhat" or PKGCONF.get(p["base"], {}).get("build_from_source", False))
 
 
 def auto_local(info, env, idx, prefs, versions, cross_built=frozenset(), image=frozenset()):
-    """The packages that the i686 build of INFO needs from other builds (hard), and the ones that it should be built
+    """The packages that the i486 build of INFO needs from other builds (hard), and the ones that it should be built
     after when they are newer than the build environment's (soft)."""
     hard, soft = [], []
     for dep in all_deps(info):
         envname = env.resolve(dep, prefs)
-        localname = idx["i686"].resolve(dep, prefs)
+        localname = idx["i486"].resolve(dep, prefs)
         wants = info["constraints"].get(dep)
         too_old = bool(wants and envname in env[0] and localname is not None
                        and not satisfies(env[0][envname]["version"], wants))
         if localname in cross_built and envname is not None and not too_old:
             continue
         if envname is None or local_first(idx, localname) or too_old:
-            if localname and localname in idx["i686"][0] and localname not in info["pkgnames"] and localname not in hard:
+            if localname and localname in idx["i486"][0] and localname not in info["pkgnames"] and localname not in hard:
                 hard.append(localname)
         elif localname in image and localname not in ENV_ONLY and localname in versions["local"] and envname in versions["env"] and \
                 newer(versions["local"][localname], versions["env"][envname]):
             soft.append(localname)
-    pkgs = idx["i686"][0]
+    pkgs = idx["i486"][0]
     bases = {pkgs[n]["base"] for n in hard}
     for dep in all_deps(info):
-        name = idx["i686"].resolve(dep, prefs)
+        name = idx["i486"].resolve(dep, prefs)
         if name in pkgs and pkgs[name]["base"] in bases and name not in info["pkgnames"] and name not in hard:
             hard.append(name)
     soft = [n for n in soft if n in pkgs and n not in info["pkgnames"] and n not in hard]
@@ -272,7 +272,7 @@ def prune_runtime(plans, base_of, idx, prefs):
     those on a package for any architecture (data, like ca-certificates), or of a package directory that only makes
     such packages. Other cycles are broken where a TINYBUILD says so (bootstrap_without, native_cycles): a run-time
     dependency is usually linked with, so it is never dropped on a guess."""
-    pkgs = idx["i686"][0]
+    pkgs = idx["i486"][0]
     any_pkg = lambda n: pkgs.get(n, {}).get("arch") == "any"
     graph = {b: {base_of[d] for d in hard} - {b} for b, (_, hard, _) in plans.items()}
     for comp in sccs(graph):
@@ -280,7 +280,7 @@ def prune_runtime(plans, base_of, idx, prefs):
             continue
         for b in comp:
             info, hard, soft = plans[b]
-            build = {idx["i686"].resolve(d, prefs) for d in info["makedepends"]}
+            build = {idx["i486"].resolve(d, prefs) for d in info["makedepends"]}
             data_only = all(any_pkg(n) for n in info["pkgnames"])
             plans[b] = (info, [d for d in hard if base_of[d] not in comp or d in build
                                or not (data_only or any_pkg(d))], soft)
@@ -338,10 +338,10 @@ def prune_soft(plans, base_of):
 
 
 def native_cycles(plans, base_of, full, wanted=None):
-    """How the dependency cycles that are left among the i686 builds (PLANS: base -> (info, hard, soft)) are broken:
+    """How the dependency cycles that are left among the i486 builds (PLANS: base -> (info, hard, soft)) are broken:
     in each cycle, the package directories are built in order, and one whose dependencies in the cycle are not built
     yet must say that it can do without them (bootstrap_without in its TINYBUILD). It is built first without them
-    (i686-boot/BASE), and again with everything after them (i686/BASE). Returns {base: the package directories of the
+    (i486-boot/BASE), and again with everything after them (i486/BASE). Returns {base: the package directories of the
     cycle that its first build is without}, {(base, dependency): the kind of build of the dependency it needs}, and the
     package directories of cycles that no image needs (WANTED), which are left out instead."""
     graph = {b: {base_of[d] for d in hard + soft} - {b} for b, (_, hard, soft) in plans.items()}
@@ -361,7 +361,7 @@ def native_cycles(plans, base_of, full, wanted=None):
             if not ready:
                 ready = sorted(b for b in left if inner[b] - built <= can_skip[b])[:1]
             if not ready:
-                sys.exit("build_planner.py: i686 dependency cycle with no bootstrap_without to break it: "
+                sys.exit("build_planner.py: i486 dependency cycle with no bootstrap_without to break it: "
                          + " ".join(sorted(b for b in left if inner[b] & left)))
             order += ready
             built |= set(ready)
@@ -373,7 +373,7 @@ def native_cycles(plans, base_of, full, wanted=None):
                 first[b] = {d for d in comp if pos[d] > pos[b]}
         for b in comp:
             for d in inner[b]:
-                kind[(b, d)] = "i686-boot" if d in first and pos[d] < pos[b] else "i686"
+                kind[(b, d)] = "i486-boot" if d in first and pos[d] < pos[b] else "i486"
     return first, kind, unwanted
 
 
@@ -392,7 +392,7 @@ def base_arches(info):
 
 
 def indexes(infos):
-    idx = {"i686": pkg.Index.new(), "x32": pkg.Index.new()}
+    idx = {"i486": pkg.Index.new(), "x32": pkg.Index.new()}
     for info in infos:
         for name in info["pkgnames"]:
             parch = info["arch"][name]
@@ -501,7 +501,7 @@ def rule(key, info, deps, args, name, lockname="buildroot", order=()):
     ("KIND/BASE"). Its cache key (buildpackage.sh) is what decides whether it builds; ninja runs it when one of its
     files, a build it depends on (when its packages changed) or its command (the tool versions too) changed. ORDER are
     builds that only have to be there first (shared arch=any packages)."""
-    kind = lockname.partition("-")[2] or "i686"
+    kind = lockname.partition("-")[2] or "i486"
     deps = sorted(set(deps) - {key})
     conf = distro.tables().get(info["base"], {})
     BUILDS[key] = {"kind": key.split("/")[0], "base": info["base"], "name": name, "mode": "built", "dir": info["dir"],
@@ -534,7 +534,7 @@ def write_plan(groups, extra):
         if not gone:
             break
         for k, m in sorted(gone.items()):
-            if any(k in groups[g] for g in ("rootfs-i686", "rootfs-x32", "cross")):
+            if any(k in groups[g] for g in ("rootfs-i486", "rootfs-i686", "rootfs-x32", "cross")):
                 sys.exit(f"build_planner.py: {k} is needed, but needs {' '.join(m)}, which is not in the plan")
             print(f"build_planner.py: leaving out {k}: it needs {' '.join(m)}, which is not in the plan", file=sys.stderr)
             del BUILDS[k]
@@ -554,7 +554,7 @@ def write_plan(groups, extra):
            "",
            "# The stamp of a build or a group is rewritten only when it changed (restat), so that what depends on it",
            "# runs only then",
-           "# An i686 package directory that \"make cross\" builds: its i686 packages are the ones of the cross build",
+           "# An i486 package directory that \"make cross\" builds: its i486 packages are the ones of the cross build",
            "rule fromcross",
            "  command = cmp -s $in $out || cp -f $in $out",
            "  description = $name (from the cross build)",
@@ -573,7 +573,7 @@ def write_plan(groups, extra):
             continue
         files = " ".join(ninja_path(f) for f in package_files(b["dir"]) + (["distro.toml"] if b["theme"] else []))
         args = (["--env", "'" + " ".join(b["env"]) + "'"] if b["env"] else []) + b["args"]
-        root = "build/.buildroot" if b["kind"] in ("i686", "x32", "boot") else "build/.buildroot-x86_64"
+        root = "build/.buildroot" if b["kind"] in ("i486", "i686", "x32", "boot") else "build/.buildroot-x86_64"
         order = " ".join([root] + [f"build/pkg/{d}" for d in b.get("order", [])])
         out += [f"build build/pkg/{key}: pkg {files}" + (f" | {deps}" if deps else "") + f" || {order}",
                 f"  name = {b['name']}",
@@ -588,7 +588,7 @@ def write_plan(groups, extra):
 def keys_for(sel):
     out = set()
     for p in sel:
-        out.add(stamp("x32" if p["arch"] == "x32" else "i686", p["base"]))
+        out.add(stamp("x32" if p["arch"] == "x32" else "i486", p["base"]))
     return sorted(out)
 
 
@@ -605,39 +605,41 @@ def cmd_mk():
     ENV_VERSIONS.update({n: p["version"] for n, p in env.pkgs.items()})
     versions = {"local": {n: i["version"] for i in infos for n in i["pkgnames"]}, "env": dict(ENV_VERSIONS)}
     x32_base = {p["name"]: p["base"] for p in idx["x32"][0].values() if p["arch"] == "x32"}
-    i686_keys, x32_keys, tinyhat = [], [], []
+    i486_keys, x32_keys, tinyhat = [], [], []
 
     targets, lprefs, skip = pkg.list_config("image")
-    local_pkgs, local_provides = idx["i686"]
+    local_pkgs, local_provides = idx["i486"]
     with_metadata = lambda metadata: pkg.Index(metadata, local_provides)
     as_built = local_pkgs
-    rootfs_i686 = pkg.resolve_targets(targets, idx, "i686", lprefs, skip)
-    image = {p["name"] for p in rootfs_i686}
-    # The i686 packages that "make cross" builds (the Orbiton image, the boot medium and the build environment) are
-    # not built again: the i686 build of such a package directory is its cross build (fromcross)
+    i486_targets, i486_prefs, i486_skip = pkg.list_config("image-i486") if "image-i486" in distro.load() else (targets, lprefs, skip)
+    rootfs_i486 = pkg.resolve_targets(i486_targets, idx, "i486", i486_prefs, i486_skip)
+    rootfs_i686 = pkg.resolve_targets(targets, idx, "i486", lprefs, skip)
+    image = {p["name"] for p in rootfs_i486} | {p["name"] for p in rootfs_i686}
+    # The i486 packages that "make cross" builds (the Orbiton image, the boot medium and the build environment) are
+    # not built again: the i486 build of such a package directory is its cross build (fromcross)
     cross_built = cross_bases(by_base, cross_roots())[1]
     cross_names = {n for b in cross_built for n in by_base[b]["pkgnames"]}
 
     for info in infos:
-        for kind in ("i686", "x32", "boot"):
+        for kind in ("i486", "x32", "boot"):
             for n in info["pkgnames"]:
                 NAME_BASE.setdefault(kind, {})[n] = info["base"]
-        for kind in ("i686", "x32", "boot"):
+        for kind in ("i486", "x32", "boot"):
             for n in info["pkgnames"]:
                 for pv in info["provides"][n]:
                     NAME_BASE[kind].setdefault(pv, info["base"])
-    i686_plans = {}
+    i486_plans = {}
     shells = {full.resolve(n) for n in distro.section("buildroot").get("provided", [])} - {None}
     for info in infos:
         arches = base_arches(info)
-        if not arches & {"i686", "any"}:
+        if not arches & {"i486", "any"}:
             continue
         own = set(info["pkgnames"])
         soft = []
         if info["base"] in cross_built:
-            target = stamp("i686", info["base"])
-            i686_keys.append(target)
-            BUILDS[target] = {"kind": "i686", "base": info["base"], "name": f"i686-{info['base']}", "mode": "cross",
+            target = stamp("i486", info["base"])
+            i486_keys.append(target)
+            BUILDS[target] = {"kind": "i486", "base": info["base"], "name": f"i486-{info['base']}", "mode": "cross",
                               "deps": [stamp("cross", info["base"])]}
             if info["sub"] == "tinyhat":
                 tinyhat += info["pkgnames"]
@@ -649,35 +651,59 @@ def cmd_mk():
         # (scripts/mkbuildroot.sh), never a dependency
         deps = [d for d in exact_local(hard, full, full, shells) if d not in own and d not in shells]
         soft = [d for d in exact_local(soft, full, full, shells) if d not in own and d not in deps and d not in shells]
-        i686_plans[info["base"]] = (info, deps, soft)
-    prune_declared(i686_plans, full)
-    prune_runtime(i686_plans, base_of, idx, prefs)
-    prune_env(i686_plans, base_of, set(env.pkgs))
-    prune_soft(i686_plans, base_of)
+        i486_plans[info["base"]] = (info, deps, soft)
+    prune_declared(i486_plans, full)
+    prune_runtime(i486_plans, base_of, idx, prefs)
+    prune_env(i486_plans, base_of, set(env.pkgs))
+    prune_soft(i486_plans, base_of)
     # A dependency cycle among package directories that no image needs is not broken: they are left out
-    boot_first, dep_kind, unwanted = native_cycles(i686_plans, base_of, full, needed_package_dirs(infos, keys_for(rootfs_i686)))
+    boot_first, dep_kind, unwanted = native_cycles(i486_plans, base_of, full, needed_package_dirs(infos, keys_for(rootfs_i486)))
     if unwanted:
         print(f"build_planner.py: leaving out {' '.join(sorted(unwanted))}: a dependency cycle that no image needs",
               file=sys.stderr)
         for b in unwanted:
-            del i686_plans[b]
+            del i486_plans[b]
 
-    for info, deps, soft in i686_plans.values():
+    final = {}
+    for info, deps, soft in i486_plans.values():
         deps = deps + soft
         b = info["base"]
+        final[b] = deps
         if b in boot_first:
             # The first build in a dependency cycle, without what is built after it
             early = [d for d in deps if base_of[d] not in boot_first[b]]
-            rule(stamp("i686-boot", b), info, [stamp(dep_kind.get((b, base_of[d]), "i686"), base_of[d]) for d in early],
-                 [info["dir"]] + [f"i686/{d}" for d in early], f"i686-boot-{b}")
-        args = [info["dir"]] + [f"i686/{d}" for d in deps]
-        prereqs = [stamp(dep_kind.get((b, base_of[d]), "i686"), base_of[d]) for d in deps]
+            rule(stamp("i486-boot", b), info, [stamp(dep_kind.get((b, base_of[d]), "i486"), base_of[d]) for d in early],
+                 [info["dir"]] + [f"i486/{d}" for d in early], f"i486-boot-{b}")
+        args = [info["dir"]] + [f"i486/{d}" for d in deps]
+        prereqs = [stamp(dep_kind.get((b, base_of[d]), "i486"), base_of[d]) for d in deps]
         for d in SYSROOT.get(info["base"], []):
             args.append(f"sysroot/{d}")
             prereqs.append(stamp("x32", x32_base[d]))
-        target = stamp("i686", info["base"])
+        target = stamp("i486", info["base"])
+        i486_keys.append(target)
+        rule(target, info, prereqs, args, f"i486-{info['base']}")
+
+    # The i686 packages (SSE2) of the i686 image: each one built in the 32-bit build environment with the i486 builds
+    # of what it needs, which have the same ABI
+    i686_keys, i686_built = [], set()
+    sse_bases = {p["base"] for p in rootfs_i686} | {"linux-tinyhat"}
+    for b in sorted(sse_bases):
+        info = by_base.get(b)
+        if info is None or "i686" not in base_arches(info):
+            continue
+        if b in final:
+            deps = list(final[b])
+        else:
+            hard, soft = auto_local(info, env, idx, prefs, versions, cross_names, image)
+            deps = [d for d in exact_local(hard + soft, full, full, shells) if d not in info["pkgnames"] and d not in shells]
+        extra = [d for d in info["makedepends_by_arch"]["i686"] if d not in info["makedepends_by_arch"]["i486"]]
+        deps += [d for d in exact_local(extra, full, full, shells) if d not in deps and d not in info["pkgnames"]]
+        deps = [d for d in deps if stamp("i486", base_of[d]) in BUILDS]
+        target = stamp("i686", b)
         i686_keys.append(target)
-        rule(target, info, prereqs, args, f"i686-{info['base']}")
+        i686_built.add(b)
+        rule(target, info, [stamp("i486", base_of[d]) for d in deps],
+             ["--arch", "i686", info["dir"]] + [f"i486/{d}" for d in deps], f"i686-{b}")
 
     x32_only = set(distro.load()["x32"]) if "x32" in distro.load() else None
     plans, graph = {}, {}
@@ -712,8 +738,8 @@ def cmd_mk():
     for base, (x32, i686) in plans.items():
         info = by_base[base]
         comp = cycle.get(base, set())
-        i686_args = [f"i686/{n}" for n in i686]
-        i686_pre = [stamp("i686", base_of.get(n, n)) for n in i686]
+        i686_args = [f"i486/{n}" for n in i686]
+        i686_pre = [stamp("i486", base_of.get(n, n)) for n in i686]
         if comp:
             outside = [n for n in x32 if x32_base[n] not in comp]
             rule(stamp("boot", base), info,
@@ -740,15 +766,16 @@ def cmd_mk():
     x86_64_keys = arch_rules("x86_64", by_base, prefs)
     aarch64_keys = cross_rules(by_base, aarch64_roots(), "aarch64")
     cross_keys = cross_rules(by_base, cross_roots())
-    rootfs_i686, rootfs_x32 = keys_for(rootfs_i686), keys_for(rootfs_x32)
-    need = needed_package_dirs(infos, rootfs_i686 + rootfs_x32)
-    groups = {"i686": i686_keys, "x32": x32_keys, "aarch64": aarch64_keys, "x86_64": x86_64_keys, "cross": cross_keys,
-              "rootfs-i686": rootfs_i686, "rootfs-x32": rootfs_x32,
-              "packages": [k for k in i686_keys if k.split("/", 1)[1] in need]}
+    rootfs_i686 = sorted({stamp("i686" if p["base"] in i686_built else "i486", p["base"]) for p in rootfs_i686})
+    rootfs_i486, rootfs_x32 = keys_for(rootfs_i486), keys_for(rootfs_x32)
+    need = needed_package_dirs(infos, rootfs_i486 + rootfs_i686 + rootfs_x32)
+    groups = {"i486": i486_keys, "i686": i686_keys, "x32": x32_keys, "aarch64": aarch64_keys, "x86_64": x86_64_keys,
+              "cross": cross_keys, "rootfs-i486": rootfs_i486, "rootfs-i686": rootfs_i686, "rootfs-x32": rootfs_x32,
+              "packages": [k for k in i486_keys + i686_keys if k.split("/", 1)[1] in need]}
     # used: the i686 and x32 package directories that the images use, with what builds them; needed: those and
     # everything the TINYBUILDs of the images depend on, for every architecture (for autoupdate.py)
     write_plan(groups, {"tinyhat_pkgs": sorted(tinyhat), "needed": sorted(need),
-                        "used": sorted(needed_bases(rootfs_i686 + rootfs_x32))})
+                        "used": sorted(needed_bases(rootfs_i486 + rootfs_i686 + rootfs_x32))})
 
 
 def arch_rules(arch, by_base, prefs):
@@ -796,11 +823,11 @@ def needed_bases(roots):
     root file systems), with the builds it takes to build them."""
     deps = {}
     for key, b in BUILDS.items():
-        if b["kind"] in ("i686", "x32", "boot"):
+        if b["kind"] in ("i486", "i686", "x32", "boot"):
             deps.setdefault(b["base"], set()).update(d.split("/", 1)[1] for d in b["deps"])
     roots = {k.split("/", 1)[1] for k in roots}
     with open(os.path.join(TOP, "Makefile")) as f:
-        roots |= set(re.findall(r"pkg/(?:i686|x32)/([a-z0-9][A-Za-z0-9@._+-]*)", f.read()))
+        roots |= set(re.findall(r"pkg/(?:i486|i686|x32)/([a-z0-9][A-Za-z0-9@._+-]*)", f.read()))
     need, todo = set(), list(roots)
     while todo:
         b = todo.pop()
@@ -884,9 +911,9 @@ def cmd_lock_arch(arch, check=False):
     prefs = {k: v for k, v in prefs.items() if k not in dbidx.pkgs}
 
     built = {}
-    # The x86_64 build environment builds the i686 and aarch64 packages too, with the cross toolchains (cross_rules)
+    # The x86_64 build environment builds the i486 and aarch64 packages too, with the cross toolchains (cross_rules)
     if arch == "x86_64":
-        built["i686-cross"] = []
+        built["i486-cross"] = []
         built["aarch64-cross"] = []
     for p in sel:
         built.setdefault(p["base"], []).append(p["name"])
@@ -907,7 +934,7 @@ def cmd_lock_arch(arch, check=False):
         return added
 
     todo = [b for b in built if b in by_base]
-    # The tools that the i686 cross builds run (like metatar and mtools), when no prebuilt package has them
+    # The tools that the i486 cross builds run (like metatar and mtools), when no prebuilt package has them
     if arch == "x86_64":
         todo += build_tools(cross_tools(by_base))
     while todo:
@@ -939,7 +966,7 @@ def arch_buildroot(arch, built, db, prefs, tools=()):
     always = set(wanted) | set(tools)
     for info in built:
         wanted += [d for d in all_deps(info, arch) if d not in wanted]
-    # And what the i686 cross builds run (cross_tools)
+    # And what the i486 cross builds run (cross_tools)
     wanted += [d for d in tools if d not in wanted]
     targets = list(RUNS_BUILDS)
     for dep in wanted:
@@ -977,12 +1004,12 @@ def cmd_pkgfile(repodir, arch, name):
     print(path)
 
 
-def toolchain_provided(idx, arch="i686"):
+def toolchain_provided(idx, arch="i486"):
     """The packages that a cross build does not get from our builds: shells (the build environment has its own) and
     gcc's packages (the cross toolchain has the compiler and its run-time libraries, libgcc, libstdc++...). For
-    aarch64 also glibc's and the kernel headers' (the aarch64-cross sysroot has them; i686 builds use our own)."""
+    aarch64 also glibc's and the kernel headers' (the aarch64-cross sysroot has them; i486 builds use our own)."""
     shells = {idx.resolve(n) for n in ("bash", "sh")} - {None}
-    bases = ("gcc",) if arch == "i686" else ("gcc", "glibc", "linux-api-headers")
+    bases = ("gcc",) if arch == "i486" else ("gcc", "glibc", "linux-api-headers")
     return lambda name: name in shells or idx.pkgs[name]["base"] in bases
 
 
@@ -1020,9 +1047,9 @@ def cmd_pkgfiles(repodir, arch, names, without=(), image=False):
     print("\n".join(sorted(out)))
 
 
-def cross_bases(by_base, roots, arch="i686"):
-    """The package index of all TINYBUILDs, and the package directories that ROOTS need for i686 (cross_rules)."""
-    idx = package_index(list(by_base.values()), ("arch", "tinyhat"), ("i686", "any") + ((arch,) if arch != "i686" else ()))
+def cross_bases(by_base, roots, arch="i486"):
+    """The package index of all TINYBUILDs, and the package directories that ROOTS need for i486 (cross_rules)."""
+    idx = package_index(list(by_base.values()), ("arch", "tinyhat"), ("i486", "any") + ((arch,) if arch != "i486" else ()))
     need, todo = set(), list(roots)
     while todo:
         name = idx.resolve(todo.pop())
@@ -1031,7 +1058,7 @@ def cross_bases(by_base, roots, arch="i686"):
         need.add(name)
         info = by_base[idx.pkgs[name]["base"]]
         todo += info["makedepends_host"]
-        if arch != "i686":
+        if arch != "i486":
             todo += [d for d in info["makedepends"] if d not in info["makedepends_build"] and is_library(d, idx, by_base)]
         for split in info["depends"]:
             todo += info["depends"][split] + [split]
@@ -1045,10 +1072,10 @@ def aarch64_roots():
 
 
 def cross_roots():
-    """What the i686 cross builds are for: [image-orbiton] packages (its root file system) and boot (the boot medium),
-    and [buildroot] i686 (the i686 build environment, scripts/mkbuildroot.sh), where everything else is built."""
+    """What the i486 cross builds are for: [image-orbiton] packages (its root file system) and boot (the boot medium),
+    and [buildroot] i486 (the 32-bit build environment, scripts/mkbuildroot.sh), where everything else is built."""
     conf = distro.section("image-orbiton")
-    return conf.get("packages", []) + conf.get("boot", []) + distro.section("buildroot").get("i686", [])
+    return conf.get("packages", []) + conf.get("boot", []) + distro.section("buildroot").get("i486", [])
 
 
 def cross_tools(by_base):
@@ -1072,7 +1099,7 @@ _library_cache = {}
 
 def is_library(name, idx, by_base):
     """Whether package NAME is something to build against (headers, pkg-config or CMake files, libraries), from the
-    files of our i686 build of it or of the x86_64 build environment's copy; build tools without those run from the
+    files of our i486 build of it or of the x86_64 build environment's copy; build tools without those run from the
     x86_64 build environment instead. A pkg-config file in usr/share/pkgconfig is built against (directories and data,
     like systemd's or wayland-protocols'), unless it is named after one of the package's programs (scdoc.pc for
     usr/bin/scdoc only finds the program). Unknown packages count as libraries."""
@@ -1082,7 +1109,7 @@ def is_library(name, idx, by_base):
     resolved = idx.resolve(name)
     if resolved is not None:
         info = by_base[idx.pkgs[resolved]["base"]]
-        for parch in ("i686", "any"):
+        for parch in ("i486", "any"):
             path = os.path.join(TOP, "build", "repo", f"{resolved}-{build_version(info, resolved)}-{parch}.pkg.tar.zst")
             if os.path.exists(path):
                 with tarfile.open(path) as t:
@@ -1106,9 +1133,9 @@ def is_library(name, idx, by_base):
     return _library_cache[name]
 
 
-def cross_rules(by_base, roots, arch="i686"):
-    """Rules for the i686 packages that ROOTS ([image-orbiton] packages) need, built in the x86_64 build environment
-    with the i686-cross toolchain (scripts/buildpackage.sh --cross), from our TINYBUILDs only.
+def cross_rules(by_base, roots, arch="i486"):
+    """Rules for the i486 packages that ROOTS ([image-orbiton] packages) need, built in the x86_64 build environment
+    with the i486-cross toolchain (scripts/buildpackage.sh --cross), from our TINYBUILDs only.
 
     A package directory builds all its packages, so what any of them needs at run time is needed too, and so are the
     libraries it is built against (makedepends_host); build tools come from the x86_64 build environment. What a
@@ -1123,7 +1150,7 @@ def cross_rules(by_base, roots, arch="i686"):
     for b in bases:
         # Not makedepends_build: those run during the build, and come from the x86_64 build environment
         info = by_base[b]
-        if arch == "i686":
+        if arch == "i486":
             wanted = [d for d in all_deps(info) if d not in info["makedepends_build"]]
             make = set()
         else:
@@ -1138,7 +1165,7 @@ def cross_rules(by_base, roots, arch="i686"):
         graph[b] = {idx.pkgs[n]["base"] for n in deps[b]}
         without = {idx.resolve(w) for w in by_base[b]["bootstrap_without"]}
         declared[b] = {d for d in graph[b] if all(n in without for n in deps[b] if idx.pkgs[n]["base"] == d)}
-        if arch != "i686":
+        if arch != "i486":
             without |= {n for n in deps[b] if n not in make}
         soft[b] = {d for d in graph[b] if all(n in without for n in deps[b] if idx.pkgs[n]["base"] == d)}
     # Build order: what is ready first; in a cycle, a package directory that can do without the rest, preferably one
@@ -1160,22 +1187,22 @@ def cross_rules(by_base, roots, arch="i686"):
     pos = {b: i for i, b in enumerate(order)}
     boot = {b for b in bases if any(pos[d] > pos[b] for d in graph[b])}
     # Build tools that we build for x86_64 ([build-x86_64]) and that the x86_64 build environment has no prebuilt copy
-    # of (like mtools and metatar): a cross build gets those it names as x86_64 packages, and the i686-cross toolchain
+    # of (like mtools and metatar): a cross build gets those it names as x86_64 packages, and the i486-cross toolchain
     in_env = {p["name"] for p in distro.locked("buildroot-x86_64")}
     x86_names = {n: b["base"] for k, b in BUILDS.items() if b["kind"] == "x86_64" for n in by_base[b["base"]]["pkgnames"]
                  if n not in in_env}
-    main, early = ("cross", "cross-boot") if arch == "i686" else (arch, f"{arch}-boot")
+    main, early = ("cross", "cross-boot") if arch == "i486" else (arch, f"{arch}-boot")
     # Package directories with only arch=any packages that a native plan builds: their packages are the same files
     native = {}
     for nb in BUILDS.values():
-        if nb["kind"] in ("i686", "x86_64") and native.get(nb["base"]) != "x86_64":
+        if nb["kind"] in ("i486", "x86_64") and native.get(nb["base"]) != "x86_64":
             native[nb["base"]] = nb["kind"]
     shared = {b: native[b] for b in bases if b in native
               and all("any" in by_base[b]["arch"][n] for n in by_base[b]["pkgnames"])}
     # Waiting for such a build only matters while its files are not built yet
     have = {b for b in shared if all(os.path.exists(os.path.join(TOP, "build", "repo",
             f"{n}-{build_version(by_base[b], n)}-any.pkg.tar.zst")) for n in by_base[b]["pkgnames"])}
-    if arch == "i686":
+    if arch == "i486":
         shared = {}
 
     def kind_of(d, b):
@@ -1186,7 +1213,7 @@ def cross_rules(by_base, roots, arch="i686"):
         info = by_base[b]
         for n in info["pkgnames"]:
             NAME_BASE.setdefault(main, {})[n] = b
-    # Each build: (target, package directory, i686 packages, the stamps of the package directories that build them)
+    # Each build: (target, package directory, i486 packages, the stamps of the package directories that build them)
     builds = []
     for b in order:
         if b in shared:
@@ -1218,12 +1245,12 @@ def cross_rules(by_base, roots, arch="i686"):
         host = [f"{arch}-cross"] + sorted({n for n in names_here if n in x86_names} - {f"{arch}-cross"})
         host_args = [f"x86_64/{t}" for t in host]
         host_pre = sorted({stamp("x86_64", x86_names[t]) for t in host if t in x86_names})
-        # Tool versions for the build tools only: the i686 dependencies are builds of their own
+        # Tool versions for the build tools only: the i486 dependencies are builds of their own
         tool_info = dict(info, depends={}, makedepends=[d for d in info["makedepends"] if d not in info["makedepends_host"]])
         # Leave out the package directories of the cycle that are not surely built yet: what the packages here need
         # at run time can lead to them (pam, built first without systemd, still names systemd-libs)
         without = sorted(cycle_of[b] - before(target) - {b})
-        args = ["--cross"] + (["--arch", arch] if arch != "i686" else []) + \
+        args = ["--cross"] + (["--arch", arch] if arch != "i486" else []) + \
             (["--without", ",".join(without)] if without else []) + [info["dir"]]
         kind = target[0]
         if kind == main:
@@ -1244,7 +1271,7 @@ def provided_bases():
 
 def cmd_query(what):
     """Facts of build/plan.json for shell scripts, one per line: tinyhat-pkgs (the packages of Tiny Hat's own
-    TINYBUILDs), built-pkgnames (the packages of the i686 package directories that are built),
+    TINYBUILDs), built-pkgnames (the packages of the i486 package directories that are built),
     needed (the package directories the images need), provided-bases (what [buildroot] provided names)."""
     p = distro.plan()
     if p is None:
@@ -1253,7 +1280,7 @@ def cmd_query(what):
         out = p["tinyhat_pkgs"]
     elif what == "built-pkgnames":
         by_base = {i["base"]: i for i in load()}
-        out = sorted({n for b in p["builds"].values() if b["kind"] == "i686" and b["mode"] in ("built", "cross")
+        out = sorted({n for b in p["builds"].values() if b["kind"] == "i486" and b["mode"] in ("built", "cross")
                       and b["base"] in by_base for n in by_base[b["base"]]["pkgnames"]})
     elif what == "needed":
         out = p["needed"]

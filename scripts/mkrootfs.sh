@@ -90,7 +90,15 @@ open(sys.argv[1], "wb").write(d.replace(old, b"\0\x1b[0;36m\0  OK  \0"))
 EOF
 
     case $arch in
-      i686 | x32)
+      i686)
+        awk '/^\[/ { skip = ($0 ~ /^\[compat\]$/) } !skip' "$root/etc/pacman.conf" > "$root/etc/pacman.conf.new"
+        mv "$root/etc/pacman.conf.new" "$root/etc/pacman.conf"
+        ! grep -qE '^\[compat\]' "$root/etc/pacman.conf"
+        grep -q '^Server' "$root/etc/pacman.d/mirrorlist"
+        sed -i 's|^HoldPkg .*|&\nInclude = /etc/pacman.d/source-built.conf|' "$root/etc/pacman.conf"
+        grep -q '^Include = /etc/pacman.d/source-built.conf$' "$root/etc/pacman.conf"
+        ;;
+      x32)
         awk '/^\[/ { skip = ($0 ~ /^\[(core|extra|community|compat)\]$/) } !skip' "$root/etc/pacman.conf" > "$root/etc/pacman.conf.new"
         mv "$root/etc/pacman.conf.new" "$root/etc/pacman.conf"
         ! grep -qE '^\[(core|extra|community|compat)\]' "$root/etc/pacman.conf"

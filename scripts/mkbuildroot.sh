@@ -1,12 +1,12 @@
 #!/bin/sh
-# Builds build/buildroot, the i686 build environment, from our own i686 packages: [buildroot] i686 in distro.toml and
+# Builds build/buildroot, the 32-bit build environment, from our own i486 packages: [buildroot] i486 in distro.toml and
 # what those need at run time, as "make cross" built them. Nothing in it comes from archlinux32.
 #
 # Perl is banned from Tiny Hat, so what only runs at build time (perl, autoconf, automake, help2man, intltool) and the
 # tools that fetch and install (git, curl, pacman, fish for makep) are the x86_64 build environment's: it is at
 # /host in every build (scripts/buildpackage.sh), [buildroot] host_tools are linked in /usr/bin and host_dirs at their
 # own paths. x86_64 programs run as on a multilib system: /lib64 has their loader, and ld.so.cache has /host/usr/lib
-# too (i686 programs skip those 64-bit libraries).
+# too (32-bit programs skip those 64-bit libraries).
 set -eu
 umask 022
 top=$(dirname "$(dirname "$(readlink -f "$0")")")
@@ -14,11 +14,11 @@ cd "$top"
 root=build/buildroot
 host=build/buildroot-x86_64
 
-names=$(python3 scripts/distro.py packages buildroot i686)
+names=$(python3 scripts/distro.py packages buildroot i486)
 # Without the package directories of [buildroot] provided (like bash, which provides sh): the build
 # environment has those from /host
 without=$(python3 scripts/build_planner.py query provided-bases | paste -sd,)
-files=$(python3 scripts/build_planner.py pkgfiles --image --without "$without" build/repo i686 $names)
+files=$(python3 scripts/build_planner.py pkgfiles --image --without "$without" build/repo i486 $names)
 # filesystem first: it has the links (like usr/sbin -> bin) that the other packages' paths go through
 files="$(printf '%s\n' $files | grep '/filesystem-[^/]*$') $(printf '%s\n' $files | grep -v '/filesystem-[^/]*$')"
 if [ "${1:-}" = --inputs ]; then
@@ -77,7 +77,7 @@ ln -s /host/usr/lib "$root/lib64"
 mkdir -p "$root/etc/ld.so.conf.d"
 echo /host/usr/lib > "$root/etc/ld.so.conf.d/host.conf"
 # pacman (the x86_64 one) installs the build dependencies, without repositories
-printf '[options]\nArchitecture = i686\nSigLevel = Never\n' > "$root/etc/pacman.conf"
+printf '[options]\nArchitecture = i486 i686\nSigLevel = Never\n' > "$root/etc/pacman.conf"
 
 bwrap --bind "$root" / --ro-bind "$host" /host --dev /dev --proc /proc --tmpfs /tmp --unshare-all --clearenv \
   --setenv PATH /usr/bin /usr/bin/ldconfig

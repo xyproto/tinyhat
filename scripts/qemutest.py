@@ -171,11 +171,11 @@ def run_install(sock, serial):
     threading.Thread(target=server.serve_forever, daemon=True).start()
     try:
         type_text(sock, f"curl -sf http://10.0.2.2:{server.server_address[1]}/installtest.sh | doas sh\n")
-        for _ in range(3600):
+        for _ in range(7200):
             time.sleep(1)
             text = open(serial, errors="replace").read().replace("\r", "") if os.path.exists(serial) else ""
             if "TH-INSTALL-END" in text:
-                block = text[text.rindex("TH-INSTALL"):]
+                block = text[text.rindex("TH-INSTALL\n"):]
                 return ([l.split(" ", 3)[1:] for l in block.splitlines() if l.startswith("TH-RESULT ")],
                         [l[8:] for l in block.splitlines() if l.startswith("TH-INFO ")])
         return None

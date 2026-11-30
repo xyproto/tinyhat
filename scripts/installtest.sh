@@ -17,12 +17,23 @@ check() {
 	fi
 }
 
+longcheck() {
+	name=$1
+	shift
+	if o=$(timeout 5400 "$@" 2>&1); then
+		result ok "$name" "$(printf '%s' "$o" | grep -E '^(Rough|These|:: building)' | head -n 2)"
+	else
+		result FAILED "$name" "$(printf '%s' "$o" | tail -n 3)"
+	fi
+}
+
 installer() {
 	name=$1
 	shift
-	o=$(printf '\n\n' | timeout 2400 su tinyhat -c "$*" 2>&1)
+	printf '\n\n' | timeout 2400 su tinyhat -c "$*" >/run/th-installer.log 2>&1
 	rc=$?
-	result "$([ $rc = 0 ] && echo ok || echo FAILED)" "$name" "$(printf '%s' "$o" | grep -v '^\s*$' | tail -n 3)"
+	su tinyhat -c 'wineserver -k' >/dev/null 2>&1
+	result "$([ $rc = 0 ] && echo ok || echo FAILED)" "$name" "$(grep -v '^\s*$' /run/th-installer.log | tail -n 3)"
 }
 
 echo TH-INSTALL
@@ -33,15 +44,18 @@ echo "TH-INFO arch=$arch sse2=$sse2 free=$(df -m --output=avail / | tail -n 1 | 
 
 case $arch in
 i?86)
-	check pkg-repos-none sh -c '! pacman-conf --repo-list | grep -qvx compat'
-	check pkg-unknown-message sh -c 'pkg install --needed tinyhat-no-such-program 2>&1 | grep -q "not available for this Tiny Hat"'
+	check pkg-repos-archlinux32 sh -c 'pacman-conf --repo-list | grep -qx core'
+	check pacman-sync pacman -Sy --noconfirm
+	check pkg-unknown-message sh -c 'pkg install --noconfirm tinyhat-no-such-program 2>&1 | grep -q "no Arch Linux PKGBUILD found"'
+	check archlinux32-install pkg install --noconfirm figlet
+	check archlinux32-run sh -c 'figlet hi | grep -q .'
 	if [ "$sse2" = yes ]; then
-		check alpine-install pkg install cowsay
+		check alpine-install pkg install alpine/cowsay
 		check alpine-run sh -c 'cowsay hi | grep -q hi'
 	else
-		check slackware-install pkg install --noconfirm mutt
-		check slackware-run sh -c 'mutt -v | grep -q "^Mutt"'
-		check slackware-remove pkg remove mutt
+		longcheck source-build pkg build --noconfirm figlet
+		check source-build-run sh -c 'figlet hi | grep -q . && grep -qx "IgnorePkg = figlet" /etc/pacman.d/source-built.conf'
+		check source-build-no-sse2 sh -c '! readelf -n /usr/bin/figlet | grep -qE "ISA needed: x86-64|XMM"'
 	fi
 	installer set-up-wine /usr/bin/tinyhat-wine --run
 	check wine-version wine --version
