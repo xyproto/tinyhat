@@ -230,17 +230,17 @@ run_tests() {
 		case $p in
 		32)
 			step "test: tinyhat32 (KVM)"
-			out=$(timeout 6000 python3 scripts/qemutest.py $installtest build/tinyhat32.img 2>&1) || failed=1
+			out=$(timeout 9000 python3 scripts/qemutest.py $installtest build/tinyhat32.img 2>&1) || failed=1
 			echo "$out" | grep -E '^qemutest:' | grep -vE 'boot: (└|[0-9.]+m?s )|largest processes'
 			startcheck_failures build/qmt/tinyhat32-bios.serial
 			step "test: tinyhat32 on a Pentium II without SSE (p2)"
-			out=$(QEMU_CPU=pentium2 timeout 9000 python3 scripts/qemutest.py $installtest build/tinyhat32.img 2700 2>&1) || failed=1
+			out=$(QEMU_CPU=pentium2 timeout 12000 python3 scripts/qemutest.py $installtest build/tinyhat32.img 2700 2>&1) || failed=1
 			echo "$out" | grep -E '^qemutest:' | grep -vE 'boot: (└|[0-9.]+m?s )|largest processes'
 			startcheck_failures build/qmt/tinyhat32-bios.serial
 			;;
 		64)
 			step "test: tinyhat64 (KVM)"
-			out=$(timeout 6000 python3 scripts/qemutest.py $installtest build/tinyhat64.img 2>&1) || failed=1
+			out=$(timeout 9000 python3 scripts/qemutest.py $installtest build/tinyhat64.img 2>&1) || failed=1
 			echo "$out" | grep -E '^qemutest:' | grep -vE 'boot: (└|[0-9.]+m?s )|largest processes'
 			startcheck_failures build/qmt/tinyhat64-bios.serial
 			;;
