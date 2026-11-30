@@ -2,7 +2,7 @@ set pkgname gd
 set pkgver 2.3.3
 set pkgrel 9
 set pkgdesc 'Library for the dynamic creation of images by programmers'
-set arch i686 x32
+set arch i486 i686 x32
 set url https://libgd.github.io/
 set nvchecker source=github github=libgd/libgd use_max_tag=true prefix=gd-
 set license custom
@@ -47,7 +47,7 @@ function check
     # On i686, these tests fail without SSE math (https://github.com/libgd/libgd/issues/242#issuecomment-228959163):
     # gdimagecopyresampled/bug00201, gdimagegrayscale/basic, gdimageline/gdimageline_bug5, gdimagerotate/bug00067.
     # The test suite assumes fpmath=sse when comparing results, so it is skipped there.
-    test $CARCH = i686; and return 0
+    test $CARCH = i486; and return 0
     cd libgd-$pkgname-$pkgver; or return
     TMP=(mktemp -d) make check; or return
 end

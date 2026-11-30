@@ -1,8 +1,8 @@
 set pkgname dwl
 set pkgver 0.9
-set pkgrel 33
+set pkgrel 34
 set pkgdesc 'dwm for Wayland, with the Tiny Hat patches'
-set arch i686 x32
+set arch i486 i686 x32
 set url https://codeberg.org/dwl/dwl
 set license GPL-3.0-only MIT CC0-1.0
 set options sstrip
@@ -10,7 +10,7 @@ set makedepends_build elfkickers
 # Built without XWayland (config.mk leaves XWAYLAND and XLIBS empty), so libxcb and xcb-util-wm are dropped
 set depends wlroots0.20 fcft libpng libinput libxkbcommon pixman wayland
 set makedepends wayland-protocols tllist tomlc17
-set -g _patches status-bar input bar-menu windows layouts taskbar volume wallpaper status-icons system toml-config tray-tooltips desktop-doodles bar-polish window-rules hat-press keymap-members tag-style volume-keys view-step doodle-teal
+set -g _patches status-bar input bar-menu windows layouts taskbar volume wallpaper status-icons system toml-config tray-tooltips desktop-doodles bar-polish window-rules hat-press keymap-members tag-style volume-keys view-step doodle-teal launcher-installed
 set source "dwl-$pkgver.tar.gz::https://codeberg.org/dwl/dwl/archive/v$pkgver.tar.gz" \
     $_patches.patch \
     config.h

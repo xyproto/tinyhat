@@ -112,7 +112,7 @@ if test $sup -eq 1
     echo "makep: updated $tinybuild to $new"
     exit 0
 end
-test -n "$carch"; or set carch (test $srcinfo -eq 1 -o $updsums -eq 1; and echo i686; or uname -m)
+test -n "$carch"; or set carch (test $srcinfo -eq 1 -o $updsums -eq 1; and echo i486; or uname -m)
 set -gx CARCH $carch
 test -n "$outdir"; or set outdir $package_dir
 test -n "$srcdest"; or set srcdest $package_dir
@@ -253,7 +253,7 @@ function arch_makedepends -a a
 end
 
 function print_srcinfo
-    set -l arches i686 x32 x86_64 aarch64
+    set -l arches i486 i686 x32 x86_64 aarch64
     set -l common $makedepends $makedepends_build $makedepends_host
     for a in $arches
         set -l out (arch_makedepends $a); or die "$tinybuild fails for CARCH=$a"
@@ -343,6 +343,7 @@ end
 
 set -gx CARCH $carch
 set -gx CBUILD (makep_triplet (uname -m | string replace -r '^i.86$' i686))
+contains -- $carch i486 i686; and string match -qr '^(i.86|x86_64)$' -- (uname -m); and set CBUILD (makep_triplet $carch)
 set -gx CHOST (makep_triplet $carch)
 makep_flags $carch $flags
 
@@ -369,7 +370,7 @@ set -gx CC_FOR_BUILD cc
 set -gx CXX_FOR_BUILD c++
 set -gx STRIP strip
 set -g cross 0
-if test $CHOST != $CBUILD; and not test $CHOST = i686-pc-linux-gnu -a (uname -m) = x86_64
+if test $CHOST != $CBUILD
     set -gx CFLAGS_FOR_BUILD -O2
     set -gx CXXFLAGS_FOR_BUILD -O2
     set -gx LDFLAGS_FOR_BUILD
@@ -405,7 +406,7 @@ if test $CHOST != $CBUILD; and not test $CHOST = i686-pc-linux-gnu -a (uname -m)
     set -gx CONFIG_SITE $makep_crossdir/config.site
     set -l family $carch
     switch $carch
-        case i686
+        case i486 i686
             set family x86
         case x32
             set family x86_64
@@ -422,7 +423,7 @@ if test $CHOST != $CBUILD; and not test $CHOST = i686-pc-linux-gnu -a (uname -m)
     switch $carch
         case aarch64
             set -gx GOARCH arm64
-        case i686
+        case i486 i686
             set -gx GOARCH 386
     end
     set -gx GOOS linux

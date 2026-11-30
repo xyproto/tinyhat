@@ -4,11 +4,11 @@ set pkgrel 2
 set pkgdesc 'Determine and manipulate the call-chain of a program'
 set url https://www.nongnu.org/libunwind/
 set nvchecker source=git git=https://github.com/libunwind/libunwind.git prefix=v 'include_regex=v[\d\.]+'
-set arch i686
+set arch i486 i686
 set license MIT
 set depends glibc xz zlib
 switch $CARCH
-    case i686
+    case i486 i686
         set provides libunwind-{coredump,ptrace,setjmp,x86}.so libunwind.so
     case '*'
         set provides libunwind-{coredump,ptrace,setjmp,$CARCH}.so libunwind.so

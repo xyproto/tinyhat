@@ -60,12 +60,12 @@ files = [
 ]
 
 [image-orbiton]
-# tinyhat32.img while it is built only from our own TINYBUILDs (scripts/mkimg-orbiton.sh): what it takes to boot GRUB,
-# Linux and Orbiton. These and everything they need are built for i686 in the x86_64 build environment, with the
-# i686-cross toolchain ("make cross")
+# The image that is built only from our own TINYBUILDs (scripts/mkimg-orbiton.sh): what it takes to boot GRUB,
+# Linux and Orbiton. These and everything they need are built for i486 in the x86_64 build environment, with the
+# i486-cross toolchain ("make cross")
 packages = [
     "filesystem", "glibc", "bash", "coreutils", "util-linux", "systemd", "kmod", "kbd", "orbiton", "tinyhat-system",
-    "grep", "nawk", "sed", "xfsprogs", "findutils", "linux-tinyhat",
+    "grep", "nawk", "sed", "xfsprogs", "findutils", "linux-tinyhat-486",
 ]
 # Built for the boot medium, not installed in the root file system: GRUB and its menu entries (memtest86+, FreeDOS via
 # syslinux's memdisk), CPU microcode, and what the initramfs runs
@@ -97,7 +97,7 @@ packages = [
     "dropbear-scp", "zip", "unzip", "unrar", "7zip", "unarj", "lhasa", "cabextract", "innoextract", "rsync", "ncdu",
     "ripgrep", "setconf",
     "earlyoom",
-    "pacman", "pacman-mirrorlist",
+    "pacman", "archlinux32-keyring", "pacman-mirrorlist",
     "ft2-clone", "pt2-clone", "libretro-nestopia", "nasm", "mandoc", "man-pages", "sl", "tinyionice", "lazygit",
     "tinyhat-files", "tinyhat-mixer", "tinyhat-status", "tinyhat-fan", "virtualbox-guest-utils-nox", "soundfont-generaluser-gs",
     "beneath-a-steel-sky", "soltys", "beej-guides", "tinyhat-fennel-book", "tinyhat-sounds", "tinyhat-splash",
@@ -109,7 +109,7 @@ packages = [
     "arm-none-eabi-gcc", "arm-none-eabi-newlib", "tinysurf", "nftables",
     "sdl3", "sdl3_image", "sdl3_ttf", "raylib", "fluidsynth", "fontconfig", "libxml2",
     "libdisplay-info", "wlroots0.20", "dwl", "fuzzel", "swaylock", "wallutils", "tinyhat-gui", "tinyhat-system",
-    "tinyhat-sudo", "tinyhat-tinybuilds", "tinyhat-alpine", "tinyhat-slack", "tinyhat-cowsay", "tinyhat-xdg-open", "pkg", "tinyhat-desktop", "tinyhat-gtk-theme",
+    "tinyhat-sudo", "tinyhat-tinybuilds", "tinyhat-alpine", "tinyhat-cowsay", "tinyhat-xdg-open", "pkg", "tinyhat-desktop", "tinyhat-gtk-theme",
     "tinyhat-notify", "tinyhat-skel", "tinyhat-wine", "wine", "winetricks", "tinyhat-watcom", "tinyhat-play",
     "zsnes", "dosbox-x", "tinyhat-dosgames", "sasteroids", "koules", "scummvm", "mgba", "vice", "tic-80", "octo",
     "furnace",
@@ -321,6 +321,7 @@ exclude = [
     "usr/bin/gcov-tool",
     "usr/bin/gcov-dump",
     "usr/bin/lto-dump",
+    "usr/bin/i486-pc-linux-gnu-*",
     "usr/bin/i686-pc-linux-gnu-*",
     "usr/bin/x86_64-linux-gnu-*",
     "usr/bin/x86_64-pc-linux-gnu-*",
@@ -521,7 +522,7 @@ buildroot = ["go", "distcc"]
 # The firmware, kernel and device trees go on the FAT boot partition instead
 exclude = ["boot"]
 remove = [
-    "tinyhat-wine", "wine", "winetricks", "tinyhat-slack", "virtualbox-guest-utils-nox",
+    "tinyhat-wine", "wine", "winetricks", "archlinux32-keyring", "virtualbox-guest-utils-nox",
     "libresprite",
     # PC hardware
     "linux-firmware-radeon", "linux-firmware-intel", "linux-firmware-amdgpu", "linux-firmware-cirrus",
@@ -533,11 +534,11 @@ remove = [
 # initramfs of tinyhat64x32.img. Everything is built from our TINYBUILDs; only the build environment comes prebuilt
 # from Arch Linux
 add = ["archlinux-keyring"]
-remove = ["wine", "winetricks", "tinyhat-slack"]
+remove = ["wine", "winetricks", "archlinux32-keyring"]
 # Built for the boot partition, not installed in the root file system
 boot = ["linux-tinyhat"]
 # Added to the build environment, which otherwise has what the built PKGBUILDs and TINYBUILDs need. python-sphinx:
-# sphinx-build for the i686 build environment ([buildroot] host_python_tools), and the other build programs that it
+# sphinx-build for the 32-bit build environment ([buildroot] host_python_tools), and the other build programs that it
 # takes from here ([buildroot] host_tools)
 buildroot = [
     "go", "python-sphinx", "doxygen", "xorg-bdftopcf", "xorg-xcursorgen", "gtk-update-icon-cache", "sequoia-sq",
@@ -545,18 +546,18 @@ buildroot = [
 ]
 
 [buildroot]
-# The i686 build environment (build/buildroot), from our own builds only: what "make cross" builds from these, with
+# The 32-bit build environment (build/buildroot), from our own i486 builds only: what "make cross" builds from these, with
 # what they need at run time. Everything else that a build needs comes from its TINYBUILD (depends, makedepends).
 # Perl is banned from Tiny Hat, so what only runs at build time (perl, autoconf, automake...) is the x86_64 build
 # environment's, at /host (host_tools, host_dirs, scripts/mkbuildroot.sh). So is the shell that runs the builds (bash,
 # as for the cross builds)
-i686 = [
+i486 = [
     "filesystem", "glibc", "gcc", "binutils", "coreutils", "sed", "grep", "gawk", "nawk", "findutils",
     "tar", "gzip", "xz", "zstd", "bzip2", "diffutils", "patch", "which", "util-linux", "file", "make", "pkgconf",
     "libtool", "m4", "bison", "flex", "gettext", "ccache", "metatar", "libarchive",
     "libatomic",
 ]
-# Programs of the x86_64 build environment that the i686 one runs (linked in /usr/bin), and the directories they use
+# Programs of the x86_64 build environment that the 32-bit one runs (linked in /usr/bin), and the directories they use
 host_tools = [
     "sh", "bash", "perl", "autoconf", "autoheader", "autom4te", "autoreconf", "autoscan", "autoupdate", "ifnames",
     "automake",
@@ -568,8 +569,8 @@ host_tools = [
     "i686-w64-mingw32-ar", "i686-w64-mingw32-ranlib", "i686-w64-mingw32-dlltool", "i686-w64-mingw32-windres",
     "i686-w64-mingw32-strip", "i686-w64-mingw32-nm", "i686-w64-mingw32-objcopy", "i686-w64-mingw32-objdump",
 ]
-# Python programs of the x86_64 build environment that the i686 one runs, through its own Python (with its own modules,
-# so that they do not mix with the i686 Python): sphinx-build makes fish's help pages
+# Python programs of the x86_64 build environment that the 32-bit one runs, through its own Python (with its own modules,
+# so that they do not mix with the 32-bit Python): sphinx-build makes fish's help pages
 host_python_tools = ["sphinx-build"]
 # The build tools of host_tools that builds never get as a dependency (curl and pacman are not here: their packages
 # have the libraries that builds link with, libcurl and libalpm)
@@ -604,12 +605,6 @@ packages = [
 local = ["python", "cython", "python-markupsafe", "python-lxml", "fish"]
 prefer_built = ["gtk4"]
 exclude = ["usr/lib/python3.1[0-3]", "usr/bin/python3.1[0-3]*", "usr/lib/libpython3.1[0-3]*"]
-i686_skip = [
-    "python", "cython", "python-markupsafe", "python-lxml", "python-yaml", "python-numpy", "python-gobject",
-    "dbus-python",
-    "python-zope-interface", "python-twisted", "python-cairo", "mercurial", "gdb", "gdb-common", "boost",
-    "boost-libs", "python-evdev",
-]
 skip = [
     "pandoc",
     "asciidoctor",
@@ -1188,7 +1183,7 @@ source = "sources"
 [tinyhat-fan]
 source = "sources"
 
-[tinyhat-slack]
+[archlinux32-keyring]
 source = "sources"
 
 [tinyhat-xdg-open]

@@ -3,7 +3,7 @@ set pkgname libcups cups
 set pkgver 2.4.20
 set pkgrel 1
 set epoch 2
-set arch i686 x32
+set arch i486 i686 x32
 set license 'Apache-2.0 WITH LLVM-exception AND BSD-3-Clause AND Zlib AND BSD-2-Clause'
 set url https://openprinting.github.io/cups/
 set nvchecker source=github github=OpenPrinting/cups use_max_tag=true prefix=v
@@ -26,7 +26,7 @@ set flags arch
 
 # avahi and cups-filters only on i686 (from archlinux32)
 switch $CARCH
-    case i686
+    case i486 i686
         set -a makedepends avahi cups-filters
 end
 
@@ -76,7 +76,7 @@ end
 function package_libcups
     set pkgdesc 'OpenPrinting CUPS - client libraries and headers'
     # avahi only on i686 (from archlinux32)
-    set depends gnutls glibc zlib sh (test $CARCH = i686; and echo avahi)
+    set depends gnutls glibc zlib sh (contains -- $CARCH i486 i686; and echo avahi)
     cd $pkgbase-$pkgver; or return
     make BUILDROOT="$pkgdir" install-headers install-libs; or return
     # put this into the libs pkg to make other software find the libs(no pkg-config file included)

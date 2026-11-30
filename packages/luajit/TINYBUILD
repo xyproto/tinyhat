@@ -5,7 +5,7 @@ set pkgname luajit
 set pkgver 2.1.1753364724+871db2c
 set pkgrel 2
 set pkgdesc 'Just-in-time compiler and drop-in replacement for Lua 5.1'
-set arch i686
+set arch i486 i686
 set url https://luajit.org/
 set nvchecker source=jq url=https://api.github.com/repos/LuaJIT/LuaJIT/commits/v2.1 'filter="2.1.\(.commit.committer.date | fromdate)+\(.sha[0:7])"'
 set license MIT
@@ -19,7 +19,7 @@ set flags arch
 set -g _commit 871db2c
 
 switch $CARCH
-    case x32 x86_64 aarch64
+    case i686 x32 x86_64 aarch64
         functions -e prepare
     case '*'
         function prepare
@@ -32,7 +32,7 @@ function build
     cd "LuaJIT-$_commit"*/; or return
     set -l ccopt
     # No SSE in the C code on i686 (LuaJIT's Makefile has -msse -mfpmath=sse for x86)
-    test $CARCH = i686; and set ccopt CCOPT_x86=-march=i686
+    test $CARCH = i486; and set ccopt CCOPT_x86=-march=i486
     string match -q -- '*-gcc' $CC; and set -a ccopt CROSS=(string replace -r -- 'gcc$' '' $CC) HOST_CC=$CC_FOR_BUILD \
         CFLAGS= LDFLAGS= TARGET_CFLAGS="$CFLAGS" TARGET_LDFLAGS="$LDFLAGS"
     make amalg PREFIX=/usr BUILDMODE=dynamic TARGET_STRIP=" @:" $ccopt; or return

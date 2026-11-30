@@ -4,4 +4,5 @@ if [ -z "$(ls /sys/class/ieee80211 2>/dev/null)" ]; then
 	exit 1
 fi
 systemctl -q is-active iwd.service || doas systemctl start iwd.service
+command -v impala >/dev/null || exec tinyhat-term iwctl
 exec tinyhat-term impala

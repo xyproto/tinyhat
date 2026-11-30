@@ -3,7 +3,7 @@ set pkgver 2.3.10.r5.gdb3a881a
 set -g _commit db3a881a5866d2ad5f1c69b7f3d8bcc276cc3336
 set pkgrel 3
 set pkgdesc 'Super Nintendo emulator'
-set arch i686
+set arch i486 i686
 set url https://github.com/xyproto/zsnes
 set nvchecker source=github github=xyproto/zsnes use_max_tag=true prefix=v
 set license GPL-2.0-or-later
@@ -18,7 +18,7 @@ set b2sums 91e51ca2d6faf8badd9c188237fc5845090856381bed0a0f9b4f8deb9bb0a6bb66604
 # The extra flags for CFLAGS and CXXFLAGS
 function _zsnes_flags
     echo -O3
-    test $CARCH = i686; and echo -fno-pic
+    contains -- $CARCH i486 i686; and echo -fno-pic
     true
 end
 
@@ -43,7 +43,7 @@ function package
     set -lx CFLAGS $CFLAGS (_zsnes_flags)
     set -lx CXXFLAGS $CXXFLAGS (_zsnes_flags)
     make install DESTDIR="$pkgdir" OPT_FLAGS="$CFLAGS" WITH_AO= PREFIX=/usr (_zsnes_target); or return
-    if test $CARCH = i686
+    if contains -- $CARCH i486 i686
         readelf -h "$pkgdir/usr/bin/zsnes" | grep -q "Type:.*EXEC"; or return
     end
     mv "$pkgdir/usr/bin/zsnes" "$pkgdir/usr/bin/zsnes-bin"; or return

@@ -3,7 +3,7 @@ set pkgname openjph
 set pkgver 0.32.0
 set pkgrel 2
 set pkgdesc 'Open-source implementation of JPEG2000 Part-15'
-set arch i686 x32
+set arch i486 i686 x32
 set url https://github.com/aous72/OpenJPH/
 set nvchecker source=git git=https://github.com/aous72/OpenJPH/
 set license BSD-2-Clause
@@ -18,7 +18,7 @@ function build
     # The i686 baseline has no SSE2: the SSE/SSE2 code paths fail to compile
     # ("inlining failed in call to 'always_inline' ... target specific option
     # mismatch"), so build the generic, SIMD-free code there.
-    test $CARCH = i686; and set simd -DOJPH_DISABLE_SIMD:BOOL=ON
+    test $CARCH = i486; and set simd -DOJPH_DISABLE_SIMD:BOOL=ON
     cmake -B build -S OpenJPH \
         -G 'Unix Makefiles' \
         $simd \

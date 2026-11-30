@@ -1,0 +1,384 @@
+#!/bin/bash
+pm=/usr/lib/pacman/pacman
+user=${DOAS_USER:-${SUDO_USER:-nobody}}
+ignorefile=/etc/pacman.d/source-built.conf
+cache=$(pacman-conf CacheDir 2>/dev/null | head -n 1)
+cache=${cache:-/var/cache/pacman/pkg/}
+dbpath=$(pacman-conf DBPath 2>/dev/null | head -n 1)
+dbpath=${dbpath:-/var/lib/pacman/}
+builddir=/var/tmp/tinyhat-build
+loopmount=/run/tinyhat-build
+loopimage=
+noconfirm=
+needed=
+asdeps=
+tools=
+estimate=
+forced=" "
+requested=()
+order=()
+declare -A kind why size base pkgdir
+
+usage() {
+	echo "usage: pkg-source install|build|estimate [--noconfirm] [--needed] PACKAGE..." >&2
+	exit 2
+}
+
+nosse2() {
+	case $(uname -m) in i?86) ! grep -qw sse2 /proc/cpuinfo ;; *) return 1 ;; esac
+}
+
+ask() {
+	local a
+	[ -n "$noconfirm" ] && return 0
+	[ -t 0 ] || return 0
+	printf '%s [Y/n] ' "$1" >&2
+	read -r a
+	case $a in [nN]*) return 1 ;; esac
+	return 0
+}
+
+uses_sse2() {
+	local f
+	while IFS= read -r -d '' f; do
+		[ "$(head -c 4 "$f" 2>/dev/null)" = $'\x7fELF' ] || continue
+		readelf -n "$f" 2>/dev/null | grep -qE 'ISA needed: x86-64|feature used:.*XMM' && return 0
+	done < <(find "$1" -type f \( -perm /111 -o -name '*.so*' \) -print0)
+	return 1
+}
+
+filesse2() {
+	local t rc=1
+	t=$(mktemp -d /var/tmp/pkg-source.XXXXXX) || return 1
+	bsdtar -xf "$1" -C "$t" 2>/dev/null && uses_sse2 "$t" && rc=0
+	rm -rf -- "$t"
+	return $rc
+}
+
+pkgbase() {
+	local line repo name ver b want=${1%%[<>=]*}
+	line=$($pm -Sp --print-format '%r %n %v' "$1" 2>/dev/null) || line=
+	line=$(printf '%s\n' "$line" | awk -v w="$want" 'NF == 3 && $2 == w { f = $0 } NF == 3 { l = $0 } END { print (f != "" ? f : l) }')
+	read -r repo name ver <<<"$line"
+	if [ -n "$repo" ] && [ -f "$dbpath/sync/$repo.db" ]; then
+		b=$(bsdtar -xOf "$dbpath/sync/$repo.db" "$name-$ver/desc" 2>/dev/null | sed -n '/^%BASE%$/{n;p;q}')
+	fi
+	echo "${b:-${name:-$1}}"
+}
+
+repokib() {
+	$pm -Si "$1" 2>/dev/null | awk -F': ' '/^Installed Size/ {
+		split($2, a, " "); v = a[1]; sub(",", ".", v); u = a[2]
+		if (u ~ /^K/) print int(v); else if (u ~ /^M/) print int(v * 1024); else if (u ~ /^G/) print int(v * 1048576); else print int(v / 1024)
+		exit }'
+}
+
+fetchpkgbuild() {
+	local b=$1 dir=$workroot/pkgbuilds/$1 proj
+	[ -f "$dir/.SRCINFO" ] && return 0
+	proj=$(printf '%s' "$b" | sed 's/+/plus/g')
+	mkdir -p "$workroot/pkgbuilds" || return 1
+	git clone -q --depth 1 "https://gitlab.archlinux.org/archlinux/packaging/packages/$proj.git" "$dir" 2>/dev/null && [ -f "$dir/.SRCINFO" ]
+}
+
+srcinfo() {
+	awk -v want="$2" -v key="$3" '
+		/^pkgname = / { sect = $3; next }
+		/^[ \t]*[a-z0-9_]+ = / {
+			sub(/^[ \t]*/, "")
+			k = $1; v = substr($0, index($0, "= ") + 2)
+			if (k == key || k == key "_i686") { if (sect == "") g = g v "\n"; else if (sect == want) { o = o v "\n"; own = 1 } }
+		}
+		END { printf "%s", own ? o : g }' "$1/.SRCINFO"
+}
+
+provider() {
+	local out
+	out=$($pm -Sp --print-format '%n' "$1" 2>/dev/null) || return 0
+	printf '%s\n' "$out" | tail -n 1
+}
+
+plan() {
+	local n=$1 force=$2 out name url bad=() b
+	[ -n "${kind[$n]}" ] && return 0
+	if [ -z "$force" ] && $pm -T "$n" >/dev/null 2>&1; then
+		kind[$n]=installed
+		return 0
+	fi
+	kind[$n]=pending
+	if [ -z "$force" ] && out=$($pm -Sp --print-format '%n %l' "$n" 2>/dev/null) && [ -n "$out" ]; then
+		if nosse2; then
+			if ! $pm -Sw --noconfirm "$n" >/dev/null 2>&1; then
+				why[$n]="could not be downloaded"
+				srcplan "$n"
+				return
+			fi
+			while read -r name url; do
+				filesse2 "$cache/${url##*/}" && bad+=("$name")
+			done <<<"$out"
+			for b in "${bad[@]}"; do
+				why[$b]="uses SSE2"
+				[ "$b" = "$n" ] && continue
+				kind[$b]=
+				plan "$b" force || return 1
+			done
+			case " ${bad[*]} " in *" $n "*) srcplan "$n"; return ;; esac
+		fi
+		kind[$n]=binary
+		order+=("$n")
+		return 0
+	fi
+	[ -n "${why[$n]}" ] || why[$n]=$([ -n "$force" ] && echo "built from source on request" || echo "not in archlinux32, or its dependencies do not fit")
+	srcplan "$n"
+}
+
+srcplan() {
+	local n=$1 b d name
+	b=$(pkgbase "$n")
+	if ! fetchpkgbuild "$b"; then
+		echo "pkg: no Arch Linux PKGBUILD found for $n (looked for $b at gitlab.archlinux.org)" >&2
+		return 1
+	fi
+	if [ -z "$tools" ]; then
+		tools=1
+		for d in autoconf automake binutils bison fakeroot file findutils flex gettext grep gzip libtool m4 make patch pkgconf sed texinfo which; do
+			$pm -T "$d" >/dev/null 2>&1 && command -v "${d/binutils/ld}" >/dev/null 2>&1 && continue
+			plan "$d" || return 1
+		done
+	fi
+	base[$n]=$b
+	size[$n]=$(repokib "$n")
+	[ -n "${size[$n]}" ] || size[$n]=5120
+	while read -r d; do
+		[ -n "$d" ] || continue
+		$pm -T "$d" >/dev/null 2>&1 && continue
+		name=${d%%[<>=]*}
+		case $name in
+		*.so | *.so.*)
+			name=$(provider "$d")
+			[ -n "$name" ] || { echo "pkg: nothing provides $d, which $n needs" >&2; return 1; }
+			;;
+		esac
+		[ "$name" = "$n" ] && continue
+		plan "$name" || return 1
+	done < <(srcinfo "$workroot/pkgbuilds/$b" "$n" depends; srcinfo "$workroot/pkgbuilds/$b" "$n" makedepends)
+	kind[$n]=source
+	order+=("$n")
+}
+
+speed() {
+	local f=/run/tinyhat-bench/bench.conf
+	if [ -f "$f" ] && grep -q '^capacity=[1-9]' "$f"; then
+		awk -F= '/^capacity=/ { c = $2 } /^cores=/ { n = $2 } END { s = int(c * (n > 0 ? n : 1) / 12700); print (s > 0 ? s : 1) }' "$f"
+	else
+		awk '/^bogomips/ { s += $3 } END { print (s > 0 ? int(s) : 1000) }' /proc/cpuinfo
+	fi
+}
+
+human() {
+	awk -v m="$1" 'BEGIN {
+		if (m < 2) print "a minute or two"
+		else if (m < 90) printf "about %d minutes\n", m
+		else if (m < 2880) printf "about %d hours\n", (m + 30) / 60
+		else printf "about %d days\n", (m + 720) / 1440 }'
+}
+
+freemib() {
+	df -Pm "$1" 2>/dev/null | awk 'NR == 2 { print $4 }'
+}
+
+summary() {
+	local n src=() bin=() kib=0 binkib=0 k minutes needmib
+	for n in "${order[@]}"; do
+		case ${kind[$n]} in
+		source) src+=("$n"); kib=$((kib + size[$n])) ;;
+		binary)
+			bin+=("$n")
+			k=$($pm -Sp --print-format '%n' "$n" 2>/dev/null | while read -r d; do repokib "$d"; done | awk '{ s += $1 } END { print s + 0 }')
+			binkib=$((binkib + k))
+			;;
+		esac
+	done
+	[ ${#src[@]} -gt 0 ] || return 1
+	minutes=$(awk -v k="$kib" -v b="$(speed)" 'BEGIN { printf "%d", k / 1024 * 1.2 * 2000 / b + 0.5 }')
+	needmib=$((kib / 1024 * 8 + binkib / 1024 + 300))
+	echo >&2
+	echo "These packages have to be built from source for this computer:" >&2
+	for n in "${src[@]}"; do
+		printf '  %-24s %s\n' "$n" "${why[$n]:-needed to build the others}" >&2
+	done
+	[ ${#bin[@]} -eq 0 ] || echo "and these come from archlinux32: ${bin[*]}" >&2
+	echo "Rough estimate: $(human "$minutes") on this CPU, and $needmib MiB of disk space while building." >&2
+	need=$needmib
+	return 0
+}
+
+choosedrive() {
+	local before after m fs free t
+	echo >&2
+	echo "There is not enough space here: $(freemib "$builddir_parent") MiB free in $builddir_parent, about $need MiB needed." >&2
+	ask "Build on a USB stick or another drive instead?" || return 1
+	for m in $(findmnt -rn -o TARGET | grep '^/media/'); do
+		free=$(freemib "$m")
+		if [ "${free:-0}" -ge "$need" ] && ask "Use $m ($free MiB free) for building?"; then
+			usedrive "$m" && return 0
+		fi
+	done
+	echo "Insert a USB stick or drive with at least $need MiB free. Press Enter to cancel." >&2
+	before=$(findmnt -rn -o TARGET | grep '^/media/' | sort)
+	for t in $(seq 1 600); do
+		if [ -t 0 ] && read -r -t 1 _; then
+			return 1
+		fi
+		[ -t 0 ] || sleep 1
+		after=$(findmnt -rn -o TARGET | grep '^/media/' | sort)
+		for m in $(comm -13 <(echo "$before") <(echo "$after")); do
+			free=$(freemib "$m")
+			if [ "${free:-0}" -lt "$need" ]; then
+				echo "$m has only ${free:-0} MiB free, about $need MiB are needed. Insert another one, or press Enter to cancel." >&2
+				continue
+			fi
+			ask "Use $m ($free MiB free) for building?" && usedrive "$m" && return 0
+		done
+		before=$after
+	done
+	echo "No drive was inserted." >&2
+	return 1
+}
+
+usedrive() {
+	local m=$1 fs size
+	fs=$(findmnt -rn -o FSTYPE --target "$m")
+	case $fs in
+	vfat | exfat | ntfs | ntfs3 | fuseblk)
+		size=$need
+		if [ "$fs" = vfat ] && [ "$size" -gt 4000 ]; then
+			echo "$m is FAT32, which holds at most 4 GB in one file, and about $need MiB are needed." >&2
+			return 1
+		fi
+		loopimage=$m/tinyhat-build.img
+		truncate -s "${size}M" "$loopimage" && mkfs.xfs -q -f "$loopimage" && mkdir -p "$loopmount" &&
+			mount -o loop "$loopimage" "$loopmount" || { rm -f -- "$loopimage"; loopimage=; return 1; }
+		builddir=$loopmount/build
+		;;
+	*)
+		builddir=$m/tinyhat-build
+		;;
+	esac
+	mkdir -p "$builddir" && chown "$user" "$builddir" || return 1
+	echo "Building on $m." >&2
+}
+
+cleanup() {
+	[ -n "$workroot" ] && [ -d "$workroot" ] && rm -rf -- "$workroot"
+	[ -n "$started" ] && [ -d "$builddir" ] && rm -rf -- "$builddir"
+	if [ -n "$loopimage" ]; then
+		umount "$loopmount" 2>/dev/null
+		rm -f -- "$loopimage"
+	fi
+}
+
+build() {
+	local n=$1 b=${base[$1]} work out f rc home
+	work=$builddir/$b
+	if [ ! -d "$work/out" ]; then
+		rm -rf -- "$work"
+		mkdir -p "$work" && cp -r "$workroot/pkgbuilds/$b" "$work/pkg" && mkdir -p "$work/src" "$work/out" "$work/build" &&
+			{ cat /etc/makepkg.conf; echo 'OPTIONS=(strip docs !libtool !staticlibs emptydirs zipman purge !debug !lto)'; echo "MAKEFLAGS=\"-j$(nproc)\""; } >"$work/makepkg.conf" &&
+			mkdir -p "$work/bin" &&
+			chown -R "$user" "$work" || return 1
+		echo ":: building $b from source (Arch Linux PKGBUILD)" >&2
+		if ! command -v gcc >/dev/null 2>&1; then
+			ln -sf /usr/bin/clang "$work/bin/gcc"
+			ln -sf /usr/bin/clang++ "$work/bin/g++"
+		fi
+		home=$work
+		[ "$user" = nobody ] || home=$(getent passwd "$user" | cut -d: -f6)
+		setpriv --reuid "$user" --regid "$(id -g "$user")" --init-groups env HOME="${home:-$work}" \
+			SRCDEST="$work/src" PKGDEST="$work/out" BUILDDIR="$work/build" PATH="$work/bin:$PATH" CC=cc CXX=c++ \
+			sh -c 'cd "$1" && makepkg --config "$2" --ignorearch --nodeps --nocheck --skippgpcheck --noconfirm' sh "$work/pkg" "$work/makepkg.conf"
+		rc=$?
+		if [ $rc -ne 0 ]; then
+			echo "pkg: building $b failed" >&2
+			return 1
+		fi
+	fi
+	f=$(ls "$work"/out/"$n"-[0-9]*.pkg.tar.* 2>/dev/null | grep -v -- '-debug-' | head -n 1)
+	[ -n "$f" ] || f=$(ls "$work"/out/"$n"-*.pkg.tar.* 2>/dev/null | grep -v -- '-debug-' | head -n 1)
+	[ -n "$f" ] || { echo "pkg: building $b did not make a package for $n" >&2; return 1; }
+	if nosse2 && filesse2 "$f"; then
+		echo "pkg: $n was built, but its programs still need SSE2 (this happens with Rust and with hand-written SSE code), so it is not installed" >&2
+		return 1
+	fi
+	$pm -U --noconfirm --asdeps "$f" || return 1
+	touch "$ignorefile"
+	grep -qx "IgnorePkg = $n" "$ignorefile" || echo "IgnorePkg = $n" >>"$ignorefile"
+}
+
+run() {
+	local n before after new rc=0
+	before=$($pm -Qdtq 2>/dev/null)
+	for n in "${order[@]}"; do
+		case ${kind[$n]} in
+		binary) $pm -S --needed --asdeps --noconfirm "$n" || { rc=1; break; } ;;
+		source) build "$n" || { rc=1; break; } ;;
+		esac
+	done
+	if [ -z "$asdeps" ]; then
+		for n in "${requested[@]}"; do
+			$pm -Q "$n" >/dev/null 2>&1 && $pm -D --asexplicit "$n" >/dev/null
+		done
+	fi
+	after=$($pm -Qdtq 2>/dev/null)
+	new=$(printf '%s\n' "$after" | grep -vxF "$before")
+	[ -n "$new" ] && $pm -Rns --noconfirm $new >/dev/null
+	return $rc
+}
+
+cmd=$1
+[ $# -gt 0 ] && shift
+for a in "$@"; do
+	case $a in
+	--noconfirm) noconfirm=1 ;;
+	--needed) needed=1 ;;
+	--asdeps) asdeps=1 ;;
+	-*) ;;
+	*) requested+=("$a") ;;
+	esac
+done
+[ ${#requested[@]} -gt 0 ] || usage
+case $cmd in
+install) ;;
+build) for a in "${requested[@]}"; do forced="$forced$a "; done ;;
+estimate) estimate=1 ;;
+*) usage ;;
+esac
+
+if [ "$cmd" = install ] && ! nosse2 && $pm -Sp "${requested[@]}" >/dev/null 2>&1; then
+	exec $pm -S $([ -n "$noconfirm" ] && echo --noconfirm) $([ -n "$needed" ] && echo --needed) $([ -n "$asdeps" ] && echo --asdeps) "${requested[@]}"
+fi
+
+workroot=$(mktemp -d /var/tmp/pkg-source.XXXXXX) || exit 1
+trap cleanup EXIT
+for n in "${requested[@]}"; do
+	if [ -n "$needed" ] && [ "$cmd" != build ] && $pm -Q "$n" >/dev/null 2>&1; then
+		echo "warning: $n is up to date -- skipping" >&2
+		continue
+	fi
+	case $forced in *" $n "*) plan "$n" force || exit 1 ;; *) plan "$n" || exit 1 ;; esac
+done
+
+if ! summary; then
+	[ -z "$estimate" ] || { echo "Nothing has to be built from source." >&2; exit 0; }
+	run
+	exit
+fi
+builddir_parent=/var/tmp
+[ -n "$estimate" ] && { echo "Free space in $builddir_parent: $(freemib "$builddir_parent") MiB." >&2; exit 0; }
+ask "Build them now?" || exit 1
+if [ "$(freemib "$builddir_parent")" -lt "$need" ]; then
+	choosedrive || exit 1
+fi
+mkdir -p "$builddir" && chown "$user" "$builddir" || exit 1
+started=1
+run

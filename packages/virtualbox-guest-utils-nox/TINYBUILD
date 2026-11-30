@@ -2,7 +2,7 @@ set pkgname virtualbox-guest-utils-nox
 set pkgver 7.2.22
 set pkgrel 1
 set pkgdesc 'VirtualBox Guest userspace utilities without X support'
-set arch i686 x86_64
+set arch i486 i686 x86_64
 set url https://www.virtualbox.org/
 set license 'GPL-3.0-only AND (GPL-3.0-only OR CDDL-1.0)'
 set depends glibc zlib VIRTUALBOX-GUEST-MODULES
@@ -24,7 +24,7 @@ set sha256sums 440a2b3eeb46e7e992961b70ef24f43e95b3c99fa2ab30aac20b963ef9e91ad7 
 
 function _karch -a machine
     switch $machine
-        case i686
+        case i486 i686
             echo x86
         case x86_64
             echo amd64

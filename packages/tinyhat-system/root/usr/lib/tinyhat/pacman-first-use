@@ -23,7 +23,7 @@ mkdir -p /run/tinyhat && : >/run/tinyhat/pacman-first-use
 case $1 in -U* | --upgrade) exit 0 ;; esac
 ignored=" $(pacman-conf IgnorePkg 2>/dev/null | tr '\n' ' ') "
 keyrings=
-for k in $(pacman -Qq archlinux-keyring archlinuxarm-keyring 2>/dev/null); do
+for k in $(pacman -Qq archlinux32-keyring archlinux-keyring archlinuxarm-keyring 2>/dev/null); do
 	case $ignored in *" $k "*) ;; *) keyrings="$keyrings $k" ;; esac
 done
 [ -n "$keyrings" ] || exit 0

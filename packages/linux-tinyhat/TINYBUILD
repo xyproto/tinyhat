@@ -1,7 +1,7 @@
 set pkgname linux-tinyhat
-set pkgver 7.4rc4
-set pkgrel 2
-set -g _kver 7.4-rc4
+set pkgver 7.4rc5
+set pkgrel 1
+set -g _kver 7.4-rc5
 set -g _xpadneo 0.10.5
 set pkgdesc 'The Tiny Hat Linux kernel, its modules and the xpadneo driver'
 set arch i686 x86_64 aarch64
@@ -15,7 +15,7 @@ set source "linux-$_kver.tar.gz::https://git.kernel.org/torvalds/t/linux-$_kver.
     "xpadneo-$_xpadneo.tar.gz::https://github.com/atar-axis/xpadneo/archive/refs/tags/v$_xpadneo.tar.gz" \
     common.fragment x86.fragment i686.fragment x86_64.fragment arm64.fragment \
     panic.patch sched.patch kswapd.patch kcheck.py
-set sha256sums 9f13091e6dd2d3576ad86e0c42ffa76b9993805a3f3a00f06981b242ea48aef9 \
+set sha256sums f0571c1b8c3d456aba382c78b3e797ff586532074f06a4650bf4a5347c490899 \
     084c1ef57b4567c54cb4e4c01c9ae47b180c59a001457ad1e0ed574fdd09b59b \
     dc16c0798d9f3a7ba7d4f00aa9275cf708f2323f6bf94bb0a4a6b881332c96b0 \
     048fe041eea1006345f05f1891850ef9ac8d3389b83e4bb7073f084b5c2a91ed \
@@ -29,7 +29,7 @@ set sha256sums 9f13091e6dd2d3576ad86e0c42ffa76b9993805a3f3a00f06981b242ea48aef9 
 
 function _karch
     switch $CARCH
-        case i686
+        case i486 i686
             echo i386
         case x86_64
             echo x86_64

@@ -4,7 +4,7 @@ set pkgver 1.6.12
 set pkgrel 1
 set epoch 1
 set pkgdesc 'Low-latency audio/video router and processor'
-set arch i686 x32 x86_64 aarch64
+set arch i486 i686 x32 x86_64 aarch64
 set url https://pipewire.org
 set nvchecker source=git git=https://gitlab.freedesktop.org/pipewire/pipewire.git 'include_regex=\d+\.\d*[02468]\.\d+'
 set license MIT
@@ -17,7 +17,7 @@ set makedepends alsa-lib bluez-libs dbus dconf fftw git glib2 glib2-devel libebu
 # wireplumber (the session manager, pipewire-session-manager) is only needed at run time, and it is built with pipewire
 set bootstrap_without wireplumber
 set checkdepends desktop-file-utils openal
-test "$CARCH" = i686; and set makedepends (string match -v -- webrtc-audio-processing-1 $makedepends)
+test "$CARCH" = i486; and set makedepends (string match -v -- webrtc-audio-processing-1 $makedepends)
 set source "git+https://gitlab.freedesktop.org/pipewire/pipewire.git#tag=$pkgver" \
     pipewire-sysusers.conf
 set sha256sums 80b4aa48433e2f40c0219b50f26284084e755f0d7eccc40285b4c5946993594f \
@@ -28,7 +28,7 @@ set -g _spaname spa-0.2
 
 function prepare
     cd pipewire; or return
-    if test $CARCH = i686
+    if test $CARCH = i486
         sed -i 's/^if have_sse$/if false/' spa/plugins/support/meson.build; or return
         grep -qx 'if false' spa/plugins/support/meson.build; or return
     end
@@ -36,7 +36,7 @@ end
 
 function build
     set -l meson_options -D bluez5-codec-lc3plus=disabled -D onnxruntime=disabled -D roc=disabled -D bluez5-codec-ldac-dec=disabled -D docs=disabled -D libffado=disabled -D jack=disabled -D avahi=disabled -D libpulse=disabled -D raop=disabled -D lv2=disabled -D jack-devel=true -D libjack-path=/usr/lib -D man=enabled -D rlimits-install=false -D selinux=disabled -D libcamera=disabled -D gstreamer=disabled -D gstreamer-device-provider=disabled -D libcanberra=disabled -D x11=disabled -D x11-xfixes=disabled -D sdl2=disabled -D session-managers=[] -D snap=disabled -D systemd-system-service=enabled -D udevrulesdir=/usr/lib/udev/rules.d
-    test $CARCH = i686; and set -a meson_options -D echo-cancel-webrtc=disabled
+    test $CARCH = i486; and set -a meson_options -D echo-cancel-webrtc=disabled
     arch-meson pipewire build $meson_options; or return
     meson compile -C build; or return
 end
@@ -92,7 +92,7 @@ function package_pipewire
         _pick audio usr/bin/pw-{midi,}record; or return
         _pick audio usr/bin/spa-{acp-tool,resample}; or return
         _pick audio usr/lib/$_pwname/libpipewire-module-rtp-{sap,sink,source}.so; or return
-        if test $CARCH != i686
+        if test $CARCH != i486
             _pick audio usr/lib/$_spaname/aec/libspa-aec-webrtc.so; or return
         end
         _pick audio usr/lib/$_spaname/{alsa,bluez5,filter-graph}; or return
@@ -150,7 +150,7 @@ end
 function package_pipewire-audio
     set pkgdesc "$pkgdesc - Audio support"
     set depends "libpipewire=$epoch:$pkgver" lib$_pwname.so "pipewire=$epoch:$pkgver" alsa-card-profiles alsa-lib libasound.so bluez-libs libbluetooth.so dbus libdbus-1.so fftw libfftw3f.so glib2 libg{lib,object,io}-2.0.so glibc libebur128 libfdk-aac libfdk-aac.so libfreeaptx libfreeaptx.so libgcc liblc3 liblc3.so libldac libldacBT_enc.so libmysofa libmysofa.so libsndfile libsndfile.so libstdc++ libusb libusb-1.0.so opus libopus.so sbc libsbc.so spandsp libspandsp.so systemd-libs webrtc-audio-processing-1 libwebrtc-audio-processing-1.so
-    test $CARCH = i686; and set depends (string match -v -r -- '^(lib)?webrtc-audio-processing-1(\.so)?$' $depends)
+    test $CARCH = i486; and set depends (string match -v -r -- '^(lib)?webrtc-audio-processing-1(\.so)?$' $depends)
     set provides ladspa-host
     mv audio/* "$pkgdir"; or return
     mkdir -p "$pkgdir/etc/pipewire/pipewire-aes67.conf.d"; or return

@@ -1,13 +1,13 @@
-set pkgname i686-cross
+set pkgname i486-cross
 set pkgver 16.2.0
-set pkgrel 2
-set pkgdesc 'Cross toolchain from x86_64 to i686 (binutils, gcc and a bootstrap glibc), to build Tiny Hat for i686 without prebuilt i686 packages'
+set pkgrel 1
+set pkgdesc 'Cross toolchain from x86_64 to i486 (binutils, gcc and a bootstrap glibc), to build Tiny Hat for 32-bit x86 without prebuilt packages'
 set arch x86_64
 set url https://gcc.gnu.org/
 set license 'GPL-3.0-or-later WITH GCC-exception-3.1' GPL-3.0-or-later LGPL-2.1-or-later
 set depends gmp mpfr libmpc libisl zlib zstd
 set makedepends python bison
-# !elfcheck: the target libraries and the sysroot are i686, in an x86_64 package
+# !elfcheck: the target libraries and the sysroot are i486, in an x86_64 package
 set options '!buildflags' '!strip' '!elfcheck' staticlibs
 set -g _binutils 2.47
 set -g _glibc 2.44
@@ -21,14 +21,14 @@ set sha256sums e6738e29597f733270731aa90600f37ffdc045079dfc27ec7e8192cc81085c3e 
     37f600f2bef3c5e8300147059568b2a2e40a7ad6ccc65ce942556d49429cc667 \
     fa595aad93734f829c963c2a90ef7c3673224fd7fdae7b49406e397cde2de231
 
-# The target, and where the toolchain looks for i686 headers and libraries
-set -g _t i686-tinyhat-linux-gnu
+# The target, and where the toolchain looks for i486 headers and libraries
+set -g _t i486-tinyhat-linux-gnu
 set -g _sysroot /usr/$_t/sysroot
 
 # Everything is installed into $srcdir/stage first, so that each step can use the previous ones,
 # and the finished toolchain is copied to $pkgdir at the end
 function _stage_env
-    set -gx STAGE /tmp/i686-cross-stage
+    set -gx STAGE /tmp/i486-cross-stage
     set -gx PATH "$STAGE"/usr/bin $PATH
 end
 
@@ -56,7 +56,7 @@ function build
 
     # gcc, stage 1: a C compiler and libgcc, enough to build glibc
     mkdir -p build-gcc1; and cd build-gcc1; or return
-    ../gcc-$pkgver/configure $common --with-arch=i686 --with-tune=generic --with-glibc-version=$_glibc \
+    ../gcc-$pkgver/configure $common --with-arch=i486 --with-tune=generic --with-glibc-version=$_glibc \
         --with-system-zlib --enable-languages=c --disable-bootstrap --disable-multilib --disable-shared \
         --disable-threads --without-headers --with-newlib --disable-libsanitizer --disable-libvtv \
         --disable-libgomp --disable-libquadmath --disable-libssp --disable-libatomic --disable-libstdc++-v3; or return
@@ -64,14 +64,14 @@ function build
     make DESTDIR="$STAGE" install-gcc install-target-libgcc; or return
     cd "$srcdir"; or return
 
-    # glibc for i686, the bootstrap sysroot that the i686 packages are first built against. CXX names the C++
+    # glibc for i486, the bootstrap sysroot that the 32-bit packages are first built against. CXX names the C++
     # compiler that is only built after glibc, so that glibc uses its C fallbacks instead of the host's c++
     mkdir -p build-glibc; and cd build-glibc; or return
     echo 'slibdir=/usr/lib' >configparms
     echo 'rtlddir=/usr/lib' >>configparms
     echo 'sbindir=/usr/bin' >>configparms
     echo 'rootsbindir=/usr/bin' >>configparms
-    env CC="$_t-gcc" CXX="$_t-g++" AR=$_t-ar RANLIB=$_t-ranlib CFLAGS="-march=i686 -mtune=generic -O2 -pipe $map" \
+    env CC="$_t-gcc" CXX="$_t-g++" AR=$_t-ar RANLIB=$_t-ranlib CFLAGS="-march=i486 -mtune=generic -O2 -pipe $map" \
         ../glibc-$_glibc/configure --host=$_t --build=x86_64-pc-linux-gnu --prefix=/usr --libdir=/usr/lib \
         --libexecdir=/usr/lib --with-headers="$STAGE$_sysroot/usr/include" --enable-kernel=4.4 \
         --enable-bind-now --enable-stack-protector=strong --disable-nscd --disable-profile --disable-werror; or return
@@ -81,7 +81,7 @@ function build
 
     # gcc, final: C and C++ with shared libgcc and libstdc++
     mkdir -p build-gcc; and cd build-gcc; or return
-    ../gcc-$pkgver/configure $common --with-arch=i686 --with-tune=generic --with-system-zlib \
+    ../gcc-$pkgver/configure $common --with-arch=i486 --with-tune=generic --with-system-zlib \
         --enable-languages=c,c++ --disable-bootstrap --disable-multilib --enable-shared --enable-threads=posix \
         --enable-__cxa_atexit --enable-clocale=gnu --enable-default-pie --enable-default-ssp \
         --enable-linker-build-id --enable-gnu-unique-object --enable-plugin --with-linker-hash-style=gnu \
@@ -95,10 +95,10 @@ function package
     make DESTDIR="$pkgdir" install; or return
     cd "$srcdir"/build-gcc; or return
     make DESTDIR="$pkgdir" install; or return
-    # The bootstrap sysroot: Linux headers and glibc, to which the i686 packages are added as they are built
+    # The bootstrap sysroot: Linux headers and glibc, to which the i486 packages are added as they are built
     mkdir -p "$pkgdir$_sysroot"; or return
     cp -a "$STAGE$_sysroot"/. "$pkgdir$_sysroot"/; or return
-    # libgcc_s and libstdc++ for i686 go into the sysroot too, where programs built for i686 find them
+    # libgcc_s and libstdc++ for i486 go into the sysroot too, where programs built for i486 find them
     for f in "$pkgdir"/usr/$_t/lib/lib{gcc_s,stdc++,atomic}*.so*
         cp -a $f "$pkgdir$_sysroot"/usr/lib/; or return
     end

@@ -3,7 +3,7 @@ set pkgname libjxl
 set pkgver 0.12.0
 set pkgrel 1
 set pkgdesc 'JPEG XL image format reference implementation'
-set arch i686 x32
+set arch i486 i686 x32
 set url https://jpeg.org/jpegxl/
 set nvchecker source=git git=https://github.com/libjxl/libjxl.git prefix=v
 set license BSD-3-Clause
@@ -35,7 +35,7 @@ function prepare
     git -C libjxl config --local submodule.third_party/lcms.url "$srcdir/Little-CMS"; or return
     git -C libjxl config --local submodule.third_party/testdata.url "$srcdir/libjxl-testdata"; or return
     git -C libjxl -c protocol.file.allow=always submodule update; or return
-    if test $CARCH = i686
+    if test $CARCH = i486
         # No SSE2
         sed -i 's/HWY_SSSE3/HWY_SSSE3|HWY_SSE2|HWY_SSE4/' "$srcdir/libjxl/CMakeLists.txt"; or return
     end
@@ -46,7 +46,7 @@ function build
     set -a CXXFLAGS -DNDEBUG -ffat-lto-objects
     set -l extra
     # No SSE2
-    test $CARCH = i686; and set extra -DSJPEG_ENABLE_SIMD=OFF
+    test $CARCH = i486; and set extra -DSJPEG_ENABLE_SIMD=OFF
     cmake -B build -S libjxl -G 'Unix Makefiles' $extra -DCMAKE_BUILD_TYPE:STRING=None -DCMAKE_INSTALL_PREFIX:PATH=/usr \
         -DBUILD_TESTING:BOOL=OFF -DJPEGXL_ENABLE_DOXYGEN:BOOL=false -DJPEGXL_ENABLE_MANPAGES:BOOL=false \
         -DJPEGXL_BUNDLE_LIBPNG:BOOL=false -DJPEGXL_ENABLE_BENCHMARK:BOOL=false -DJPEGXL_ENABLE_EXAMPLES:BOOL=false \

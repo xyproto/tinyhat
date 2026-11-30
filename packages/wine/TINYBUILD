@@ -2,7 +2,7 @@ set pkgname wine
 set pkgver 11.23
 set pkgrel 1
 set pkgdesc 'A compatibility layer for running Windows programs'
-set arch i686
+set arch i486 i686
 set url https://www.winehq.org
 set license LGPL-2.1-or-later
 set depends alsa-lib fontconfig freetype2 gcc-libs glibc gnutls libpcap libunwind libxkbcommon mesa systemd-libs wayland
@@ -17,9 +17,11 @@ set sha256sums b3eeee8837383b3eefb65e5b95851a2568d1dc54702cb100207dd0082b1a227f 
 set flags arch
 
 function build
+    set -l _crossarch -march=pentium4 -mfpmath=sse
+    test $CARCH = i486; and set _crossarch -march=i486
     mkdir -p build; or return
     cd build; or return
-    env CROSSCFLAGS="-O2 -pipe -march=i686 -mtune=generic -mno-sse -mno-sse2" CROSSLDFLAGS="-Wl,-O1" \
+    env CROSSCFLAGS="-O2 -pipe $_crossarch -mtune=generic" CROSSLDFLAGS="-Wl,-O1" \
         ../wine-$pkgver/configure \
         --prefix=/usr \
         --libdir=/usr/lib \
