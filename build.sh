@@ -1,4 +1,5 @@
 #!/bin/bash
+main() {
 set -o pipefail
 cd "$(dirname "$(readlink -f "$0")")" || exit 1
 
@@ -8,26 +9,33 @@ Build Tiny Hat images, test them and prepare a release.
 
   ./build.sh [options] [platform...]
 
-Platforms: 32 (tinyhat32, i686 without SSE), 64 (tinyhat64), rpi4, aarch64. Default: all four.
+Platforms: the [platform.*] tables in distro.toml: i486 (486 and newer), i686 (SSE2), x86_64, x86_64_v3,
+aarch64 and rpi4 (also 486, 686, 64, 64v3 and arm64). Default: all of them. The images are build/tinyhat-PLATFORM.img.
 
-  (no option)  release build: images, ISOs, OVAs and the aarch64 QEMU archive, then build/dist
-               with SHA256SUMS, ready for "make sign" (all four platforms, or just 32 and 64)
+  (no option)  release build: the files each platform lists in distro.toml (formats), then build/dist
+               with SHA256SUMS, ready for "make sign" (all platforms, or just the x86 ones)
   --images     only the .img files of the chosen platforms, for testing and ./burn.sh
-  --test       after building, boot the images in QEMU and check them (32: KVM and a Pentium II
-               without SSE, 64: KVM, rpi4 and aarch64: emulated)
+  --test       after building, boot the images in QEMU and check them (486: KVM and an emulated 486,
+               686 and 64: KVM, rpi4 and aarch64: emulated)
   --install-test  with --test: also install packages and run the menu installers in the x86 images
                (needs the network, and takes much longer)
-  --local      build everything on this machine instead of on the build server (packages that the build
-               server already built come from its package cache, build/pkgcache)
-  --force      start even when the build server seems to be busy with another build
+  --local      build on this machine (the default)
+  --distcc     with --local: compile C and C++ on the build server's cores too (scripts/distcc.sh); only
+               the compilers go there, about 1.3 GB in ~/packagetest/distcc
+  --server     build on the build server instead, on all of its cores and with at most 10 GB of
+               disk there: the build stops, and its files there are removed, when ~/packagetest grows
+               beyond that
+  --force      with --server: start even when the build server seems to be busy with another build
   -h, --help   show this help
 
-The build server is reached with "ssh build" and builds in ~/clones/tinyhat, in tmux window 0:dist.
+With --server, the build server is reached with "ssh build" and builds in ~/packagetest/tree, in tmux window 0:dist.
 The output is also written to build/log/build.sh.log.
 EOF
 }
 
-where=server
+where=local
+distcc=0
+server_limit_gb=10
 mode=release
 test=0
 installtest=
@@ -36,11 +44,24 @@ platforms=()
 for arg in "$@"; do
 	case $arg in
 	--local) where=local ;;
+	--server) where=server ;;
+	--distcc) distcc=1 ;;
 	--images) mode=images ;;
 	--test) test=1 ;;
 	--install-test) installtest=--install ;;
 	--force) force=1 ;;
-	32 | 64 | rpi4 | aarch64) platforms+=("$arg") ;;
+	486) platforms+=(i486) ;;
+	686) platforms+=(i686) ;;
+	64) platforms+=(x86_64) ;;
+	64v3) platforms+=(x86_64_v3) ;;
+	arm64) platforms+=(aarch64) ;;
+	[a-z]*[0-9]*)
+		python3 scripts/distro.py platform "$arg" arch >/dev/null 2>&1 || {
+			echo "build.sh: unknown platform $arg (see ./build.sh --help)" >&2
+			exit 2
+		}
+		platforms+=("$arg")
+		;;
 	-h | --help)
 		usage
 		exit 0
@@ -51,38 +72,41 @@ for arg in "$@"; do
 		;;
 	esac
 done
-[ ${#platforms[@]} -gt 0 ] || platforms=(32 64 rpi4 aarch64)
-
-has() {
-	local p
-	for p in "${platforms[@]}"; do [ "$p" = "$1" ] && return 0; done
-	return 1
-}
+all_platforms=($(python3 scripts/distro.py platforms))
+x86_platforms=()
+for p in "${all_platforms[@]}"; do
+	case $(python3 scripts/distro.py platform "$p" arch) in i?86 | x86_64*) x86_platforms+=("$p") ;; esac
+done
+[ ${#platforms[@]} -gt 0 ] || platforms=("${all_platforms[@]}")
 
 img_of() {
-	case $1 in
-	32) echo build/tinyhat32.img ;;
-	64) echo build/tinyhat64.img ;;
-	rpi4) echo build/tinyhat-rpi4.img ;;
-	aarch64) echo build/tinyhat-aarch64.img ;;
-	esac
+	echo "build/tinyhat-$1.img"
+}
+
+same_set() {
+	[ "$(printf '%s\n' "${platforms[@]}" | sort -u)" = "$(printf '%s\n' "$@" | sort -u)" ]
 }
 
 dist=
 if [ "$mode" = release ]; then
-	if has 32 && has 64 && has rpi4 && has aarch64; then
+	if same_set "${all_platforms[@]}"; then
 		dist=dist_full_nosign
-	elif has 32 && has 64 && ! has rpi4 && ! has aarch64; then
+	elif same_set "${x86_platforms[@]}"; then
 		dist=dist86_nosign
 	else
-		echo "build.sh: a release needs all four platforms, or just 32 and 64 (use --images for other sets)" >&2
+		echo "build.sh: a release needs all platforms, or just the x86 ones (${x86_platforms[*]}); use --images for other sets" >&2
 		exit 2
 	fi
 fi
 
 mkdir -p build/log
-exec 9>build/.build.sh.lock
-flock -n 9 || { echo "build.sh: another ./build.sh is already running" >&2; exit 1; }
+if [ -z "${TINYHAT_BUILD_LOCKED-}" ]; then
+	TINYHAT_BUILD_LOCKED=1 flock -o -n -E 211 build/.build.sh.lock "$0" "$@"
+	rc=$?
+	[ "$rc" = 211 ] || exit "$rc"
+	echo "build.sh: another ./build.sh is already running (build/.build.sh.lock is held by: $(fuser build/.build.sh.lock 2>/dev/null))" >&2
+	exit 1
+fi
 exec > >(tee build/log/build.sh.log) 2>&1
 
 started=$(date +%s)
@@ -102,27 +126,24 @@ x86_targets=()
 arm_variants=()
 arm_targets=()
 for p in "${platforms[@]}"; do
-	case $p in
-	32 | 64)
-		x86_targets+=("$(img_of "$p")")
-		[ "$mode" = release ] && x86_targets+=("$(img_of "$p" | sed 's/\.img$/.iso/')" "$(img_of "$p" | sed 's/\.img$/.ova/')")
-		;;
-	rpi4)
-		arm_variants+=(rpi4)
-		arm_targets+=(build/tinyhat-rpi4.img)
-		;;
-	aarch64)
-		arm_variants+=(aarch64)
-		arm_targets+=(build/tinyhat-aarch64.img)
-		[ "$mode" = release ] && arm_targets+=(build/tinyhat-aarch64.iso build/tinyhat-aarch64.tar.gz)
-		;;
-	esac
+	files=("build/tinyhat-$p.img")
+	if [ "$mode" = release ]; then
+		for f in $(python3 scripts/distro.py platform "$p" formats); do
+			[ "$f" = img ] || files+=("build/tinyhat-$p.$f")
+		done
+	fi
+	if [ "$(python3 scripts/distro.py platform "$p" arch)" = aarch64 ]; then
+		arm_variants+=("$p")
+		arm_targets+=("${files[@]}")
+	else
+		x86_targets+=("${files[@]}")
+	fi
 done
 base_targets=()
 for v in "${arm_variants[@]}"; do
-	base_targets+=("build/rootfs-$v.base.stamp" "build/.licenses-$v")
+	base_targets+=("build/rootfs-$v.base.stamp" "build/.licenses-$v" "build/Image-$v")
 done
-[ ${#arm_variants[@]} -gt 0 ] && base_targets+=(build/Image-arm64 build/initramfs-aarch64.img)
+[ ${#arm_variants[@]} -gt 0 ] && base_targets+=(build/initramfs-aarch64.img)
 
 step "Tiny Hat $version: $mode build of ${platforms[*]} on the $where${dist:+, then $dist}${test:+}"
 [ "$test" = 1 ] && echo "then QEMU tests"
@@ -134,22 +155,30 @@ server_busy() {
 
 sync_tree() {
 	step "copying the source tree to the build server"
+	ssh -o ConnectTimeout=20 build 'mkdir -p packagetest/tree' || die "cannot reach the build server (ssh build)"
 	rsync -a --checksum --no-times --delete --exclude=/build --exclude=/vendor --exclude=/.git \
-		--exclude=/distro.lock --exclude=__pycache__ --exclude='*.core' ./ build:clones/tinyhat/ || die "rsync to the build server failed"
+		--exclude=/distro.lock --exclude=__pycache__ --exclude='*.core' ./ build:packagetest/tree/ || die "rsync to the build server failed"
 }
 
 remote_make() {
 	step "build server: make $*"
+	local cpus
+	cpus=$(ssh -o ConnectTimeout=20 build nproc) || die "cannot reach the build server (ssh build)"
 	ssh build "tmux has-session -t 0 2>/dev/null || tmux new-session -d -s 0; tmux kill-window -t 0:dist 2>/dev/null; \
-		tmux new-window -d -t 0: -n dist \"cd ~/clones/tinyhat && export PATH=\\\$HOME/bin:\\\$PATH SOURCE_DATE_EPOCH=$SOURCE_DATE_EPOCH \
-		TINYHAT_VERSION=$version TINYHAT_FAST_SQUASHFS=$TINYHAT_FAST_SQUASHFS KEEP_SOURCES=1; nice -n 10 scripts/failfast.sh PKG_JOBS=12 PKG_MAKE_JOBS=32 PKG_LOAD=86 \
-		PKG_CARGO_JOBS=8 -j12 $*; echo DISTDONE rc=\\\$?; exec bash\"" || die "could not start the build on the server"
+		tmux new-window -d -t 0: -n dist \"cd ~/packagetest/tree && export PATH=\\\$HOME/bin:\\\$PATH SOURCE_DATE_EPOCH=$SOURCE_DATE_EPOCH \
+		TINYHAT_VERSION=$version TINYHAT_FAST_SQUASHFS=$TINYHAT_FAST_SQUASHFS KEEP_SOURCES=1; nice -n 10 scripts/failfast.sh PKG_JOBS=4 PKG_MAKE_JOBS=$cpus PKG_LOAD=$cpus \
+		PKG_CARGO_JOBS=8 -j4 $*; echo DISTDONE rc=\\\$?; exec bash\"" || die "could not start the build on the server"
 	local out last= now
 	while :; do
 		sleep 60
 		out=$(ssh -o ConnectTimeout=20 build 'tmux capture-pane -p -t 0:dist -S -40 2>/dev/null | grep -E "DISTDONE"' 2>/dev/null)
 		[ -n "$out" ] && break
-		now=$(ssh -o ConnectTimeout=20 build 'cd ~/clones/tinyhat && f=$(ls -t build/log/make-*.log 2>/dev/null | head -1) && grep -aoE "^\\[[0-9]+/[0-9]+\\] [^ (]+" "$f" | tail -1' 2>/dev/null)
+		gb=$(server_gb)
+		if [ -n "$gb" ] && [ "$gb" -gt "$server_limit_gb" ]; then
+			server_stop
+			die "the build used ${gb} GB on the build server, more than ${server_limit_gb} GB: stopped, and its files there were removed"
+		fi
+		now=$(ssh -o ConnectTimeout=20 build 'cd ~/packagetest/tree && f=$(ls -t build/log/make-*.log 2>/dev/null | head -1) && grep -aoE "^\\[[0-9]+/[0-9]+\\] [^ (]+" "$f" | tail -1' 2>/dev/null)
 		if [ -n "$now" ] && [ "$now" != "$last" ]; then
 			printf '  [%s] %s\n' "$(date +%H:%M)" "${now:0:110}"
 			last=$now
@@ -158,7 +187,7 @@ remote_make() {
 	case $out in
 	*"rc=0"*) echo "  done" ;;
 	*)
-		ssh build 'cd ~/clones/tinyhat; m=$(ls -t build/log/make-*.log | head -1); grep -E "^failfast.sh: FAILED" "$m" | tail -1 | cut -c1-240;
+		ssh build 'cd ~/packagetest/tree; m=$(ls -t build/log/make-*.log | head -1); grep -E "^failfast.sh: FAILED" "$m" | tail -1 | cut -c1-240;
 			p=$(grep -oE "see build/log/[^ )]+" "$m" | tail -1 | cut -c5-);
 			if [ -z "$p" ] || [ ! -f "$p" ]; then echo "--- end of $m:"; grep -avE "^build_planner.py: (image|buildroot)-|^ninja: |^Created symlink" "$m" | tail -14 | cut -c1-240; exit 0; fi;
 			echo "--- last errors in $p:"; grep -aE "error|Error [0-9]|No rule|undefined reference|cannot stat|No such file|mismatch|checks failed|has the build path" "$p" |
@@ -168,54 +197,63 @@ remote_make() {
 	esac
 }
 
+server_gb() {
+	ssh -o ConnectTimeout=20 build 'du -s --block-size=1G packagetest 2>/dev/null | cut -f1' 2>/dev/null
+}
+
+server_stop() {
+	ssh -o ConnectTimeout=20 build 'for p in $(pgrep -u "$(id -u)" -f "scripts/failfast.sh|ninja -f build/pkgs.ninja"); do
+			g=$(ps -o pgid= -p "$p" | tr -d " "); [ -n "$g" ] && [ "$g" -gt 1 ] && kill -TERM -- "-$g"; done
+		tmux kill-window -t 0:dist 2>/dev/null; sleep 5
+		[ ! -d packagetest/tree ] || { cd packagetest/tree && { [ ! -d build ] || scripts/userns.sh rm -rf "$HOME/packagetest/tree/build"; }; cd && rm -rf "$HOME/packagetest/tree"; }'
+}
+
 prune_cache() {
 	find build/pkgcache -mindepth 1 -maxdepth 1 \( -mtime +60 -o -name '.new-*' -mtime +1 \) -exec rm -rf {} + 2>/dev/null
-	ssh -o ConnectTimeout=20 build "find clones/tinyhat/build/pkgcache -mindepth 1 -maxdepth 1 \\( -mtime +60 -o -name '.new-*' -mtime +1 \\) -exec rm -rf {} + 2>/dev/null"
+	[ "$where" = server ] || return 0
+	ssh -o ConnectTimeout=20 build "find packagetest/tree/build/pkgcache -mindepth 1 -maxdepth 1 \\( -mtime +60 -o -name '.new-*' -mtime +1 \\) -exec rm -rf {} + 2>/dev/null"
 	return 0
 }
 
 push_cache() {
 	[ -d build/pkgcache ] || return 0
 	step "copying new packages from the package cache here to the build server"
-	rsync -a --ignore-existing --exclude='/.new-*' build/pkgcache/ build:clones/tinyhat/build/pkgcache/ ||
+	rsync -a --ignore-existing --exclude='/.new-*' build/pkgcache/ build:packagetest/tree/build/pkgcache/ ||
 		echo "  (could not copy the package cache; the build server builds them itself)"
 }
 
 finalize_here() {
 	local v=$1
 	step "$v: finalizing the root file system on this machine"
-	case $v in
-	rpi4) scripts/userns.sh sh -c 'chmod -R u+w build/rootfs-rpi4 2>/dev/null; rm -rf build/rootfs-rpi4 build/rootfs-rpi4.etc.list' ;;
-	aarch64) scripts/userns.sh sh -c 'chmod -R u+w build/rootfs-aarch64 2>/dev/null; rm -rf build/rootfs-aarch64 build/rootfs-aarch64.etc.list' ;;
-	esac
-	rsync -a --delete "build:clones/tinyhat/build/rootfs-$v/" "build/rootfs-$v/" || die "$v: copying the root file system failed"
-	rsync -a --delete "build:clones/tinyhat/build/licenses-$v/" "build/licenses-$v/" || die "$v: copying the licenses failed"
-	rsync -a "build:clones/tinyhat/build/rootfs-$v.lock" build/ || die "$v: copying the lock failed"
+	scripts/userns.sh sh -c 'chmod -R u+w "build/rootfs-$1" 2>/dev/null; rm -rf "build/rootfs-$1" "build/rootfs-$1.etc.list"' sh "$v"
+	rsync -a --delete "build:packagetest/tree/build/rootfs-$v/" "build/rootfs-$v/" || die "$v: copying the root file system failed"
+	rsync -a --delete "build:packagetest/tree/build/licenses-$v/" "build/licenses-$v/" || die "$v: copying the licenses failed"
+	rsync -a "build:packagetest/tree/build/rootfs-$v.lock" build/ || die "$v: copying the lock failed"
 	local s=$(date +%s)
 	scripts/userns.sh scripts/mkrootfs.sh finalize "build/rootfs-$v" "build/root-$v.sfs" "build/rootfs-$v.lock" "build/licenses-$v" \
 		>"build/log/finalize-$v.log" 2>&1 || { tail -20 "build/log/finalize-$v.log"; die "$v: finalize failed (build/log/finalize-$v.log)"; }
 	echo "  done in $(($(date +%s) - s)) s"
-	rsync -a "build/root-$v.sfs" "build:clones/tinyhat/build/root-$v.sfs.new" &&
-		ssh build "cd ~/clones/tinyhat && mv build/root-$v.sfs.new build/root-$v.sfs && touch build/root-$v.sfs" ||
+	rsync -a "build/root-$v.sfs" "build:packagetest/tree/build/root-$v.sfs.new" &&
+		ssh build "cd ~/packagetest/tree && mv build/root-$v.sfs.new build/root-$v.sfs && touch build/root-$v.sfs" ||
 		die "$v: copying root-$v.sfs to the build server failed"
 }
 
 fetch_results() {
 	step "fetching distro.lock and the images"
-	rsync -q build:clones/tinyhat/distro.lock distro.lock || die "fetching distro.lock failed"
+	rsync -q build:packagetest/tree/distro.lock distro.lock || die "fetching distro.lock failed"
 	local p
 	for p in "${platforms[@]}"; do
-		rsync -q --sparse "build:clones/tinyhat/$(img_of "$p")" "$(img_of "$p")" || die "fetching $(img_of "$p") failed"
+		rsync -q --sparse "build:packagetest/tree/$(img_of "$p")" "$(img_of "$p")" || die "fetching $(img_of "$p") failed"
 		echo "  $(img_of "$p")"
 	done
 	[ -n "$dist" ] || return 0
 	step "fetching build/dist"
-	ssh build "cd ~/clones/tinyhat/build/dist && test -f SHA256SUMS && awk '{ print \$2 }' SHA256SUMS" >build/.dist-files ||
+	ssh build "cd ~/packagetest/tree/build/dist && test -f SHA256SUMS && awk '{ print \$2 }' SHA256SUMS" >build/.dist-files ||
 		die "the build server has no build/dist/SHA256SUMS"
 	echo SHA256SUMS >>build/.dist-files
 	rm -rf build/dist
 	mkdir -p build/dist
-	rsync -a --sparse --files-from=build/.dist-files build:clones/tinyhat/build/dist/ build/dist/ || die "fetching build/dist failed"
+	rsync -a --sparse --files-from=build/.dist-files build:packagetest/tree/build/dist/ build/dist/ || die "fetching build/dist failed"
 	(cd build/dist && sha256sum -c --quiet SHA256SUMS) || die "the fetched files do not match SHA256SUMS"
 	echo "  $(($(wc -l <build/.dist-files) - 1)) files, checked against SHA256SUMS"
 }
@@ -225,43 +263,50 @@ startcheck_failures() {
 }
 
 run_tests() {
-	local failed=0 p out serial
+	local failed=0 p t out img
 	for p in "${platforms[@]}"; do
-		case $p in
-		32)
-			step "test: tinyhat32 (KVM)"
-			out=$(timeout 9000 python3 scripts/qemutest.py $installtest build/tinyhat32.img 2>&1) || failed=1
+		img=$(img_of "$p")
+		for t in $(python3 scripts/distro.py platform "$p" tests); do
+			case $t in
+			kvm)
+				step "test: tinyhat-$p (KVM)"
+				out=$(timeout 9000 python3 scripts/qemutest.py $installtest "$img" 2>&1) || failed=1
+				;;
+			486)
+				step "test: tinyhat-$p on an emulated 486"
+				out=$(QEMU_CPU=486 timeout 14400 python3 scripts/qemutest.py $installtest "$img" 2700 2>&1) || failed=1
+				;;
+			emulated)
+				step "test: tinyhat-$p (emulated)"
+				out=$(timeout 2400 python3 scripts/qemutest.py "$img" 2>&1) || failed=1
+				;;
+			esac
 			echo "$out" | grep -E '^qemutest:' | grep -vE 'boot: (└|[0-9.]+m?s )|largest processes'
-			startcheck_failures build/qmt/tinyhat32-bios.serial
-			step "test: tinyhat32 on a Pentium II without SSE (p2)"
-			out=$(QEMU_CPU=pentium2 timeout 12000 python3 scripts/qemutest.py $installtest build/tinyhat32.img 2700 2>&1) || failed=1
-			echo "$out" | grep -E '^qemutest:' | grep -vE 'boot: (└|[0-9.]+m?s )|largest processes'
-			startcheck_failures build/qmt/tinyhat32-bios.serial
-			;;
-		64)
-			step "test: tinyhat64 (KVM)"
-			out=$(timeout 9000 python3 scripts/qemutest.py $installtest build/tinyhat64.img 2>&1) || failed=1
-			echo "$out" | grep -E '^qemutest:' | grep -vE 'boot: (└|[0-9.]+m?s )|largest processes'
-			startcheck_failures build/qmt/tinyhat64-bios.serial
-			;;
-		rpi4 | aarch64)
-			step "test: $(img_of "$p") (emulated)"
-			out=$(timeout 2400 python3 scripts/qemutest.py "$(img_of "$p")" 2>&1) || failed=1
-			echo "$out" | grep -E '^qemutest:' | grep -vE 'boot: (└|[0-9.]+m?s )|largest processes'
-			;;
-		esac
+			[ "$t" = emulated ] || startcheck_failures "build/qmt/tinyhat-$p-bios.serial"
+		done
 	done
 	return $failed
 }
 
 if [ "$where" = local ]; then
-	if ssh -o ConnectTimeout=20 build true 2>/dev/null; then
-		prune_cache
-		export TINYHAT_CACHE_REMOTE=build:clones/tinyhat/build/pkgcache
+	prune_cache
+	if [ "$distcc" = 1 ]; then
+		step "compile on the build server too"
+		if scripts/distcc.sh start; then
+			export TINYHAT_DISTCC=1
+			trap 'scripts/distcc.sh stop' EXIT
+		else
+			echo "build.sh: distcc could not start, compiling here only"
+		fi
+		step "make compilers"
+		make compilers || die "make compilers failed"
+		if [ "${TINYHAT_DISTCC-}" = 1 ] && ! scripts/distcc.sh start; then
+			echo "build.sh: distcc could not restart with the new compilers, compiling here only"
+			unset TINYHAT_DISTCC
+		fi
 	fi
 	step "make ${x86_targets[*]} ${arm_targets[*]} $dist"
 	make "${x86_targets[@]}" "${arm_targets[@]}" $dist || die "make failed"
-	[ -z "${TINYHAT_CACHE_REMOTE-}" ] || push_cache
 else
 	ssh -o ConnectTimeout=20 build true || die "cannot reach the build server (ssh build)"
 	if [ "$force" = 0 ] && server_busy; then
@@ -296,3 +341,5 @@ if [ "$test" = 1 ]; then
 fi
 [ -n "$dist" ] && echo "build/dist is ready: run \"make sign\" to sign SHA256SUMS (GPG_KEY chooses the key)."
 exit $result
+}
+main "$@"; exit

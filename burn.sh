@@ -1,7 +1,8 @@
 #!/bin/sh
 
+main() {
 DRIVE=${1:-sdN}
-EDITION=${2:-32}
+EDITION=${2:-i686}
 DRIVE=${DRIVE#/dev/}
 [ "$DRIVE" != sdcard ] || DRIVE=mmcblk0
 
@@ -14,17 +15,19 @@ if [ -f "$EDITION" ]; then
   IMG=$EDITION
 else
   case $EDITION in
-    32 | i686) NAME=tinyhat32 ;;
-    64 | x86_64) NAME=tinyhat64 ;;
-    rpi4) NAME=tinyhat-rpi4 ;;
-    aarch64 | arm64) NAME=tinyhat-aarch64 ;;
-    *) fail "unknown edition $EDITION (use 32, 64, rpi4, aarch64 or the path of an .img or .img.gz file)" ;;
+    486) EDITION=i486 ;;
+    686) EDITION=i686 ;;
+    64) EDITION=x86_64 ;;
+    64v3) EDITION=x86_64_v3 ;;
+    arm64) EDITION=aarch64 ;;
+  esac
+  case $EDITION in
+    i486 | i686 | x86_64 | x86_64_v3 | aarch64 | rpi4) NAME=tinyhat-$EDITION ;;
+    *) fail "unknown platform $EDITION (use i486, i686, x86_64, x86_64_v3, aarch64, rpi4 or the path of an .img or .img.gz file)" ;;
   esac
   IMG=build/$NAME.img
-  if [ ! -f "$IMG" ]; then
-    IMG=$(ls -t build/dist/"$NAME"-*.img.gz 2>/dev/null | head -n 1)
-    [ -n "$IMG" ] || fail "neither build/$NAME.img nor build/dist/$NAME-*.img.gz was found"
-  fi
+  [ -f "$IMG" ] || IMG=build/dist/$NAME.img
+  [ -f "$IMG" ] || fail "neither build/$NAME.img nor build/dist/$NAME.img was found"
   if [ "$DRIVE" = sdN ] && [ "$EDITION" = rpi4 ] && [ -b /dev/mmcblk0 ]; then
     DRIVE=mmcblk0
   fi
@@ -67,3 +70,5 @@ for n in 7 6 5 4 3 2 1; do
   sleep 1
 done
 read_img | sudo dd of="/dev/$DRIVE" bs=4M iflag=fullblock oflag=direct conv=fsync status=progress && sync && echo DONE
+}
+main "$@"; exit
