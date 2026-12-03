@@ -2,8 +2,8 @@ VERSION := 1.0.9
 
 UNAME := $(shell uname -s)
 
-# On macOS every goal is passed on to the build container, so file goals like build/tinyhat32.img are phony there too
-.PHONY: help all img iso ova qemu up sumcheck i686 x86_64 32 64 arm64 aarch64 rpi4 i686_iso x86_64_iso aarch64_iso dist dist_nosign dist86 dist86_nosign dist_full dist_full_nosign sign packages cross orbiton x32packages aarch64packages x86_64packages fetch sources licenses lock lock-aarch64 lock-x86_64 lock-check vendor-release autoupdate latest import srcinfo test patchcheck sourcecheck fuzzelcheck fishcheck run boottest qemutest boottest-i686 boottest-x86_64 boottest-aarch64 boottest-rpi4 status cleantest cleanchroot clean distclean container FORCE $(if $(filter Darwin,$(UNAME)),$(or $(MAKECMDGOALS),help))
+# On macOS every goal is passed on to the build container, so file goals like build/tinyhat-i686.img are phony there too
+.PHONY: help all img iso ova up sumcheck $(PLATFORMS) $(addsuffix _iso,$(PLATFORMS)) 486 686 64 64v3 arm64 dist dist_nosign dist86 dist86_nosign dist_full dist_full_nosign sign packages cross orbiton x32packages aarch64packages x86_64packages fetch sources licenses lock lock-aarch64 lock-x86_64 lock-check vendor-release autoupdate latest import srcinfo test compilers patchcheck sourcecheck fuzzelcheck fishcheck run boottest qemutest $(addprefix boottest-,$(PLATFORMS)) status cleantest cleanchroot clean distclean container FORCE $(if $(filter Darwin,$(UNAME)),$(or $(MAKECMDGOALS),help))
 
 ifeq ($(UNAME),Darwin)
 PODMAN ?= podman
@@ -38,9 +38,9 @@ clean distclean: container
 	$(PODMAN) volume rm -f $(BUILD_VOLUME) $(if $(filter distclean,$@),$(HOME_VOLUME)) >/dev/null
 
 run: container
-	$(IN_CONTAINER) make 32 $(MAKEOVERRIDES)
+	$(IN_CONTAINER) make i686 $(MAKEOVERRIDES)
 	@mkdir -p build
-	cp -c build/tinyhat32.img build/test-usb.img
+	cp -c build/tinyhat-i686.img build/test-usb.img
 	dd if=/dev/null of=build/test-usb.img bs=1m seek=4096 2>/dev/null
 	qemu-system-i386 -accel tcg,thread=multi -cpu max -smp 4 -m $(QEMU_MEM) \
 		-drive if=none,id=stick,file=build/test-usb.img,format=raw \
@@ -90,7 +90,7 @@ endif
 PKG_LOAD ?= $(shell nproc)
 PKG_CARGO_JOBS ?= $(shell n=$$(( $$(nproc) / $(PKG_JOBS) )); echo $$(( n < 1 ? 1 : n )))
 export PKG_JOBS PKG_MAKE_JOBS PKG_LOAD PKG_CARGO_JOBS
-export CCACHE_MAXSIZE ?= 20G
+export CCACHE_MAXSIZE ?= 30G
 export KEEP_SOURCES ?= 0
 SB_KEYS ?= $(HOME)/.local/share/tinyhat/secureboot
 
@@ -98,19 +98,16 @@ ifeq (,$(findstring -j,$(MAKEFLAGS)))
 MAKEFLAGS += -j$(shell nproc)
 endif
 
-IMG_I686 := $(B)/tinyhat32.img
-IMG_X32 := $(B)/tinyhat64x32.img
-IMG_X86_64 := $(B)/tinyhat64.img
-IMG_AARCH64 := $(B)/tinyhat-aarch64.img
-IMG_RPI4 := $(B)/tinyhat-rpi4.img
-IMGS := $(IMG_I686) $(IMG_X86_64) $(IMG_AARCH64) $(IMG_RPI4)
-ISOS := $(IMG_I686:.img=.iso) $(IMG_X86_64:.img=.iso) $(IMG_AARCH64:.img=.iso)
-X86_IMGS := $(IMG_I686) $(IMG_X86_64)
-QEMU_TARS := $(IMG_AARCH64:.img=.tar.gz)
-OVAS := $(X86_IMGS:.img=.ova)
-DIST86_FILES := $(X86_IMGS) $(X86_IMGS:.img=.iso) $(OVAS)
-DIST_FULL_FILES := $(IMGS) $(ISOS) $(OVAS) $(QEMU_TARS)
-NINJA = flock $(B)/.ninja.lock ninja -f $(B)/pkgs.ninja
+PLATFORMS := $(shell sed -n 's/^\[platform\.\(.*\)\]$$/\1/p' distro.toml)
+X86_PLATFORMS := $(filter i% x86%,$(PLATFORMS))
+platform_files = $(foreach f,$(shell python3 scripts/distro.py platform $(1) formats 2>/dev/null),$(B)/tinyhat-$(1).$(f))
+IMG_I686 := $(B)/tinyhat-i686.img
+IMGS := $(foreach p,$(PLATFORMS),$(B)/tinyhat-$(p).img)
+DIST86_FILES := $(foreach p,$(X86_PLATFORMS),$(call platform_files,$(p)))
+DIST_FULL_FILES := $(foreach p,$(PLATFORMS),$(call platform_files,$(p)))
+ISOS := $(filter %.iso,$(DIST_FULL_FILES))
+OVAS := $(filter %.ova,$(DIST_FULL_FILES))
+NINJA = scripts/withlock.sh $(B)/.ninja.lock ninja $(NINJA_FLAGS) -f $(B)/pkgs.ninja
 NINJA_DEPS := $(B)/pkgs.ninja $(B)/pools.ninja $(B)/vars.ninja
 MKDIST := DIST_HOME=$(DIST_HOME) DIST_URL=$(DIST_HOME)/releases/download scripts/mkdist.sh $(VERSION)
 
@@ -123,6 +120,10 @@ C_GRP := \033[1;36m
 C_TGT := \033[1;33m
 C_OFF := \033[0m
 comma := ,
+define nl
+
+
+endef
 
 define target
 	@printf '  $(C_TGT)%-17s$(C_OFF) %s\n' $(1) $(2)
@@ -132,27 +133,20 @@ help:
 	@printf '\n$(C_HEAD)Tiny Hat $(VERSION)$(C_OFF)\n'
 	@printf '$(C_HEAD2)A tiny Linux distro for retro gamedev on limited devices$(C_OFF)\n\n'
 	@printf '$(C_GRP)Images$(C_OFF)\n'
-	$(call target,32,"32-bit x86 image ($(IMG_I686))$(comma) (make i686 also works)")
-	$(call target,64,"64-bit x86 image ($(IMG_X86_64))$(comma) with Arch Linux packages (make x86_64 also works)")
-	$(call target,arm64,"64-bit ARM UEFI image ($(IMG_AARCH64)) (make aarch64 also works)")
-	$(call target,rpi4,"64-bit ARM Raspberry Pi 4 image ($(IMG_RPI4))")
-	@printf '\n$(C_GRP)CD/DVD/USB ISO images$(C_OFF)\n'
-	$(call target,i686_iso,"32-bit x86 ISO")
-	$(call target,x86_64_iso,"64-bit x86 ISO")
-	$(call target,aarch64_iso,"64-bit ARM UEFI ISO")
-	$(call target,iso,"all three ISO images")
+	$(foreach p,$(PLATFORMS),$(call target,$(p),"$(B)/tinyhat-$(p).img$(comma) the Tiny Hat $(shell python3 scripts/distro.py platform $(p) label) image")$(nl))
+	@printf '  (also 486$(comma) 686$(comma) 64$(comma) 64v3 and arm64; PLATFORM_iso makes the .iso)\n'
 	@printf '\n$(C_GRP)Groups and releases$(C_OFF)\n'
-	$(call target,ova,"VirtualBox appliances (i686 and x86_64)")
-	$(call target,qemu,"aarch64 QEMU disk image and run script (.tar.gz)")
-	$(call target,all,"every .img$(comma) .iso$(comma) .ova and .tar.gz")
+	$(call target,iso,"every .iso")
+	$(call target,ova,"every VirtualBox appliance (.ova)")
+	$(call target,all,"every file of every platform")
 	$(call target,dist86,"release files for the x86 images in $(B)/dist$(comma) signed (also: dist)")
 	$(call target,dist86_nosign,"the same$(comma) not signed (also: dist_nosign)")
 	$(call target,dist_full,"release files for every image$(comma) signed")
 	$(call target,dist_full_nosign,"the same$(comma) not signed")
 	@printf '\n$(C_GRP)Packages and maintenance$(C_OFF)\n'
 	$(call target,packages,"build or fetch every package the images need")
-	$(call target,cross,"build the i686 packages of [image-orbiton] from our TINYBUILDs$(comma) with the i686-cross toolchain")
-	$(call target,orbiton,"$(IMG_I686) with only GRUB$(comma) Linux and Orbiton$(comma) from those packages")
+	$(call target,cross,"build the i486 packages of [image-orbiton] from our TINYBUILDs$(comma) with the i486-cross toolchain")
+	$(call target,orbiton,"$(B)/tinyhat-orbiton.img with only GRUB$(comma) Linux and Orbiton$(comma) from those packages")
 	$(call target,lock,"update distro.lock")
 	$(call target,lock-check,"check that distro.lock is up to date")
 	$(call target,lock-x86_64,"lock the prebuilt Arch Linux packages for the x86_64 image")
@@ -160,39 +154,36 @@ help:
 	$(call target,latest,"list TINYBUILDs that are behind upstream (pkgctl version check)")
 	$(call target,test,"run the checks")
 	$(call target,patchcheck,"run prepare() of the packages with patches$(comma) or of PKG=\"a b\"")
-	$(call target,boottest,"boot every image headless in QEMU (also boottest-i686 and so on)")
-	$(call target,qemutest,"boot the i686$(comma) x86_64 and aarch64 images in QEMU$(comma) one at a time")
+	$(call target,boottest,"boot every image headless in QEMU (also boottest-i486 and so on)")
+	$(call target,qemutest,"boot the i486$(comma) i686$(comma) x86_64 and aarch64 images in QEMU$(comma) one at a time")
 	$(call target,run,"boot the i686 image in QEMU")
 	$(call target,status,"show what still needs building")
 	$(call target,clean,"remove build output")
 	@printf '\n'
 
-i686: $(NINJA_DEPS)
-	$(NINJA) $(IMG_I686)
+define platform_rules
+$(1): $$(NINJA_DEPS)
+	$$(NINJA) $(B)/tinyhat-$(1).img
 
-x86_64: $(NINJA_DEPS)
-	$(NINJA) $(IMG_X86_64)
+$(1)_iso: $$(NINJA_DEPS)
+	$$(NINJA) $(B)/tinyhat-$(1).iso
 
-32: i686
+boottest-$(1):
+	@[ -f $(B)/tinyhat-$(1).img ] || $$(MAKE) --no-print-directory $(B)/tinyhat-$(1).img
+	python3 scripts/qemutest.py $(B)/tinyhat-$(1).img
+	$(if $(filter x86_64%,$(1)),python3 scripts/qemutest.py $(B)/tinyhat-$(1).img --uefi)
+endef
+$(foreach p,$(PLATFORMS),$(eval $(call platform_rules,$(p))))
+
+486: i486
+
+686: i686
 
 64: x86_64
 
+64v3: x86_64_v3
+
 arm64: aarch64
-
-aarch64: $(NINJA_DEPS)
-	$(NINJA) $(IMG_AARCH64)
-
-rpi4: $(NINJA_DEPS)
-	$(NINJA) $(IMG_RPI4)
-
-i686_iso: $(NINJA_DEPS)
-	$(NINJA) $(IMG_I686:.img=.iso)
-
-x86_64_iso: $(NINJA_DEPS)
-	$(NINJA) $(IMG_X86_64:.img=.iso)
-
-aarch64_iso: $(NINJA_DEPS)
-	$(NINJA) $(IMG_AARCH64:.img=.iso)
 
 img: $(NINJA_DEPS)
 	$(NINJA) $(IMGS)
@@ -203,9 +194,6 @@ iso: $(NINJA_DEPS)
 ova: $(NINJA_DEPS)
 	$(NINJA) $(OVAS)
 
-qemu: $(NINJA_DEPS)
-	$(NINJA) $(QEMU_TARS)
-
 all: $(NINJA_DEPS)
 	$(NINJA) $(DIST_FULL_FILES)
 
@@ -213,16 +201,11 @@ all: $(NINJA_DEPS)
 # (build/pkgs.ninja), and make asks ninja for a build (build/pkg/KIND/BASE) or a group of them (build/pkg/group/NAME).
 # A build's cache key (scripts/buildpackage.sh) decides whether it builds; its stamp changes only when its packages
 # did, so what depends on it runs only then
-$(B)/pkgs.ninja $(B)/plan.json &: scripts/build_planner.py scripts/pkg.py scripts/distro.py scripts/srcinfo.py distro.toml distro.lock $(shell find packages -type f ! -name .SRCINFO)
-	@mkdir -p $(B)
-	python3 scripts/srcinfo.py
+$(B)/pkgs.ninja $(B)/plan.json &: scripts/build_planner.py scripts/pkg.py scripts/distro.py scripts/srcinfo.py scripts/plan.sh distro.toml distro.lock packages $(shell find packages -type f ! -name .SRCINFO)
 	@# The x86_64 and aarch64 locks follow the TINYBUILDs and distro.toml (like the build tools of the cross builds),
 	@# from the package databases already downloaded: newer Arch Linux packages come only with make lock-x86_64 and
 	@# make lock-aarch64 with REFRESH=1
-	python3 scripts/build_planner.py lock-arch x86_64
-	python3 scripts/build_planner.py lock-arch aarch64
-	python3 scripts/build_planner.py mk
-	@touch $(B)/pkgs.ninja $(B)/plan.json
+	scripts/plan.sh
 
 # How many packages build at once (PKG_JOBS, a heavy build counting as one), and one heavy build at a time
 $(B)/pools.ninja: FORCE
@@ -231,7 +214,8 @@ $(B)/pools.ninja: FORCE
 	@if cmp -s $@.new $@; then rm -f $@.new; else mv -f $@.new $@; fi
 
 # One ninja at a time, and one ninja run for what one make asks for: the file goals on the command line (like make
-# build/tinyhat32.img build/tinyhat64.img) go to ninja together. The image steps are in images.ninja
+# build/tinyhat-i686.img build/tinyhat-x86_64.img) go to ninja together. The image steps come from [platform.*] in
+# distro.toml (build/images.ninja, written by scripts/build_planner.py)
 FILE_GOALS := $(filter-out $(NINJA_DEPS) $(B)/plan.json,$(filter $(B)/%,$(MAKECMDGOALS)))
 ifneq ($(FILE_GOALS),)
 $(firstword $(FILE_GOALS)): $(NINJA_DEPS) FORCE
@@ -292,7 +276,10 @@ up:
 	MAKE="$(MAKE)" scripts/up.sh
 
 sumcheck:
-	fish scripts/sumcheck.fish
+	scripts/sumcheck.sh
+
+compilers: $(NINJA_DEPS)
+	$(NINJA) $(B)/.buildroot $(B)/.buildroot-x86_64 $(B)/.buildroot-aarch64 $(B)/pkg/x86_64/i486-cross $(B)/pkg/x86_64/aarch64-cross
 
 patchcheck: $(NINJA_DEPS)
 	$(NINJA) $(B)/.buildroot
@@ -312,6 +299,7 @@ fishcheck:
 
 test: patchcheck sourcecheck fuzzelcheck fishcheck
 	@for f in packages/tinyhat-*/root/usr/bin/* scripts/*.sh; do head -1 "$$f" | grep -q fish || sh -n "$$f" || exit 1; done
+	@for f in *.sh scripts/*.sh scripts/rust-cross/* scripts/makeinfo-stub; do grep -qx 'main() {' "$$f" && [ "$$(tail -n 1 "$$f")" = 'main "$$@"; exit' ] || { echo "$$f: put the script body in main() { ... } and end with: main \"\$$@\"; exit (so that editing it cannot break a running build)" >&2; exit 1; }; done
 	@echo "shell scripts: ok"
 	@scripts/inbuildroot.sh $(B)/buildroot --bind $(CURDIR)/config /cfg grub-script-check /cfg/grub.cfg
 	@echo "grub.cfg: ok"
@@ -354,9 +342,9 @@ packages: $(NINJA_DEPS)
 cross: $(NINJA_DEPS)
 	$(NINJA) $(B)/pkg/group/cross
 
-# tinyhat32.img with only GRUB, Linux and Orbiton, from the packages that "make cross" builds
+# tinyhat-orbiton.img with only GRUB, Linux and Orbiton, from the packages that "make cross" builds
 orbiton: $(NINJA_DEPS)
-	$(NINJA) $(B)/pkg/group/cross $(B)/vmlinuz $(B)/.buildroot-x86_64 $(B)/pkg/x86_64/mtools
+	$(NINJA) $(B)/pkg/group/cross $(B)/vmlinuz-i486 $(B)/.buildroot-x86_64 $(B)/pkg/x86_64/mtools
 	scripts/userns.sh scripts/mkimg-orbiton.sh
 
 x32packages: $(NINJA_DEPS)
@@ -369,7 +357,7 @@ x86_64packages: $(NINJA_DEPS)
 	$(NINJA) $(B)/pkg/group/x86_64
 
 licenses: $(NINJA_DEPS)
-	$(NINJA) $(B)/.licenses-i686
+	$(NINJA) $(foreach p,$(PLATFORMS),$(B)/.licenses-$(p))
 
 run:
 	@[ -f $(IMG_I686) ] || $(MAKE) --no-print-directory $(IMG_I686)
@@ -382,27 +370,10 @@ run:
 		-audiodev pa,id=snd -device intel-hda -device hda-duplex,audiodev=snd \
 		-nic user,model=e1000
 
-boottest: boottest-i686 boottest-x86_64 boottest-aarch64 boottest-rpi4
+boottest: $(addprefix boottest-,$(PLATFORMS))
 
 qemutest:
-	$(MAKE) -j1 boottest-i686 boottest-x86_64 boottest-aarch64
-
-boottest-i686:
-	@[ -f $(IMG_I686) ] || $(MAKE) --no-print-directory $(IMG_I686)
-	python3 scripts/qemutest.py $(IMG_I686)
-
-boottest-x86_64:
-	@[ -f $(IMG_X86_64) ] || $(MAKE) --no-print-directory $(IMG_X86_64)
-	python3 scripts/qemutest.py $(IMG_X86_64)
-	python3 scripts/qemutest.py $(IMG_X86_64) --uefi
-
-boottest-aarch64:
-	@[ -f $(IMG_AARCH64) ] || $(MAKE) --no-print-directory $(IMG_AARCH64)
-	python3 scripts/qemutest.py $(IMG_AARCH64)
-
-boottest-rpi4:
-	@[ -f $(IMG_RPI4) ] || $(MAKE) --no-print-directory $(IMG_RPI4)
-	python3 scripts/qemutest.py $(IMG_RPI4)
+	$(MAKE) -j1 $(addprefix boottest-,$(filter-out rpi4,$(PLATFORMS)))
 
 cleantest:
 	rm -rf $(B)/qmt $(B)/test-usb.img
@@ -411,12 +382,13 @@ cleanchroot:
 	scripts/userns.sh rm -rf $(B)/chroot
 
 status:
-	@python3 scripts/buildstatus.py $(IMG_I686)
+	@python3 scripts/buildstatus.py $(B)/tinyhat-i486.img
+	@python3 scripts/buildstatus.py $(B)/tinyhat-i686.img
 	@python3 scripts/buildstatus.py cross
 
 clean:
 	scripts/userns.sh rm -rf $(B)
-	rm -f $(IMGS) $(IMGS:=.tmp) $(ISOS) $(QEMU_TARS) $(QEMU_TARS:=.tmp) $(OVAS) $(OVAS:=.tmp.ova)
+	rm -f $(IMGS) $(IMGS:=.tmp) $(ISOS) $(OVAS) $(OVAS:=.tmp.ova)
 
 distclean: clean
 	rm -rf vendor/pkg vendor/pkg-aarch64 vendor/pkg-x86_64
