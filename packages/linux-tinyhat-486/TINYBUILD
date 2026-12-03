@@ -11,7 +11,7 @@ set license GPL-2.0-only
 set provides linux-tinyhat NTSYNC-MODULE VIRTUALBOX-GUEST-MODULES
 set conflicts linux-tinyhat
 set makedepends_build bc bison cpio flex kmod libelf python xz zstd
-set options '!debug' '!strip'
+set options '!clang' '!debug' '!strip'
 set source "https://cdn.kernel.org/pub/linux/kernel/v7.x/linux-$_kver.tar.xz" \
     "xpadneo-$_xpadneo.tar.gz::https://github.com/atar-axis/xpadneo/archive/refs/tags/v$_xpadneo.tar.gz" \
     common.fragment x86.fragment i686.fragment i486.fragment panic.patch sched.patch kswapd.patch kcheck.py
@@ -20,7 +20,7 @@ set sha256sums de9999b784d2293f00d39c62d8f92a08ab8a54bc4e80ffd250a0c09cb07a0f98 
     dc16c0798d9f3a7ba7d4f00aa9275cf708f2323f6bf94bb0a4a6b881332c96b0 \
     048fe041eea1006345f05f1891850ef9ac8d3389b83e4bb7073f084b5c2a91ed \
     2b3fb3af3750d7461d22af9e465033f8130ba03ab676f593a92d814340444971 \
-    567c2bbc09d372c9b52bbbc9776375322f8abba6b606f7b999994ac0e43c021a \
+    485dd764c858ac79a53ca2974ba0dffc193e80713e768e93ac6eafbe84218786 \
     f1213d23b8c39e76816edf47992b3647f9f876fb04c2005078c22a58185d3697 \
     1c5c8d973ac13445076b0a47db6e28111de7de3e8fb3f6dd8a67547b8abcb717 \
     06d8fc82deb16f70d72af99bebaa8ac782629efd0017aad0a31c34365342f305 \
@@ -31,6 +31,19 @@ function _karch
         case i486
             echo i386
     end
+end
+
+function _kmake
+    set -l args ARCH=(_karch)
+    if option clang; and contains -- $CARCH i486 i686 x86_64
+        if test -x /host/usr/bin/ld.lld
+            set -a args LLVM=/host/usr/bin/ HOSTCC=gcc HOSTCXX=g++
+            contains -- /usr/lib/ccache/bin $PATH; and set -a args "CC=ccache /host/usr/bin/clang"
+        else if command -q ld.lld
+            set -a args LLVM=1
+        end
+    end
+    make $args $argv
 end
 
 function _hostenv
@@ -50,29 +63,27 @@ end
 function build
     _hostenv
     cd linux-$_kver; or return
-    set -l karch (_karch)
     set -l frags ../common.fragment
     set -l targets bzImage modules
     set -a frags ../x86.fragment ../i686.fragment ../i486.fragment
-    make -s ARCH=$karch tinyconfig; or return
+    _kmake -s tinyconfig; or return
     ./scripts/kconfig/merge_config.sh -m -O . .config $frags; or return
-    make -s ARCH=$karch olddefconfig; or return
+    _kmake -s olddefconfig; or return
     python3 ../kcheck.py $frags .config; or return
-    make ARCH=$karch KBUILD_BUILD_USER=tinyhat KBUILD_BUILD_HOST=tinyhat KBUILD_BUILD_TIMESTAMP=@$SOURCE_DATE_EPOCH $targets; or return
-    make ARCH=$karch M=$srcdir/xpadneo-$_xpadneo/hid-xpadneo/src VERSION=v$_xpadneo modules; or return
+    _kmake KBUILD_BUILD_USER=tinyhat KBUILD_BUILD_HOST=tinyhat KBUILD_BUILD_TIMESTAMP=@$SOURCE_DATE_EPOCH $targets; or return
+    _kmake M=$srcdir/xpadneo-$_xpadneo/hid-xpadneo/src VERSION=v$_xpadneo modules; or return
 end
 
 function package
     _hostenv
     cd linux-$_kver; or return
-    set -l karch (_karch)
-    set -l kver (make -s ARCH=$karch kernelrelease); or return
+    set -l kver (_kmake -s kernelrelease); or return
     set -l modules $pkgdir/usr/lib/modules/$kver
-    make ARCH=$karch INSTALL_MOD_PATH=$pkgdir/usr INSTALL_MOD_STRIP=1 DEPMOD=/doesnt/exist modules_install; or return
-    make ARCH=$karch M=$srcdir/xpadneo-$_xpadneo/hid-xpadneo/src INSTALL_MOD_PATH=$pkgdir/usr INSTALL_MOD_STRIP=1 DEPMOD=/doesnt/exist modules_install; or return
+    _kmake INSTALL_MOD_PATH=$pkgdir/usr INSTALL_MOD_STRIP=1 DEPMOD=/doesnt/exist modules_install; or return
+    _kmake M=$srcdir/xpadneo-$_xpadneo/hid-xpadneo/src INSTALL_MOD_PATH=$pkgdir/usr INSTALL_MOD_STRIP=1 DEPMOD=/doesnt/exist modules_install; or return
     rm -f $modules/build
     depmod -b $pkgdir/usr $kver; or return
-    install -Dm644 (make -s ARCH=$karch image_name) $modules/vmlinuz; or return
+    install -Dm644 (_kmake -s image_name) $modules/vmlinuz; or return
     set -l xp $srcdir/xpadneo-$_xpadneo/hid-xpadneo
     install -Dm644 $xp/etc-udev-rules.d/60-xpadneo.rules $xp/etc-udev-rules.d/70-xpadneo-disable-hidraw.rules -t $pkgdir/usr/lib/udev/rules.d/; or return
     install -Dm644 $xp/etc-modprobe.d/xpadneo.conf -t $pkgdir/usr/lib/modprobe.d/; or return

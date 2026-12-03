@@ -1,0 +1,1 @@
+../linux-tinyhat/kernel.fish

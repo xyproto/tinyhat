@@ -28,7 +28,7 @@ function build
     cd $pkgname-dev; or return
     make configure; or return
     set -lx OPTIMIZER " "
-    ./configure --prefix=/usr --sbindir=/usr/bin --libexecdir=/usr/lib \
+    ./configure --prefix=/usr --sbindir=/usr/bin --libexecdir=/usr/lib --disable-lib64 \
         --with-systemd-unit-dir=/usr/lib/systemd/system \
         --localstatedir=/var --enable-editline --enable-libicu=no ac_cv_search_dm_task_create=no; or return
     make; or return

@@ -1,0 +1,11 @@
+--- a/meson.build
++++ b/meson.build
+@@ -130,7 +130,7 @@
+ endif
+ 
+ # MINGW64 cannot handle lto properly at the moment
+-if (cc.has_argument('-flto') and
++if (get_option('b_lto') and cc.has_argument('-flto') and
+     host_machine.system() != 'windows' and
+     get_option('efi').disabled())
+ 	add_global_arguments([ '-flto=auto' ], language: 'c')

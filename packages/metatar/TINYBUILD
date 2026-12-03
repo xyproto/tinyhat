@@ -17,7 +17,7 @@ function build
     # A cross build on x86_64 has no go-tinyhat: the build environment's Go builds the same 386 binaries
     test -d $GOROOT; or set GOROOT /usr/lib/go
     set -lx GOARCH 386
-    set -lx GO386 softfloat
+    set -lx GO386 (test $CARCH = i686; and echo sse2; or echo softfloat)
     switch $CARCH
         case x86_64
             set GOROOT /usr/lib/go
@@ -27,7 +27,6 @@ function build
             set GOARCH arm64
     end
     set -lx GOPATH $srcdir/gopath
-    set -lx GOCACHE $srcdir/gocache
     set -lx GOTOOLCHAIN local
     set -lx GOFLAGS $GOFLAGS -mod=vendor
     set -lx CGO_ENABLED 0

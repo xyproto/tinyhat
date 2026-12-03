@@ -1,6 +1,6 @@
 set pkgbase gcc
 # C and C++ only: no Fortran, D, Go, Modula-2, Objective-C, Rust, COBOL or libgccjit, which nothing in Tiny Hat uses
-set pkgname gcc gcc-libs libasan libatomic libgcc libgomp libhwasan libitm liblsan libquadmath libstdc++ libtsan libubsan lto-dump
+set pkgname gcc gcc-libs libasan libatomic libgcc libgomp libhwasan libitm liblsan libquadmath libstdc++ libtsan libubsan lto-dump clang-gcc-support
 set pkgver 16.2.1+r23+gd564253eb6c8
 set pkgrel 3
 set pkgdesc 'The GNU Compiler Collection'
@@ -10,7 +10,7 @@ set nvchecker source=git git=https://sourceware.org/git/gcc.git prefix=releases/
 set license 'GPL-3.0-or-later WITH GCC-exception-3.1' GFDL-1.3-or-later
 set makedepends binutils git glibc libisl libmpc python zstd
 set checkdepends dejagnu expect inetutils python-pytest tcl
-set options '!emptydirs' '!lto'
+set options '!clang' '!emptydirs' '!lto'
 set source 'git+https://forge.sourceware.org/gcc/gcc#commit=d564253eb6c859e266d3cae18e82fb4db9a88316' \
     c89 \
     c99 \
@@ -142,6 +142,18 @@ function package_gcc
         mv -v usr/lib/*.spec $_libdir/; or return
         mv -v usr/lib/libstdc++{,exp,fs}.a $_libdir/; or return
         mv -v usr/lib/libsupc++.a $_libdir/; or return
+        set -l cgs $srcdir/clang-gcc-support
+        set -l v (path basename -- $_libdir)
+        set -l t (path basename -- (path dirname -- $_libdir))
+        mkdir -p $cgs/usr/lib/clang-gcc/lib/gcc/$t/$v $cgs/usr/lib/clang-gcc/include $cgs/etc/clang; or return
+        for f in $_libdir/crt*.o $_libdir/*.a $_libdir/*.so
+            test -L $f; and continue
+            cp -a $f $cgs/usr/lib/clang-gcc/lib/gcc/$t/$v/; or return
+        end
+        cp -a usr/include/c++ $cgs/usr/lib/clang-gcc/include/; or return
+        for d in clang clang++
+            echo "--gcc-install-dir=/usr/lib/clang-gcc/lib/gcc/$t/$v" >$cgs/etc/clang/$d.cfg; or return
+        end
         cd $__subshell_pwd
     end
     install -d "$pkgdir"/usr/share/gdb/auto-load/usr/lib; or return
@@ -242,6 +254,14 @@ function package_libubsan
     set depends 'glibc>=2.27' libgcc libstdc++
     set provides libubsan.so
     mv -v $pkgname/* "$pkgdir"; or return
+    _install_runtime_library_exception; or return
+end
+
+function package_clang-gcc-support
+    set pkgdesc 'What clang compiles and links with from GCC (start files, libgcc, libstdc++ headers), without the GCC compilers'
+    set depends "libgcc=$pkgver" "libstdc++=$pkgver"
+    set options !emptydirs staticlibs
+    mv -v clang-gcc-support/* "$pkgdir"; or return
     _install_runtime_library_exception; or return
 end
 

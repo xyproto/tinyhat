@@ -27,6 +27,7 @@ function build
         -DCMAKE_BUILD_RPATH='$ORIGIN/../lib' \
         -DLLVM_TARGETS_TO_BUILD=(string join ';' $targets) \
         -DLLVM_ENABLE_PROJECTS="clang;clang-tools-extra;lld" \
+        -DCLANG_CONFIG_FILE_SYSTEM_DIR=/etc/clang \
         -DLLVM_BUILD_LLVM_DYLIB=ON \
         -DLLVM_LINK_LLVM_DYLIB=ON \
         -DLLVM_ENABLE_RTTI=ON \
@@ -69,7 +70,7 @@ end
 
 function package_clang
     set pkgdesc 'C and C++ compiler with clangd and clang-format, built for X86 and AMDGPU (AArch64 and AMDGPU on aarch64)'
-    set depends "llvm-libs=$pkgver" gcc
+    set depends "llvm-libs=$pkgver" clang-gcc-support
     set -l major (string split -f1 . -- $pkgver)
     mkdir -p "$pkgdir/usr/bin" "$pkgdir/usr/lib"; or return
     cp -a build/lib/libclang-cpp*.so* "$pkgdir/usr/lib/"; or return

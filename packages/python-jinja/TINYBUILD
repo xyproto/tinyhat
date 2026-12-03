@@ -1,0 +1,25 @@
+set pkgname python-jinja
+set epoch 1
+set pkgver 3.1.6
+set pkgrel 1
+set pkgdesc 'A simple pythonic template language written in Python'
+set arch any
+set url https://palletsprojects.com/p/jinja/
+set nvchecker source=git git=https://github.com/pallets/jinja.git
+set license BSD-3-Clause
+set depends python python-markupsafe
+set makedepends git python-build python-flit-core python-installer
+set source "git+https://github.com/pallets/jinja.git#tag=$pkgver"
+set sha256sums e76b9e223ccecd7522fbe2ed6830f6ac964bfd7d595c81fde9f2b49339de1128
+set flags arch
+
+function build
+    cd jinja; or return
+    python -m build --wheel --skip-dependency-check --no-isolation; or return
+end
+
+function package
+    cd jinja; or return
+    python -m installer --destdir="$pkgdir" dist/*.whl; or return
+    install -Dm644 LICENSE.txt -t "$pkgdir"/usr/share/licenses/$pkgname/; or return
+end

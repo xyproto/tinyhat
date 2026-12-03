@@ -71,6 +71,7 @@ function build
     # --enable-cet=no: no Control Flow instructions (endbr32/endbr64).
     set -l pgo --enable-pgo-build=lto
     string match -q -- '*-gcc' $CC; and set pgo
+    string match -q -- '*clang' $CC; and set pgo
     "$srcdir"/binutils-gdb/configure \
         --prefix=/usr \
         --sysconfdir=/etc \

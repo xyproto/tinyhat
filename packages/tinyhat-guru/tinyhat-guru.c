@@ -137,6 +137,82 @@ static int draw_qr(const char* url, int top, int left, int rows, int cols)
     return w;
 }
 
+static const char* const penguin[] = {
+    "..........rrrr..........",
+    "..........rrrr..........",
+    "........rrrrrrrr........",
+    "........kkkkkkkk........",
+    ".......kkkkkkkkkk.......",
+    "......kkwwwkkwwwkk......",
+    "......kkkkwkkwkkkk......",
+    "......kkwwwyywwwkk......",
+    ".......kkwwyywwkk.......",
+    ".......kkkwwwwkkk.......",
+    "......kkkwwwwwwkkk......",
+    ".....kkkwwwwwwwwkkk.....",
+    "....kkkwwwwwwwwwwkkk....",
+    "...kkk.kwwwwwwwwk.kkk...",
+    "..kk...kwwwwwwwwk...kk..",
+    ".kk....kwwwwwwwwk....kk.",
+    ".kk....kwwwwwwwwk....kk.",
+    ".......kwwwwwwwwk.......",
+    "......ykkwwwwwwkky......",
+    ".....yyyykkkkkkyyyy.....",
+    "......yyyy....yyyy......",
+    "........................",
+};
+
+#define PENGUIN_W 24
+#define PENGUIN_H ((int)(sizeof(penguin) / sizeof(*penguin)) / 2)
+
+static int ega(char c)
+{
+    switch (c) {
+    case 'k':
+        return 8;
+    case 'w':
+        return 15;
+    case 'y':
+        return 11;
+    case 'r':
+        return 1;
+    }
+    return -1;
+}
+
+static int fg(int c)
+{
+    return c < 8 ? 30 + c : 90 + c - 8;
+}
+
+static int bg(int c)
+{
+    return c < 8 ? 40 + c : 100 + c - 8;
+}
+
+static void draw_penguin(int top, int left)
+{
+    for (int r = 0; r < PENGUIN_H; r++) {
+        printf("\033[%d;%dH", top + r, left);
+        for (int x = 0; x < PENGUIN_W; x++) {
+            int a = ega(penguin[2 * r][x]), b = ega(penguin[2 * r + 1][x]);
+            if (a == b)
+                printf(a < 0 ? "\033[40m " : "\033[%d;40m█", fg(a));
+            else if (b < 0)
+                printf("\033[%d;40m▀", fg(a));
+            else if (a < 0)
+                printf("\033[%d;40m▄", fg(b));
+            else if (b < 8)
+                printf("\033[%d;%dm▀", fg(a), bg(b));
+            else if (a < 8)
+                printf("\033[%d;%dm▄", fg(b), bg(a));
+            else
+                printf("\033[%d;%dm▀", fg(a), bg(b));
+        }
+    }
+    printf("\033[0;37;40m");
+}
+
 int main(int argc, char** argv)
 {
     if (argc < 3) {
@@ -227,8 +303,26 @@ int main(int argc, char** argv)
             break;
         shown--;
     }
+    int pleft = -1, ptop = 0;
+    if (qrw && qrleft + qrw + 3 + PENGUIN_W <= cols - 2) {
+        pleft = qrleft + qrw + 3;
+        ptop = qrtop;
+    } else if (wide && !qrw) {
+        pleft = qrleft;
+        ptop = qrtop;
+    } else if (wide) {
+        pleft = (cols / 2 - PENGUIN_W) / 2;
+        ptop = row + 3 + nlogs;
+    } else if (!wide && cols - PENGUIN_W - 2 >= 45 && (!qrw || cols - PENGUIN_W - 2 > qrleft + qrw + 1)) {
+        pleft = cols - PENGUIN_W - 2;
+        ptop = 11;
+    }
+    if (pleft > 0 && ptop + PENGUIN_H < rows)
+        draw_penguin(ptop, pleft);
     if (nlogs && (wide || !qrw) && row + 3 < rows) {
         int w = (wide ? cols / 2 - 2 : cols) - 4;
+        if (!wide && pleft > 0)
+            w = pleft - 5;
         printf("\033[%d;3H\033[1mLast messages\033[0;90;40m", row + 1);
         for (int i = 0; i < nlogs && row + 2 + i < rows; i++)
             printf("\033[%d;3H%.*s", row + 2 + i, w > 10 ? w : 10, logs[i]);

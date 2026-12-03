@@ -8,9 +8,16 @@ set url https://leancrypto.org
 set nvchecker source=github github=smuellerDD/leancrypto use_max_tag=true prefix=v
 set depends glibc
 set makedepends meson
-set source "$pkgname-$pkgver.tar.gz::https://github.com/smuellerDD/leancrypto/archive/refs/tags/v$pkgver.tar.gz"
-set sha256sums c3fe73e0e164d69e8c88c64b1649513f8e4f41c2f541614a9c4298f6368aa194
+set source "$pkgname-$pkgver.tar.gz::https://github.com/smuellerDD/leancrypto/archive/refs/tags/v$pkgver.tar.gz" \
+    leancrypto-respect-b_lto.patch
+set sha256sums c3fe73e0e164d69e8c88c64b1649513f8e4f41c2f541614a9c4298f6368aa194 \
+    b60a74bd4c4bdc27c209776cfd7b7e57d2c6c76d4057b41ae4fd6296a7871f52
 set flags arch
+
+function prepare
+    cd $pkgname-$pkgver; or return
+    patch -Np1 -i ../leancrypto-respect-b_lto.patch; or return
+end
 
 function build
     arch-meson $pkgname-$pkgver build; or return

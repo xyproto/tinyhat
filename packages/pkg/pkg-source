@@ -17,7 +17,7 @@ estimate=
 forced=" "
 requested=()
 order=()
-declare -A kind why size base pkgdir
+declare -A kind why size base pkgdir aur
 
 usage() {
 	echo "usage: pkg-source install|build|estimate [--noconfirm] [--needed] PACKAGE..." >&2
@@ -47,12 +47,35 @@ uses_sse2() {
 	return 1
 }
 
-filesse2() {
-	local t rc=1
+nocx8() {
+	case $(uname -m) in i?86) ! grep -qw cx8 /proc/cpuinfo ;; *) return 1 ;; esac
+}
+
+uses_gorust() {
+	local f
+	while IFS= read -r -d '' f; do
+		[ "$(head -c 4 "$f" 2>/dev/null)" = $'\x7fELF' ] || continue
+		grep -qa -e 'Go build ID: "' -e '/rustc/' "$f" && return 0
+	done < <(find "$1" -type f \( -perm /111 -o -name '*.so*' \) -print0)
+	return 1
+}
+
+unfit() {
+	local t r=
 	t=$(mktemp -d /var/tmp/pkg-source.XXXXXX) || return 1
-	bsdtar -xf "$1" -C "$t" 2>/dev/null && uses_sse2 "$t" && rc=0
+	if bsdtar -xf "$1" -C "$t" 2>/dev/null; then
+		if nocx8 && uses_gorust "$t"; then
+			r=gorust
+		elif nosse2 && uses_sse2 "$t"; then
+			r=sse2
+		fi
+	fi
 	rm -rf -- "$t"
-	return $rc
+	[ -n "$r" ] && echo "$r"
+}
+
+gorust_message() {
+	echo "pkg: $1 has programs written in Go or Rust, which need a Pentium or newer CPU, so it cannot run on this computer" >&2
 }
 
 pkgbase() {
@@ -78,7 +101,10 @@ fetchpkgbuild() {
 	[ -f "$dir/.SRCINFO" ] && return 0
 	proj=$(printf '%s' "$b" | sed 's/+/plus/g')
 	mkdir -p "$workroot/pkgbuilds" || return 1
-	git clone -q --depth 1 "https://gitlab.archlinux.org/archlinux/packaging/packages/$proj.git" "$dir" 2>/dev/null && [ -f "$dir/.SRCINFO" ]
+	git clone -q --depth 1 "https://gitlab.archlinux.org/archlinux/packaging/packages/$proj.git" "$dir" 2>/dev/null && [ -f "$dir/.SRCINFO" ] && return 0
+	rm -rf "$dir"
+	git clone -q --depth 1 "https://aur.archlinux.org/$b.git" "$dir" 2>/dev/null && [ -f "$dir/.SRCINFO" ] || return 1
+	aur[$b]=1
 }
 
 srcinfo() {
@@ -107,14 +133,20 @@ plan() {
 	fi
 	kind[$n]=pending
 	if [ -z "$force" ] && out=$($pm -Sp --print-format '%n %l' "$n" 2>/dev/null) && [ -n "$out" ]; then
-		if nosse2; then
+		if nosse2 || nocx8; then
 			if ! $pm -Sw --noconfirm "$n" >/dev/null 2>&1; then
 				why[$n]="could not be downloaded"
 				srcplan "$n"
 				return
 			fi
 			while read -r name url; do
-				filesse2 "$cache/${url##*/}" && bad+=("$name")
+				case $(unfit "$cache/${url##*/}") in
+				sse2) bad+=("$name") ;;
+				gorust)
+					gorust_message "$name"
+					return 1
+					;;
+				esac
 			done <<<"$out"
 			for b in "${bad[@]}"; do
 				why[$b]="uses SSE2"
@@ -136,7 +168,11 @@ srcplan() {
 	local n=$1 b d name
 	b=$(pkgbase "$n")
 	if ! fetchpkgbuild "$b"; then
-		echo "pkg: no Arch Linux PKGBUILD found for $n (looked for $b at gitlab.archlinux.org)" >&2
+		echo "pkg: no PKGBUILD found for $n in Arch Linux or the AUR (looked for $b)" >&2
+		return 1
+	fi
+	if nocx8 && srcinfo "$workroot/pkgbuilds/$b" "$n" makedepends | grep -qxE 'go|rust|cargo|rustup'; then
+		gorust_message "$n"
 		return 1
 	fi
 	if [ -z "$tools" ]; then
@@ -206,6 +242,9 @@ summary() {
 	echo "These packages have to be built from source for this computer:" >&2
 	for n in "${src[@]}"; do
 		printf '  %-24s %s\n' "$n" "${why[$n]:-needed to build the others}" >&2
+	done
+	for n in "${src[@]}"; do
+		[ -z "${aur[${base[$n]}]}" ] || echo "$n is from the AUR, made by users and not checked by Arch Linux: read $workroot/pkgbuilds/${base[$n]}/PKGBUILD first" >&2
 	done
 	[ ${#bin[@]} -eq 0 ] || echo "and these come from archlinux32: ${bin[*]}" >&2
 	echo "Rough estimate: $(human "$minutes") on this CPU, and $needmib MiB of disk space while building." >&2
@@ -306,10 +345,16 @@ build() {
 	f=$(ls "$work"/out/"$n"-[0-9]*.pkg.tar.* 2>/dev/null | grep -v -- '-debug-' | head -n 1)
 	[ -n "$f" ] || f=$(ls "$work"/out/"$n"-*.pkg.tar.* 2>/dev/null | grep -v -- '-debug-' | head -n 1)
 	[ -n "$f" ] || { echo "pkg: building $b did not make a package for $n" >&2; return 1; }
-	if nosse2 && filesse2 "$f"; then
+	case $(unfit "$f") in
+	sse2)
 		echo "pkg: $n was built, but its programs still need SSE2 (this happens with Rust and with hand-written SSE code), so it is not installed" >&2
 		return 1
-	fi
+		;;
+	gorust)
+		gorust_message "$n"
+		return 1
+		;;
+	esac
 	$pm -U --noconfirm --asdeps "$f" || return 1
 	touch "$ignorefile"
 	grep -qx "IgnorePkg = $n" "$ignorefile" || echo "IgnorePkg = $n" >>"$ignorefile"
@@ -354,7 +399,7 @@ estimate) estimate=1 ;;
 *) usage ;;
 esac
 
-if [ "$cmd" = install ] && ! nosse2 && $pm -Sp "${requested[@]}" >/dev/null 2>&1; then
+if [ "$cmd" = install ] && ! nosse2 && ! nocx8 && $pm -Sp "${requested[@]}" >/dev/null 2>&1; then
 	exec $pm -S $([ -n "$noconfirm" ] && echo --noconfirm) $([ -n "$needed" ] && echo --needed) $([ -n "$asdeps" ] && echo --asdeps) "${requested[@]}"
 fi
 

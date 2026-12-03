@@ -1,12 +1,12 @@
 set pkgname wine
 set pkgver 11.23
-set pkgrel 1
+set pkgrel 2
 set pkgdesc 'A compatibility layer for running Windows programs'
-set arch i486 i686
+set arch i486 i686 x86_64
 set url https://www.winehq.org
 set license LGPL-2.1-or-later
 set depends alsa-lib fontconfig freetype2 gcc-libs glibc gnutls libpcap libunwind libxkbcommon mesa systemd-libs wayland
-set makedepends_build bison flex
+set makedepends_build bison flex mingw-w64-gcc
 set options !lto
 set source "https://dl.winehq.org/wine/source/11.x/wine-$pkgver.tar.xz" \
     30-win32-aliases.conf \
@@ -18,14 +18,21 @@ set flags arch
 
 function build
     set -l _crossarch -march=pentium4 -mfpmath=sse
-    test $CARCH = i486; and set _crossarch -march=i486
+    set -l _archs i386
+    switch $CARCH
+        case i486
+            set _crossarch -march=i586
+        case x86_64
+            set _crossarch
+            set _archs i386,x86_64
+    end
     mkdir -p build; or return
     cd build; or return
     env CROSSCFLAGS="-O2 -pipe $_crossarch -mtune=generic" CROSSLDFLAGS="-Wl,-O1" \
         ../wine-$pkgver/configure \
         --prefix=/usr \
         --libdir=/usr/lib \
-        --enable-archs=i386 \
+        --enable-archs=$_archs \
         --without-x \
         --disable-tests \
         --enable-build-id; or return

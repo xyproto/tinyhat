@@ -1,5 +1,5 @@
 set pkgbase git
-set pkgname git git-zsh-completion
+set pkgname git
 set pkgver 2.56.1
 set pkgrel 1
 set pkgdesc 'the fast distributed version control system'
@@ -10,6 +10,7 @@ set license GPL-2.0-only
 # No Perl (NO_PERL): without git svn, send-email, cvsimport/cvsserver/archimport, gitweb and instaweb; the rest of git
 # is C and shell
 set depends curl expat openssl pcre2 grep shadow zlib-ng
+set makedepends curl expat openssl pcre2 zlib-ng
 # The man pages come from upstream's git-manpages tarball (built with asciidoc and xmlto, which Tiny Hat does not
 # build). No keyring credential helpers (libgnome-keyring, libsecret): Tiny Hat has no keyring service
 switch $CARCH
@@ -61,7 +62,7 @@ switch $CARCH
 end
 
 function package_git
-    set optdepends 'git-zsh-completion: upstream zsh completion' 'openssh: ssh transport and crypto' 'man: show help with `git command --help`' 'python: git p4' 'less: the default pager for git'
+    set optdepends 'openssh: ssh transport and crypto' 'man: show help with `git command --help`' 'python: git p4' 'less: the default pager for git'
     cd "$pkgbase"; or return
     _make DESTDIR="$pkgdir" install; or return
     mkdir -p "$pkgdir"/usr/share/bash-completion/completions/; or return
@@ -79,9 +80,3 @@ function package_git
     install -D -m 0644 "$srcdir"/git-sysusers.conf "$pkgdir"/usr/lib/sysusers.d/git.conf; or return
 end
 
-function package_git-zsh-completion
-    set description 'the fast distributed version control system - upstream zsh completion'
-    set depends git zsh
-    install -d "$pkgdir"/usr/share/zsh/site-functions/; or return
-    ln -s ../../git/completion/git-completion.zsh "$pkgdir"/usr/share/zsh/site-functions/_git; or return
-end

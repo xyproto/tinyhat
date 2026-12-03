@@ -11,7 +11,7 @@ set install syslinux.install
 set license GPL-2.0-or-later
 # syslinux build system is a mess of submakes that does not work with -jN
 # efi32/com32 do not like Arch cflags/ldflags, though it would be nice to have the flags for userspace tools
-set options '!makeflags' '!buildflags'
+set options '!clang' '!makeflags' '!buildflags'
 # Only the BIOS boot loaders: Tiny Hat uses memdisk (FreeDOS) from them, and boots with GRUB. No upx (it only
 # compresses the DOS tools, and the build goes on without it) and no asciidoc (the man pages are prebuilt)
 set makedepends git python nasm

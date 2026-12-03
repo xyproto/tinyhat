@@ -6,7 +6,7 @@ set arch i486 i686 x32
 set url https://sourceforge.net/p/soxr/wiki/Home/
 set nvchecker source=git git=https://github.com/chirlu/soxr.git
 set license LGPL-2.1-only LicenseRef-soxr
-set depends glibc libgcc libgomp
+set depends glibc libgcc
 set makedepends git cmake ninja
 set source "git+https://github.com/chirlu/soxr.git#tag=$pkgver"
 set b2sums bb252500db2c2909fecdd1df7ab3c42c8930bd5c4e41734449edef7eaf16787418a6b4377b26051d3bbe74b79264e2a8193cbb1095bf58c665c706e2b265e6ac
@@ -14,7 +14,7 @@ set flags arch
 
 function build
     cmake -S soxr -B build -G Ninja -DCMAKE_BUILD_TYPE=None -DCMAKE_INSTALL_PREFIX=/usr -DBUILD_EXAMPLES=OFF \
-        -DBUILD_SHARED_LIBS=ON -DWITH_AVFFT=ON -DWITH_LSR_BINDINGS=ON -DWITH_OPENMP=ON -DWITH_PFFFT=ON \
+        -DBUILD_SHARED_LIBS=ON -DWITH_AVFFT=ON -DWITH_LSR_BINDINGS=ON -DWITH_OPENMP=OFF -DWITH_PFFFT=ON \
         -DCMAKE_POLICY_VERSION_MINIMUM=3.5; or return
     cmake --build build; or return
 end

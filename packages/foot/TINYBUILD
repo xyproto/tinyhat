@@ -21,6 +21,7 @@ function build
         meson compile -C build; or return
         return
     end
+    string match -q -- '*clang' $CC; and set -lx LDFLAGS $LDFLAGS -fuse-ld=lld
     # Partial PGO (the pgo helper feeds generated escape sequences to the VT parser), so no headless sway is needed
     ./pgo/pgo.sh \
         partial \

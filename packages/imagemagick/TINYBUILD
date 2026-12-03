@@ -8,7 +8,7 @@ set nvchecker source=github github=ImageMagick/ImageMagick use_max_tag=true from
 set arch i486 i686 x32
 set license ImageMagick
 set depends bzip2 cairo fftw fontconfig freetype2 glib2 glibc lcms2 liblqr libltdl libpng libraqm libxext libxml2 \
-    libgcc libstdc++ libgomp xz zlib
+    libgcc libstdc++ xz zlib
 set optdepends 'ghostscript: PS/PDF support' \
     'jbigkit: JBIG support' \
     'libheif: HEIF support' \
@@ -50,6 +50,7 @@ function build
         XPSDelegate=/usr/bin/gxps \
         PCLDelegate=/usr/bin/gpcl6 \
         --enable-hdri \
+        --disable-openmp \
         --enable-opencl \
         --without-gslib \
         --with-djvu \

@@ -14,9 +14,12 @@ set sha256sums a098c33924754ad43f981b740f6d576c70f9ed1006e12221b1845431ebce1239
 set flags arch
 
 function build
-    set -l simd -D mmx=disabled -D sse2=disabled -D ssse3=disabled
-    test $CARCH = aarch64; or set simd -D a64-neon=disabled
-    arch-meson $pkgname-$pkgver build -D loongson-mmi=disabled -D vmx=disabled -D arm-simd=disabled -D neon=disabled $simd -D rvv=disabled -D mips-dspr2=disabled -D gtk=disabled; or return
+    set -l simd -D a64-neon=disabled
+    test $CARCH = aarch64; and set simd -D mmx=disabled -D sse2=disabled -D ssse3=disabled
+    if test $CARCH = i486; and string match -q -- '*clang' $CC
+        set -a simd -D mmx=disabled
+    end
+    arch-meson $pkgname-$pkgver build -D loongson-mmi=disabled -D vmx=disabled -D arm-simd=disabled -D neon=disabled $simd -D rvv=disabled -D mips-dspr2=disabled -D gtk=disabled -D openmp=disabled; or return
     ninja -C build; or return
 end
 

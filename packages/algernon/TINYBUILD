@@ -27,11 +27,10 @@ function prepare
     # A cross build on x86_64 has no go-tinyhat: the build environment's Go builds the same 386 binaries
     test -d $GOROOT; or set GOROOT /usr/lib/go
     set -lx GOPATH "$srcdir/gopath"
-    set -lx GOCACHE "$srcdir/gocache"
     set -lx GOTOOLCHAIN local
     set -lx CGO_ENABLED 0
     set -lx GOARCH 386
-    set -lx GO386 softfloat
+    set -lx GO386 (test $CARCH = i686; and echo sse2; or echo softfloat)
     switch $CARCH
         case aarch64
             set GOROOT /usr/lib/go

@@ -33,6 +33,10 @@ function prepare
 end
 
 function build
+    if string match -q -- '*clang' $CC
+        set -gx CC gcc
+        set -gx CXX g++
+    end
     # No systemtap probes (they need sys/sdt.h at build time), no lib32 build (Tiny Hat builds for one ABI at a time)
     set -l flags --prefix=/usr --enable-bind-now --enable-fortify-source \
         --enable-kernel=4.4 --enable-multi-arch --enable-stack-protector=strong --disable-nscd --disable-profile \
@@ -56,7 +60,9 @@ function build
     # Pregenerated locales: localedef does not work under fakeroot in package()
     set -l localedef
     string match -q -- '*-gcc' $CC; and set localedef "LOCALEDEF=I18NPATH=. LC_ALL=C localedef"
-    make -C "$srcdir"/glibc/localedata objdir="$srcdir"/glibc-build DESTDIR="$srcdir"/locales $localedef install-locale-files; or return
+    set -l only
+    set -q TINYHAT_CROSS[1]; and set only "SUPPORTED-LOCALES=C.UTF-8/UTF-8 en_US.UTF-8/UTF-8"
+    make -C "$srcdir"/glibc/localedata objdir="$srcdir"/glibc-build DESTDIR="$srcdir"/locales $localedef $only install-locale-files; or return
 end
 
 function package_glibc

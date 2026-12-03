@@ -16,11 +16,13 @@ set flags arch
 
 function build
     mkdir build-libxcrypt build-libxcrypt-compat; or return
+    set -l symver
+    string match -q -- '*clang' $CC; and set symver ax_cv_have_func_attribute_symver=no
     cd "$srcdir/build-libxcrypt/"; or return
-    "$srcdir/$pkgbase-$pkgver"/configure --prefix=/usr --disable-static --enable-hashes=strong,glibc --enable-obsolete-api=no --disable-failure-tokens --disable-werror; or return
+    "$srcdir/$pkgbase-$pkgver"/configure --prefix=/usr --disable-static --enable-hashes=strong,glibc --enable-obsolete-api=no --disable-failure-tokens --disable-werror $symver; or return
     make; or return
     cd "$srcdir/build-libxcrypt-compat/"; or return
-    "$srcdir/$pkgbase-$pkgver"/configure --prefix=/usr --disable-static --enable-hashes=strong,glibc --enable-obsolete-api=glibc --disable-failure-tokens --disable-werror; or return
+    "$srcdir/$pkgbase-$pkgver"/configure --prefix=/usr --disable-static --enable-hashes=strong,glibc --enable-obsolete-api=glibc --disable-failure-tokens --disable-werror $symver; or return
     make; or return
 end
 

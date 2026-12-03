@@ -13,7 +13,7 @@ set sha256sums 27ba68065f31314ad29abc6a5514ebf19cdd2a2f24648ffbe360275ccb01de25
 
 function build
     cd blastem-$_commit; or return
-    make -f Makefile.libretro CC="$CC -fno-asynchronous-unwind-tables"; or return
+    make -f Makefile.libretro NOLTO=1 CC="$CC -fno-asynchronous-unwind-tables"; or return
 end
 
 function package

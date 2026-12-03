@@ -5,10 +5,10 @@ function makep_elfcheck --on-event makep_check -a name dir
     set -l machine
     set -l cpu
     switch $CARCH
-        case i686
+        case i486 i686
             set class ELF32
             set machine 'Intel 80386'
-            set cpu i686
+            set cpu $CARCH
         case x32
             set class ELF32
             set machine 'Advanced Micro Devices X86-64'
@@ -37,6 +37,21 @@ function makep_elfcheck --on-event makep_check -a name dir
         test -n "$got_class"; or continue
         if test "$got_class" != $class -o "$got_machine" != $machine
             set -ga makep_problems "$name: "(string replace -- $dir/ '' $f)" is $got_class $got_machine, not $class $machine for $CARCH (use options !elfcheck if intended)"
+        end
+    end
+end
+
+function makep_exportcheck --on-event makep_check -a name dir
+    contains -- !elfcheck $options; and return
+    for f in $dir/usr/lib/lib*.so.*
+        test -f $f; and not test -L $f; or continue
+        readelf -h -- $f 2>/dev/null | string match -q -r 'Type:\s+DYN'; or continue
+        set -l counts (readelf --dyn-syms -W -- $f 2>/dev/null | awk '
+            $7 == "ABS" && $8 !~ /_PRIVATE$/ { nodes++ }
+            ($5 == "GLOBAL" || $5 == "WEAK") && $7 != "UND" && $7 != "ABS" && ($4 == "FUNC" || $4 == "OBJECT" || $4 == "IFUNC") { syms++ }
+            END { print nodes + 0; print syms + 0 }')
+        if test "$counts[1]" -gt 0 -a "$counts[2]" = 0
+            set -ga makep_problems "$name: "(string replace -- $dir/ '' $f)" defines symbol versions but exports no functions or data (broken symbol versioning?)"
         end
     end
 end

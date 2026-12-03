@@ -113,7 +113,8 @@ if test $sup -eq 1
     exit 0
 end
 test -n "$carch"; or set carch (test $srcinfo -eq 1 -o $updsums -eq 1; and echo i486; or uname -m)
-set -gx CARCH $carch
+set -gx CARCH (string replace -r -- '^x86_64_v[0-9]$' x86_64 $carch)
+set -gx MAKEP_ARCH $carch
 test -n "$outdir"; or set outdir $package_dir
 test -n "$srcdest"; or set srcdest $package_dir
 set outdir (realpath -m -- $outdir)
@@ -145,7 +146,7 @@ set -g tinybuild $package_dir/TINYBUILD
 test -f $tinybuild; or die "no TINYBUILD in $package_dir"
 
 set -g meta_vars pkgdesc arch url license groups depends optdepends provides conflicts replaces backup options install
-for v in pkgname pkgbase pkgver pkgrel epoch flags owners makedepends makedepends_build makedepends_host bootstrap_without checkdepends source fallbackurl sha256sums sha512sums b2sums noextract style builddir meson_args cmake_args configure_args make_args install_args install_license $meta_vars
+for v in pkgname pkgbase pkgver pkgrel epoch flags owners makedepends makedepends_build makedepends_host makedepends_optional bootstrap_without checkdepends source fallbackurl sha256sums sha512sums b2sums noextract style builddir meson_args cmake_args configure_args make_args install_args install_license $meta_vars
     set -e $v
 end
 fish -n $tinybuild; or die "$tinybuild has syntax errors"
@@ -163,7 +164,7 @@ set -q builddir[1]; or set -g builddir $pkgbase-$pkgver
 if set -q style[1]; and not contains -- $style meson cmake configure make
     die "unknown style $style (use meson, cmake, configure or make)"
 end
-test $srcinfo -eq 1 -o $updsums -eq 1 -o $ignorearch -eq 1; or contains -- $carch $arch; or contains -- any $arch; or die "$pkgbase is not built for $carch (arch: $arch)"
+test $srcinfo -eq 1 -o $updsums -eq 1 -o $ignorearch -eq 1; or contains -- $carch $arch; or contains -- $CARCH $arch; or contains -- any $arch; or die "$pkgbase is not built for $carch (arch: $arch)"
 for v in $meta_vars
     set -q $v; or set -g $v
     set -g base_$v $$v
@@ -285,6 +286,7 @@ function print_srcinfo
     end
     print_field makedepends_build $makedepends_build
     print_field makedepends_host $makedepends_host
+    print_field makedepends_optional $makedepends_optional
     # Dependencies that the build can do without (it checks for them), so that in a dependency cycle it is built
     # first without them and then again with them (scripts/build_planner.py cross_rules)
     print_field bootstrap_without $bootstrap_without
@@ -341,7 +343,7 @@ if test $packagelist -eq 1
     exit 0
 end
 
-set -gx CARCH $carch
+set -gx CARCH (string replace -r -- '^x86_64_v[0-9]$' x86_64 $carch)
 set -gx CBUILD (makep_triplet (uname -m | string replace -r '^i.86$' i686))
 contains -- $carch i486 i686; and string match -qr '^(i.86|x86_64)$' -- (uname -m); and set CBUILD (makep_triplet $carch)
 set -gx CHOST (makep_triplet $carch)
@@ -359,15 +361,33 @@ contains -- !makeflags $options; and set -e MAKEFLAGS
 if test -d /usr/lib/ccache/bin; and not contains -- !ccache $options
     set -gx PATH /usr/lib/ccache/bin $PATH
 end
+set -l cc cc
+set -l cxx c++
+if option clang
+    for c in $CHOST-clang (contains -- $carch i486 i686; and echo i486-pc-linux-gnu-clang) (string match -q 'x86_64*' -- $carch; and echo clang)
+        if command -q $c
+            set cc $c
+            set cxx $c++
+            break
+        end
+    end
+end
 if option lto
+    if string match -q '*clang' -- $cc
+        set LTOFLAGS (string replace -r -- '^-flto=(auto|jobserver)$' -flto=thin $LTOFLAGS)
+        set -gxa LDFLAGS -fuse-ld=lld
+    end
     set -gxa CFLAGS $LTOFLAGS
     set -gxa CXXFLAGS $LTOFLAGS
     set -gxa LDFLAGS $LTOFLAGS
 end
-set -gx CC cc
-set -gx CXX c++
-set -gx CC_FOR_BUILD cc
-set -gx CXX_FOR_BUILD c++
+set -gx CC $cc
+set -gx CXX $cxx
+set -gx CC_FOR_BUILD $cc
+set -gx CXX_FOR_BUILD $cxx
+if set -q SCCACHE_DIR; and command -q sccache
+    set -gx RUSTC_WRAPPER sccache
+end
 set -gx STRIP strip
 set -g cross 0
 if test $CHOST != $CBUILD
@@ -477,8 +497,10 @@ function meson
 end
 
 function arch-meson
+    set -l lto false
+    option lto; and set lto true
     meson setup --prefix /usr --libexecdir lib --sbindir bin --buildtype plain --auto-features enabled \
-        --wrap-mode nodownload -D b_pie=true -D python.bytecompile=1 $argv
+        --wrap-mode nodownload -D b_lto=$lto -D b_pie=true -D python.bytecompile=1 $argv
 end
 
 set -g startdir $package_dir
@@ -489,6 +511,10 @@ set -gxa CFLAGS -ffile-prefix-map=$srcdir=/usr/src/debug/$pkgbase
 set -gxa CXXFLAGS -ffile-prefix-map=$srcdir=/usr/src/debug/$pkgbase
 # Rust: the same, so that no build path ends up in the package (see makep.d/leakpath.fish)
 set -gxa RUSTFLAGS --remap-path-prefix=$srcdir=/usr/src/debug/$pkgbase
+if test $carch = x86_64_v3
+    set -gx GOAMD64 v3
+    set -gxa RUSTFLAGS -Ctarget-cpu=x86-64-v3
+end
 # Go: no build paths in the binaries either (TINYBUILDs that set GOFLAGS add to it)
 set -gxa GOFLAGS -trimpath
 # No compiler warnings (-w), so that newer compilers do not stop builds that use -Werror; options warnings keeps them
@@ -547,13 +573,22 @@ function fetch_git -a name url i
     set -l mirror $srcdest/$name
     if not test -d $mirror
         for r in $repos
-            echo "makep: cloning $r"
-            git clone -q --mirror -- $r $mirror; and break
+            for try in 1 2 3
+                echo "makep: cloning $r"
+                git clone -q --mirror -- $r $mirror; and break
+                rm -rf -- $mirror
+                sleep 15
+            end
+            test -d $mirror; and break
         end
         test -d $mirror; or die "could not clone $repo"
     else if not git -C $mirror rev-parse -q --verify "$ref^{commit}" >/dev/null
         for r in $repos
-            git -C $mirror fetch -q -p -- $r '+refs/*:refs/*'; and break
+            for try in 1 2 3
+                git -C $mirror fetch -q -p -- $r '+refs/*:refs/*'; and break
+                sleep 15
+            end
+            git -C $mirror rev-parse -q --verify "$ref^{commit}" >/dev/null; and break
         end
         or die "could not update $repo"
     end
@@ -597,7 +632,7 @@ function fetch_sources
                     if set -q MAKEP_FETCH[1]
                         $MAKEP_FETCH $file.part $u
                     else
-                        curl -fL --no-progress-meter --retry 3 --connect-timeout 20 --speed-limit 1 --speed-time 60 -o $file.part -- $u
+                        curl -fL --no-progress-meter --retry 4 --retry-delay 10 --retry-all-errors --connect-timeout 20 --speed-limit 1 --speed-time 60 -o $file.part -- $u
                     end
                     and break
                 end
@@ -734,6 +769,17 @@ function strip_binaries
                 $STRIP --strip-unneeded -- $f
             case 'application/x-archive*'
                 $STRIP --strip-debug -- $f
+            case 'application/vnd.microsoft.portable-executable*'
+                set -l pestrip
+                switch (file -b -- $f)
+                    case '*x86-64*'
+                        set pestrip x86_64-w64-mingw32-strip
+                    case '*Intel i386*'
+                        set pestrip i686-w64-mingw32-strip
+                end
+                if test -n "$pestrip"; and command -q $pestrip
+                    $pestrip --strip-unneeded -- $f
+                end
         end
     end
 end

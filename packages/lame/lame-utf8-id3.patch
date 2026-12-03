@@ -1,0 +1,36 @@
+--- a/frontend/parse.c
++++ b/frontend/parse.c
+@@ -408,17 +408,25 @@
+     switch (enc)
+     {
+         case TENC_UTF8:
++        {
++            char const* s = (char const*)str;
++            char fid[5] = {0, 0, 0, 0, 0};
+             switch (type)
+             {
+-                case 'a': return id3tag_set_textinfo_utf8(gfp, "TPE1", str);
+-                case 't': return id3tag_set_textinfo_utf8(gfp, "TIT2", str);
+-                case 'l': return id3tag_set_textinfo_utf8(gfp, "TALB", str);
+-                case 'g': return id3tag_set_textinfo_utf8(gfp, "TCON", str);
+-                case 'c': return id3tag_set_comment_ucs2(gfp, 0, 0, str);
+-                case 'n': return id3tag_set_textinfo_utf8(gfp, "TRCK", str);
+-                case 'y': return id3tag_set_textinfo_utf8(gfp, "TYER", str);
+-                case 'v': return id3tag_set_fieldvalue_ucs2(gfp, str);
++                case 'a': return id3tag_set_textinfo_utf8(gfp, "TPE1", s);
++                case 't': return id3tag_set_textinfo_utf8(gfp, "TIT2", s);
++                case 'l': return id3tag_set_textinfo_utf8(gfp, "TALB", s);
++                case 'g': return id3tag_set_textinfo_utf8(gfp, "TCON", s);
++                case 'c': return id3tag_set_comment_utf8(gfp, 0, 0, s);
++                case 'n': return id3tag_set_textinfo_utf8(gfp, "TRCK", s);
++                case 'y': return id3tag_set_textinfo_utf8(gfp, "TYER", s);
++                case 'v':
++                    if (strlen(s) < 5 || s[4] != '=')
++                        return -1;
++                    memcpy(fid, s, 4);
++                    return id3tag_set_textinfo_utf8(gfp, fid, s + 5);
+             }
++        }
+             ;;
+         case TENC_UTF16:
+             switch (type)

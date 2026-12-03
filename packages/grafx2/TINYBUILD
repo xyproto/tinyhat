@@ -35,8 +35,7 @@ function _grafx2_make
 end
 
 function build
-    set -a CFLAGS -O3 -flto
-    set -a LDFLAGS -flto
+    set -a CFLAGS -O3
     set -l cross
     if string match -q -- '*-gcc' $CC
         set cross CC=$CC "AR=$CC-ar rcu" RANLIB=$CC-ranlib

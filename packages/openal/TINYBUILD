@@ -27,6 +27,9 @@ switch $CARCH
     case '*'
         function build
             set -l cmake_options -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_BUILD_TYPE=None -DCMAKE_INSTALL_LIBDIR=lib
+            if test $CARCH = i486; and string match -q -- '*clang' $CC
+                set -a cmake_options -DALSOFT_CPUEXT_SSE=0
+            end
             cmake -S openal-soft -DALSOFT_EXAMPLES=OFF -DALSOFT_NO_CONFIG_UTIL=ON -DALSOFT_BACKEND_PULSEAUDIO=OFF -DALSOFT_BACKEND_PORTAUDIO=OFF -B build -G Ninja $cmake_options -DALSOFT_CPUEXT_SSE4_1=0 -DALSOFT_CPUEXT_SSE3=0 -DALSOFT_CPUEXT_SSE2=0; or return
             cmake --build build; or return
         end

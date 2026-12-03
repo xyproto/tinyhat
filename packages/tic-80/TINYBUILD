@@ -38,6 +38,8 @@ function prepare
     mkdir tic80; or return
     tar --no-same-owner -xf tic80-$pkgver.tar.gz -C tic80 --strip-components=1; or return
     cd tic80; or return
+    sed -i -e 's/ -flto -ffat-lto-objects / /' -e 's/ -flto / /' CMakeLists.txt; or return
+    not grep -q -- -flto CMakeLists.txt; or return
     for m in $_vendor
         set -l dir vendor/(string replace -r -- '-[^-]*$' '' $m)
         mkdir -p $dir; or return

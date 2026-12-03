@@ -1,10 +1,8 @@
 set pkgname linux-tinyhat
-set pkgver 7.4rc5
+source (status dirname)/kernel.fish
 set pkgrel 1
-set -g _kver 7.4-rc5
-set -g _xpadneo 0.10.5
 set pkgdesc 'The Tiny Hat Linux kernel, its modules and the xpadneo driver'
-set arch i686 x86_64 aarch64
+set arch i686 x86_64 x86_64_v3 aarch64
 set url https://www.kernel.org/
 set nvchecker source=regex url=https://www.kernel.org/releases.json 'regex="moniker":\s*"mainline",\s*"version":\s*"([\d.]+(?:-rc\d+)?)"' 'from_pattern=-' 'to_pattern='
 set license GPL-2.0-only
@@ -14,92 +12,17 @@ set options '!debug' '!strip'
 set source "linux-$_kver.tar.gz::https://git.kernel.org/torvalds/t/linux-$_kver.tar.gz" \
     "xpadneo-$_xpadneo.tar.gz::https://github.com/atar-axis/xpadneo/archive/refs/tags/v$_xpadneo.tar.gz" \
     common.fragment x86.fragment i686.fragment x86_64.fragment arm64.fragment \
-    panic.patch sched.patch kswapd.patch kcheck.py
+    panic.patch sched.patch kswapd.patch slab_tiny.patch slab_tiny.fragment kcheck.py
 set sha256sums f0571c1b8c3d456aba382c78b3e797ff586532074f06a4650bf4a5347c490899 \
     084c1ef57b4567c54cb4e4c01c9ae47b180c59a001457ad1e0ed574fdd09b59b \
     dc16c0798d9f3a7ba7d4f00aa9275cf708f2323f6bf94bb0a4a6b881332c96b0 \
     048fe041eea1006345f05f1891850ef9ac8d3389b83e4bb7073f084b5c2a91ed \
     2b3fb3af3750d7461d22af9e465033f8130ba03ab676f593a92d814340444971 \
     dbd8389ea55f59c8c5b60a4a187294f9db92918874e56d87b67cd233affae663 \
-    bca380fc5c4e32a4f023e5b9649a58ac4266b741e79f76a18e11d0f7665b4598 \
+    9b7585a48a83de43f86a3739e087c0f2b1cf625d8e470d81cae5f177d6eb892f \
     7fc8ede9d5b9b8c69683a2ce8f952b4d87c3018a701acf2a7f709108d96d5b98 \
     1c5c8d973ac13445076b0a47db6e28111de7de3e8fb3f6dd8a67547b8abcb717 \
     990976d428f3bd918fe870beea31ddb4266e77c445156cf1739fcfa30af8f537 \
+    abd3654b2b6eccd7f055b702951448b78687545876cbc520e08daddcb4af0802 \
+    fdf0ad43ded0e3e12875172d69058d7b46df28ccf5c100655a50e51464a34878 \
     32c42d976b23768445c9d05f7826dd8ac9d31ff1275881206d5416bfd56d636a
-
-function _karch
-    switch $CARCH
-        case i486 i686
-            echo i386
-        case x86_64
-            echo x86_64
-        case aarch64
-            echo arm64
-    end
-end
-
-function _hostenv
-    set -e CFLAGS CXXFLAGS CPPFLAGS LDFLAGS PKG_CONFIG_LIBDIR PKG_CONFIG_SYSROOT_DIR PKG_CONFIG_FDO_SYSROOT_RULES
-    if set -q TINYHAT_CROSS
-        set -gx PATH (string match -v -- /usr/$TINYHAT_CROSS/bin $PATH)
-        if test $CARCH = aarch64
-            set -gx CROSS_COMPILE $TINYHAT_CROSS-
-        end
-    end
-end
-
-function prepare
-    cd linux-$_kver; or return
-    for p in panic sched kswapd
-        patch -Np1 -i ../$p.patch; or return
-    end
-end
-
-function build
-    _hostenv
-    cd linux-$_kver; or return
-    set -l karch (_karch)
-    set -l frags ../common.fragment
-    set -l targets bzImage modules
-    switch $CARCH
-        case i686
-            set -a frags ../x86.fragment ../i686.fragment
-        case x86_64
-            set -a frags ../x86.fragment ../x86_64.fragment
-        case aarch64
-            set -a frags ../arm64.fragment
-            set targets Image modules broadcom/bcm2711-rpi-4-b.dtb broadcom/bcm2711-rpi-400.dtb broadcom/bcm2711-rpi-cm4-io.dtb
-    end
-    make -s ARCH=$karch tinyconfig; or return
-    ./scripts/kconfig/merge_config.sh -m -O . .config $frags; or return
-    make -s ARCH=$karch olddefconfig; or return
-    python3 ../kcheck.py $frags .config; or return
-    make ARCH=$karch KBUILD_BUILD_USER=tinyhat KBUILD_BUILD_HOST=tinyhat KBUILD_BUILD_TIMESTAMP=@$SOURCE_DATE_EPOCH $targets; or return
-    make ARCH=$karch M=$srcdir/xpadneo-$_xpadneo/hid-xpadneo/src VERSION=v$_xpadneo modules; or return
-end
-
-function package
-    _hostenv
-    cd linux-$_kver; or return
-    set -l karch (_karch)
-    set -l kver (make -s ARCH=$karch kernelrelease); or return
-    set -l modules $pkgdir/usr/lib/modules/$kver
-    make ARCH=$karch INSTALL_MOD_PATH=$pkgdir/usr INSTALL_MOD_STRIP=1 DEPMOD=/doesnt/exist modules_install; or return
-    make ARCH=$karch M=$srcdir/xpadneo-$_xpadneo/hid-xpadneo/src INSTALL_MOD_PATH=$pkgdir/usr INSTALL_MOD_STRIP=1 DEPMOD=/doesnt/exist modules_install; or return
-    rm -f $modules/build
-    depmod -b $pkgdir/usr $kver; or return
-    if test $CARCH = aarch64
-        install -Dm644 arch/arm64/boot/Image $modules/vmlinuz; or return
-    else
-        install -Dm644 (make -s ARCH=$karch image_name) $modules/vmlinuz; or return
-    end
-    if test $CARCH = aarch64
-        install -Dm644 arch/arm64/boot/dts/broadcom/bcm2711-rpi-4-b.dtb arch/arm64/boot/dts/broadcom/bcm2711-rpi-400.dtb arch/arm64/boot/dts/broadcom/bcm2711-rpi-cm4-io.dtb -t $modules/dtbs/; or return
-    end
-    set -l xp $srcdir/xpadneo-$_xpadneo/hid-xpadneo
-    install -Dm644 $xp/etc-udev-rules.d/60-xpadneo.rules $xp/etc-udev-rules.d/70-xpadneo-disable-hidraw.rules -t $pkgdir/usr/lib/udev/rules.d/; or return
-    install -Dm644 $xp/etc-modprobe.d/xpadneo.conf -t $pkgdir/usr/lib/modprobe.d/; or return
-    install -Dm644 COPYING LICENSES/preferred/GPL-2.0 LICENSES/exceptions/Linux-syscall-note -t $pkgdir/usr/share/licenses/$pkgname/; or return
-    install -Dm644 $srcdir/xpadneo-$_xpadneo/LICENSE.md $pkgdir/usr/share/licenses/$pkgname/LICENSE.xpadneo.md; or return
-    install -Dm644 $srcdir/xpadneo-$_xpadneo/LICENSES/LICENSE.gpl-2.0.txt $pkgdir/usr/share/licenses/$pkgname/LICENSE.xpadneo.gpl-2.0.txt; or return
-end

@@ -1,0 +1,345 @@
+diff -ruN -x '*.a' -x zbootstrap.go -x zzipdata.go -x zdefaultcc.go -x zversion.go -x zosarch.go go.orig/src/internal/cpu/cpu_x86.s go/src/internal/cpu/cpu_x86.s
+--- a/src/internal/cpu/cpu_x86.s
++++ b/src/internal/cpu/cpu_x86.s
+@@ -8,6 +8,24 @@
+ 
+ // func cpuid(eaxArg, ecxArg uint32) (eax, ebx, ecx, edx uint32)
+ TEXT ·cpuid(SB), NOSPLIT, $0-24
++#ifdef GOARCH_386
++	PUSHFL
++	PUSHFL
++	XORL	$(1<<21), 0(SP)
++	POPFL
++	PUSHFL
++	POPL	AX
++	XORL	0(SP), AX
++	POPFL
++	TESTL	$(1<<21), AX
++	JNE	hascpuid
++	MOVL	$0, eax+8(FP)
++	MOVL	$0, ebx+12(FP)
++	MOVL	$0, ecx+16(FP)
++	MOVL	$0, edx+20(FP)
++	RET
++hascpuid:
++#endif
+ 	MOVL eaxArg+0(FP), AX
+ 	MOVL ecxArg+4(FP), CX
+ 	CPUID
+diff -ruN -x '*.a' -x zbootstrap.go -x zzipdata.go -x zdefaultcc.go -x zversion.go -x zosarch.go go.orig/src/internal/runtime/atomic/atomic_386_lock.go go/src/internal/runtime/atomic/atomic_386_lock.go
+--- a/src/internal/runtime/atomic/atomic_386_lock.go
++++ b/src/internal/runtime/atomic/atomic_386_lock.go
+@@ -0,0 +1,129 @@
++// Copyright 2026 The Go Authors. All rights reserved.
++// Use of this source code is governed by a BSD-style
++// license that can be found in the LICENSE file.
++
++//go:build 386
++
++package atomic
++
++import (
++	"internal/cpu"
++	"unsafe"
++)
++
++var x86HasCX8MMX bool
++
++func X86Init()
++
++type spinlock struct {
++	v uint32
++}
++
++//go:nosplit
++func (l *spinlock) lock() {
++	for {
++		if Cas(&l.v, 0, 1) {
++			return
++		}
++	}
++}
++
++//go:nosplit
++func (l *spinlock) unlock() {
++	Store(&l.v, 0)
++}
++
++var locktab [57]struct {
++	l   spinlock
++	pad [cpu.CacheLinePadSize - unsafe.Sizeof(spinlock{})]byte
++}
++
++//go:nosplit
++func addrLock(addr *uint64) *spinlock {
++	return &locktab[(uintptr(unsafe.Pointer(addr))>>3)%uintptr(len(locktab))].l
++}
++
++//go:nosplit
++func checkAddr64(addr *uint64) {
++	if uintptr(unsafe.Pointer(addr))&7 != 0 {
++		panicUnaligned()
++	}
++	_ = *addr
++}
++
++//go:nosplit
++func goCas64(addr *uint64, old, new uint64) bool {
++	checkAddr64(addr)
++	var ok bool
++	l := addrLock(addr)
++	l.lock()
++	if *addr == old {
++		*addr = new
++		ok = true
++	}
++	l.unlock()
++	return ok
++}
++
++//go:nosplit
++func goXadd64(addr *uint64, delta int64) uint64 {
++	checkAddr64(addr)
++	l := addrLock(addr)
++	l.lock()
++	r := *addr + uint64(delta)
++	*addr = r
++	l.unlock()
++	return r
++}
++
++//go:nosplit
++func goXchg64(addr *uint64, v uint64) uint64 {
++	checkAddr64(addr)
++	l := addrLock(addr)
++	l.lock()
++	r := *addr
++	*addr = v
++	l.unlock()
++	return r
++}
++
++//go:nosplit
++func goLoad64(addr *uint64) uint64 {
++	checkAddr64(addr)
++	l := addrLock(addr)
++	l.lock()
++	r := *addr
++	l.unlock()
++	return r
++}
++
++//go:nosplit
++func goStore64(addr *uint64, v uint64) {
++	checkAddr64(addr)
++	l := addrLock(addr)
++	l.lock()
++	*addr = v
++	l.unlock()
++}
++
++//go:nosplit
++func goAnd64(addr *uint64, v uint64) uint64 {
++	checkAddr64(addr)
++	l := addrLock(addr)
++	l.lock()
++	r := *addr
++	*addr = r & v
++	l.unlock()
++	return r
++}
++
++//go:nosplit
++func goOr64(addr *uint64, v uint64) uint64 {
++	checkAddr64(addr)
++	l := addrLock(addr)
++	l.lock()
++	r := *addr
++	*addr = r | v
++	l.unlock()
++	return r
++}
+diff -ruN -x '*.a' -x zbootstrap.go -x zzipdata.go -x zdefaultcc.go -x zversion.go -x zosarch.go go.orig/src/internal/runtime/atomic/atomic_386.s go/src/internal/runtime/atomic/atomic_386.s
+--- a/src/internal/runtime/atomic/atomic_386.s
++++ b/src/internal/runtime/atomic/atomic_386.s
+@@ -74,6 +74,9 @@
+ //	}
+ TEXT ·Cas64(SB), NOSPLIT, $0-21
+ 	NO_LOCAL_POINTERS
++	CMPB	·x86HasCX8MMX(SB), $1
++	JEQ	2(PC)
++	JMP	·goCas64(SB)
+ 	MOVL	ptr+0(FP), BP
+ 	TESTL	$7, BP
+ 	JZ	2(PC)
+@@ -120,6 +123,9 @@
+ 
+ TEXT ·Xadd64(SB), NOSPLIT, $0-20
+ 	NO_LOCAL_POINTERS
++	CMPB	·x86HasCX8MMX(SB), $1
++	JEQ	2(PC)
++	JMP	·goXadd64(SB)
+ 	// no XADDQ so use CMPXCHG8B loop
+ 	MOVL	ptr+0(FP), BP
+ 	TESTL	$7, BP
+@@ -181,6 +187,9 @@
+ 
+ TEXT ·Xchg64(SB),NOSPLIT,$0-20
+ 	NO_LOCAL_POINTERS
++	CMPB	·x86HasCX8MMX(SB), $1
++	JEQ	2(PC)
++	JMP	·goXchg64(SB)
+ 	// no XCHGQ so use CMPXCHG8B loop
+ 	MOVL	ptr+0(FP), BP
+ 	TESTL	$7, BP
+@@ -229,6 +238,9 @@
+ // uint64 atomicload64(uint64 volatile* addr);
+ TEXT ·Load64(SB), NOSPLIT, $0-12
+ 	NO_LOCAL_POINTERS
++	CMPB	·x86HasCX8MMX(SB), $1
++	JEQ	2(PC)
++	JMP	·goLoad64(SB)
+ 	MOVL	ptr+0(FP), AX
+ 	TESTL	$7, AX
+ 	JZ	2(PC)
+@@ -241,6 +253,9 @@
+ // void ·Store64(uint64 volatile* addr, uint64 v);
+ TEXT ·Store64(SB), NOSPLIT, $0-12
+ 	NO_LOCAL_POINTERS
++	CMPB	·x86HasCX8MMX(SB), $1
++	JEQ	2(PC)
++	JMP	·goStore64(SB)
+ 	MOVL	ptr+0(FP), AX
+ 	TESTL	$7, AX
+ 	JZ	2(PC)
+@@ -324,6 +339,9 @@
+ 
+ // func And64(addr *uint64, v uint64) old uint64
+ TEXT ·And64(SB), NOSPLIT, $0-20
++	CMPB	·x86HasCX8MMX(SB), $1
++	JEQ	2(PC)
++	JMP	·goAnd64(SB)
+ 	MOVL	ptr+0(FP), BP
+ 	// DI:SI = v
+ 	MOVL	val_lo+4(FP), SI
+@@ -347,6 +365,9 @@
+ 
+ // func Or64(addr *uint64, v uint64) old uint64
+ TEXT ·Or64(SB), NOSPLIT, $0-20
++	CMPB	·x86HasCX8MMX(SB), $1
++	JEQ	2(PC)
++	JMP	·goOr64(SB)
+ 	MOVL	ptr+0(FP), BP
+ 	// DI:SI = v
+ 	MOVL	val_lo+4(FP), SI
+@@ -374,3 +395,28 @@
+ // func Oruintptr(addr *uintptr, v uintptr) old uintptr
+ TEXT ·Oruintptr(SB), NOSPLIT, $0-12
+ 	JMP	·Or32(SB)
++
++// func X86Init()
++TEXT ·X86Init(SB), NOSPLIT, $0-0
++	PUSHFL
++	PUSHFL
++	XORL	$(1<<21), 0(SP)
++	POPFL
++	PUSHFL
++	POPL	AX
++	XORL	0(SP), AX
++	POPFL
++	TESTL	$(1<<21), AX
++	JEQ	done
++	MOVL	$0, AX
++	CPUID
++	CMPL	AX, $1
++	JLT	done
++	MOVL	$1, AX
++	CPUID
++	ANDL	$((1<<8)|(1<<23)), DX
++	CMPL	DX, $((1<<8)|(1<<23))
++	JNE	done
++	MOVB	$1, ·x86HasCX8MMX(SB)
++done:
++	RET
+diff -ruN -x '*.a' -x zbootstrap.go -x zzipdata.go -x zdefaultcc.go -x zversion.go -x zosarch.go go.orig/src/runtime/asm_386.s go/src/runtime/asm_386.s
+--- a/src/runtime/asm_386.s
++++ b/src/runtime/asm_386.s
+@@ -89,6 +89,9 @@
+ 	POPFL	// restore EFLAGS
+ 	TESTL	$(1<<21), AX
+ 	JNE 	has_cpuid
++#ifdef GO386_softfloat
++	JMP	nocpuinfo
++#endif
+ 
+ bad_proc: // show that the program requires MMX.
+ 	MOVL	$2, 0(SP)
+@@ -121,11 +124,18 @@
+ 	MOVL	CX, DI // Move to global variable clobbers CX when generating PIC
+ 	MOVL	AX, runtime·processorVersionInfo(SB)
+ 
++	TESTL	$(1<<4), DX
++	JZ	2(PC)
++	MOVB	$1, runtime·x86HasTSC(SB)
++
++#ifndef GO386_softfloat
+ 	// Check for MMX support
+ 	TESTL	$(1<<23), DX // MMX
+ 	JZ	bad_proc
++#endif
+ 
+ nocpuinfo:
++	CALL	internal∕runtime∕atomic·X86Init(SB)
+ 	// if there is an _cgo_init, call it to let it
+ 	// initialize and to set up GS.  if not,
+ 	// we set up GS ourselves.
+@@ -879,7 +889,9 @@
+ 	// since using CPUID to serialize the instruction stream is
+ 	// very costly.
+ #ifdef GO386_softfloat
+-	JMP	rdtsc  // no fence instructions available
++	CMPB	runtime·x86HasTSC(SB), $1
++	JEQ	rdtsc  // no fence instructions available
++	JMP	runtime·nanotime1(SB)
+ #endif
+ 	CMPB	internal∕cpu·X86+const_offsetX86HasRDTSCP(SB), $1
+ 	JNE	fences
+diff -ruN -x '*.a' -x zbootstrap.go -x zzipdata.go -x zdefaultcc.go -x zversion.go -x zosarch.go go.orig/src/runtime/tsc_386.go go/src/runtime/tsc_386.go
+--- a/src/runtime/tsc_386.go
++++ b/src/runtime/tsc_386.go
+@@ -0,0 +1,7 @@
++// Copyright 2026 The Go Authors. All rights reserved.
++// Use of this source code is governed by a BSD-style
++// license that can be found in the LICENSE file.
++
++package runtime
++
++var x86HasTSC bool
+diff -ruN -x '*.a' -x zbootstrap.go -x zzipdata.go -x zdefaultcc.go -x zversion.go -x zosarch.go go.orig/src/vendor/golang.org/x/sys/cpu/cpu_gc_x86.s go/src/vendor/golang.org/x/sys/cpu/cpu_gc_x86.s
+--- a/src/vendor/golang.org/x/sys/cpu/cpu_gc_x86.s
++++ b/src/vendor/golang.org/x/sys/cpu/cpu_gc_x86.s
+@@ -8,6 +8,24 @@
+ 
+ // func cpuid(eaxArg, ecxArg uint32) (eax, ebx, ecx, edx uint32)
+ TEXT ·cpuid(SB), NOSPLIT, $0-24
++#ifdef GOARCH_386
++	PUSHFL
++	PUSHFL
++	XORL	$(1<<21), 0(SP)
++	POPFL
++	PUSHFL
++	POPL	AX
++	XORL	0(SP), AX
++	POPFL
++	TESTL	$(1<<21), AX
++	JNE	hascpuid
++	MOVL	$0, eax+8(FP)
++	MOVL	$0, ebx+12(FP)
++	MOVL	$0, ecx+16(FP)
++	MOVL	$0, edx+20(FP)
++	RET
++hascpuid:
++#endif
+ 	MOVL eaxArg+0(FP), AX
+ 	MOVL ecxArg+4(FP), CX
+ 	CPUID

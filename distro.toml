@@ -7,6 +7,72 @@ hat_highlight_color = "#f7768e"
 # glibc x32-runtime zlib zstd xz bzip2 libffi expat
 x32 = []
 
+[platform.i486]
+label = "486"
+arch = "i486"
+kernel = "linux-tinyhat-486"
+build_env = "i486"
+packages = "image-i486"
+boot = ["bios", "efi32"]
+formats = ["img", "iso", "ova"]
+pacman_arch = ["i486"]
+tests = ["kvm", "486"]
+
+[platform.i686]
+label = "686"
+arch = "i686"
+kernel = "linux-tinyhat"
+build_env = "i486"
+packages = "image"
+boot = ["bios", "efi32"]
+formats = ["img", "iso", "ova"]
+pacman_arch = ["pentium4", "i686"]
+tests = ["kvm"]
+
+[platform.x86_64]
+label = "64"
+arch = "x86_64"
+kernel = "linux-tinyhat"
+build_env = "x86_64"
+packages = "image-x86_64"
+boot = ["bios", "efi32", "efi64", "secureboot"]
+formats = ["img", "iso", "ova"]
+pacman_arch = ["x86_64"]
+tests = ["kvm"]
+
+[platform.x86_64_v3]
+label = "64 v3"
+arch = "x86_64_v3"
+kernel = "linux-tinyhat"
+build_env = "x86_64"
+packages = "image-x86_64"
+boot = ["bios", "efi32", "efi64", "secureboot"]
+formats = ["img", "iso", "ova"]
+pacman_arch = ["x86_64_v3", "x86_64"]
+tests = ["kvm"]
+
+[platform.aarch64]
+label = "ARM"
+arch = "aarch64"
+kernel = "linux-tinyhat"
+build_env = "aarch64"
+packages = "image-aarch64"
+boot = ["efi-aa64"]
+formats = ["img"]
+pacman_arch = ["aarch64"]
+tests = ["emulated"]
+
+[platform.rpi4]
+label = "Raspberry Pi 4"
+arch = "aarch64"
+kernel = "linux-tinyhat-rpi4"
+build_env = "aarch64"
+packages = "image-aarch64"
+boot = ["rpi"]
+formats = ["img"]
+pacman_arch = ["aarch64"]
+tests = ["emulated"]
+
 [deny]
 # image: never in an image (checked when the package lists are worked out, when updates are
 # considered and in the finished root filesystems). Patterns, or NAME<VERSION for versions that are too old.
@@ -101,7 +167,7 @@ packages = [
     "ft2-clone", "pt2-clone", "libretro-nestopia", "nasm", "mandoc", "man-pages", "sl", "tinyionice", "lazygit",
     "tinyhat-files", "tinyhat-mixer", "tinyhat-status", "tinyhat-fan", "virtualbox-guest-utils-nox", "soundfont-generaluser-gs",
     "beneath-a-steel-sky", "soltys", "beej-guides", "tinyhat-fennel-book", "tinyhat-sounds", "tinyhat-splash",
-    "tinyhat-boot-animations", "fastfetch", "algernon", "brightnessctl", "grim", "gcc", "patch", "fakeroot", "makep",
+    "tinyhat-boot-animations", "fastfetch", "algernon", "brightnessctl", "grim", "tinyhat-cc", "patch", "fakeroot", "makep",
     "wayland-protocols", "tllist", "ttf-jetbrains-mono", "iputils", "inetutils", "usbutils", "picocom", "iproute2",
     "mtr", "ldns", "curl", "libdisplay-info0.3", "tinyhat-guru", "python", "python-pyxel", "python-turtle", "nomarch",
     "tinyhat-ultrasnd", "strace", "joe", "tty-solitaire", "jomon", "libresprite", "voidsprite", "fennel", "bwbasic",
@@ -110,7 +176,7 @@ packages = [
     "sdl3", "sdl3_image", "sdl3_ttf", "raylib", "fluidsynth", "fontconfig", "libxml2",
     "libdisplay-info", "wlroots0.20", "dwl", "fuzzel", "swaylock", "wallutils", "tinyhat-gui", "tinyhat-system",
     "tinyhat-sudo", "tinyhat-tinybuilds", "tinyhat-alpine", "tinyhat-cowsay", "tinyhat-xdg-open", "pkg", "tinyhat-desktop", "tinyhat-gtk-theme",
-    "tinyhat-notify", "tinyhat-skel", "tinyhat-wine", "wine", "winetricks", "tinyhat-watcom", "tinyhat-play",
+    "tinyhat-notify", "tinyhat-skel", "tinyhat-wine", "wine", "winetricks", "lutris", "tinyhat-watcom", "tinyhat-play",
     "zsnes", "dosbox-x", "tinyhat-dosgames", "sasteroids", "koules", "scummvm", "mgba", "vice", "tic-80", "octo",
     "furnace",
     "schismtracker",
@@ -126,7 +192,7 @@ skip = [
     "libretro-core-info", "sdl", "sdl12-compat", "gtk2", "gtkmm", "librsvg", "pulseaudio", "qt5-base", "qt6-base",
     "llvm", "llvm-lit",
 ]
-keep = { glibc = ["usr/lib/*.o", "usr/lib/libc_nonshared.a", "usr/lib/libanl.a", "usr/lib/libdl.a", "usr/lib/libpthread.a", "usr/lib/librt.a", "usr/lib/libutil.a"], tcc = ["usr/lib/tcc/**"], gcc = ["usr/lib/gcc/*/*/crt*.o", "usr/lib/gcc/*/*/libgcc*.a", "usr/lib/gcc/*/*/libgcc_s*.so"], arm-none-eabi-gcc = ["usr/lib/gcc/arm-none-eabi/*/cc1", "usr/lib/gcc/arm-none-eabi/*/collect2", "usr/lib/gcc/arm-none-eabi/*/liblto_plugin.so", "usr/lib/gcc/arm-none-eabi/*/include/**", "usr/lib/gcc/arm-none-eabi/*/include-fixed/**", "usr/lib/gcc/arm-none-eabi/*/libgcc.a", "usr/lib/gcc/arm-none-eabi/*/crt[bein]*.o", "usr/lib/gcc/arm-none-eabi/*/thumb/nofp/libgcc.a", "usr/lib/gcc/arm-none-eabi/*/thumb/nofp/crt[bein]*.o"], terminus-font = ["usr/share/kbd/consolefonts/ter-v24n.psf.gz", "usr/share/kbd/consolefonts/ter-v24b.psf.gz"], algernon = ["usr/share/doc/algernon/README.md"] }
+keep = { glibc = ["usr/lib/*.o", "usr/lib/libc_nonshared.a", "usr/lib/libanl.a", "usr/lib/libdl.a", "usr/lib/libpthread.a", "usr/lib/librt.a", "usr/lib/libutil.a"], tcc = ["usr/lib/tcc/**"], gcc = ["usr/lib/gcc/*/*/crt*.o", "usr/lib/gcc/*/*/libgcc*.a", "usr/lib/gcc/*/*/libgcc_s*.so"], arm-none-eabi-gcc = ["usr/lib/gcc/arm-none-eabi/*/cc1", "usr/lib/gcc/arm-none-eabi/*/collect2", "usr/lib/gcc/arm-none-eabi/*/liblto_plugin.so", "usr/lib/gcc/arm-none-eabi/*/include/**", "usr/lib/gcc/arm-none-eabi/*/include-fixed/**", "usr/lib/gcc/arm-none-eabi/*/libgcc.a", "usr/lib/gcc/arm-none-eabi/*/crt[bein]*.o", "usr/lib/gcc/arm-none-eabi/*/thumb/nofp/libgcc.a", "usr/lib/gcc/arm-none-eabi/*/thumb/nofp/crt[bein]*.o"], terminus-font = ["usr/share/kbd/consolefonts/ter-v24n.psf.gz", "usr/share/kbd/consolefonts/ter-v24b.psf.gz"], algernon = ["usr/share/doc/algernon/README.md"], clang-gcc-support = ["usr/lib/clang-gcc/**"], tinyhat-cc = ["usr/bin/cc", "usr/bin/c++", "usr/bin/cpp"], clang = ["usr/bin/clang++"], "libstdc++" = ["usr/lib/libstdc++.so"] }
 strip_unneeded = [
     "usr/lib/libLLVM*.so*", "usr/lib/libLTO*.so*", "usr/lib/libRemarks*.so*", "usr/lib/libclang-cpp*.so*",
     "usr/lib/libSDL3.so.*.*", "usr/lib/libwlroots-*.so", "usr/lib/libdisplay-info.so.*.*",
@@ -516,25 +582,34 @@ add = ["archlinuxarm-keyring"]
 uefi = []
 rpi4 = ["raspberrypi-bootloader", "firmware-raspberrypi"]
 # Built for the boot partition and the initramfs, not installed in the root file system
-boot = ["linux-tinyhat", "grub", "tinyhat-mountroot", "tinyhat-splash", "tinyhat-boot-animations"]
+boot = ["linux-tinyhat", "linux-tinyhat-rpi4", "grub", "tinyhat-mountroot", "tinyhat-splash", "tinyhat-boot-animations"]
 # Added to the build environment, which otherwise has what the built PKGBUILDs and TINYBUILDs need
 buildroot = ["go", "distcc"]
 # The firmware, kernel and device trees go on the FAT boot partition instead
 exclude = ["boot"]
 remove = [
-    "tinyhat-wine", "wine", "winetricks", "archlinux32-keyring", "virtualbox-guest-utils-nox",
+    "tinyhat-wine", "wine", "winetricks", "lutris", "archlinux32-keyring", "virtualbox-guest-utils-nox",
     "libresprite",
     # PC hardware
     "linux-firmware-radeon", "linux-firmware-intel", "linux-firmware-amdgpu", "linux-firmware-cirrus",
     "linux-firmware-nvidia", "sof-firmware",
 ]
 
+[image-i486]
+# The 486 image (tinyhat-i486.img): [image] packages with these changes. Rust programs need a Pentium or newer, so they
+# are replaced by programs in C and C++. Wine stays, though it needs a Pentium (cmpxchg8b in its Windows DLLs)
+remove = [
+    "fish", "pure-fish", "makep", "ripgrep", "bluetui", "impala", "python-pyxel", "tinyhat-tinybuilds",
+]
+add = ["ugrep"]
+exclude = ["usr/bin/tinyhat-pyxel"]
+
 [image-x86_64]
 # The 64-bit x86 image (tinyhat64.img): [image] packages with these changes. It boots the 64-bit kernel and the
 # initramfs of tinyhat64x32.img. Everything is built from our TINYBUILDs; only the build environment comes prebuilt
 # from Arch Linux
 add = ["archlinux-keyring"]
-remove = ["wine", "winetricks", "archlinux32-keyring"]
+remove = ["archlinux32-keyring"]
 # Built for the boot partition, not installed in the root file system
 boot = ["linux-tinyhat"]
 # Added to the build environment, which otherwise has what the built PKGBUILDs and TINYBUILDs need. python-sphinx:
@@ -562,9 +637,9 @@ host_tools = [
     "sh", "bash", "perl", "autoconf", "autoheader", "autom4te", "autoreconf", "autoscan", "autoupdate", "ifnames",
     "automake",
     "aclocal", "help2man", "intltoolize", "intltool-extract", "intltool-merge", "intltool-prepare", "intltool-update",
-    "fish", "fish_indent", "git", "curl", "pacman",
+    "fish", "fish_indent", "git", "curl", "pacman", "sccache",
     "gperf", "re2c", "jq", "doxygen", "sassc", "xa", "bdftopcf", "xcursorgen", "gtk-update-icon-cache", "yasm",
-    "sq",
+    "sq", "xmlto", "bc", "cpio",
     "i686-w64-mingw32-gcc", "i686-w64-mingw32-cpp", "i686-w64-mingw32-as", "i686-w64-mingw32-ld",
     "i686-w64-mingw32-ar", "i686-w64-mingw32-ranlib", "i686-w64-mingw32-dlltool", "i686-w64-mingw32-windres",
     "i686-w64-mingw32-strip", "i686-w64-mingw32-nm", "i686-w64-mingw32-objcopy", "i686-w64-mingw32-objdump",
@@ -573,12 +648,13 @@ host_tools = [
 # so that they do not mix with the 32-bit Python): sphinx-build makes fish's help pages
 host_python_tools = ["sphinx-build"]
 # The build tools of host_tools that builds never get as a dependency (curl and pacman are not here: their packages
-# have the libraries that builds link with, libcurl and libalpm)
-provided = ["sh", "bash", "git", "fish", "intltool"]
+# have the libraries that builds link with, libcurl and libalpm), and Rust, which scripts/rust-cross.sh gives the builds
+provided = ["sh", "bash", "git", "fish", "intltool", "rust", "cargo"]
 host_dirs = [
     "usr/bin/core_perl", "usr/bin/vendor_perl", "usr/bin/site_perl", "usr/share/perl5", "usr/lib/perl5",
     "usr/share/autoconf", "usr/share/automake-*", "usr/share/aclocal-*", "usr/share/intltool", "usr/share/fish",
     "usr/lib/git-core", "usr/share/git-core", "etc/ssl", "etc/ca-certificates",
+    "usr/share/xml/docbook", "usr/share/xmlto", "etc/xml",
     # The Go that go-tinyhat bootstraps from (no go in PATH: it would build x86_64 programs)
     "usr/lib/go",
     "usr/i686-w64-mingw32", "usr/lib/gcc/i686-w64-mingw32",
@@ -589,7 +665,8 @@ packages = [
     "diffutils", "patch", "which", "util-linux", "file", "dosfstools", "mtools",
     "squashfs-tools", "xfsprogs", "libisoburn", "qemu-img", "elfkickers",
     "gcc", "binutils", "make", "uthash", "gperf", "pkgconf", "autoconf", "automake", "libtool", "cmake", "meson",
-    "ninja", "nasm", "ccache", "python", "linux-api-headers", "bison", "m4",
+    "docbook-xsl", "xmlto", "bc", "cpio",
+    "ninja", "nasm", "ccache", "clang", "lld", "sccache", "python", "linux-api-headers", "bison", "m4",
     "wayland", "wayland-protocols", "libglvnd-wayland", "mesa", "libxkbcommon", "libinput", "pixman", "libdrm", "seatd",
     "hwdata", "fcft", "tllist", "cairo", "pam", "scdoc",
     "alsa-lib", "pipewire", "libpng", "zlib", "freetype2", "libslirp", "ncurses", "libsndfile",

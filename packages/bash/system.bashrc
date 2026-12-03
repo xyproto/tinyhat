@@ -23,3 +23,8 @@ fi
 if [[ -r /usr/share/bash-completion/bash_completion ]]; then
   . /usr/share/bash-completion/bash_completion
 fi
+
+for sh in /etc/bash/bashrc.d/*.sh; do
+  [[ -r ${sh} ]] && . "${sh}"
+done
+unset sh

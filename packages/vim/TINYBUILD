@@ -29,6 +29,9 @@ function build
     ./configure --prefix=/usr --localstatedir=/var/lib/vim --with-features=huge --with-compiledby='Tiny Hat' \
         --with-wayland=no --disable-gpm --enable-acl --with-x=no --disable-gui --disable-pixman --enable-multibyte \
         --disable-netbeans --disable-canberra --disable-libsodium; or return
+    make -C src auto/pathdef.c; or return
+    sed -i -E 's/ ?-ffile-prefix-map=[^ "]*//g' src/auto/pathdef.c; or return
+    not grep -q /startdir src/auto/pathdef.c; or return
     make; or return
 end
 

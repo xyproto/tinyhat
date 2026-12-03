@@ -1,13 +1,12 @@
 set pkgname python-numpy
 set pkgver 2.5.5
-set pkgrel 1
+set pkgrel 2
 set pkgdesc 'Scientific tools for Python'
 set arch i486 i686 x32
 set license custom
 set url https://www.numpy.org/
 set nvchecker source=git git=https://github.com/numpy/numpy.git prefix=v 'exclude_regex=.*(dev|pre|a|alpha|b|beta|rc).*'
-set depends cblas lapack python
-set optdepends 'blas-openblas: faster linear algebra'
+set depends python
 set makedepends git python-build python-installer meson-python cmake cython
 set checkdepends python-pytest python-hypothesis
 set source "git+https://github.com/numpy/numpy#tag=v$pkgver" \
@@ -44,8 +43,8 @@ function build
     cd numpy; or return
     set -lx CFLAGS $CFLAGS -ffat-lto-objects
     set -lx CXXFLAGS $CXXFLAGS -ffat-lto-objects
-    python -m build --wheel --no-isolation -Csetup-args=-Dblas=cblas -Csetup-args=-Dlapack=lapack \
-        -Csetup-args=-Denable-openmp=true -Csetup-args=-Dcpu-baseline=NONE; or return
+    python -m build --wheel --no-isolation \
+        -Csetup-args=-Denable-openmp=false -Csetup-args=-Dcpu-baseline=NONE; or return
 end
 
 function check

@@ -1,0 +1,1438 @@
+From f0a587a2b794cdadaa03a15af571c0a78f717214 Mon Sep 17 00:00:00 2001
+From: "Vlastimil Babka (SUSE)" <vbabka@kernel.org>
+Date: Mon, 16 Nov 2026 07:47:09 +0100
+Subject: slab, kunit: pin test slabs by an extra allocation
+
+Several of slab kunit tests allocate and free a single object from the
+test cache, perform intentional UAF actions and validation, while
+expecting the empty slab to stay on the partial list.
+
+This subtly relies on non-zero s->min_partial. It currently compile-time
+defaults to a non-zero value, but in theory a sysfs write racing with
+the kunit test could change it. More importantly, the upcoming
+CONFIG_SLUB_TINY changes will make it possible to run the kunit tests
+with s->min_partial being a compile-time zero, which means the tests
+will now do unintended UAF writes on the page allocator level, and also
+report failures, as flagged by sashiko [1].
+
+To prevent this in a robust way, add an extra object allocation to the
+tests, that will prevent the slab being freed. Use migrate_disable() to
+prevent migration to a different NUMA node, which would place the
+allocation to a different slab.
+
+[1] https://sashiko.dev/#/patchset/20261024-slub_tiny_rework-v2-0-bf1419ab5ffd@kernel.org?part=8
+
+Acked-by: Harry Yoo (Meta) <harry@kernel.org>
+Signed-off-by: Vlastimil Babka (SUSE) <vbabka@kernel.org>
+Link: https://patch.msgid.link/20261116-slub_tiny_rework-v4-1-227a4b3636a5@kernel.org
+Signed-off-by: Harry Yoo (Meta) <harry@kernel.org>
+---
+ lib/tests/slub_kunit.c | 36 ++++++++++++++++++++++++++++++++----
+ 1 file changed, 32 insertions(+), 4 deletions(-)
+
+diff --git a/lib/tests/slub_kunit.c b/lib/tests/slub_kunit.c
+index e3b63f0338d5f..40427f7edf4cc 100644
+--- a/lib/tests/slub_kunit.c
++++ b/lib/tests/slub_kunit.c
+@@ -51,10 +51,16 @@ static void test_next_pointer(struct kunit *test)
+ {
+ 	struct kmem_cache *s = test_kmem_cache_create("TestSlub_next_ptr_free",
+ 							64, SLAB_POISON);
+-	u8 *p = kmem_cache_alloc(s, GFP_KERNEL);
++	void *pin;
++	u8 *p;
+ 	unsigned long tmp;
+ 	unsigned long *ptr_addr;
+ 
++	migrate_disable();
++	pin = kmem_cache_alloc(s, GFP_KERNEL);
++	p = kmem_cache_alloc(s, GFP_KERNEL);
++	migrate_enable();
++
+ 	kmem_cache_free(s, p);
+ 
+ 	ptr_addr = (unsigned long *)(p + s->offset);
+@@ -89,6 +95,7 @@ static void test_next_pointer(struct kunit *test)
+ 	validate_slab_cache(s);
+ 	KUNIT_EXPECT_EQ(test, 0, slab_errors);
+ 
++	kmem_cache_free(s, pin);
+ 	kmem_cache_destroy(s);
+ }
+ 
+@@ -96,7 +103,13 @@ static void test_first_word(struct kunit *test)
+ {
+ 	struct kmem_cache *s = test_kmem_cache_create("TestSlub_1th_word_free",
+ 							64, SLAB_POISON);
+-	u8 *p = kmem_cache_alloc(s, GFP_KERNEL);
++	void *pin;
++	u8 *p;
++
++	migrate_disable();
++	pin = kmem_cache_alloc(s, GFP_KERNEL);
++	p = kmem_cache_alloc(s, GFP_KERNEL);
++	migrate_enable();
+ 
+ 	kmem_cache_free(s, p);
+ 	*p = 0x78;
+@@ -104,6 +117,7 @@ static void test_first_word(struct kunit *test)
+ 	validate_slab_cache(s);
+ 	KUNIT_EXPECT_EQ(test, 2, slab_errors);
+ 
++	kmem_cache_free(s, pin);
+ 	kmem_cache_destroy(s);
+ }
+ 
+@@ -111,7 +125,13 @@ static void test_clobber_50th_byte(struct kunit *test)
+ {
+ 	struct kmem_cache *s = test_kmem_cache_create("TestSlub_50th_word_free",
+ 							64, SLAB_POISON);
+-	u8 *p = kmem_cache_alloc(s, GFP_KERNEL);
++	void *pin;
++	u8 *p;
++
++	migrate_disable();
++	pin = kmem_cache_alloc(s, GFP_KERNEL);
++	p = kmem_cache_alloc(s, GFP_KERNEL);
++	migrate_enable();
+ 
+ 	kmem_cache_free(s, p);
+ 	p[50] = 0x9a;
+@@ -119,6 +139,7 @@ static void test_clobber_50th_byte(struct kunit *test)
+ 	validate_slab_cache(s);
+ 	KUNIT_EXPECT_EQ(test, 2, slab_errors);
+ 
++	kmem_cache_free(s, pin);
+ 	kmem_cache_destroy(s);
+ }
+ #endif
+@@ -127,7 +148,13 @@ static void test_clobber_redzone_free(struct kunit *test)
+ {
+ 	struct kmem_cache *s = test_kmem_cache_create("TestSlub_RZ_free", 64,
+ 							SLAB_RED_ZONE);
+-	u8 *p = kmem_cache_alloc(s, GFP_KERNEL);
++	void *pin;
++	u8 *p;
++
++	migrate_disable();
++	pin = kmem_cache_alloc(s, GFP_KERNEL);
++	p = kmem_cache_alloc(s, GFP_KERNEL);
++	migrate_enable();
+ 
+ 	kasan_disable_current();
+ 	kmem_cache_free(s, p);
+@@ -137,6 +164,7 @@ static void test_clobber_redzone_free(struct kunit *test)
+ 	KUNIT_EXPECT_EQ(test, 2, slab_errors);
+ 
+ 	kasan_enable_current();
++	kmem_cache_free(s, pin);
+ 	kmem_cache_destroy(s);
+ }
+ 
+-- 
+cgit 1.3.1-korg
+
+
+From 3271a543198b1f86ba4ab3f583b82c62c23002cc Mon Sep 17 00:00:00 2001
+From: "Vlastimil Babka (SUSE)" <vbabka@kernel.org>
+Date: Mon, 16 Nov 2026 07:47:10 +0100
+Subject: kasan, kunit: pin test slabs by an extra allocation
+
+The tests kmem_cache_double_free() and kmem_cache_rcu_reuse() create a
+scenario where a slab becomes empty, but rely on the implementation not
+immediately freeing it.
+
+This subtly relies on non-zero s->min_partial. It currently compile-time
+defaults to a non-zero value, but in theory a sysfs write racing with
+the kunit test could change it. More importantly, the upcoming
+CONFIG_SLUB_TINY changes will make it possible to run the kunit tests
+with s->min_partial being a compile-time zero, which means the tests can
+cause a NULL pointer dereference, or fail, respectively, as flagged by
+sashiko [1].
+
+To prevent this in a robust way, add an extra object allocation to the
+tests, that will prevent the slab being freed. Use migrate_disable() to
+prevent migration to a different NUMA node, which would place the
+allocation to a different slab. kmem_cache_rcu_reuse() already uses
+that.
+
+[1] https://sashiko.dev/#/patchset/20261024-slub_tiny_rework-v2-0-bf1419ab5ffd@kernel.org?part=8
+
+Signed-off-by: Vlastimil Babka (SUSE) <vbabka@kernel.org>
+Acked-by: Harry Yoo (Meta) <harry@kernel.org>
+Link: https://patch.msgid.link/20261116-slub_tiny_rework-v4-2-227a4b3636a5@kernel.org
+Signed-off-by: Harry Yoo (Meta) <harry@kernel.org>
+---
+ mm/kasan/kasan_test_c.c | 25 ++++++++++++++++++++++---
+ 1 file changed, 22 insertions(+), 3 deletions(-)
+
+diff --git a/mm/kasan/kasan_test_c.c b/mm/kasan/kasan_test_c.c
+index b9e167ed5be32..01cf001bf0efb 100644
+--- a/mm/kasan/kasan_test_c.c
++++ b/mm/kasan/kasan_test_c.c
+@@ -1051,22 +1051,30 @@ static void kmem_cache_oob(struct kunit *test)
+ 
+ static void kmem_cache_double_free(struct kunit *test)
+ {
+-	char *p;
++	char *p, *pin;
+ 	size_t size = 200;
+ 	struct kmem_cache *cache;
+ 
+ 	cache = kmem_cache_create("test_cache", size, 0, 0, NULL);
+ 	KUNIT_ASSERT_NOT_ERR_OR_NULL(test, cache);
+ 
++	migrate_disable();
++	pin = kmem_cache_alloc(cache, GFP_KERNEL);
+ 	p = kmem_cache_alloc(cache, GFP_KERNEL);
+-	if (!p) {
++	migrate_enable();
++
++	if (!p || !pin) {
+ 		kunit_err(test, "Allocation failed: %s\n", __func__);
++		kfree(p);
++		kfree(pin);
+ 		kmem_cache_destroy(cache);
+ 		return;
+ 	}
+ 
+ 	kmem_cache_free(cache, p);
+ 	KUNIT_EXPECT_KASAN_FAIL(test, kmem_cache_free(cache, p));
++
++	kmem_cache_free(cache, pin);
+ 	kmem_cache_destroy(cache);
+ }
+ 
+@@ -1152,7 +1160,7 @@ static void kmem_cache_rcu_uaf(struct kunit *test)
+  */
+ static void kmem_cache_rcu_reuse(struct kunit *test)
+ {
+-	char *p, *p2;
++	char *p, *p2, *pin;
+ 	struct kmem_cache *cache;
+ 
+ 	KASAN_TEST_NEEDS_CONFIG_OFF(test, CONFIG_SLUB_RCU_DEBUG);
+@@ -1162,6 +1170,13 @@ static void kmem_cache_rcu_reuse(struct kunit *test)
+ 	KUNIT_ASSERT_NOT_ERR_OR_NULL(test, cache);
+ 
+ 	migrate_disable();
++	pin = kmem_cache_alloc(cache, GFP_KERNEL);
++	if (!pin) {
++		kunit_err(test, "Allocation failed: %s\n", __func__);
++		migrate_enable();
++		goto destroy;
++	}
++
+ 	p = kmem_cache_alloc(cache, GFP_KERNEL);
+ 	if (!p) {
+ 		kunit_err(test, "Allocation failed: %s\n", __func__);
+@@ -1178,8 +1193,12 @@ static void kmem_cache_rcu_reuse(struct kunit *test)
+ 
+ 	kmem_cache_free(cache, p2);
+ 
++
+ out:
+ 	migrate_enable();
++	kmem_cache_free(cache, pin);
++
++destroy:
+ 	kmem_cache_destroy(cache);
+ }
+ 
+-- 
+cgit 1.3.1-korg
+
+
+From 06aac9c271edf8a1299998d767ab553d96effeac Mon Sep 17 00:00:00 2001
+From: "Vlastimil Babka (SUSE)" <vbabka@kernel.org>
+Date: Mon, 16 Nov 2026 07:47:11 +0100
+Subject: mm, slab: refactor slab_min/max_order handling
+
+Setting slab_min_order and slab_max_order as boot-time parameters
+currently has several not so great aspects:
+
+- slab_min_order is not checked against MAX_PAGE_ORDER
+- slab_min_order can raise slab_max_order
+- processing requires custom callbacks, their execution order
+  depends on the order of boot time parameters specified
+- upcoming SLUB_TINY changes would be more complicated
+
+Instead of custom callbacks, introduce __initdata variables that hold
+the boot-time parameter values (if given). All inputs are then evaluated
+deterministically in kmem_cache_init(). slab_min_order is always capped
+at slab_max_order and cannot raise it.
+
+debug_guardpage_minorder() still overrides any given boot time params,
+but it could be changed if there's a use case.
+
+While at it, rename the slub_min/max_order variables and
+slub_min_objects to have a "slab_" prefix instead, as their values
+determine the sizing of slabs, and the "slub_" prefix already became
+deprecated also for the boot-time parameters.
+
+Reviewed-by: Harry Yoo (Meta) <harry@kernel.org>
+Signed-off-by: Vlastimil Babka (SUSE) <vbabka@kernel.org>
+Link: https://patch.msgid.link/20261116-slub_tiny_rework-v4-3-227a4b3636a5@kernel.org
+Signed-off-by: Harry Yoo (Meta) <harry@kernel.org>
+---
+ mm/slub.c | 84 ++++++++++++++++++++++++---------------------------------------
+ 1 file changed, 32 insertions(+), 52 deletions(-)
+
+diff --git a/mm/slub.c b/mm/slub.c
+index 45e077c7526c2..30714557306dd 100644
+--- a/mm/slub.c
++++ b/mm/slub.c
+@@ -7684,10 +7684,17 @@ EXPORT_SYMBOL(kmem_cache_alloc_bulk_noprof);
+  * and increases the number of allocations possible without having to
+  * take the list_lock.
+  */
+-static unsigned int slub_min_order;
+-static unsigned int slub_max_order =
++static unsigned int slab_min_order;
++static unsigned int slab_max_order =
+ 	IS_ENABLED(CONFIG_SLUB_TINY) ? 1 : PAGE_ALLOC_COSTLY_ORDER;
+-static unsigned int slub_min_objects;
++static unsigned int slab_min_objects;
++
++/*
++ * Store values set by boot-time parameters, to be evaluated in
++ * kmem_cache_init(). UINT_MAX means they were not set, as 0 is a valid value.
++ */
++static unsigned int slab_min_order_param __initdata = UINT_MAX;
++static unsigned int slab_max_order_param __initdata = UINT_MAX;
+ 
+ /*
+  * Calculate the order of allocation given an slab object size.
+@@ -7741,7 +7748,7 @@ static inline int calculate_order(unsigned int size)
+ 	unsigned int max_objects;
+ 	unsigned int min_order;
+ 
+-	min_objects = slub_min_objects;
++	min_objects = slab_min_objects;
+ 	if (!min_objects) {
+ 		/*
+ 		 * Some architectures will only update present cpus when
+@@ -7758,10 +7765,10 @@ static inline int calculate_order(unsigned int size)
+ 		min_objects = 4 * (fls(nr_cpus) + 1);
+ 	}
+ 	/* min_objects can't be 0 because get_order(0) is undefined */
+-	max_objects = max(order_objects(slub_max_order, size), 1U);
++	max_objects = max(order_objects(slab_max_order, size), 1U);
+ 	min_objects = min(min_objects, max_objects);
+ 
+-	min_order = max_t(unsigned int, slub_min_order,
++	min_order = max_t(unsigned int, slab_min_order,
+ 			  get_order(min_objects * size));
+ 	if (order_objects(min_order, size) > MAX_OBJS_PER_PAGE)
+ 		return get_order(size * MAX_OBJS_PER_PAGE) - 1;
+@@ -7782,9 +7789,9 @@ static inline int calculate_order(unsigned int size)
+ 	 * long as at least single object fits within slab_max_order.
+ 	 */
+ 	for (unsigned int fraction = 16; fraction > 1; fraction /= 2) {
+-		order = calc_slab_order(size, min_order, slub_max_order,
++		order = calc_slab_order(size, min_order, slab_max_order,
+ 					fraction);
+-		if (order <= slub_max_order)
++		if (order <= slab_max_order)
+ 			return order;
+ 	}
+ 
+@@ -8355,50 +8362,14 @@ void __kmem_obj_info(struct kmem_obj_info *kpp, void *object, struct slab *slab)
+  *		Kmalloc subsystem
+  *******************************************************************/
+ 
+-static int __init setup_slub_min_order(const char *str, const struct kernel_param *kp)
+-{
+-	int ret;
+-
+-	ret = kstrtouint(str, 0, &slub_min_order);
+-	if (ret)
+-		return ret;
++core_param(slab_min_order, slab_min_order_param, uint, 0);
++core_param(slub_min_order, slab_min_order_param, uint, 0);
+ 
+-	if (slub_min_order > slub_max_order)
+-		slub_max_order = slub_min_order;
++core_param(slab_max_order, slab_max_order_param, uint, 0);
++core_param(slub_max_order, slab_max_order_param, uint, 0);
+ 
+-	return 0;
+-}
+-
+-static const struct kernel_param_ops param_ops_slab_min_order __initconst = {
+-	.set = setup_slub_min_order,
+-};
+-__core_param_cb(slab_min_order, &param_ops_slab_min_order, &slub_min_order, 0);
+-__core_param_cb(slub_min_order, &param_ops_slab_min_order, &slub_min_order, 0);
+-
+-static int __init setup_slub_max_order(const char *str, const struct kernel_param *kp)
+-{
+-	int ret;
+-
+-	ret = kstrtouint(str, 0, &slub_max_order);
+-	if (ret)
+-		return ret;
+-
+-	slub_max_order = min_t(unsigned int, slub_max_order, MAX_PAGE_ORDER);
+-
+-	if (slub_min_order > slub_max_order)
+-		slub_min_order = slub_max_order;
+-
+-	return 0;
+-}
+-
+-static const struct kernel_param_ops param_ops_slab_max_order __initconst = {
+-	.set = setup_slub_max_order,
+-};
+-__core_param_cb(slab_max_order, &param_ops_slab_max_order, &slub_max_order, 0);
+-__core_param_cb(slub_max_order, &param_ops_slab_max_order, &slub_max_order, 0);
+-
+-core_param(slab_min_objects, slub_min_objects, uint, 0);
+-core_param(slub_min_objects, slub_min_objects, uint, 0);
++core_param(slab_min_objects, slab_min_objects, uint, 0);
++core_param(slub_min_objects, slab_min_objects, uint, 0);
+ 
+ #ifdef CONFIG_NUMA
+ static int __init setup_slab_strict_numa(const char *str, const struct kernel_param *kp)
+@@ -8771,8 +8742,17 @@ void __init kmem_cache_init(void)
+ 
+ 	slab_obj_ext_has_codetag_init();
+ 
++	if (slab_max_order_param <= MAX_PAGE_ORDER)
++		slab_max_order = slab_max_order_param;
++
++	if (slab_min_order_param <= MAX_PAGE_ORDER)
++		slab_min_order = slab_min_order_param;
++
+ 	if (debug_guardpage_minorder())
+-		slub_max_order = 0;
++		slab_max_order = 0;
++
++	if (slab_min_order > slab_max_order)
++		slab_min_order = slab_max_order;
+ 
+ 	/* Inform pointer hashing choice about slub debugging state. */
+ 	hash_pointers_finalize(__slub_debug_enabled());
+@@ -8823,7 +8803,7 @@ void __init kmem_cache_init(void)
+ 
+ 	pr_info("SLUB: HWalign=%d, Order=%u-%u, MinObjects=%u, CPUs=%u, Nodes=%u\n",
+ 		cache_line_size(),
+-		slub_min_order, slub_max_order, slub_min_objects,
++		slab_min_order, slab_max_order, slab_min_objects,
+ 		nr_cpu_ids, nr_node_ids);
+ }
+ 
+-- 
+cgit 1.3.1-korg
+
+
+From 1e2632a5bff2522225f16769231274f3afa58f8f Mon Sep 17 00:00:00 2001
+From: "Vlastimil Babka (SUSE)" <vbabka@kernel.org>
+Date: Mon, 16 Nov 2026 07:47:12 +0100
+Subject: mm, slab: introduce slab_debug=N
+
+Enabling slab_debug has the side-effect of disabling all percpu caching
+of objects (now via sheaves), which can be sometimes useful for saving
+memory for e.g. kdump kernels. To make this possible without the
+overhead (CPU or memory) of actual debugging options such as poisoning,
+introduce a No-op debug option that only forces the debugging slow paths
+and zero sheaf capacity. The new corresponding slab flag is
+SLAB_DEBUG_NOOP.
+
+This will also allow reimplementing CONFIG_SLUB_TINY as a boot-time
+option.
+
+Two details have to be considered, as suggested by Harry Yoo [1].
+
+- While SLAB_DEBUG_NOOP is part of SLAB_DEBUG_FLAGS, it should not
+  prevent cache merging as it doesn't affect object metadata, and lack
+  of merging would go against the memory footprint reduction. Thus
+  exclude the flag from SLAB_NEVER_MERGE.
+
+  - However add the flag to SLAB_MERGE_SAME, per sashiko. This needs to
+    be reflected in create_unique_id() as well, which an earlier version
+    didn't. Add comments to help not forgetting this the next time.
+    While at it, remove unnecessary SLAB_CONSISTENCY_CHECKS handling in
+    create_unique_id(), as it's part of SLAB_NEVER_MERGE.
+
+- SLAB_DEBUG_NOOP alone should not request disabling printk pointer
+  hashing. Thus rework the call to hash_pointers_finalize() to not rely
+  on the slub_debug static key state. Instead determine whether the
+  global or per-cache slab_debug options include any flags that are not
+  SLAB_DEBUG_NOOP. This does not change the fact that caches created
+  with explicit debug flags (i.e. slub_kunit tests) later in boot have
+  no effect on pointer hashing, which is determined in
+  kmem_cache_init().
+
+While documenting the new N option, remove obsolete SLAB references from
+the F option description.
+
+[1] https://lore.kernel.org/all/arUx56ee_nkxYP_f@thinkstation/
+[2] https://sashiko.dev/#/patchset/20261024-slub_tiny_rework-v2-0-bf1419ab5ffd@kernel.org?part=2
+
+Reviewed-by: Harry Yoo (Meta) <harry@kernel.org>
+Signed-off-by: Vlastimil Babka (SUSE) <vbabka@kernel.org>
+Link: https://patch.msgid.link/20261116-slub_tiny_rework-v4-4-227a4b3636a5@kernel.org
+Signed-off-by: Harry Yoo (Meta) <harry@kernel.org>
+---
+ Documentation/admin-guide/mm/slab.rst | 13 +++++++++++--
+ include/linux/slab.h                  |  5 ++++-
+ mm/slab.h                             |  2 +-
+ mm/slab_common.c                      | 13 +++++++++----
+ mm/slub.c                             | 30 ++++++++++++++++++++++++------
+ 5 files changed, 49 insertions(+), 14 deletions(-)
+
+diff --git a/Documentation/admin-guide/mm/slab.rst b/Documentation/admin-guide/mm/slab.rst
+index 14429ab90611b..0beeae71d472a 100644
+--- a/Documentation/admin-guide/mm/slab.rst
++++ b/Documentation/admin-guide/mm/slab.rst
+@@ -45,12 +45,12 @@ of the first "select slabs" blocks that matches the slab's name are applied.
+ 
+ Possible debug options are::
+ 
+-	F		Sanity checks on (enables SLAB_DEBUG_CONSISTENCY_CHECKS
+-			Sorry SLAB legacy issues)
++	F		Sanity (slab consistency) checks on alloc and free
+ 	Z		Red zoning
+ 	P		Poisoning (object and padding)
+ 	U		User tracking (free and alloc)
+ 	T		Trace (please only use on single slabs)
++	N		No-op (force debugging slowpaths without any checks)
+ 	A		Enable failslab filter mark for the cache
+ 	O		Switch debugging off for caches that would have
+ 			caused higher minimum slab orders
+@@ -85,6 +85,15 @@ switch off debugging for such caches by default, use::
+ 
+ 	slab_debug=O
+ 
++The No-op option can be useful to minimize slab memory overhead by forcing slab
++debugging slowpaths, which disables percpu object caching. This reduces SMP
++scalability significantly, but does not impose the extra cpu or memory overhead
++of debugging options that actually perform checks. This can be useful for e.g.
++kdump kernels where scalability is not a concern, but memory has to be
++pre-reserved from the production kernel. So for a kdump kernel you can use::
++
++	slab_debug=N
++
+ You can apply different options to different list of slab names, using blocks
+ of options. This will enable red zoning for dentry and user tracking for
+ kmalloc. All other slabs will not get any debugging enabled::
+diff --git a/include/linux/slab.h b/include/linux/slab.h
+index cda126def67af..ed949e8522bec 100644
+--- a/include/linux/slab.h
++++ b/include/linux/slab.h
+@@ -35,6 +35,7 @@ enum _slab_flag_bits {
+ 	_SLAB_PANIC,
+ 	_SLAB_TYPESAFE_BY_RCU,
+ 	_SLAB_TRACE,
++	_SLAB_DEBUG_NOOP,
+ #ifdef CONFIG_DEBUG_OBJECTS
+ 	_SLAB_DEBUG_OBJECTS,
+ #endif
+@@ -166,8 +167,10 @@ enum _slab_flag_bits {
+  * Note that SLAB_TYPESAFE_BY_RCU was originally named SLAB_DESTROY_BY_RCU.
+  */
+ #define SLAB_TYPESAFE_BY_RCU	__SLAB_FLAG_BIT(_SLAB_TYPESAFE_BY_RCU)
+-/* Trace allocations and frees */
++/* DEBUG: Trace allocations and frees */
+ #define SLAB_TRACE		__SLAB_FLAG_BIT(_SLAB_TRACE)
++/* DEBUG: Force the debug slowpaths without actually doing anything */
++#define SLAB_DEBUG_NOOP		__SLAB_FLAG_BIT(_SLAB_DEBUG_NOOP)
+ 
+ /* Flag to prevent checks on free */
+ #ifdef CONFIG_DEBUG_OBJECTS
+diff --git a/mm/slab.h b/mm/slab.h
+index e94ac63d10dc0..79774e2be3bbf 100644
+--- a/mm/slab.h
++++ b/mm/slab.h
+@@ -476,7 +476,7 @@ void flush_rcu_sheaves_on_cache(struct kmem_cache *s);
+ 			 SLAB_NO_USER_FLAGS | SLAB_KMALLOC | SLAB_NO_MERGE)
+ 
+ #define SLAB_DEBUG_FLAGS (SLAB_RED_ZONE | SLAB_POISON | SLAB_STORE_USER | \
+-			  SLAB_TRACE | SLAB_CONSISTENCY_CHECKS)
++			  SLAB_TRACE | SLAB_DEBUG_NOOP | SLAB_CONSISTENCY_CHECKS)
+ 
+ #define SLAB_FLAGS_PERMITTED (SLAB_CORE_FLAGS | SLAB_DEBUG_FLAGS)
+ 
+diff --git a/mm/slab_common.c b/mm/slab_common.c
+index 01c64ef661e7f..4df73eda1090e 100644
+--- a/mm/slab_common.c
++++ b/mm/slab_common.c
+@@ -47,12 +47,17 @@ struct kmem_cache *kmem_cache;
+  * Any flag that adds per-object metadata should be included,
+  * since slab merging can update s->inuse that affects the metadata layout.
+  */
+-#define SLAB_NEVER_MERGE (SLAB_DEBUG_FLAGS | SLAB_TYPESAFE_BY_RCU | \
+-		SLAB_NOLEAKTRACE | SLAB_FAILSLAB | SLAB_NO_MERGE | \
+-		SLAB_OBJ_EXT_IN_OBJ)
++#define SLAB_NEVER_MERGE ((SLAB_DEBUG_FLAGS & ~SLAB_DEBUG_NOOP) | \
++		SLAB_TYPESAFE_BY_RCU | SLAB_NOLEAKTRACE | SLAB_FAILSLAB | \
++		SLAB_NO_MERGE | SLAB_OBJ_EXT_IN_OBJ)
+ 
++/*
++ * Set of flags that caches need to both have or both not have in order to
++ * be mergeable. These need to be also reflected in create_unique_id().
++ */
+ #define SLAB_MERGE_SAME (SLAB_RECLAIM_ACCOUNT | SLAB_CACHE_DMA | \
+-			 SLAB_CACHE_DMA32 | SLAB_ACCOUNT | SLAB_MAY_ACCOUNT)
++			 SLAB_CACHE_DMA32 | SLAB_ACCOUNT | SLAB_MAY_ACCOUNT | \
++			 SLAB_DEBUG_NOOP)
+ 
+ /*
+  * Merge control. If this is set then no merging of slab caches will occur.
+diff --git a/mm/slub.c b/mm/slub.c
+index 30714557306dd..3eff5ef4ac80b 100644
+--- a/mm/slub.c
++++ b/mm/slub.c
+@@ -1053,6 +1053,19 @@ static slab_flags_t slub_debug;
+ static const char *slub_debug_string __ro_after_init;
+ static int disable_higher_order_debug;
+ 
++/* Union of all slab debug flags enabled for specific caches only */
++static slab_flags_t slab_debug_per_cache_union __initdata;
++
++static inline bool __init slab_want_nohash_pointers(void)
++{
++	/*
++	 * If any debugging is enabled globally or per-cache, we would like
++	 * nohash pointers. The exception is no-op debugging that only forces
++	 * the slowpaths.
++	 */
++	return (slub_debug | slab_debug_per_cache_union) & ~SLAB_DEBUG_NOOP;
++}
++
+ /*
+  * Object debugging
+  */
+@@ -1898,6 +1911,9 @@ parse_slub_debug_flags(const char *str, slab_flags_t *flags, const char **slabs,
+ 		case 't':
+ 			*flags |= SLAB_TRACE;
+ 			break;
++		case 'n':
++			*flags |= SLAB_DEBUG_NOOP;
++			break;
+ 		case 'a':
+ 			*flags |= SLAB_FAILSLAB;
+ 			break;
+@@ -1961,6 +1977,7 @@ static int __init setup_slub_debug(const char *str, const struct kernel_param *k
+ 			global_slub_debug_changed = true;
+ 		} else {
+ 			slab_list_specified = true;
++			slab_debug_per_cache_union |= flags;
+ 			if (flags & SLAB_STORE_USER)
+ 				stack_depot_request_early_init();
+ 		}
+@@ -2069,6 +2086,8 @@ static inline void setup_object_debug(struct kmem_cache *s, void *object) {}
+ static inline
+ void setup_slab_debug(struct kmem_cache *s, struct slab *slab, void *addr) {}
+ 
++static inline bool __init slab_want_nohash_pointers(void) { return false; }
++
+ static inline bool alloc_debug_processing(struct kmem_cache *s,
+ 	struct slab *slab, void *object, int orig_size) { return true; }
+ 
+@@ -8755,7 +8774,7 @@ void __init kmem_cache_init(void)
+ 		slab_min_order = slab_max_order;
+ 
+ 	/* Inform pointer hashing choice about slub debugging state. */
+-	hash_pointers_finalize(__slub_debug_enabled());
++	hash_pointers_finalize(slab_want_nohash_pointers());
+ 
+ 	kmem_cache_node = &boot_kmem_cache_node;
+ 	kmem_cache = &boot_kmem_cache;
+@@ -9777,9 +9796,8 @@ static char *create_unique_id(struct kmem_cache *s)
+ 	/*
+ 	 * First flags affecting slabcache operations. We will only
+ 	 * get here for aliasable slabs so we do not need to support
+-	 * too many flags. The flags here must cover all flags that
+-	 * are matched during merging to guarantee that the id is
+-	 * unique.
++	 * too many flags. The flags here must cover all flags from
++	 * SLAB_MERGE_SAME to guarantee that the id is unique.
+ 	 */
+ 	if (s->flags & SLAB_CACHE_DMA)
+ 		*p++ = 'd';
+@@ -9787,10 +9805,10 @@ static char *create_unique_id(struct kmem_cache *s)
+ 		*p++ = 'D';
+ 	if (s->flags & SLAB_RECLAIM_ACCOUNT)
+ 		*p++ = 'a';
+-	if (s->flags & SLAB_CONSISTENCY_CHECKS)
+-		*p++ = 'F';
+ 	if (s->flags & SLAB_ACCOUNT)
+ 		*p++ = 'A';
++	if (s->flags & SLAB_DEBUG_NOOP)
++		*p++ = 'N';
+ 	if (p != name + 1)
+ 		*p++ = '-';
+ 	p += snprintf(p, ID_STR_LENGTH - (p - name), "%07u", s->size);
+-- 
+cgit 1.3.1-korg
+
+
+From 08c78a6d33aff4a289632e950061a1c528f8478c Mon Sep 17 00:00:00 2001
+From: "Vlastimil Babka (SUSE)" <vbabka@kernel.org>
+Date: Mon, 16 Nov 2026 07:47:13 +0100
+Subject: mm, slab: rework KMALLOC_RECLAIM handling of SLUB_TINY
+
+One (relatively minor) aspect of CONFIG_SLUB_TINY is the assumption that
+letting reclaimable and non-reclaimable caches merge will save more
+memory, which is more important on small systems than the page allocator
+level fragmentation (where distinguishing reclaimable slabs should
+help).
+
+For now that has been achieved by #ifdefs that result in making the
+SLAB_RECLAIM_ACCOUNT no-op and aliasing KMALLOC_RECLAIM to
+KMALLOC_NORMAL on the enum values level.
+
+With the goal of converting CONFIG_SLUB_TINY to a boot-time decision,
+rework this so that SLAB_RECLAIM_ACCOUNT and KMALLOC_RECLAIM are
+distinctly defined always. Now, creation of kmalloc-rcl caches is
+avoided by assigning a pointer to the normal kmalloc cache on the
+kmalloc_caches array level.
+
+To prepare disconnecting of this boot-time decision (and the evaluation
+of the need for kmalloc_no_objext) from CONFIG_SLUB_TINY, introduce a
+slab_tiny_enabled variable that's initialized to the CONFIG_SLUB_TINY
+state.
+
+Since SLAB_RECLAIM_ACCOUNT is not 0 anymore, caches that differ only in
+that flag would stop being mergeable. To avoid this potential impact on
+memory footprint, start dropping the flag on cache creation when
+slab_tiny_enabled is true.
+
+Reviewed-by: Harry Yoo (Meta) <harry@kernel.org>
+Signed-off-by: Vlastimil Babka (SUSE) <vbabka@kernel.org>
+Link: https://patch.msgid.link/20261116-slub_tiny_rework-v4-5-227a4b3636a5@kernel.org
+Signed-off-by: Harry Yoo (Meta) <harry@kernel.org>
+---
+ include/linux/slab.h | 10 ----------
+ mm/slab.h            |  5 +++--
+ mm/slab_common.c     | 15 +++++++++------
+ mm/slub.c            |  2 ++
+ 4 files changed, 14 insertions(+), 18 deletions(-)
+
+diff --git a/include/linux/slab.h b/include/linux/slab.h
+index ed949e8522bec..930dd64b9ad6a 100644
+--- a/include/linux/slab.h
++++ b/include/linux/slab.h
+@@ -55,9 +55,7 @@ enum _slab_flag_bits {
+ #ifdef CONFIG_KFENCE
+ 	_SLAB_SKIP_KFENCE,
+ #endif
+-#ifndef CONFIG_SLUB_TINY
+ 	_SLAB_RECLAIM_ACCOUNT,
+-#endif
+ 	_SLAB_OBJECT_POISON,
+ 	_SLAB_CMPXCHG_DOUBLE,
+ #ifdef CONFIG_SLAB_OBJ_EXT
+@@ -241,11 +239,7 @@ enum _slab_flag_bits {
+  * pages are allocated with __GFP_RECLAIMABLE, which affects grouping pages by
+  * mobility, and are accounted in SReclaimable counter in /proc/meminfo
+  */
+-#ifndef CONFIG_SLUB_TINY
+ #define SLAB_RECLAIM_ACCOUNT	__SLAB_FLAG_BIT(_SLAB_RECLAIM_ACCOUNT)
+-#else
+-#define SLAB_RECLAIM_ACCOUNT	__SLAB_FLAG_UNUSED
+-#endif
+ #define SLAB_TEMPORARY		SLAB_RECLAIM_ACCOUNT	/* Objects are short-lived */
+ 
+ /* Slab caches without obj_exts array */
+@@ -724,11 +718,7 @@ enum kmalloc_cache_type {
+ #endif
+ 	KMALLOC_PARTITION_START = KMALLOC_NORMAL,
+ 	KMALLOC_PARTITION_END = KMALLOC_PARTITION_START + KMALLOC_PARTITION_CACHES_NR,
+-#ifdef CONFIG_SLUB_TINY
+-	KMALLOC_RECLAIM = KMALLOC_NORMAL,
+-#else
+ 	KMALLOC_RECLAIM,
+-#endif
+ #ifdef CONFIG_ZONE_DMA
+ 	KMALLOC_DMA,
+ #endif
+diff --git a/mm/slab.h b/mm/slab.h
+index 79774e2be3bbf..835d977634ec0 100644
+--- a/mm/slab.h
++++ b/mm/slab.h
+@@ -396,6 +396,8 @@ extern const struct kmalloc_info_struct {
+ 	unsigned int size;
+ } kmalloc_info[];
+ 
++extern bool slab_tiny_enabled;
++
+ /* Kmalloc array related functions */
+ void setup_kmalloc_cache_index_table(void);
+ void create_kmalloc_caches(void);
+@@ -576,8 +578,7 @@ static inline bool need_kmalloc_no_objext(void)
+ 	if (!mem_alloc_profiling_permanently_disabled())
+ 		return true;
+ 
+-	if (!mem_cgroup_kmem_disabled() &&
+-			(KMALLOC_NORMAL == KMALLOC_RECLAIM))
++	if (!mem_cgroup_kmem_disabled() && slab_tiny_enabled)
+ 		return true;
+ 
+ 	return false;
+diff --git a/mm/slab_common.c b/mm/slab_common.c
+index 4df73eda1090e..bd31184e0642b 100644
+--- a/mm/slab_common.c
++++ b/mm/slab_common.c
+@@ -352,6 +352,9 @@ struct kmem_cache *__kmem_cache_create_args(const char *name,
+ 	if (args->sheaf_capacity)
+ 		flags |= SLAB_NO_MERGE;
+ 
++	if (slab_tiny_enabled)
++		flags &= ~SLAB_RECLAIM_ACCOUNT;
++
+ 	mutex_lock(&slab_mutex);
+ 
+ 	err = kmem_cache_sanity_check(name, object_size);
+@@ -840,11 +843,7 @@ EXPORT_SYMBOL(kmalloc_size_roundup);
+ #define KMALLOC_CGROUP_NAME(sz)
+ #endif
+ 
+-#ifndef CONFIG_SLUB_TINY
+ #define KMALLOC_RCL_NAME(sz)	.name[KMALLOC_RECLAIM] = "kmalloc-rcl-" #sz,
+-#else
+-#define KMALLOC_RCL_NAME(sz)
+-#endif
+ 
+ #ifdef CONFIG_KMALLOC_PARTITION_CACHES
+ #define __KMALLOC_PARTITION_CONCAT(a, b) a ## b
+@@ -981,7 +980,11 @@ new_kmalloc_cache(int idx, enum kmalloc_cache_type type)
+ 	unsigned int aligned_size = kmalloc_info[idx].size;
+ 	int aligned_idx = idx;
+ 
+-	if ((KMALLOC_RECLAIM != KMALLOC_NORMAL) && (type == KMALLOC_RECLAIM)) {
++	if (type == KMALLOC_RECLAIM) {
++		if (slab_tiny_enabled) {
++			kmalloc_caches[type][idx] = kmalloc_caches[KMALLOC_NORMAL][idx];
++			return;
++		}
+ 		flags |= SLAB_RECLAIM_ACCOUNT;
+ 	} else if (IS_ENABLED(CONFIG_MEMCG) && (type == KMALLOC_CGROUP)) {
+ 		if (mem_cgroup_kmem_disabled()) {
+@@ -1014,7 +1017,7 @@ new_kmalloc_cache(int idx, enum kmalloc_cache_type type)
+ 	 * KMALLOC_NO_OBJ_EXT cache.
+ 	 */
+ 	if (!mem_cgroup_kmem_disabled()) {
+-		if (type == KMALLOC_NORMAL && KMALLOC_RECLAIM != KMALLOC_NORMAL)
++		if (type == KMALLOC_NORMAL && !slab_tiny_enabled)
+ 			flags |= SLAB_NO_MERGE;
+ 		else if (!(flags & SLAB_NO_OBJ_EXT))
+ 			flags |= SLAB_MAY_ACCOUNT;
+diff --git a/mm/slub.c b/mm/slub.c
+index 3eff5ef4ac80b..0238c990351cf 100644
+--- a/mm/slub.c
++++ b/mm/slub.c
+@@ -219,6 +219,8 @@ DEFINE_STATIC_KEY_MAYBE(CONFIG_MEM_ALLOC_PROFILING_ENABLED_BY_DEFAULT,
+ 			slab_obj_ext_has_codetag_key);
+ #endif
+ 
++bool slab_tiny_enabled __read_mostly = IS_ENABLED(CONFIG_SLUB_TINY);
++
+ /* Structure holding extra parameters for slab allocations */
+ struct slab_alloc_context {
+ 	unsigned long caller_addr;
+-- 
+cgit 1.3.1-korg
+
+
+From e9612d155bb1495b8202d67faeb0581479685226 Mon Sep 17 00:00:00 2001
+From: "Vlastimil Babka (SUSE)" <vbabka@kernel.org>
+Date: Mon, 16 Nov 2026 07:47:14 +0100
+Subject: mm, slab: make SLUB_TINY handling dynamic for sizing decisions
+
+Enabling CONFIG_SLUB_TINY results in the caches' min partial slabs
+threshold to be zero, thus every slab where all objects become free is
+freed immediately. It also sets the default slab_max_order to 1, with
+the goal of reducing the potential of internal slab fragmentation.
+
+Rework both of these decisions to be based on the newly introduced
+slab_tiny_enabled flag instead of #ifdefs. It's still possible to
+override the reduced slab_max_order with the boot parameter, as before.
+
+Also adjust the same way the check in calculate_sheaf_capacity() that
+sets sheaf capacity to 0 with slab_tiny.
+
+Reviewed-by: Harry Yoo (Meta) <harry@kernel.org>
+Signed-off-by: Vlastimil Babka (SUSE) <vbabka@kernel.org>
+Link: https://patch.msgid.link/20261116-slub_tiny_rework-v4-6-227a4b3636a5@kernel.org
+Signed-off-by: Harry Yoo (Meta) <harry@kernel.org>
+---
+ mm/slub.c | 15 +++++++--------
+ 1 file changed, 7 insertions(+), 8 deletions(-)
+
+diff --git a/mm/slub.c b/mm/slub.c
+index 0238c990351cf..9bd16e04ea244 100644
+--- a/mm/slub.c
++++ b/mm/slub.c
+@@ -272,7 +272,6 @@ void *fixup_red_left(struct kmem_cache *s, void *p)
+ /* Enable to log cmpxchg failures */
+ #undef SLUB_DEBUG_CMPXCHG
+ 
+-#ifndef CONFIG_SLUB_TINY
+ /*
+  * Minimum number of partial slabs. These will be left on the partial
+  * lists even if they are empty. kmem_cache_shrink may reclaim them.
+@@ -285,10 +284,6 @@ void *fixup_red_left(struct kmem_cache *s, void *p)
+  * sort the partial list by the number of objects in use.
+  */
+ #define MAX_PARTIAL 10
+-#else
+-#define MIN_PARTIAL 0
+-#define MAX_PARTIAL 0
+-#endif
+ 
+ #define DEBUG_DEFAULT_FLAGS (SLAB_CONSISTENCY_CHECKS | SLAB_RED_ZONE | \
+ 				SLAB_POISON | SLAB_STORE_USER)
+@@ -7706,8 +7701,7 @@ EXPORT_SYMBOL(kmem_cache_alloc_bulk_noprof);
+  * take the list_lock.
+  */
+ static unsigned int slab_min_order;
+-static unsigned int slab_max_order =
+-	IS_ENABLED(CONFIG_SLUB_TINY) ? 1 : PAGE_ALLOC_COSTLY_ORDER;
++static unsigned int slab_max_order = PAGE_ALLOC_COSTLY_ORDER;
+ static unsigned int slab_min_objects;
+ 
+ /*
+@@ -8027,7 +8021,7 @@ static unsigned int calculate_sheaf_capacity(struct kmem_cache *s,
+ 	size_t size;
+ 
+ 
+-	if (IS_ENABLED(CONFIG_SLUB_TINY) || s->flags & SLAB_DEBUG_FLAGS)
++	if (slab_tiny_enabled || s->flags & SLAB_DEBUG_FLAGS)
+ 		return 0;
+ 
+ 	/*
+@@ -8763,6 +8757,9 @@ void __init kmem_cache_init(void)
+ 
+ 	slab_obj_ext_has_codetag_init();
+ 
++	if (slab_tiny_enabled)
++		slab_max_order = 1;
++
+ 	if (slab_max_order_param <= MAX_PAGE_ORDER)
+ 		slab_max_order = slab_max_order_param;
+ 
+@@ -8886,6 +8883,8 @@ int do_kmem_cache_create(struct kmem_cache *s, const char *name,
+ 	 */
+ 	s->min_partial = min_t(unsigned long, MAX_PARTIAL, ilog2(s->size) / 2);
+ 	s->min_partial = max_t(unsigned long, MIN_PARTIAL, s->min_partial);
++	if (slab_tiny_enabled)
++		s->min_partial = 0;
+ 
+ 	s->cpu_sheaves = alloc_percpu(struct slub_percpu_sheaves);
+ 	if (!s->cpu_sheaves) {
+-- 
+cgit 1.3.1-korg
+
+
+From 3bfa6438fb9317ea3146651987397b01808aef88 Mon Sep 17 00:00:00 2001
+From: "Vlastimil Babka (SUSE)" <vbabka@kernel.org>
+Date: Mon, 16 Nov 2026 07:47:15 +0100
+Subject: mm, slab: convert CONFIG_SLUB_TINY checks to kmem_cache_debug()
+
+CONFIG_SLUB_TINY shares several slowpaths with debugging as both of them
+avoid percpu caching of objects. With the goal of replacing the config
+with a boot-time decision, extend this sharing by hooking
+slab_tiny_enabled into kmem_cache_debug() check itself.
+
+This is made possible by the new SLAB_DEBUG_NOOP debug flag. Make
+slub_debug_enabled static key always available (not just with
+CONFIG_SLUB_DEBUG enabled) and have slab_tiny_enabled add
+SLAB_DEBUG_NOOP to all caches in kmem_cache_flags(). Do this also in the
+CONFIG_SLUB_DEBUG variant, which is currently exclusive with
+CONFIG_SLUB_TINY, but that will be lifted later.
+
+Remove the various IS_ENABLED(CONFIG_SLUB_TINY) checks that
+complement kmem_cache_debug() checks as they are no longer necessary.
+
+While removing/adjusting the CONFIG_SLUB_DEBUG #ifdefs, also convert
+CONFIG_SLUB_DEBUG_ON to *_STATIC_KEY_MAYBE().
+
+Reviewed-by: Harry Yoo (Meta) <harry@kernel.org>
+Signed-off-by: Vlastimil Babka (SUSE) <vbabka@kernel.org>
+Link: https://patch.msgid.link/20261116-slub_tiny_rework-v4-7-227a4b3636a5@kernel.org
+Signed-off-by: Harry Yoo (Meta) <harry@kernel.org>
+---
+ mm/slab.h | 18 ++++++------------
+ mm/slub.c | 38 ++++++++++++++++++--------------------
+ 2 files changed, 24 insertions(+), 32 deletions(-)
+
+diff --git a/mm/slab.h b/mm/slab.h
+index 835d977634ec0..7ea057fda751a 100644
+--- a/mm/slab.h
++++ b/mm/slab.h
+@@ -506,26 +506,20 @@ struct slabinfo {
+ 
+ void get_slabinfo(struct kmem_cache *s, struct slabinfo *sinfo);
+ 
+-#ifdef CONFIG_SLUB_DEBUG
+-#ifdef CONFIG_SLUB_DEBUG_ON
+-DECLARE_STATIC_KEY_TRUE(slub_debug_enabled);
+-#else
+-DECLARE_STATIC_KEY_FALSE(slub_debug_enabled);
+-#endif
+-extern void print_tracking(struct kmem_cache *s, void *object);
+-long validate_slab_cache(struct kmem_cache *s);
++DECLARE_STATIC_KEY_MAYBE(CONFIG_SLUB_DEBUG_ON, slub_debug_enabled);
++
+ static inline bool __slub_debug_enabled(void)
+ {
+ 	return static_branch_unlikely(&slub_debug_enabled);
+ }
++
++#ifdef CONFIG_SLUB_DEBUG
++extern void print_tracking(struct kmem_cache *s, void *object);
++long validate_slab_cache(struct kmem_cache *s);
+ #else
+ static inline void print_tracking(struct kmem_cache *s, void *object)
+ {
+ }
+-static inline bool __slub_debug_enabled(void)
+-{
+-	return false;
+-}
+ #endif
+ 
+ /*
+diff --git a/mm/slub.c b/mm/slub.c
+index 9bd16e04ea244..ac9dcb4682fba 100644
+--- a/mm/slub.c
++++ b/mm/slub.c
+@@ -202,13 +202,7 @@ enum slab_flags {
+ #define __fastpath_inline
+ #endif
+ 
+-#ifdef CONFIG_SLUB_DEBUG
+-#ifdef CONFIG_SLUB_DEBUG_ON
+-DEFINE_STATIC_KEY_TRUE(slub_debug_enabled);
+-#else
+-DEFINE_STATIC_KEY_FALSE(slub_debug_enabled);
+-#endif
+-#endif		/* CONFIG_SLUB_DEBUG */
++DEFINE_STATIC_KEY_MAYBE(CONFIG_SLUB_DEBUG_ON, slub_debug_enabled);
+ 
+ #ifdef CONFIG_NUMA
+ static DEFINE_STATIC_KEY_FALSE(strict_numa);
+@@ -1041,11 +1035,7 @@ static inline void *restore_red_left(struct kmem_cache *s, void *p)
+ /*
+  * Debug settings:
+  */
+-#if defined(CONFIG_SLUB_DEBUG_ON)
+-static slab_flags_t slub_debug = DEBUG_DEFAULT_FLAGS;
+-#else
+-static slab_flags_t slub_debug;
+-#endif
++static slab_flags_t slub_debug = IS_ENABLED(CONFIG_SLUB_DEBUG_ON) ? DEBUG_DEFAULT_FLAGS : 0;
+ 
+ static const char *slub_debug_string __ro_after_init;
+ static int disable_higher_order_debug;
+@@ -2032,6 +2022,9 @@ slab_flags_t kmem_cache_flags(slab_flags_t flags, const char *name)
+ 	slab_flags_t block_flags;
+ 	slab_flags_t slub_debug_local = slub_debug;
+ 
++	if (slab_tiny_enabled)
++		flags |= SLAB_DEBUG_NOOP;
++
+ 	if (flags & SLAB_NO_USER_FLAGS)
+ 		return flags;
+ 
+@@ -2104,6 +2097,9 @@ static inline void remove_full(struct kmem_cache *s, struct kmem_cache_node *n,
+ 					struct slab *slab) {}
+ slab_flags_t kmem_cache_flags(slab_flags_t flags, const char *name)
+ {
++	if (slab_tiny_enabled)
++		flags |= SLAB_DEBUG_NOOP;
++
+ 	return flags;
+ }
+ #define slub_debug 0
+@@ -3964,7 +3960,7 @@ static void *get_from_partial_node(struct kmem_cache *s,
+ 		if (!pfmemalloc_match(slab, gfp_flags))
+ 			continue;
+ 
+-		if (IS_ENABLED(CONFIG_SLUB_TINY) || kmem_cache_debug(s)) {
++		if (kmem_cache_debug(s)) {
+ 			object = alloc_single_from_partial(s, n, slab,
+ 							ac->orig_size);
+ 			if (object)
+@@ -4578,7 +4574,7 @@ static unsigned int alloc_from_new_slab(struct kmem_cache *s, struct slab *slab,
+ 
+ /*
+  * Slow path. We failed to allocate via percpu sheaves or they are not available
+- * due to bootstrap or debugging enabled or SLUB_TINY.
++ * due to bootstrap or debugging enabled.
+  *
+  * We try to allocate from partial slab lists and fall back to allocating a new
+  * slab.
+@@ -4632,7 +4628,7 @@ new_objects:
+ 
+ 	stat(s, ALLOC_SLAB);
+ 
+-	if (IS_ENABLED(CONFIG_SLUB_TINY) || kmem_cache_debug(s)) {
++	if (kmem_cache_debug(s)) {
+ 		object = alloc_single_from_new_slab(s, slab, ac);
+ 
+ 		if (likely(object))
+@@ -5861,7 +5857,7 @@ static void __slab_free(struct kmem_cache *s, struct slab *slab,
+ 	unsigned long flags;
+ 	bool on_node_partial;
+ 
+-	if (IS_ENABLED(CONFIG_SLUB_TINY) || kmem_cache_debug(s)) {
++	if (kmem_cache_debug(s)) {
+ 		free_to_partial_list(s, slab, head, tail, cnt, addr);
+ 		return;
+ 	}
+@@ -7573,7 +7569,7 @@ static bool __kmem_cache_alloc_bulk(struct kmem_cache *s, gfp_t flags,
+ {
+ 	int i;
+ 
+-	if (IS_ENABLED(CONFIG_SLUB_TINY) || kmem_cache_debug(s)) {
++	if (kmem_cache_debug(s)) {
+ 		const struct slab_alloc_context ac = {
+ 			.caller_addr = _RET_IP_,
+ 			.orig_size = s->object_size,
+@@ -7874,7 +7870,7 @@ static int init_percpu_sheaves(struct kmem_cache *s)
+ 		 * cache.
+ 		 *
+ 		 * We keep bootstrap_sheaf for kmem_cache and kmem_cache_node,
+-		 * caches with debug enabled, and all caches with SLUB_TINY.
++		 * and caches with debugging enabled.
+ 		 * For kmalloc caches it's used temporarily during the initial
+ 		 * bootstrap.
+ 		 */
+@@ -8691,7 +8687,7 @@ static void __init bootstrap_cache_sheaves(struct kmem_cache *s)
+ 
+ 	capacity = calculate_sheaf_capacity(s, &empty_args);
+ 
+-	/* capacity can be 0 due to debugging or SLUB_TINY */
++	/* capacity can be 0 due to debugging */
+ 	if (!capacity)
+ 		return;
+ 
+@@ -8757,8 +8753,10 @@ void __init kmem_cache_init(void)
+ 
+ 	slab_obj_ext_has_codetag_init();
+ 
+-	if (slab_tiny_enabled)
++	if (slab_tiny_enabled) {
+ 		slab_max_order = 1;
++		static_branch_enable(&slub_debug_enabled);
++	}
+ 
+ 	if (slab_max_order_param <= MAX_PAGE_ORDER)
+ 		slab_max_order = slab_max_order_param;
+-- 
+cgit 1.3.1-korg
+
+
+From 51d8e49f73a994d352885c62e30f6de599126a2e Mon Sep 17 00:00:00 2001
+From: "Vlastimil Babka (SUSE)" <vbabka@kernel.org>
+Date: Mon, 16 Nov 2026 07:47:16 +0100
+Subject: mm, slab: remove remaining compile-time checks for CONFIG_SLUB_TINY
+
+Remove several minor aspect of CONFIG_SLUB_TINY to allow it to be fully
+a boot-time decision:
+
+- remove check in cache_has_sheaves(), with no change to functionality
+  but only on code elimination
+
+- remove SLAB_SUPPORTS_SYSFS dependency on !CONFIG_SLUB_TINY, thus
+  /sys/kernel/slab will exist as long as CONFIG_SYSFS is enabled
+  (for now leave SLAB_SUPPORTS_SYSFS around, can be cleaned up later)
+
+- remove the control of __fastpath_inline so it's just a wrapper of
+  __always_inline. Leave it also around for documenting the intent, can
+  be revisited later.
+
+- remove a comment for SLAB_NO_MERGE as we don't want new checks for
+  CONFIG_SLUB_TINY
+
+This leaves the only usage of CONFIG_SLUB_TINY in slab code to set the
+value of slab_tiny_enabled around.
+
+net/core/skbuff.c keeps using it to control SLAB_NO_MERGE but that can
+be dealt with independently after the config is deprecated.
+
+Reviewed-by: Harry Yoo (Meta) <harry@kernel.org>
+Signed-off-by: Vlastimil Babka (SUSE) <vbabka@kernel.org>
+Link: https://patch.msgid.link/20261116-slub_tiny_rework-v4-8-227a4b3636a5@kernel.org
+Signed-off-by: Harry Yoo (Meta) <harry@kernel.org>
+---
+ include/linux/slab.h | 2 +-
+ mm/slab.h            | 7 +++----
+ mm/slub.c            | 4 ----
+ 3 files changed, 4 insertions(+), 9 deletions(-)
+
+diff --git a/include/linux/slab.h b/include/linux/slab.h
+index 930dd64b9ad6a..ad645967a3eea 100644
+--- a/include/linux/slab.h
++++ b/include/linux/slab.h
+@@ -188,7 +188,7 @@ enum _slab_flag_bits {
+  * - general caches created and used by a subsystem, only when a
+  *   (subsystem-specific) debug option is enabled
+  * - performance critical caches, should be very rare and consulted with slab
+- *   maintainers, and not used together with CONFIG_SLUB_TINY
++ *   maintainers
+  */
+ #define SLAB_NO_MERGE		__SLAB_FLAG_BIT(_SLAB_NO_MERGE)
+ 
+diff --git a/mm/slab.h b/mm/slab.h
+index 7ea057fda751a..d39ea67d44f4e 100644
+--- a/mm/slab.h
++++ b/mm/slab.h
+@@ -282,16 +282,15 @@ struct kmem_cache {
+ /*
+  * Every cache has !NULL s->cpu_sheaves but they may point to the
+  * bootstrap_sheaf temporarily during init, or permanently for the boot caches
+- * and caches with debugging enabled, or all caches with CONFIG_SLUB_TINY. This
++ * and caches with debugging enabled (or all caches with slab_tiny). This
+  * helper distinguishes whether cache has real non-bootstrap sheaves.
+  */
+ static inline bool cache_has_sheaves(struct kmem_cache *s)
+ {
+-	/* Test CONFIG_SLUB_TINY for code elimination purposes */
+-	return !IS_ENABLED(CONFIG_SLUB_TINY) && s->sheaf_capacity;
++	return s->sheaf_capacity;
+ }
+ 
+-#if defined(CONFIG_SYSFS) && !defined(CONFIG_SLUB_TINY)
++#ifdef CONFIG_SYSFS
+ #define SLAB_SUPPORTS_SYSFS 1
+ void sysfs_slab_unlink(struct kmem_cache *s);
+ void sysfs_slab_release(struct kmem_cache *s);
+diff --git a/mm/slub.c b/mm/slub.c
+index ac9dcb4682fba..bb57728962c23 100644
+--- a/mm/slub.c
++++ b/mm/slub.c
+@@ -196,11 +196,7 @@ enum slab_flags {
+ 	SL_pfmemalloc = PG_active,	/* Historical reasons for this bit */
+ };
+ 
+-#ifndef CONFIG_SLUB_TINY
+ #define __fastpath_inline __always_inline
+-#else
+-#define __fastpath_inline
+-#endif
+ 
+ DEFINE_STATIC_KEY_MAYBE(CONFIG_SLUB_DEBUG_ON, slub_debug_enabled);
+ 
+-- 
+cgit 1.3.1-korg
+
+
+From 284626bc27fcb637955684e744b4eaf93d66b874 Mon Sep 17 00:00:00 2001
+From: "Vlastimil Babka (SUSE)" <vbabka@kernel.org>
+Date: Mon, 16 Nov 2026 07:47:17 +0100
+Subject: mm, slab: add slab_tiny boot param
+
+In order to deprecate the CONFIG_SLUB_TINY option, introduce an early
+boot param slab_tiny to control the value of slab_tiny_enabled.
+
+As long as CONFIG_SLUB_TINY is still around and enabled, this boot param
+can also override it to be disabled. That could be also useful if we
+later add some auto-enabling conditions such as detecting the system has
+only a small amount of memory, or being a kdump kernel.
+
+Reviewed-by: Harry Yoo (Meta) <harry@kernel.org>
+Signed-off-by: Vlastimil Babka (SUSE) <vbabka@kernel.org>
+Link: https://patch.msgid.link/20261116-slub_tiny_rework-v4-9-227a4b3636a5@kernel.org
+Signed-off-by: Harry Yoo (Meta) <harry@kernel.org>
+---
+ Documentation/admin-guide/kernel-parameters.txt | 4 ++++
+ Documentation/admin-guide/mm/slab.rst           | 5 +++++
+ mm/slub.c                                       | 7 +++++++
+ 3 files changed, 16 insertions(+)
+
+diff --git a/Documentation/admin-guide/kernel-parameters.txt b/Documentation/admin-guide/kernel-parameters.txt
+index 0b3c140babd94..e286195369a7a 100644
+--- a/Documentation/admin-guide/kernel-parameters.txt
++++ b/Documentation/admin-guide/kernel-parameters.txt
+@@ -7057,6 +7057,10 @@ Kernel parameters
+ 			NUMA kernel object placement which helps with slow
+ 			interconnects in NUMA systems.
+ 
++	slab_tiny=	[MM, EARLY]
++			Minimize the slab allocator memory footprint at the
++			expense of SMP scalability.
++
+ 	slram=		[HW,MTD]
+ 
+ 	smart2=		[HW]
+diff --git a/Documentation/admin-guide/mm/slab.rst b/Documentation/admin-guide/mm/slab.rst
+index 0beeae71d472a..350384908631b 100644
+--- a/Documentation/admin-guide/mm/slab.rst
++++ b/Documentation/admin-guide/mm/slab.rst
+@@ -94,6 +94,11 @@ pre-reserved from the production kernel. So for a kdump kernel you can use::
+ 
+ 	slab_debug=N
+ 
++Note that for this purpose you can instead use an option that can achieve
++slightly better memory savings (by not creating separate kmalloc-rcl caches)::
++
++	slab_tiny=1
++
+ You can apply different options to different list of slab names, using blocks
+ of options. This will enable red zoning for dentry and user tracking for
+ kmalloc. All other slabs will not get any debugging enabled::
+diff --git a/mm/slub.c b/mm/slub.c
+index bb57728962c23..5edd38ba70baa 100644
+--- a/mm/slub.c
++++ b/mm/slub.c
+@@ -8829,6 +8829,13 @@ void __init kmem_cache_init_late(void)
+ #endif
+ }
+ 
++static int __init early_slab_tiny(char *buf)
++{
++	return kstrtobool(buf, &slab_tiny_enabled);
++}
++
++early_param("slab_tiny", early_slab_tiny);
++
+ int do_kmem_cache_create(struct kmem_cache *s, const char *name,
+ 			 unsigned int size, struct kmem_cache_args *args,
+ 			 slab_flags_t flags)
+-- 
+cgit 1.3.1-korg
+
+
+From 191d6b10514ac985fbb24fd62f588c091c58e121 Mon Sep 17 00:00:00 2001
+From: "Vlastimil Babka (SUSE)" <vbabka@kernel.org>
+Date: Mon, 16 Nov 2026 07:47:18 +0100
+Subject: mm, slab: deprecate CONFIG_SLUB_TINY and reduce its Kconfig effects
+
+At this point CONFIG_SLUB_TINY only affects the default value of
+slab_tiny_enabled which has a boot-time parameter. Thus deprecate it in
+the Kconfig description.
+
+Also remove its interactions with other Kconfig option, as they are not
+necessary:
+
+- KASAN, SLUB_DEBUG or SLUB_STATS support do not need !SLUB_TINY
+
+- KVFREE_RCU_BATCHED can simply depend on !TINY_RCU
+
+- various hardening options do not need to be excluded, although it's
+  unlikely that somebody would enable those with extra memory overhead
+  together with slab_tiny
+
+- SLAB_MERGE_DEFAULT does not need to be selected, although it's likely
+  to be used together
+
+Keep the "depends on EXPERT && !COMPILE_TEST" as there's no point making
+the deprecated option more visible.
+
+Note the change of KVFREE_RCU_BATCHED dependency can potentially
+increase memory footprint on systems that are small but have SMP
+support. If that causes troubles, we make it possible to disable
+KVFREE_RCU_BATCHED explicitly.
+
+Reviewed-by: Harry Yoo (Meta) <harry@kernel.org>
+Signed-off-by: Vlastimil Babka (SUSE) <vbabka@kernel.org>
+Link: https://patch.msgid.link/20261116-slub_tiny_rework-v4-10-227a4b3636a5@kernel.org
+Signed-off-by: Harry Yoo (Meta) <harry@kernel.org>
+---
+ lib/Kconfig.kasan |  2 +-
+ mm/Kconfig        | 16 +++++++---------
+ mm/Kconfig.debug  |  2 +-
+ 3 files changed, 9 insertions(+), 11 deletions(-)
+
+diff --git a/lib/Kconfig.kasan b/lib/Kconfig.kasan
+index a4bb610a7a6fa..f20b574f6653a 100644
+--- a/lib/Kconfig.kasan
++++ b/lib/Kconfig.kasan
+@@ -49,7 +49,7 @@ menuconfig KASAN
+ 		     (HAVE_ARCH_KASAN_SW_TAGS && CC_HAS_KASAN_SW_TAGS)) && \
+ 		    CC_HAS_WORKING_NOSANITIZE_ADDRESS) || \
+ 		   HAVE_ARCH_KASAN_HW_TAGS
+-	depends on SYSFS && !SLUB_TINY
++	depends on SYSFS
+ 	select STACKDEPOT_ALWAYS_INIT
+ 	help
+ 	  Enables KASAN (Kernel Address Sanitizer) - a dynamic memory safety
+diff --git a/mm/Kconfig b/mm/Kconfig
+index afff1b25b5438..ec91a4cc6c838 100644
+--- a/mm/Kconfig
++++ b/mm/Kconfig
+@@ -167,16 +167,18 @@ config SLUB
+ 
+ config KVFREE_RCU_BATCHED
+ 	def_bool y
+-	depends on !SLUB_TINY && !TINY_RCU
++	depends on !TINY_RCU
+ 	depends on !RCU_STRICT_GRACE_PERIOD
+ 
+ config SLUB_TINY
+-	bool "Configure for minimal memory footprint"
++	bool "Enable slab_tiny by default"
+ 	depends on EXPERT && !COMPILE_TEST
+-	select SLAB_MERGE_DEFAULT
+ 	help
++	   Deprecated option that enables the slab_tiny boot parameter by
++	   default, and can be overridden by booting with slab_tiny=0.
++
+ 	   Configures the slab allocator in a way to achieve minimal memory
+-	   footprint, sacrificing scalability, debugging and other features.
++	   footprint, sacrificing scalability.
+ 	   This is intended only for the smallest system that had used the
+ 	   SLOB allocator and is not recommended for systems with more than
+ 	   16MB RAM.
+@@ -199,7 +201,6 @@ config SLAB_MERGE_DEFAULT
+ 
+ config SLAB_FREELIST_RANDOM
+ 	bool "Randomize slab freelist"
+-	depends on !SLUB_TINY
+ 	help
+ 	  Randomizes the freelist order used on creating new pages. This
+ 	  security feature reduces the predictability of the kernel slab
+@@ -207,7 +208,6 @@ config SLAB_FREELIST_RANDOM
+ 
+ config SLAB_FREELIST_HARDENED
+ 	bool "Harden slab freelist metadata"
+-	depends on !SLUB_TINY
+ 	help
+ 	  Many kernel heap attacks try to target slab cache metadata and
+ 	  other infrastructure. This options makes minor performance
+@@ -216,7 +216,6 @@ config SLAB_FREELIST_HARDENED
+ 
+ config SLAB_BUCKETS
+ 	bool "Support allocation from separate kmalloc buckets"
+-	depends on !SLUB_TINY
+ 	default SLAB_FREELIST_HARDENED
+ 	help
+ 	  Kernel heap attacks frequently depend on being able to create
+@@ -234,7 +233,7 @@ config SLAB_BUCKETS
+ config SLUB_STATS
+ 	default n
+ 	bool "Enable performance statistics"
+-	depends on SYSFS && !SLUB_TINY
++	depends on SYSFS
+ 	help
+ 	  The statistics are useful to debug slab allocation behavior in
+ 	  order find ways to optimize the allocator. This should never be
+@@ -245,7 +244,6 @@ config SLUB_STATS
+ 	  Try running: slabinfo -DA
+ 
+ config KMALLOC_PARTITION_CACHES
+-	depends on !SLUB_TINY
+ 	bool "Partitioned slab caches for normal kmalloc"
+ 	default RANDOM_KMALLOC_CACHES
+ 	help
+diff --git a/mm/Kconfig.debug b/mm/Kconfig.debug
+index 9ae75229c76da..1c43b6aeac9f8 100644
+--- a/mm/Kconfig.debug
++++ b/mm/Kconfig.debug
+@@ -48,7 +48,7 @@ config DEBUG_PAGEALLOC_ENABLE_DEFAULT
+ config SLUB_DEBUG
+ 	default y
+ 	bool "Enable SLUB debugging support" if EXPERT
+-	depends on SYSFS && !SLUB_TINY
++	depends on SYSFS
+ 	select STACKDEPOT if STACKTRACE_SUPPORT
+ 	help
+ 	  SLUB has extensive debug support features. Disabling these can
+-- 
+cgit 1.3.1-korg
+

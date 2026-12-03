@@ -79,8 +79,9 @@ pkg listinstalled        list the installed packages
 Packages come from Tiny Hat first, then from the Arch Linux repositories (archlinux32 on i686),
 and from Alpine Linux (in /usr/lib/alpine) only when there is no installable Arch Linux package.
 On 32-bit x86, packages come from archlinux32. A package that archlinux32 does not have, or that needs
-SSE2 on a CPU without it (like a Pentium II), can be built from source from its Arch Linux PKGBUILD:
-pkg shows how long that takes and how much disk space it needs, and can build on a USB stick or drive.
+SSE2 on a CPU without it (like a Pentium II), can be built from source from its Arch Linux PKGBUILD,
+or from the AUR when Arch Linux has none: pkg shows how long that takes and how much disk space it
+needs, and can build on a USB stick or drive.
 Packages with a TINYBUILD or PKGBUILD in /usr/share/tinyhat/tinybuilds are built from source and
 then installed. Alpine programs run directly, or with tinyhat-alpine.
 

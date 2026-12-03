@@ -21,7 +21,9 @@ end
 
 function build
     # -flto=auto is not supported: https://github.com/alsa-project/alsa-lib/issues/110
-    set -a CFLAGS -flto-partition=none
+    if option lto; and not string match -q -- '*clang' $CC
+        set -a CFLAGS -flto-partition=none
+    end
     cd $pkgname-$pkgver; or return
     ./configure --prefix=/usr --without-debug; or return
     # prevent excessive overlinking due to libtool

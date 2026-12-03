@@ -1,7 +1,7 @@
 set pkgname qemacs
 set -g _commit 2107926a07ff8553e7633bcee306779d62c496a5
 set pkgver 0+2107926a
-set pkgrel 2
+set pkgrel 3
 set pkgdesc 'Quick Emacs, a small Emacs-like text editor by Fabrice Bellard'
 set arch i486 i686 x32
 set url https://github.com/qemacs/qemacs
@@ -9,6 +9,13 @@ set license MIT
 set depends glibc
 set source "qemacs-$_commit.tar.gz::https://github.com/qemacs/qemacs/archive/$_commit.tar.gz"
 set sha256sums c02763ff734f3d8454ac1568e2269b0db33dd71744c37b6661dcecc29c28f6b5
+
+function prepare
+    cd qemacs-$_commit; or return
+    sed -i 's/^    CFLAGS += -march=i386 -falign-functions=0$/    CFLAGS += -falign-functions=0/' Makefile; or return
+    grep -q -- '-march=i386' Makefile; and return 1
+    true
+end
 
 function build
     cd qemacs-$_commit; or return

@@ -378,6 +378,7 @@ libpkgs = [
     "tinyhat-boot-animations",
     "tinyhat-cowsay",
     "tinyhat-desktop",
+    "tinyhat-desktop-486",
     "tinyhat-dosgames",
     "tinyhat-fan",
     "tinyhat-fennel-book",
@@ -534,7 +535,7 @@ ft2-clone = ["ft2-clone"]
 furnace = ["furnace"]
 fuzzel = ["fuzzel"]
 gba-dev = ["gba-dev"]
-gcc = ["gcc", "gcc-libs", "libatomic", "libgcc", "libgomp", "libhwasan", "libquadmath", "libstdc++"]
+gcc = ["clang-gcc-support", "gcc-libs", "libatomic", "libgcc", "libgomp", "libhwasan", "libquadmath", "libstdc++"]
 gdb = ["gdb"]
 gdbm = ["gdbm"]
 gdk-pixbuf2 = ["gdk-pixbuf2"]
@@ -670,6 +671,7 @@ libxml2 = ["libxml2"]
 linux-api-headers = ["linux-api-headers"]
 linux-firmware = ["linux-firmware-atheros", "linux-firmware-broadcom", "linux-firmware-mediatek", "linux-firmware-realtek", "linux-firmware-whence"]
 linux-tinyhat = []
+linux-tinyhat-rpi4 = []
 llvm = ["clang", "llvm-libs"]
 lm_sensors = ["lm_sensors"]
 lmdb = ["lmdb"]
@@ -775,6 +777,7 @@ tinyapes = ["tinyapes"]
 tinyhat-alpine = ["tinyhat-alpine"]
 tinyhat-bench = ["tinyhat-bench"]
 tinyhat-boot-animations = ["tinyhat-boot-animations"]
+tinyhat-cc = ["tinyhat-cc"]
 tinyhat-cowsay = ["tinyhat-cowsay"]
 tinyhat-desktop = ["tinyhat-desktop"]
 tinyhat-fan = ["tinyhat-fan"]
@@ -885,6 +888,7 @@ coreutils = ["coreutils"]
 curl = ["curl"]
 dbus = ["dbus"]
 dbus-broker = ["dbus-broker", "dbus-broker-units"]
+dbus-python = ["python-dbus"]
 dconf = ["dconf"]
 default-cursors = ["default-cursors"]
 desktop-file-utils = ["desktop-file-utils"]
@@ -921,7 +925,7 @@ ft2-clone = ["ft2-clone"]
 furnace = ["furnace"]
 fuzzel = ["fuzzel"]
 gba-dev = ["gba-dev"]
-gcc = ["gcc", "gcc-libs", "libatomic", "libgcc", "libgomp", "libhwasan", "libquadmath", "libstdc++"]
+gcc = ["clang-gcc-support", "gcc-libs", "libatomic", "libgcc", "libgomp", "libhwasan", "libquadmath", "libstdc++"]
 gdb = ["gdb"]
 gdbm = ["gdbm"]
 gdk-pixbuf2 = ["gdk-pixbuf2"]
@@ -933,6 +937,7 @@ git = ["git"]
 glew = ["glew"]
 glfw = ["glfw"]
 glib2 = ["glib2"]
+glib2-introspection = ["glib2-introspection"]
 glibc = ["glibc"]
 glu = ["glu"]
 gmp = ["gmp"]
@@ -940,6 +945,7 @@ gnugo = ["gnugo"]
 gnulib-l10n = ["gnulib-l10n"]
 gnupg = ["gnupg"]
 gnutls = ["gnutls"]
+gobject-introspection = ["gobject-introspection-runtime", "libgirepository"]
 gpgme = ["gpgme"]
 grafx2 = ["grafx2"]
 graphene = ["graphene"]
@@ -952,7 +958,7 @@ gzip = ["gzip"]
 harfbuzz = ["harfbuzz"]
 htop = ["htop"]
 hwdata = ["hwdata"]
-i686-cross = []
+i486-cross = []
 iana-etc = ["iana-etc"]
 impala = ["impala"]
 inetutils = ["inetutils"]
@@ -1055,6 +1061,7 @@ libwebp = ["libwebp"]
 libxcrypt = ["libxcrypt"]
 libxkbcommon = ["libxkbcommon"]
 libxml2 = ["libxml2"]
+libxslt = ["libxslt"]
 linux-api-headers = ["linux-api-headers"]
 linux-firmware = ["linux-firmware-amdgpu", "linux-firmware-atheros", "linux-firmware-broadcom", "linux-firmware-cirrus", "linux-firmware-intel", "linux-firmware-mediatek", "linux-firmware-nvidia", "linux-firmware-radeon", "linux-firmware-realtek", "linux-firmware-whence"]
 linux-tinyhat = []
@@ -1065,6 +1072,7 @@ love = ["love"]
 lua = ["lua"]
 lua54 = ["lua54"]
 luajit = ["luajit"]
+lutris = ["lutris"]
 lz4 = ["lz4"]
 lzo = ["lzo"]
 make = ["make"]
@@ -1121,9 +1129,19 @@ psmisc = ["psmisc"]
 pt2-clone = ["pt2-clone"]
 pure-fish = ["pure-fish"]
 pvsneslib = ["pvsneslib"]
+pygobject = ["python-gobject"]
 python = ["python"]
+python-certifi = ["python-certifi"]
+python-charset-normalizer = ["python-charset-normalizer"]
+python-distro = ["python-distro"]
+python-evdev = ["python-evdev"]
+python-idna = ["python-idna"]
+python-lxml = ["python-lxml"]
 python-pyxel = ["python-pyxel"]
+python-requests = ["python-requests"]
 python-turtle = ["python-turtle"]
+python-urllib3 = ["python-urllib3"]
+python-yaml = ["python-yaml"]
 qemacs = ["qemacs"]
 quickjs-ng = ["quickjs-ng"]
 raylib = ["raylib"]
@@ -1163,6 +1181,7 @@ tinyapes = ["tinyapes"]
 tinyhat-alpine = ["tinyhat-alpine"]
 tinyhat-bench = ["tinyhat-bench"]
 tinyhat-boot-animations = ["tinyhat-boot-animations"]
+tinyhat-cc = ["tinyhat-cc"]
 tinyhat-cowsay = ["tinyhat-cowsay"]
 tinyhat-desktop = ["tinyhat-desktop"]
 tinyhat-fan = ["tinyhat-fan"]
@@ -1212,8 +1231,11 @@ wayland = ["wayland"]
 wayland-protocols = ["wayland-protocols"]
 webrtc-audio-processing-1 = ["webrtc-audio-processing-1"]
 which = ["which"]
+wine = ["wine"]
+winetricks = ["winetricks"]
 wireless-regdb = ["wireless-regdb"]
 wireplumber = ["libwireplumber", "wireplumber"]
+wlr-randr = ["wlr-randr"]
 "wlroots0.20" = ["wlroots0.20"]
 xcursor-vanilla-dmz = ["xcursor-vanilla-dmz"]
 xfsprogs = ["xfsprogs"]
@@ -1940,7 +1962,7 @@ libutf8proc = { repo = "extra", version = "2.12.0-1", file = "libutf8proc-2.12.0
 libuv = { repo = "extra", version = "1.53.0-1", file = "libuv-1.53.0-1-aarch64.pkg.tar.xz", sha256 = "66febf7c732337930f624bb69b1975b46041353c74d8a23820163a3209689180" }
 libverto = { repo = "core", version = "0.3.2-6", file = "libverto-0.3.2-6-aarch64.pkg.tar.xz", sha256 = "6b39f3feb66c1421dd4cfee2bbb339543db112c624a1eb8990ca9c9b36710dbc" }
 libvorbis = { repo = "extra", version = "1.3.7-4", file = "libvorbis-1.3.7-4-aarch64.pkg.tar.xz", sha256 = "22d10826e1b2b72b1c5f69ba116e4a4840197d3f808c37bfa738f9dd8b493118" }
-libwacom = { repo = "extra", version = "2.20.0-1", file = "libwacom-2.20.0-1-aarch64.pkg.tar.xz", sha256 = "65244f94217eb53ae252696e94edc8767a7f9e00d2923a15bdf2e79ec6a5aa32" }
+libwacom = { repo = "extra", version = "2.20.1-1", file = "libwacom-2.20.1-1-aarch64.pkg.tar.xz", sha256 = "793fbdab875c135c89237885d30ff116d5d3125c9db3edc82213a0a67c4f3a42" }
 libx11 = { repo = "extra", version = "1.8.14-1", file = "libx11-1.8.14-1-aarch64.pkg.tar.xz", sha256 = "0cdaa6fafbcfddc005d6e30ae1f0a00d1692879f05cc12eb4f002d86a15f6e29" }
 libxau = { repo = "extra", version = "1.0.12-1", file = "libxau-1.0.12-1-aarch64.pkg.tar.xz", sha256 = "f9abaead8ca4f0d4f9a6e181c3fcad8f96ddb9cf1d75d1d82a81c0ca8ad08a50" }
 libxcb = { repo = "extra", version = "1.17.0-1", file = "libxcb-1.17.0-1-aarch64.pkg.tar.xz", sha256 = "329a41249a09b4bb7f9b5f9694c1848c971188243cc1c0a479df4227800214c0" }
@@ -2027,7 +2049,7 @@ perl-try-tiny = { repo = "extra", version = "0.32-4", file = "perl-try-tiny-0.32
 perl-unicode-linebreak = { repo = "extra", version = "2019.001-10", file = "perl-unicode-linebreak-2019.001-10-aarch64.pkg.tar.xz", sha256 = "11d34e5d1eebdf091d6e463998df10720b6134f75acc6514c2d0922949a661de" }
 perl-uri = { repo = "extra", version = "5.40-1", file = "perl-uri-5.40-1-any.pkg.tar.xz", sha256 = "67c3068ed0e9166f435c7d69b2f0614c520175f09b5628d382ffda0b1b62368e" }
 perl-www-robotrules = { repo = "extra", version = "6.03-1", file = "perl-www-robotrules-6.03-1-any.pkg.tar.xz", sha256 = "c3cd34054c3cd36249c419396fd45a6f04b27d76d21637403138c942e5f3d4e9" }
-perl-xml-parser = { repo = "extra", version = "2.59-2", file = "perl-xml-parser-2.59-2-aarch64.pkg.tar.xz", sha256 = "7f57801ba31fd7f1bc5d5950c3ffe9f0449f5648e6fe5ef0234b50e7a0623155" }
+perl-xml-parser = { repo = "extra", version = "2.61-1", file = "perl-xml-parser-2.61-1-aarch64.pkg.tar.xz", sha256 = "612f68624a04e08bfe1d306c605d1743485fe8a480c9603a68bfe9a806d353f9" }
 perl-yaml-tiny = { repo = "extra", version = "1.76-3", file = "perl-yaml-tiny-1.76-3-any.pkg.tar.xz", sha256 = "f5867142272d718c1c7f18b4af1cd42374d7b3cd9d413a7a502ca527e9f9b145" }
 pinentry = { repo = "core", version = "1.3.3-1", file = "pinentry-1.3.3-1-aarch64.pkg.tar.xz", sha256 = "a4e7aea581effe0bcd2c90ad7062597ac83bab88116cf31cda21940ca626a1c1" }
 pipewire = { repo = "extra", version = "1:1.6.12-1", file = "pipewire-1:1.6.12-1-aarch64.pkg.tar.xz", sha256 = "b75a2f2d3bf5d5ed44bf54d058b49bad18ed3018542728aa2a7385b1fedcf15c" }
@@ -2049,7 +2071,7 @@ python-installer = { repo = "extra", version = "1.1.0-1", file = "python-install
 "python-jaraco.functools" = { repo = "extra", version = "4.1.0-3", file = "python-jaraco.functools-4.1.0-3-any.pkg.tar.xz", sha256 = "8c3ac91d30035a8ae954a2762cd16c79424a32b2bb84cf9349c41a4f76e3e398" }
 "python-jaraco.text" = { repo = "extra", version = "4.0.0-4", file = "python-jaraco.text-4.0.0-4-any.pkg.tar.xz", sha256 = "d07586c6d7ae7634e6def55114accd24b8a9940a1afce9cba1cdf28b116ef48a" }
 python-jinja = { repo = "extra", version = "1:3.1.6-3", file = "python-jinja-1:3.1.6-3-any.pkg.tar.xz", sha256 = "898d1c55083822214eb871c15f06cf27b8048896894f804d0f9149ff7a095d99" }
-python-lxml = { repo = "extra", version = "6.2.0-1", file = "python-lxml-6.2.0-1-aarch64.pkg.tar.xz", sha256 = "c0a1a54c35156b78dcedbbbb7e833cbbd094efc8f3afd35967feb8474f2ecdb0" }
+python-lxml = { repo = "extra", version = "6.2.1-1", file = "python-lxml-6.2.1-1-aarch64.pkg.tar.xz", sha256 = "6676b89d1a3eb5331e7f77b4360408ad45df849d68c2c3d68f59172fd4456a31" }
 python-mako = { repo = "extra", version = "1.4.3-1", file = "python-mako-1.4.3-1-any.pkg.tar.xz", sha256 = "fb90d2a694d9fe1f5542d380c7bf4405f961ddd92cfbebcf41a96c070ff82218" }
 python-markdown = { repo = "extra", version = "3.11.4-1", file = "python-markdown-3.11.4-1-any.pkg.tar.xz", sha256 = "81378b9cb7582cbdf0cd1281833974fed799a748042d87667c46ba930a7b2268" }
 python-markupsafe = { repo = "extra", version = "3.0.4-1", file = "python-markupsafe-3.0.4-1-aarch64.pkg.tar.xz", sha256 = "1c786d2eb1d704a523b0cb726aa8c993cb681230db052e93970962b608922d7c" }
@@ -2069,12 +2091,13 @@ rdfind = { repo = "extra", version = "1.8.0-2", file = "rdfind-1.8.0-2-aarch64.p
 re2c = { repo = "extra", version = "4.6-1", file = "re2c-4.6-1-aarch64.pkg.tar.xz", sha256 = "0ef7397d507429efa168858ed97fcd28245435b60ad4dfcfea2a326b2cee9b0d" }
 readline = { repo = "core", version = "8.3.6-1", file = "readline-8.3.6-1-aarch64.pkg.tar.xz", sha256 = "6e81d2cf14bf0309761d4c65a0a46f181f61c5a6b83aa64928f1ab12cf6f5797" }
 rhash = { repo = "extra", version = "1.4.6-1", file = "rhash-1.4.6-1-aarch64.pkg.tar.xz", sha256 = "ceaaa210a8a222d724971709e928b9a0c1cbb3d7838c94ec8719b14a37280260" }
-rust = { repo = "extra", version = "1:1.100.0-1.1", file = "rust-1:1.100.0-1.1-aarch64.pkg.tar.xz", sha256 = "1e336c5d5da22b0ce22f13e9bc0cc8c57d3a0d0a0b4f25f8be06b66e4b95ebca" }
+rust = { repo = "extra", version = "1:1.100.1-1.1", file = "rust-1:1.100.1-1.1-aarch64.pkg.tar.xz", sha256 = "89c9764aeb86553b0aa63310dec04578408cadf00e91074d4d9f71a7d261667c" }
 sassc = { repo = "extra", version = "3.6.2-5", file = "sassc-3.6.2-5-aarch64.pkg.tar.xz", sha256 = "60446b4f7fcff7374327f1ecd2aa2d9e84d99cbf562bbf93f056fa53681dd246" }
+sccache = { repo = "extra", version = "0.18.0-1", file = "sccache-0.18.0-1-aarch64.pkg.tar.xz", sha256 = "0625d074ddfe14767b53dbe478ee51176333ab7e6da58314d7f4d8b6e49b4306" }
 scdoc = { repo = "extra", version = "1.11.5-1", file = "scdoc-1.11.5-1-aarch64.pkg.tar.xz", sha256 = "d8afceb6ff7714f0b0086062a26c0296661f7532e69ec2143155fdbbd466175b" }
 seatd = { repo = "extra", version = "0.9.3-1", file = "seatd-0.9.3-1-aarch64.pkg.tar.xz", sha256 = "0eb64d4af642f43af2309176be32e66534f84cb03edd49ad0666fc6a1c4063b7" }
 sed = { repo = "core", version = "4.10-2", file = "sed-4.10-2-aarch64.pkg.tar.xz", sha256 = "06d68115408b4ab7ca59b9e6f386dcc1015bdb0033686d115d6621711602ed8e" }
-shadow = { repo = "core", version = "4.20.0.arch1-1", file = "shadow-4.20.0.arch1-1-aarch64.pkg.tar.xz", sha256 = "66b4175a7dbfcde481a4cbed256f2f36ef18f760f599395efb954fe15564ae19" }
+shadow = { repo = "core", version = "4.20.4.arch1-1", file = "shadow-4.20.4.arch1-1-aarch64.pkg.tar.xz", sha256 = "6afdd9564a1259c2a4f81e033d11aff55384d4ef89bde72c06be6fd744e18435" }
 source-highlight = { repo = "extra", version = "3.1.9-19", file = "source-highlight-3.1.9-19-aarch64.pkg.tar.xz", sha256 = "a57c75341cead24523eb282a4ba8e739e0a560fdd49325fe5025504f28b42b4d" }
 spdlog = { repo = "extra", version = "1.17.0-2", file = "spdlog-1.17.0-2-aarch64.pkg.tar.xz", sha256 = "dbda70edf7c9d0b70e0c9e643cb28ee5046ce4b010d75cdf0eb46be38600afbc" }
 spirv-headers = { repo = "extra", version = "1:1.4.363.0-1", file = "spirv-headers-1:1.4.363.0-1-any.pkg.tar.xz", sha256 = "9f73b4f89a82ffcba74870ed205328fe633617629e79a453a9fb93ac7bb801d3" }
@@ -2112,7 +2135,6 @@ xxhash = { repo = "extra", version = "0.8.4-1", file = "xxhash-0.8.4-1-aarch64.p
 xz = { repo = "core", version = "5.8.4-1", file = "xz-5.8.4-1-aarch64.pkg.tar.xz", sha256 = "0a72061585c62a92d1a38348bc7f160665b0b508ddc92fd289b6b2ca12785150" }
 zlib = { repo = "core", version = "1:1.4-1", file = "zlib-1:1.4-1-aarch64.pkg.tar.xz", sha256 = "41599dc1681537721b80178a567fe11ea93eb45fc025417fb63e6efc6ed2f7d9" }
 zlib-ng = { repo = "extra", version = "2.3.3-1", file = "zlib-ng-2.3.3-1-aarch64.pkg.tar.xz", sha256 = "1ee3a19d58b27a1f63d455177be5301ca474ed20d3699ffc7f0a4f987852e930" }
-zsh = { repo = "extra", version = "5.9.2-1", file = "zsh-5.9.2-1-aarch64.pkg.tar.xz", sha256 = "534fedfe544ef5b980d7bb9b3a8aa939f8202f69faa5677a44245dd4232760db" }
 zstd = { repo = "core", version = "1.6.0-1", file = "zstd-1.6.0-1-aarch64.pkg.tar.xz", sha256 = "5868e065483ccee3f35fd8c79fa4dfb385c8c3883b30c2af311a29efd5118d0e" }
 
 [buildroot-x86_64]
@@ -2167,6 +2189,7 @@ cpio = { repo = "extra", version = "2.15-3", file = "cpio-2.15-3-x86_64.pkg.tar.
 cppdap = { repo = "extra", version = "1.58.0-3", file = "cppdap-1.58.0-3-x86_64.pkg.tar.zst", sha256 = "5c8bd9b3881ba9b2bea98eefa95df21d92b026f0c7537105d943857b22388be3" }
 cryptsetup = { repo = "core", version = "2.8.9-1", file = "cryptsetup-2.8.9-1-x86_64.pkg.tar.zst", sha256 = "23db777b92977e48a9445db5fa2b4571868b9f3e849f7bca106c98c71fcb4ee5" }
 curl = { repo = "core", version = "8.23.0-2", file = "curl-8.23.0-2-x86_64.pkg.tar.zst", sha256 = "4d2bbf66b26c6dc7236e505c9d80644d3da6a28473c690365324edf276a68775" }
+cython = { repo = "extra", version = "3.3.2-1", file = "cython-3.3.2-1-x86_64.pkg.tar.zst", sha256 = "a9fa4a129646b81933bd4c1cb46c4cc74d3a925a42a511e304ed89ee4afe0ddf" }
 "db5.3" = { repo = "core", version = "5.3.28-7", file = "db5.3-5.3.28-7-x86_64.pkg.tar.zst", sha256 = "abac3474e766fa8a36fcae945f5e8c8e818665fc41a56daff92db81cd176d389" }
 dbus = { repo = "core", version = "1.16.4-1", file = "dbus-1.16.4-1-x86_64.pkg.tar.zst", sha256 = "04917312c828d336d78269cb1ccefa508a2dc4bca6de611c3988734b752337d4" }
 dbus-broker = { repo = "core", version = "37-3", file = "dbus-broker-37-3-x86_64.pkg.tar.zst", sha256 = "c3a915bb57188e6a43b9df25c0bf11f87528bc20ac50718b1772ce917c6d6117" }
@@ -2394,7 +2417,7 @@ libuv = { repo = "extra", version = "1.53.0-1", file = "libuv-1.53.0-1-x86_64.pk
 libva = { repo = "extra", version = "2.24.1-1", file = "libva-2.24.1-1-x86_64.pkg.tar.zst", sha256 = "59b0a85c6edb8953b7cbb077a3078c0e589e4e4b06cbf871417e40d0c0357747" }
 libverto = { repo = "core", version = "0.3.2-6", file = "libverto-0.3.2-6-x86_64.pkg.tar.zst", sha256 = "d0965b1b256e330e300c2bc3c699afa24f2d800dc476541039d452b606309496" }
 libvorbis = { repo = "extra", version = "1.3.7-4", file = "libvorbis-1.3.7-4-x86_64.pkg.tar.zst", sha256 = "3aea2a31212fe7aa9f3d8922e8f71c2608d6260e8af0b7c1b5da790786763089" }
-libwacom = { repo = "extra", version = "2.20.0-1", file = "libwacom-2.20.0-1-x86_64.pkg.tar.zst", sha256 = "6c646b6af034fc6b3975437cffbd0582f9f935173435b18357a2f1285b11b86c" }
+libwacom = { repo = "extra", version = "2.20.1-1", file = "libwacom-2.20.1-1-x86_64.pkg.tar.zst", sha256 = "a26a89da8d45ad07e6d3dfb857bac60509417c2ce1e0ba886ecae1b388620895" }
 libwebp = { repo = "extra", version = "1.6.0-2", file = "libwebp-1.6.0-2-x86_64.pkg.tar.zst", sha256 = "a80e7edd3ddd27c6fd8cd83d0bd98d46b3f0279b7ee01f5baeded0d6f26f8975" }
 libwireplumber = { repo = "extra", version = "0.5.19-1", file = "libwireplumber-0.5.19-1-x86_64.pkg.tar.zst", sha256 = "557015dc04bc90f1888cf758581d6b5b2b3f7a8e26e50cae94782492d8c01da8" }
 libx11 = { repo = "extra", version = "1.8.14-1", file = "libx11-1.8.14-1-x86_64.pkg.tar.zst", sha256 = "47fff5bbeadabe30b5fb1ad3f3609c20e6064ef002ba0377dfd8564ec813da7b" }
@@ -2503,7 +2526,7 @@ perl-try-tiny = { repo = "extra", version = "0.32-4", file = "perl-try-tiny-0.32
 perl-unicode-linebreak = { repo = "extra", version = "2019.001-10", file = "perl-unicode-linebreak-2019.001-10-x86_64.pkg.tar.zst", sha256 = "bed9ed63837b930e4087daf5f3b34317f8c3f4ecae9ff7ea543dca9281c4b67c" }
 perl-uri = { repo = "extra", version = "5.40-1", file = "perl-uri-5.40-1-any.pkg.tar.zst", sha256 = "704c3977680f2753c1c1e7583d3a443037ad78ba669b6c4c73817d0ac6dbc172" }
 perl-www-robotrules = { repo = "extra", version = "6.03-1", file = "perl-www-robotrules-6.03-1-any.pkg.tar.zst", sha256 = "f7fa7ecc0778277142078e475450b60689b2fd81142737f8fe2dc0a78e715be0" }
-perl-xml-parser = { repo = "extra", version = "2.59-2", file = "perl-xml-parser-2.59-2-x86_64.pkg.tar.zst", sha256 = "2853ed7b80388368eb289b7d37c3f85ec99ff50396c683fd7429c76d58c61300" }
+perl-xml-parser = { repo = "extra", version = "2.61-1", file = "perl-xml-parser-2.61-1-x86_64.pkg.tar.zst", sha256 = "27c848d114eb2ad82fed810aadb2b67a48037fad9fd1886726a13210d6e98dda" }
 perl-yaml-tiny = { repo = "extra", version = "1.76-3", file = "perl-yaml-tiny-1.76-3-any.pkg.tar.zst", sha256 = "917bdd28c42ed424226263c4e4245f416a9ca355239a5a79894dba8871de6c0b" }
 pinentry = { repo = "core", version = "1.3.3-1", file = "pinentry-1.3.3-1-x86_64.pkg.tar.zst", sha256 = "16dfcc18fc60f8c654687970a9b7253ce17a987c44119fe2ee37c760460fc557" }
 pipewire = { repo = "extra", version = "1:1.6.12-1", file = "pipewire-1:1.6.12-1-x86_64.pkg.tar.zst", sha256 = "46f2f6a21b2ca36d730b8dcd4a1ae7f3a1bc53d82443eb7d96f1833164f845c9" }
@@ -2522,11 +2545,15 @@ python = { repo = "core", version = "3.14.10-1", file = "python-3.14.10-1-x86_64
 python-autocommand = { repo = "extra", version = "2.2.2-9", file = "python-autocommand-2.2.2-9-any.pkg.tar.zst", sha256 = "17b5712b2fd15f1202c72861998da29c4d25696f22cb4d1a704373fcf7926043" }
 python-babel = { repo = "extra", version = "2.18.0-1", file = "python-babel-2.18.0-1-any.pkg.tar.zst", sha256 = "c77addf5936a5624dfb749b0361b1d5b3f8c1aa4246775d8ff4e82bb3ab5c7a7" }
 python-build = { repo = "extra", version = "1.6.1-1", file = "python-build-1.6.1-1-any.pkg.tar.zst", sha256 = "845433b636bc8d64cdafd1f608e8cebe0791b30a5e9ce73c4fd8cb57912f9f8f" }
+python-cairo = { repo = "extra", version = "1.29.2-1", file = "python-cairo-1.29.2-1-x86_64.pkg.tar.zst", sha256 = "006b14fe103d40270710fd0379e5f68dd6a8f35b5e2979034df6e30648c7a242" }
 python-certifi = { repo = "extra", version = "2026.10.23-1", file = "python-certifi-2026.10.23-1-any.pkg.tar.zst", sha256 = "b60a590b11254f1445d64d8b6fc54d47ff20fcacc7ad3001f686b5173ff71a18" }
 python-charset-normalizer = { repo = "extra", version = "3.5.1-1", file = "python-charset-normalizer-3.5.1-1-any.pkg.tar.zst", sha256 = "10905c5019f4ec7a096b19dafb0027fd310adbf8e987db0fb376839893c122f1" }
 python-commonmark = { repo = "extra", version = "0.9.2-1", file = "python-commonmark-0.9.2-1-any.pkg.tar.zst", sha256 = "3527d5523d4a4250bb82d7b8c6c0e4c4620fa614055340804e49734de0bf50bb" }
 python-docutils = { repo = "extra", version = "1:0.23-1", file = "python-docutils-1:0.23-1-any.pkg.tar.zst", sha256 = "b4cf3122bdc83f1b47f65dccb06ad27cc56f687388fe1e2e464f07269503414e" }
+python-editables = { repo = "extra", version = "0.6-1", file = "python-editables-0.6-1-any.pkg.tar.zst", sha256 = "905dcd892bb3f3fea083c83762ef19474cd72bf3d9b18f2ae3a30493fe937506" }
 python-flit-core = { repo = "extra", version = "4.2.0-1", file = "python-flit-core-4.2.0-1-any.pkg.tar.zst", sha256 = "93cc1a1f223eb340aba7b1a3d7ffce6e28960238a5ae3f7bd2dc4985842f6986" }
+python-hatch-vcs = { repo = "extra", version = "0.5.0-4", file = "python-hatch-vcs-0.5.0-4-any.pkg.tar.zst", sha256 = "1f7b451c4c9b7c4e89da39251e76ef4998ab92ff7b02f271cfa2673ba6dbffbc" }
+python-hatchling = { repo = "extra", version = "1.32.4-1", file = "python-hatchling-1.32.4-1-any.pkg.tar.zst", sha256 = "6b950ef4d5533311e7bb5d4c992f80d7d3360fa8b24564a2968fb06c9c543f0e" }
 python-idna = { repo = "extra", version = "3.20-1", file = "python-idna-3.20-1-any.pkg.tar.zst", sha256 = "b7d5bcfc85f987724594d26a5cb1efe95035993cda6f9cca61ed1f850e301596" }
 python-imagesize = { repo = "extra", version = "2.0.1-1", file = "python-imagesize-2.0.1-1-any.pkg.tar.zst", sha256 = "620f393363d3cd34ea8da698a01d4923efed328fc864483560f9b4a50db514a5" }
 python-installer = { repo = "extra", version = "1.1.0-1", file = "python-installer-1.1.0-1-any.pkg.tar.zst", sha256 = "b60226d6a3c694e64e3686c5f18728e4a83a1093b198188cc4ff5cc81d8a0be3" }
@@ -2535,22 +2562,26 @@ python-installer = { repo = "extra", version = "1.1.0-1", file = "python-install
 "python-jaraco.functools" = { repo = "extra", version = "4.1.0-3", file = "python-jaraco.functools-4.1.0-3-any.pkg.tar.zst", sha256 = "b6fde8d3fef8e1338d92aa59c85b3179e4d35a67029b123a74ee23f62bd86344" }
 "python-jaraco.text" = { repo = "extra", version = "4.0.0-4", file = "python-jaraco.text-4.0.0-4-any.pkg.tar.zst", sha256 = "df57d9e62cb16d23c45f10ae4658150db3e6a4059e41f9fbc4d5e5db05388e25" }
 python-jinja = { repo = "extra", version = "1:3.1.6-3", file = "python-jinja-1:3.1.6-3-any.pkg.tar.zst", sha256 = "a09284358e1273d08b02b8743296c4830b77c66a67b80b6a0b9fe9b837c10a70" }
-python-lxml = { repo = "extra", version = "6.2.0-1", file = "python-lxml-6.2.0-1-x86_64.pkg.tar.zst", sha256 = "bbc1e2806ea194fbd579e8ea77ff03cc1b5d21ab387ab3898caf115382d199b7" }
+python-lxml = { repo = "extra", version = "6.2.1-1", file = "python-lxml-6.2.1-1-x86_64.pkg.tar.zst", sha256 = "4c8439eda8172efc1cdaba6708d5b785d34410cfb4193718848b710ec4bbf25f" }
 python-mako = { repo = "extra", version = "1.4.3-1", file = "python-mako-1.4.3-1-any.pkg.tar.zst", sha256 = "3e3fbef071bf47aa4945037b600e31e7bcc7f993dfa8ab384546ab56e86e7954" }
 python-markdown = { repo = "extra", version = "3.11.4-1", file = "python-markdown-3.11.4-1-any.pkg.tar.zst", sha256 = "319fab00321881df3e57351305392469220b0cd930f0312b95b5c562c5dfb2b0" }
 python-markupsafe = { repo = "extra", version = "3.0.4-1", file = "python-markupsafe-3.0.4-1-x86_64.pkg.tar.zst", sha256 = "fc242b277ed7824ee8b927fe2f7dee0f9c58da09f2016218cf2f5a0b01eea9be" }
 python-more-itertools = { repo = "extra", version = "11.2.1-1", file = "python-more-itertools-11.2.1-1-any.pkg.tar.zst", sha256 = "f16b566f45419a43acbc078cf6ff32b56df75dba67d9fe6c9dd48bfa43b5745d" }
 python-numpy = { repo = "extra", version = "2.5.5-1", file = "python-numpy-2.5.5-1-x86_64.pkg.tar.zst", sha256 = "7e5f2b060488d95820c58568571c971c8ecfe5067c50aaf08b4dc3ffb9df5d64" }
 python-packaging = { repo = "extra", version = "26.4-1", file = "python-packaging-26.4-1-any.pkg.tar.zst", sha256 = "ae0512874364fb8ac638f6bdd896da3186af2e70e6a9bb5fdfd5bc6cc6e628d2" }
+python-pathspec = { repo = "extra", version = "1.1.1-1", file = "python-pathspec-1.1.1-1-any.pkg.tar.zst", sha256 = "294c57c93df7eb12e9a20e7ae669f630f88cc39e3a8a83b83113ee8d7c51ca2a" }
 python-platformdirs = { repo = "extra", version = "4.14.9-1", file = "python-platformdirs-4.14.9-1-any.pkg.tar.zst", sha256 = "70e3749e9f1ef658809881546a520f85dca26d3f09796f47fe669914055704be" }
+python-pluggy = { repo = "extra", version = "1.7.0-1", file = "python-pluggy-1.7.0-1-any.pkg.tar.zst", sha256 = "0ac0cbe11658341955a9997e9078bc0c57b41cb45b8c5effb3e325b94ee1bedf" }
 python-ply = { repo = "extra", version = "3.11-17", file = "python-ply-3.11-17-any.pkg.tar.zst", sha256 = "1370d09b278eeb1387b3a2276dc56fc0138ee2b2c3696fabf6cd53c78e06500b" }
 python-pycparser = { repo = "extra", version = "3.12-1", file = "python-pycparser-3.12-1-any.pkg.tar.zst", sha256 = "dd8f407a64445e2854ddb05235a0f372918d6e84e66499741511e11b084e6ec8" }
 python-pygments = { repo = "extra", version = "2.21.0-1", file = "python-pygments-2.21.0-1-any.pkg.tar.zst", sha256 = "a9b41640ce170eb5113412f8399e3ab18fcf65bd1c5bef77607ff5a593e607a8" }
 python-pyproject-hooks = { repo = "extra", version = "1.3.3-1", file = "python-pyproject-hooks-1.3.3-1-any.pkg.tar.zst", sha256 = "dabe1aa4d54477e8d43e9b93f728deb8c5f195e2e76d3a8943e7df70341cbfab" }
+python-pyproject-metadata = { repo = "extra", version = "0.9.0-3", file = "python-pyproject-metadata-0.9.0-3-any.pkg.tar.zst", sha256 = "064ce24167d5561b698716ff4bdfb184d6c6a3f58b09851e3b39e2487be8317d" }
 python-pytz = { repo = "extra", version = "2026.1-1", file = "python-pytz-2026.1-1-any.pkg.tar.zst", sha256 = "e9c5e927fa574bba9364f13230fb6d6048f52fae30e05e93bf7d063b1a341cd3" }
 python-requests = { repo = "extra", version = "2.34.2-1", file = "python-requests-2.34.2-1-any.pkg.tar.zst", sha256 = "bb58c7d57e0052210fcca14f0efe7fa6ab9ba1b5af3d664ee7dc5c1caf2d3679" }
 python-roman-numerals-py = { repo = "extra", version = "4.1.0-1", file = "python-roman-numerals-py-4.1.0-1-any.pkg.tar.zst", sha256 = "339408fbeb6ebaa48bda12bed46a7ca3a25a5a6fa42245f7ceaffffbdc748848" }
 python-setuptools = { repo = "extra", version = "1:84.2.1-1", file = "python-setuptools-1:84.2.1-1-any.pkg.tar.zst", sha256 = "14704478fd82e03078497f5be3235607d0937650dd5cdcca86bda347271ba9dc" }
+python-setuptools-scm = { repo = "extra", version = "10.3.4-1", file = "python-setuptools-scm-10.3.4-1-any.pkg.tar.zst", sha256 = "3449fae8388b1644039dde0eaa0e587e1a5d6404c3cfc413f74264e44076ede6" }
 python-snowballstemmer = { repo = "extra", version = "3.1.1-1", file = "python-snowballstemmer-3.1.1-1-any.pkg.tar.zst", sha256 = "6bf9b09b72570db31b95cab3f861fe410feb9adb813a72bb1d67cbc58a5a3e83" }
 python-sphinx = { repo = "extra", version = "9.1.0-1", file = "python-sphinx-9.1.0-1-any.pkg.tar.zst", sha256 = "8cc17b44ad0045545305d98b7aa9aa85edcfc95a29917f3cc9c8acb1eedc2e84" }
 python-sphinx-alabaster-theme = { repo = "extra", version = "1.0.0-6", file = "python-sphinx-alabaster-theme-1.0.0-6-any.pkg.tar.zst", sha256 = "cdd3260607596ef1e4000dc7123d566a8de3ec8f229ac50c35a670ef99ff4a8b" }
@@ -2560,8 +2591,12 @@ python-sphinxcontrib-htmlhelp = { repo = "extra", version = "2.1.0-5", file = "p
 python-sphinxcontrib-jsmath = { repo = "extra", version = "1.0.1-21", file = "python-sphinxcontrib-jsmath-1.0.1-21-any.pkg.tar.zst", sha256 = "cb15a5d15475751b2ab97f7b17d2fba00ad9aa19918b3b91af147b596db2dcbd" }
 python-sphinxcontrib-qthelp = { repo = "extra", version = "2.0.0-5", file = "python-sphinxcontrib-qthelp-2.0.0-5-any.pkg.tar.zst", sha256 = "f99820724817a68ff39f20502f9f8e7e41f3a023337453b395d38a6a35c330f7" }
 python-sphinxcontrib-serializinghtml = { repo = "extra", version = "2.0.0-5", file = "python-sphinxcontrib-serializinghtml-2.0.0-5-any.pkg.tar.zst", sha256 = "f9af753eaffabef57e059c5196d69fb9edb98145500ca46b89c4db9be18f284c" }
+python-tomli = { repo = "extra", version = "2.5.0-1", file = "python-tomli-2.5.0-1-any.pkg.tar.zst", sha256 = "5c0ab5c573c417d87a4b75912a33c99b4da27e49261ec18948c223b1a5b09fd7" }
+python-tomlkit = { repo = "extra", version = "0.15.3-1", file = "python-tomlkit-0.15.3-1-any.pkg.tar.zst", sha256 = "2abdc0af72c704fa2ac9e097ba055e65613cde59a105480cdb35431476fa0959" }
 python-tqdm = { repo = "extra", version = "4.70.1-1", file = "python-tqdm-4.70.1-1-any.pkg.tar.zst", sha256 = "92c4b146a00e268855373e9c93e974d162ae5b580d37a3a138f36ca8d8ae581b" }
+python-trove-classifiers = { repo = "extra", version = "2026.9.21.13-1", file = "python-trove-classifiers-2026.9.21.13-1-any.pkg.tar.zst", sha256 = "cee61463da75f47cdb7e37637b67c7fdcf0126363b7079df3ca22bf04f75e4f9" }
 python-urllib3 = { repo = "extra", version = "2.8.0-1", file = "python-urllib3-2.8.0-1-any.pkg.tar.zst", sha256 = "c40a90730dd847ee6c79b2c049f8097e5b3e888a5add85a114775b424beca0de" }
+python-vcs-versioning = { repo = "extra", version = "2.6.0-1", file = "python-vcs-versioning-2.6.0-1-any.pkg.tar.zst", sha256 = "1c1d39aad06a9b82ef13e84250d4abd246c45516a5ab59d9fdc6b777e0e8aed8" }
 python-wheel = { repo = "extra", version = "0.48.0-1", file = "python-wheel-0.48.0-1-any.pkg.tar.zst", sha256 = "e2ff0c0129c86523b95a8d2adf0feb58309d556eb2360cae11a040fe15b80c12" }
 python-yaml = { repo = "extra", version = "6.0.4-1", file = "python-yaml-6.0.4-1-x86_64.pkg.tar.zst", sha256 = "e2b83933457c97c1a36fd80d281b2a1929656299578e2aaca85f07334d6682bb" }
 qemu-img = { repo = "extra", version = "11.1.3-1", file = "qemu-img-11.1.3-1-x86_64.pkg.tar.zst", sha256 = "6f42b8a886bfc1d44c7d68678309f6249cdc4fa2ccdaa8db6649062375ced794" }
@@ -2570,16 +2605,17 @@ re2c = { repo = "extra", version = "4.6-1", file = "re2c-4.6-1-x86_64.pkg.tar.zs
 readline = { repo = "core", version = "8.3.6-1", file = "readline-8.3.6-1-x86_64.pkg.tar.zst", sha256 = "016b2aeebfbe9dfb89283c52bb49487d95ea23a875d477da42d000a793613020" }
 rhash = { repo = "extra", version = "1.4.6-1", file = "rhash-1.4.6-1-x86_64.pkg.tar.zst", sha256 = "6f791b676347898dc72d20cd94be0da2228a26339e6bc511b17f1278d8110706" }
 rsync = { repo = "extra", version = "3.5.2-3", file = "rsync-3.5.2-3-x86_64.pkg.tar.zst", sha256 = "189c02261bb3cfc6d7b41f8bc750ce1d6c356032e22ea7176d747e7fcc485807" }
-rust = { repo = "extra", version = "1:1.100.0-1", file = "rust-1:1.100.0-1-x86_64.pkg.tar.zst", sha256 = "c690e3363134b750e61acfaf56edfd98c05fc411c08ae8110b259ec247b79466" }
+rust = { repo = "extra", version = "1:1.100.1-1", file = "rust-1:1.100.1-1-x86_64.pkg.tar.zst", sha256 = "0ad611a0d46937ef2e602da5821147b39b2db35047824cf4ddcbf72c75e4156b" }
 sassc = { repo = "extra", version = "3.6.2-5", file = "sassc-3.6.2-5-x86_64.pkg.tar.zst", sha256 = "c6be90fd2178d0ccda09bf64f6723d8a08e5376b28e72c5b5125f6e879af3518" }
 sbc = { repo = "extra", version = "2.2-1", file = "sbc-2.2-1-x86_64.pkg.tar.zst", sha256 = "a6545bbb75db51b4bc3e3022dabeb3cf5637c503a7efb45f739e758d6d88f6b2" }
+sccache = { repo = "extra", version = "0.19.0-2", file = "sccache-0.19.0-2-x86_64.pkg.tar.zst", sha256 = "eacbf1632a133237a6dfe6bc53cf82604ffbd57258d14ac13fa2bad86bb21c48" }
 scdoc = { repo = "extra", version = "1.11.5-1", file = "scdoc-1.11.5-1-x86_64.pkg.tar.zst", sha256 = "efec1d2aeef81e143495d8e1df31d51a32a3460989d65ef353ba9fa6c5fdca2a" }
-sdl3 = { repo = "extra", version = "3.4.20-1", file = "sdl3-3.4.20-1-x86_64.pkg.tar.zst", sha256 = "5c417bcde05aa0207661fab420f56e0f41da84b4f3b4d98e41e0fffb635f7034" }
+sdl3 = { repo = "extra", version = "3.4.20-2", file = "sdl3-3.4.20-2-x86_64.pkg.tar.zst", sha256 = "491a94975f68100e255af4fd46f7935aaae10285f2b9a8d8e448df34cfe7c517" }
 seatd = { repo = "extra", version = "0.9.3-1", file = "seatd-0.9.3-1-x86_64.pkg.tar.zst", sha256 = "b4b52430149e66aaeb4cb474f4b756b5c862adecf6e8ecbf358d67470d2b35de" }
 sed = { repo = "core", version = "4.10-2", file = "sed-4.10-2-x86_64.pkg.tar.zst", sha256 = "90733f34fe5791b554b935998df858350bcea53061257dba06829ce3533f8e01" }
 sequoia-sq = { repo = "extra", version = "1.4.1-2", file = "sequoia-sq-1.4.1-2-x86_64.pkg.tar.zst", sha256 = "6146cf299821d1e07226a999eb809c34f57451afabb4569ed4fef71e4f6214fa" }
 serd = { repo = "extra", version = "0.32.10-1", file = "serd-0.32.10-1-x86_64.pkg.tar.zst", sha256 = "7a86b0bca67dd3391016f0ca08382f102a64a860a75af883c6503a62b88f6815" }
-shadow = { repo = "core", version = "4.20.0.arch1-1", file = "shadow-4.20.0.arch1-1-x86_64.pkg.tar.zst", sha256 = "615c819eb2d3e22158289f3cc2447f81ae981a6d11b3418da30b6085306b3e77" }
+shadow = { repo = "core", version = "4.20.4.arch1-1", file = "shadow-4.20.4.arch1-1-x86_64.pkg.tar.zst", sha256 = "2825d6c16518be046d461a651deee36ab895c683359a9dacc5dd1507714ddd4e" }
 shared-mime-info = { repo = "extra", version = "2.5.1-2", file = "shared-mime-info-2.5.1-2-x86_64.pkg.tar.zst", sha256 = "e71f0788fbb52679b9a75f3558ef8a2b5c3c9f691f136b7574caefc0240461c1" }
 sord = { repo = "extra", version = "0.16.22-1", file = "sord-0.16.22-1-x86_64.pkg.tar.zst", sha256 = "2d6a5986fb8904a4ab9a8270e8325003a86480decce6ba10e88971562a0166a8" }
 source-highlight = { repo = "extra", version = "3.1.9-19", file = "source-highlight-3.1.9-19-x86_64.pkg.tar.zst", sha256 = "2f6665e8277797f557e9d69bc4f0677e1c3486c16fbcb07010bb06b27f5ff26e" }
@@ -2633,7 +2669,6 @@ yasm = { repo = "extra", version = "1.3.0-9", file = "yasm-1.3.0-9-x86_64.pkg.ta
 zix = { repo = "extra", version = "0.8.2-1", file = "zix-0.8.2-1-x86_64.pkg.tar.zst", sha256 = "563534f9bf8ac7b17f9936d0a00f2853b7ed8a0154d2d2e8147bf34fa4983dcf" }
 zlib = { repo = "core", version = "1:1.4-1", file = "zlib-1:1.4-1-x86_64.pkg.tar.zst", sha256 = "a56796509f9b9e953e31b2fbeef5ae6bb61bff7e3e84cde3f4184581e9eb810c" }
 zlib-ng = { repo = "extra", version = "2.3.3-1", file = "zlib-ng-2.3.3-1-x86_64.pkg.tar.zst", sha256 = "52971dcf5ca5e763a070518da9d615be52ea8f645fd44ee323211b6251d1cc67" }
-zsh = { repo = "extra", version = "5.9.2-1", file = "zsh-5.9.2-1-x86_64.pkg.tar.zst", sha256 = "92982239da698cd541ed2f8c366b6d152c06d0aad22c78f7313f364edab15433" }
 zstd = { repo = "core", version = "1.6.0-1", file = "zstd-1.6.0-1-x86_64.pkg.tar.zst", sha256 = "db992d0d45957537d9839328060eea985cb30981622f3f9f71b70092ec203b7e" }
 
 [imports]

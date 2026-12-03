@@ -94,7 +94,7 @@ function build
         printf '%s\n' 'Name: libsystemd' 'Description: libsystemd, which this build makes' "Version: $pkgver" 'Cflags:' 'Libs:' >"$srcdir/pc/libsystemd.pc"; or return
         set -fx PKG_CONFIG_PATH "$srcdir/pc" $PKG_CONFIG_PATH
     end
-    meson setup --prefix /usr --libexecdir lib --sbindir bin --buildtype plain --auto-features disabled --wrap-mode nodownload -D b_lto=true -D b_pie=true -D python.bytecompile=1 "$_systemd_src_dir" build $_meson_options $MESON_EXTRA_CONFIGURE_OPTIONS; or return
+    meson setup --prefix /usr --libexecdir lib --sbindir bin --buildtype plain --auto-features disabled --wrap-mode nodownload -D b_lto=false -D b_pie=true -D python.bytecompile=1 "$_systemd_src_dir" build $_meson_options $MESON_EXTRA_CONFIGURE_OPTIONS; or return
     meson compile -C build; or return
 end
 

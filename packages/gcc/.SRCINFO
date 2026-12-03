@@ -19,6 +19,7 @@ pkgbase = gcc
 	makedepends = libmpc
 	makedepends = python
 	makedepends = zstd
+	options = !clang
 	options = !emptydirs
 	options = !lto
 	source = git+https://forge.sourceware.org/gcc/gcc#commit=d564253eb6c859e266d3cae18e82fb4db9a88316
@@ -130,3 +131,10 @@ pkgname = lto-dump
 	depends = mpfr
 	depends = zlib
 	depends = zstd
+
+pkgname = clang-gcc-support
+	pkgdesc = What clang compiles and links with from GCC (start files, libgcc, libstdc++ headers), without the GCC compilers
+	depends = libgcc=16.2.1+r23+gd564253eb6c8
+	depends = libstdc++=16.2.1+r23+gd564253eb6c8
+	options = !emptydirs
+	options = staticlibs

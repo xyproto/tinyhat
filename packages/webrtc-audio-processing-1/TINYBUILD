@@ -22,8 +22,8 @@ function prepare
 end
 
 function build
-    # This requires SSE, so enable it on i686
-    if test $CARCH = i686
+    # This requires SSE, so enable it on 32-bit x86
+    if contains -- $CARCH i486 i686
         set -a CXXFLAGS -msse
         set -a CFLAGS -msse
     end

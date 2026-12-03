@@ -16,6 +16,10 @@ set flags arch
 
 function prepare
     cd vorbis; or return
+    if string match -q -- '*clang' $CC
+        sed -i 's/ -mno-ieee-fp//g' configure.ac; or return
+        not grep -q -- -mno-ieee-fp configure.ac; or return
+    end
     ./autogen.sh; or return
 end
 

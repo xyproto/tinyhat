@@ -1,7 +1,7 @@
 set pkgname zsnes
 set pkgver 2.3.10.r5.gdb3a881a
 set -g _commit db3a881a5866d2ad5f1c69b7f3d8bcc276cc3336
-set pkgrel 3
+set pkgrel 4
 set pkgdesc 'Super Nintendo emulator'
 set arch i486 i686
 set url https://github.com/xyproto/zsnes
@@ -29,6 +29,8 @@ end
 
 function prepare
     patch -d zsnes-$_commit -Np1 -i "$srcdir"/keys.patch; or return
+    sed -i 's/^CFLAGS += -mno-sse -mno-sse2$/CFLAGS += -mno-sse -mno-sse2 -mfpmath=387/' zsnes-$_commit/Makefile; or return
+    grep -qx 'CFLAGS += -mno-sse -mno-sse2 -mfpmath=387' zsnes-$_commit/Makefile; or return
 end
 
 function build

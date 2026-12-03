@@ -8,7 +8,7 @@ set arch i486 i686 x32
 set license GFDL-1.2-only GPL-2.0-only GPL-2.0-or-later LGPL-2.0-only
 # Without curl and json-c: they are only for spit, the online machine translation helper, which Tiny Hat does
 # not need (configure finds them only when they are installed)
-set depends acl attr glibc libgcc libgomp libstdc++ gnulib-l10n libunistring libxml2 ncurses sh
+set depends acl attr glibc libgcc libstdc++ gnulib-l10n libunistring libxml2 ncurses sh
 # emacs is left out: currently broken around libsitter
 set makedepends
 set optdepends 'git: for autopoint infrastructure updates' \
@@ -34,7 +34,8 @@ function build
         --enable-nls \
         --with-xz \
         --without-included-gettext \
-        --without-included-libunistring; or return
+        --without-included-libunistring \
+        --disable-openmp; or return
     sed -e 's/ -shared / -Wl,-O1,--as-needed\0/g' \
         -i gettext-{tools,runtime,runtime/libasprintf}/libtool; or return
     make; or return
