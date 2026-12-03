@@ -1,4 +1,5 @@
 #!/bin/sh
+main() {
 set -eu
 umask 022
 top=$(dirname "$(dirname "$(readlink -f "$0")")")
@@ -11,16 +12,16 @@ sfs=$4
 efi64=${5-}
 sbkeys=${6-}
 work=$top/build/img/$(basename "$out" .img)
-# The root that our i686 grub-mkimage (and sbsign) run in; other tools come from the x86_64 build environment
+# The root that our i486 grub-mkimage (and sbsign) run in; other tools come from the x86_64 build environment
 br=${TINYHAT_BR:-$top/build/buildroot}
 esp_mib=16
 efi_modules="fat part_msdos xfs search search_label normal linux echo test sleep reboot halt configfile cpuid efi_gop font gfxterm gfxmenu png loadenv smbios regexp"
 # With TINYHAT_OWN=1, only packages that our TINYBUILDs build, in the versions they give, never prebuilt ones
 pkg() {
   if [ -n "${TINYHAT_OWN-}" ]; then
-    python3 "$top/scripts/build_planner.py" pkgfile "$top/build/repo" i686 "$1"
+    python3 "$top/scripts/build_planner.py" pkgfile "$top/build/repo" i486 "$1"
   else
-    python3 "$top/scripts/pkg.py" repofile "$top/build/repo" i686 "$1"
+    python3 "$top/scripts/pkg.py" repofile "$top/build/repo" i486 "$1"
   fi
 }
 rm -rf "$work"
@@ -109,3 +110,5 @@ python3 "$top/scripts/mbr.py" "$out.tmp" "$work/boot.img" "$work/core.img"
 mv "$out.tmp" "$out"
 rm -f "$work/esp.img"
 rm -rf "$work/efi"
+}
+main "$@"; exit

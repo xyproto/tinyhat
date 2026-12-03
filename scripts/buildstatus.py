@@ -26,13 +26,13 @@ def graph(target):
     if plan is None:
         sys.exit("buildstatus.py: build/plan.json is missing, run make first")
     builds = plan["builds"]
-    group = "cross" if target == "cross" else "rootfs-x32" if "64x32" in target else "rootfs-i686"
+    group = "cross" if target == "cross" else "rootfs-x32" if "64x32" in target else "rootfs-i486" if "486" in target else "rootfs-i686"
     roots = list(plan["groups"].get(group, []))
     if target != "cross":
         with open(os.path.join(TOP, "Makefile")) as f:
             boot = re.search(r"BOOT_PKGS := (.*)", f.read())
         if boot:
-            roots += ["i686/" + n for n in re.findall(r"\$\(B\)/pkg/i686/([^ \n]+)", boot.group(1))]
+            roots += ["i486/" + n for n in re.findall(r"\$\(B\)/pkg/i486/([^ \n]+)", boot.group(1))]
     needed, stack = set(), [r for r in roots if r in builds]
     while stack:
         key = stack.pop()
@@ -98,7 +98,7 @@ def minutes(s):
 
 
 def main():
-    target = sys.argv[1] if len(sys.argv) > 1 else "build/tinyhat32.img"
+    target = sys.argv[1] if len(sys.argv) > 1 else "build/tinyhat-i686.img"
     needed, todo = graph(target)
     done = needed - todo
     print(f"{target}: {len(done)}/{len(needed)} package builds up to date, {len(todo)} left")

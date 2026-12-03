@@ -1,4 +1,5 @@
 #!/bin/sh
+main() {
 set -eu
 umask 022
 top=$(dirname "$(dirname "$(readlink -f "$0")")")
@@ -12,7 +13,7 @@ br=$top/build/buildroot
 isod=$work/iso
 tools=$work/isotools
 esp_mib=16
-pkg() { python3 "$top/scripts/pkg.py" repofile "$top/build/repo" i686 "$1"; }
+pkg() { python3 "$top/scripts/pkg.py" repofile "$top/build/repo" i486 "$1"; }
 efi_modules="fat part_msdos part_gpt part_apple iso9660 efi_gop font gfxterm gfxmenu png search search_label normal linux echo test sleep reboot halt configfile cpuid loadenv smbios regexp"
 pc_modules="biosdisk iso9660 search search_label normal linux linux16 chain vbe echo test sleep reboot halt configfile cpuid font gfxterm gfxmenu png loadenv smbios regexp"
 arm_modules="fat part_msdos part_gpt iso9660 efi_gop font gfxterm gfxmenu png search search_label normal linux echo test sleep reboot halt configfile loadenv smbios regexp"
@@ -28,6 +29,8 @@ uuid=$(date -u -d "@$SOURCE_DATE_EPOCH" +%Y-%m-%d-%H-%M-%S-00)
 printf 'search --set=root --file /.disk/%s.uuid\nset prefix=($root)/boot/grub\nset th_mode=none\nset th_iso=1\n' "$uuid" > "$tools/eficfg"
 printf 'set th_mode=none\nset th_iso=1\n# tinyhat\n' > "$tools/pccfg"
 bsdtar -xf "$(pkg grub)" -C "$tools/grub" usr/bin/grub-mkimage usr/lib/grub/i386-pc usr/lib/grub/i386-efi
+efi64=
+python3 "$top/scripts/distro.py" platform "${name#tinyhat-}" boot | grep -qw efi64 && efi64=1
 if [ "$name" = tinyhat-aarch64 ]; then
   mkdir -p "$tools/grubarm/usr/lib/grub"
   cp -a "$top/build/buildroot-aarch64/usr/lib/grub/arm64-efi" "$tools/grubarm/usr/lib/grub/"
@@ -47,7 +50,7 @@ if [ "$name" = tinyhat-aarch64 ]; then
   rm -rf "$isod" "$tools"
   exit 0
 fi
-if [ "$name" = tinyhat64x32 ] || [ "$name" = tinyhat64 ]; then
+if [ -n "$efi64" ]; then
   bsdtar -xf "$(pkg grub-efi64)" -C "$tools/grub64" opt/grub-efi64/usr/bin/grub-mkimage opt/grub-efi64/usr/lib/grub/x86_64-efi
 fi
 "$top/scripts/inbuildroot.sh" "$br" --bind "$work" /img \
@@ -56,7 +59,7 @@ fi
 "$top/scripts/inbuildroot.sh" "$br" --bind "$work" /img \
   /img/isotools/grub/usr/bin/grub-mkimage -d /img/isotools/grub/usr/lib/grub/i386-pc -O i386-pc-eltorito \
   -o /img/iso/boot/grub/i386-pc/eltorito.img -c /img/isotools/pccfg -p /boot/grub $pc_modules
-if [ "$name" = tinyhat64x32 ] || [ "$name" = tinyhat64 ]; then
+if [ -n "$efi64" ]; then
   "$top/scripts/inbuildroot.sh" "$br" --bind "$work" /img \
     /img/isotools/grub64/opt/grub-efi64/usr/bin/grub-mkimage -d /img/isotools/grub64/opt/grub-efi64/usr/lib/grub/x86_64-efi -O x86_64-efi \
     -o /img/iso/efi/boot/bootx64.efi -c /img/isotools/eficfg -p /boot/grub $efi_modules
@@ -74,3 +77,5 @@ find "$isod" -exec touch -h -d "@$SOURCE_DATE_EPOCH" {} +
   -o "$out.tmp" "$isod"
 mv "$out.tmp" "$out"
 rm -rf "$isod" "$tools"
+}
+main "$@"; exit

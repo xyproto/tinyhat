@@ -1,4 +1,8 @@
 #!/bin/sh
+if [ "${CARCH-}" = i686 ]; then
+	export RUSTFLAGS="${RUSTFLAGS:+$RUSTFLAGS }-C target-cpu=pentium4"
+	exec /usr/lib/rustlib/cargo "$@"
+fi
 t=i586-unknown-linux-gnu
 export CARGO_BUILD_TARGET=$t
 export CARGO_TARGET_I586_UNKNOWN_LINUX_GNU_LINKER=cc

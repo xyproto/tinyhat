@@ -1,4 +1,5 @@
 #!/bin/sh
+main() {
 set -eu
 umask 022
 mode=$1
@@ -13,7 +14,22 @@ arch=i686
 strip=strip
 bcj=x86
 userland() { awk '$2 != "linux-tinyhat"' "$lock"; }
-if userland | grep -q -- '-x32\.pkg\.tar'; then
+pacarch="pentium4 i686"
+platform=${root##*/rootfs-}
+if python3 "$top/scripts/distro.py" platform "$platform" arch > /dev/null 2>&1; then
+  arch=$(python3 "$top/scripts/distro.py" platform "$platform" arch)
+  section=$(python3 "$top/scripts/distro.py" platform "$platform" packages)
+  pacarch=$(python3 "$top/scripts/distro.py" platform "$platform" pacman_arch)
+  [ "$(python3 "$top/scripts/distro.py" platform "$platform" build_env)" = i486 ] || repo=$top/build/repo-$arch
+  if [ "$arch" = aarch64 ]; then
+    strip=llvm-strip
+    bcj=arm64
+  fi
+elif userland | grep -q -- '-i486\.pkg\.tar'; then
+  arch=i486
+  section=image-i486
+  pacarch=i486
+elif userland | grep -q -- '-x32\.pkg\.tar'; then
   arch=x32
 elif userland | grep -q -- '-aarch64\.pkg\.tar'; then
   arch=aarch64
@@ -25,7 +41,10 @@ elif userland | grep -q -- '-x86_64\.pkg\.tar'; then
   arch=x86_64
   repo=$top/build/repo-x86_64
   section=image-x86_64
+  pacarch=x86_64
 fi
+like=$arch
+[ "$arch" != x86_64_v3 ] || like=x86_64
 cd "$top"
 
 inlock() { awk -v p="$1" '$2 == p && $1 == "tinyhat" { found = 1 } END { exit !found }' "$lock"; }
@@ -43,7 +62,6 @@ case $mode in
     mkdir -p "$root"
     python3 scripts/pkg.py extract "$lock" "$repo" "$root" "$section"
     python3 scripts/pkg.py keep "$lock" "$repo" "$root" "$section"
-    ln -sf clang "$root/usr/bin/cc"
     python3 scripts/mklocaldb.py "$lock" "$repo" "$root" "$section"
 
     boost=$(find "$root/usr/bin" "$root/usr/lib" -path "$root/usr/lib/modules" -prune -o -path "$root/usr/lib/firmware" -prune -o \
@@ -90,7 +108,7 @@ open(sys.argv[1], "wb").write(d.replace(old, b"\0\x1b[0;36m\0  OK  \0"))
 EOF
 
     case $arch in
-      i686)
+      i486 | i686)
         awk '/^\[/ { skip = ($0 ~ /^\[compat\]$/) } !skip' "$root/etc/pacman.conf" > "$root/etc/pacman.conf.new"
         mv "$root/etc/pacman.conf.new" "$root/etc/pacman.conf"
         ! grep -qE '^\[compat\]' "$root/etc/pacman.conf"
@@ -103,7 +121,7 @@ EOF
         mv "$root/etc/pacman.conf.new" "$root/etc/pacman.conf"
         ! grep -qE '^\[(core|extra|community|compat)\]' "$root/etc/pacman.conf"
         ;;
-      x86_64)
+      x86_64 | x86_64_v3)
         sed -i -E 's@^#(Server = https://(geo\.mirror\.pkgbuild\.com|mirrors\.kernel\.org/archlinux)/)@\1@' "$root/etc/pacman.d/mirrorlist"
         grep -q '^Server' "$root/etc/pacman.d/mirrorlist"
         ;;
@@ -129,8 +147,9 @@ EOF
     sed -i 's|^#Color$|Color|' "$root/etc/pacman.conf"
     grep -qx Color "$root/etc/pacman.conf"
     grep '^IgnorePkg = ' "$root/etc/pacman.conf" | grep -qw sdl3
-    sed -i "s|^Architecture = auto$|Architecture = $arch|" "$root/etc/pacman.conf"
-    grep -q "^Architecture = $arch$" "$root/etc/pacman.conf"
+    case $arch in aarch64 | x32) pacarch=$arch ;; esac
+    sed -i "s|^Architecture = auto$|Architecture = $pacarch|" "$root/etc/pacman.conf"
+    grep -q "^Architecture = $pacarch$" "$root/etc/pacman.conf"
     ;;
   finalize)
     manifest=$root.etc.list
@@ -162,7 +181,7 @@ EOF
       exit 1
     fi
     touch -d 2026-10-05T00:00:00Z "$root/usr/lib/clock-epoch"
-    grep -qx /usr/bin/fish "$root/etc/shells" || printf '/bin/fish\n/usr/bin/fish\n' >> "$root/etc/shells"
+    [ ! -x "$root/usr/bin/fish" ] || grep -qx /usr/bin/fish "$root/etc/shells" || printf '/bin/fish\n/usr/bin/fish\n' >> "$root/etc/shells"
     term=$(sed -n 's/^term=//p' "$root/etc/xdg/foot/foot.ini")
     [ -f "$root/usr/share/terminfo/${term%"${term#?}"}/$term" ]
 
@@ -186,7 +205,9 @@ for t in /usr/share/icons/*/; do
 done
 rm -rf /home/tinyhat
 if ! grep -q '^tinyhat:' /etc/passwd; then
-  useradd -m -u 1000 -U -G wheel,audio,video,input,games,lp,storage,optical,uucp -s /usr/bin/fish tinyhat
+  shell=/usr/bin/bash
+  [ ! -x /usr/bin/fish ] || shell=/usr/bin/fish
+  useradd -m -u 1000 -U -G wheel,audio,video,input,games,lp,storage,optical,uucp -s "$shell" tinyhat
 fi
 mkdir -p /home/tinyhat/downloads
 cp -a /etc/skel/. /home/tinyhat/
@@ -208,7 +229,7 @@ systemctl set-default multi-user.target
     mkdir -p "$root/media" "$root/persist" "$root/etc/dropbear" "$root/var/lib/tinyhat"
 
     python3 scripts/forbidcheck.py "$root"
-    python3 scripts/libcheck.py "$root" "$lock" "$arch"
+    python3 scripts/libcheck.py "$root" "$lock" "$like"
     scripts/symcheck.sh "$root"
 
     find "$root/usr/share/man" -type l -name "*.gz" | while IFS= read -r l; do
@@ -236,3 +257,5 @@ systemctl set-default multi-user.target
     exit 2
     ;;
 esac
+}
+main "$@"; exit

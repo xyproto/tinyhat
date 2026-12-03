@@ -9,7 +9,8 @@ import tomllib
 TOP = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DISTRO = os.path.join(TOP, "distro.toml")
 LOCK = os.path.join(TOP, "distro.lock")
-SECTIONS = ["image", "image-orbiton", "image-x32", "image-aarch64", "image-x86_64", "buildroot", "providers", "mirrors", "sources"]
+SECTIONS = ["image", "image-orbiton", "image-x32", "image-aarch64", "image-x86_64", "image-i486", "buildroot", "providers", "mirrors",
+            "sources", "deny", "platform"]
 FACTS = ("version",)
 THEME = ("name", "hat_color", "hat_highlight_color")
 
@@ -295,6 +296,12 @@ def main():
         print(" ".join(section(args[0]).get(args[1] if len(args) > 1 else "packages", [])))
     elif cmd == "local":
         print(" ".join(section(args[0]).get("local", [])))
+    elif cmd == "platforms":
+        print(" ".join(section("platform")))
+    elif cmd == "platform":
+        p = section("platform")[args[0]]
+        v = p[args[1]] if len(args) > 1 else p
+        print(" ".join(map(str, v)) if isinstance(v, list) else v)
     elif cmd == "heavy":
         print(1 if tables().get(args[0], {}).get("heavy") else 0)
     elif cmd == "theme-env":

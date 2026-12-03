@@ -1,4 +1,5 @@
 #!/bin/bash
+main() {
 set -euo pipefail
 shopt -s nullglob globstar
 
@@ -8,7 +9,7 @@ kernel=("$root"/usr/lib/modules/*/kernel)
 
 # Firmware (glob patterns under usr/lib/firmware) and the modules that load it. Firmware that no module in the
 # image loads is removed, such as the firmware for 64-bit era hardware that the i686 kernel has no drivers for
-declare -A owners=(
+declare -gA owners=(
     [amdgpu]="amdgpu"
     [xe]="xe"
     [cirrus]="snd-hda-scodec-cs35l41* snd-hda-scodec-cs35l56*"
@@ -82,7 +83,7 @@ for k in "${kernel[@]}"; do mods+=("$k"/drivers/net/wireless/intel/iwl*/**/*.ko*
 mapfile -t mods < <(printf '%s\n' "${mods[@]}" | sort -u)
 
 ucode='^(.*)-(c?)([0-9]+)\.ucode(\.[a-z]+)?$'
-declare -A wanted=() family=()
+declare -gA wanted=() family=()
 for mod in "${mods[@]}"; do
     while read -r n; do
         if [[ $n =~ $ucode ]]; then
@@ -99,7 +100,7 @@ for chip in "${!wanted[@]}"; do
     [ "${wanted[$chip]}" -gt "${family[$fam]:--1}" ] && family[$fam]=${wanted[$chip]}
 done
 
-declare -A files=()
+declare -gA files=()
 for path in "$fwdir"/*; do
     f=${path##*/}
     [ -L "$path" ] && continue
@@ -142,3 +143,5 @@ for path in "$fwdir"/* "$fw"/iwlwifi-*; do
     [ -L "$path" ] && [ ! -e "$path" ] && rm -f "$path"
 done
 echo "fwprune.sh: removed $((freed >> 20)) MiB of older iwlwifi firmware"
+}
+main "$@"; exit

@@ -1,4 +1,5 @@
 #!/bin/sh
+main() {
 set -eu
 umask 022
 top=$(dirname "$(dirname "$(readlink -f "$0")")")
@@ -40,3 +41,5 @@ if [ "$rc" = 0 ]; then
   echo "sources: ok ($checked entries, $missing missing locally)"
 fi
 exit $rc
+}
+main "$@"; exit

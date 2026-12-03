@@ -1,4 +1,5 @@
 #!/bin/sh
+main() {
 set -eu
 root=$(readlink -f "$1")
 lock=$2
@@ -30,3 +31,5 @@ rm -rf "$root/var/lib/tinyhat-install"
 [ ! -x "$root/usr/bin/update-mime-database" ] || inroot /usr/bin/update-mime-database /usr/share/mime
 [ ! -x "$root/usr/bin/fc-cache" ] || inroot /usr/bin/fc-cache -s
 [ ! -x "$root/usr/bin/gtk-query-immodules-3.0" ] || inroot /usr/bin/gtk-query-immodules-3.0 --update-cache
+}
+main "$@"; exit

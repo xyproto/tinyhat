@@ -117,6 +117,16 @@ def parse_pkginfo(text):
     return info
 
 
+_PROVIDERS = []
+
+
+def default_providers():
+    """[providers] of distro.toml, read once."""
+    if not _PROVIDERS:
+        _PROVIDERS.append(distro.providers())
+    return _PROVIDERS[0]
+
+
 class Index(NamedTuple):
     """Packages by name, and for each provided name the packages that provide it."""
     pkgs: dict
@@ -151,6 +161,8 @@ class Index(NamedTuple):
         """The package that satisfies dep: the preferred provider, the package itself, a provider already
         chosen, or else the first provider by name."""
         dep = strip_ver(dep)
+        if prefs is None:
+            prefs = default_providers()
         if prefs and dep in prefs and prefs[dep] in self.pkgs:
             return prefs[dep]
         if dep in self.pkgs:
@@ -308,7 +320,7 @@ def resolve_targets(targets, indexes, arch, prefs, skip):
             continue
         seen.add((dep, ctx))
         p = None
-        for a in ([ctx, "i686"] if ctx == "x32" else [ctx]):
+        for a in ([ctx, "i486"] if ctx == "x32" else [ctx]):
             name = indexes[a].resolve(dep, prefs, names)
             if name is not None:
                 p = indexes[a][0][name]
@@ -349,7 +361,7 @@ def list_config(name):
 
 def resolve(name, repodir, arch="i686"):
     targets, prefs, skip = list_config(name)
-    indexes = {a: load_repo(repodir, a) for a in ({"i686", arch} if arch == "x32" else {arch})}
+    indexes = {a: load_repo(repodir, a) for a in ({"i486", arch} if arch == "x32" else {arch})}
     sel = resolve_targets(targets, indexes, arch, prefs, skip)
     check_excluded(name, sel)
     return sel
@@ -425,7 +437,10 @@ def pkgbase(path, name):
         return name
 
 
-SEEDS = {"i486": "buildroot", "i686": "buildroot", "aarch64": "buildroot-aarch64", "x86_64": "buildroot-x86_64"}
+SEEDS = {"i486": "buildroot", "i686": "buildroot", "aarch64": "buildroot-aarch64", "x86_64": "buildroot-x86_64",
+         "x86_64_v3": "buildroot-x86_64"}
+LIKE = {"x86_64_v3": "x86_64"}
+NOT_LIKE = {"x86_64_v3": ("i486-cross", "aarch64-cross")}
 VARIANTS = ("uefi", "rpi4")
 
 
@@ -662,13 +677,16 @@ def cmd_archrepo(arch, repodir, lockfile, variant=None):
     the packages of all variants; with a variant, the root file system keeps only what the shared packages and
     that variant's packages need."""
     os.makedirs(repodir, exist_ok=True)
+    like = LIKE.get(arch, arch)
     sel = []
-    for e in distro.locked(f"image-{arch}"):
+    for e in distro.locked(f"image-{like}"):
         p = {"repo": e["repo"], "name": e["name"], "version": e["version"], "filename": e["file"], "sha256": e["sha256"]}
-        fetch_pkg(p, repodir, arch)
+        fetch_pkg(p, repodir, like)
         sel.append(p)
     built = arch_files(os.path.join(TOP, "build", "repo"), arch)
-    for names in distro.lock().get(f"build-{arch}", {}).values():
+    for base, names in distro.lock().get(f"build-{like}", {}).items():
+        if base in NOT_LIKE.get(arch, ()):
+            continue
         for name in names:
             if name not in built:
                 die(f"{name} ({arch}) has not been built")
@@ -678,9 +696,9 @@ def cmd_archrepo(arch, repodir, lockfile, variant=None):
                         "filename": fn, "sha256": sha256(built[name])})
     if variant is not None and variant not in VARIANTS:
         die(f"unknown image variant {variant} (expected one of {' '.join(VARIANTS)})")
-    conf = distro.section(f"image-{arch}")
+    conf = distro.section(f"image-{like}")
     others = {t for v in VARIANTS if v != variant for t in conf.get(v, [])}
-    roots = [t for t in list_config(f"image-{arch}")[0] if t not in others]
+    roots = [t for t in list_config(f"image-{like}")[0] if t not in others]
     sel = reachable(sel, repodir, roots)
     write_lock(sorted(sel, key=lambda p: p["name"]), lockfile)
 

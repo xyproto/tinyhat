@@ -1,20 +1,21 @@
 #!/bin/sh
-# Builds build/tinyhat32.img with only what it takes to boot GRUB, Linux and Orbiton, from packages that our
+# Builds build/tinyhat-orbiton.img with only what it takes to boot GRUB, Linux and Orbiton, from packages that our
 # TINYBUILDs build (scripts/buildpackage.sh --cross), never prebuilt ones. Run through scripts/userns.sh, for file owners.
+main() {
 set -eu
 umask 022
 top=$(dirname "$(dirname "$(readlink -f "$0")")")
 cd "$top"
 : "${SOURCE_DATE_EPOCH:=$(git log -1 --format=%ct 2> /dev/null || echo 315532800)}"
 export SOURCE_DATE_EPOCH
-out=${1:-build/tinyhat32.img}
+out=${1:-build/tinyhat-orbiton.img}
 root=build/rootfs-orbiton
 sfs=build/root-orbiton.sfs
 initrd=build/initramfs-orbiton.img
 # [image-orbiton] packages in distro.toml ("make cross" builds them), and what they need at run time
 pkgs=$(python3 scripts/distro.py packages image-orbiton)
 
-files=$(python3 scripts/build_planner.py pkgfiles --image build/repo i686 $pkgs)
+files=$(python3 scripts/build_planner.py pkgfiles --image build/repo i486 $pkgs)
 # filesystem first: it has the links (like usr/sbin -> bin) that the other packages' paths go through
 files="$(printf '%s\n' $files | grep '/filesystem-[^/]*$') $(printf '%s\n' $files | grep -v '/filesystem-[^/]*$')"
 rm -rf "$root"
@@ -54,5 +55,7 @@ scripts/x86_64-tool.sh mksquashfs "$root" "$sfs" -comp xz -Xbcj x86 -b 1M -noapp
 ls -l "$sfs"
 
 TINYHAT_OWN=1 scripts/mkinitramfs.sh "$initrd"
-TINYHAT_OWN=1 TINYHAT_BR="$top/$root" TINYHAT_DEFAULT=orbiton scripts/mkimg.sh "$out" build/vmlinuz "$initrd" "$sfs"
+TINYHAT_OWN=1 TINYHAT_BR="$top/$root" TINYHAT_DEFAULT=orbiton scripts/mkimg.sh "$out" build/vmlinuz-i486 "$initrd" "$sfs"
 ls -l "$out"
+}
+main "$@"; exit

@@ -1,4 +1,5 @@
 #!/bin/sh
+main() {
 set -eu
 umask 022
 top=$(dirname "$(dirname "$(readlink -f "$0")")")
@@ -136,7 +137,7 @@ case $arch in
       path=/opt/tinyhat-cc/bin:$path
     fi
     ;;
-  x86_64)
+  x86_64 | x86_64_v3)
     seed=$top/build/buildroot-x86_64
     personality=
     ignorearch=--ignorearch
@@ -180,7 +181,7 @@ rootarch=$arch
 # fish...) from the x86_64 build environment at /host (scripts/mkbuildroot.sh)
 hostenv=
 [ "$seed" != "$top/build/buildroot" ] || hostenv=$top/build/buildroot-x86_64
-mkdir -p "$repo" "$boot" "$dest/.cache" "$top/vendor/src" "$HOME/.ccache"
+mkdir -p "$repo" "$boot" "$dest/.cache" "$top/vendor/src" "$HOME/.ccache" "$HOME/.cache/tinyhat-go" "$HOME/.cache/tinyhat-sccache"
 
 lookup() {
   kind=$1
@@ -194,12 +195,12 @@ lookup() {
     cross) out=$(python3 "$top/scripts/build_planner.py" pkgfiles --without "$base${without:+,$without}" "$repo" "$arch" "$@") ;;
     x32 | sysroot) out=$(python3 "$top/scripts/pkg.py" $files "$repo" x32 "$@") ;;
     aarch64) out=$(python3 "$top/scripts/pkg.py" $files "$repo" aarch64 "$@") ;;
-    x86_64) out=$(python3 "$top/scripts/pkg.py" $files "$repo" x86_64 "$@") ;;
+    x86_64 | x86_64_v3) out=$(python3 "$top/scripts/pkg.py" $files "$repo" "$kind" "$@") ;;
     boot) out=$(python3 "$top/scripts/pkg.py" $files "$boot" x32 "$@") ;;
   esac
   printf '%s\n' "$out" | sed "s|^$repo/|/repo/|; s|^$boot/|/bootstrap/|"
 }
-want_i486= want_i686= want_x32= want_boot= want_sysroot= want_aarch64= want_x86_64=
+want_i486= want_i686= want_x32= want_boot= want_sysroot= want_aarch64= want_x86_64= want_x86_64_v3=
 for d in "$@"; do
   case $d in
     i486/*) want_i486="$want_i486 ${d#*/}" ;;
@@ -209,6 +210,7 @@ for d in "$@"; do
     sysroot/*) want_sysroot="$want_sysroot ${d#*/}" ;;
     aarch64/*) want_aarch64="$want_aarch64 ${d#*/}" ;;
     x86_64/*) want_x86_64="$want_x86_64 ${d#*/}" ;;
+    x86_64_v3/*) want_x86_64_v3="$want_x86_64_v3 ${d#*/}" ;;
     *)
       echo "buildpackage.sh: bad dependency $d" >&2
       exit 1
@@ -225,6 +227,7 @@ pkgdeps=$(
   lookup i686 $want_i686
   lookup aarch64 $want_aarch64
   lookup x86_64 $want_x86_64
+  lookup x86_64_v3 $want_x86_64_v3
 )
 x32deps="$(lookup x32 $want_x32) $(lookup boot $want_boot)"
 sysdeps=$(lookup sysroot $want_sysroot)
@@ -234,6 +237,7 @@ keydeps=$(
   lookup i686 $want_i686
   lookup aarch64 $want_aarch64
   lookup x86_64 $want_x86_64
+  lookup x86_64_v3 $want_x86_64_v3
   lookup x32 $want_x32
   lookup boot $want_boot
   lookup sysroot $want_sysroot
@@ -247,12 +251,15 @@ inputs=$({
   printf '%s\n' "$themeenv"
   (cd "$dir" && find -L . -type f ! -name .SRCINFO | LC_ALL=C sort | while IFS= read -r f; do
     if [ "$f" = ./TINYBUILD ]; then
-      printf '%s  %s\n' "$(grep -v '^set nvchecker ' "$f" | sha256sum | cut -d' ' -f1)" "$f"
+      printf '%s  %s\n' "$(grep -Ev '^set (nvchecker|makedepends_optional) ' "$f" | { [ "$arch" = i486 ] && cat || sed '/^set arch /s/ i486//'; } | sha256sum | cut -d' ' -f1)" "$f"
     else
       sha256sum "$f"
     fi
   done)
   env -i PATH="$PATH" MAKEP_CONF="$top/packages/makep/root/etc/makep.conf" fish "$top/packages/makep/root/usr/bin/makep" --print-config -a "$arch"
+  if [ "$seed" = "$top/build/buildroot" ] && [ -f "$seed/usr/bin/i486-pc-linux-gnu-clang.cfg" ]; then
+    echo "clang $(cat "$seed"/usr/bin/i486-pc-linux-gnu-clang*.cfg | sha256sum | cut -d' ' -f1)"
+  fi
   for f in $keydeps $crossdeps; do echo "${f##*/}"; done
 })
 key=$(printf '%s\n' "$inputs" | sha256sum | cut -d' ' -f1)
@@ -354,6 +361,48 @@ cp -rL "$dir" "$work/pkg/$base"
 
 jobs=${PKG_MAKE_JOBS:-$(nproc)}
 
+distcc=
+if [ "${TINYHAT_DISTCC:-0}" = 1 ]; then
+  case $seed in
+    "$top/build/buildroot-x86_64") distcc=x86_64 ;;
+    "$top/build/buildroot") distcc=i486 ;;
+    "$top/build/buildroot-aarch64") [ -z "$crosscc" ] || distcc=aarch64 ;;
+  esac
+  [ -n "$distcc" ] && [ -S "$top/build/distcc/sock/$distcc.sock" ] && [ -x "$top/build/distcc/bin/distcc-relay" ] || distcc=
+  case $distcc in
+    x86_64) newer="$top/build/.buildroot-x86_64 $(ls "$top"/build/repo/i486-cross-*.pkg.tar.zst "$top"/build/repo/aarch64-cross-*.pkg.tar.zst 2> /dev/null)" ;;
+    i486) newer="$top/build/.buildroot $top/build/.buildroot-x86_64" ;;
+    aarch64) newer=$(ls /usr/lib/gcc/aarch64-linux-gnu/*/cc1 2> /dev/null) ;;
+    *) newer= ;;
+  esac
+  stale() {
+    for f in $newer; do
+      if [ "$f" -nt "$top/build/distcc/sock/$distcc.sock" ]; then
+        echo "$f"
+        return 0
+      fi
+    done
+    return 1
+  }
+  if f=$(stale); then
+    exec 7> "$top/build/distcc/.refresh.lock"
+    flock 7
+    if f=$(stale); then
+      echo "$base ($arch): $f is newer than the compilers on the distcc server, copying them there again"
+      if ! "$top/scripts/distcc.sh" start > "$top/build/distcc/refresh.log" 2>&1; then
+        echo "$base ($arch): compiling here, distcc could not restart (build/distcc/refresh.log)"
+        distcc=
+      fi
+    fi
+    flock -u 7
+    exec 7>&-
+  fi
+fi
+if [ -n "$distcc" ]; then
+  jobs=${PKG_DISTCC_JOBS:-64}
+  load=${load:-$(nproc)}
+fi
+
 sandbox() {
   tries=0
   while :; do
@@ -404,13 +453,14 @@ sandbox --uid 0 --gid 0 --ro-bind "$repo" /repo --ro-bind "$boot" /bootstrap \
 exec 2>&9 9>&-
 arch=$1 tc=$2 pkgdeps=$3 x32deps=$4 sysdeps=$5 crossdeps=$6
 meta="--exclude .PKGINFO --exclude .BUILDINFO --exclude .MTREE --exclude .INSTALL --exclude .CHANGELOG"
-mkdir -p /var/lib/pacman/local /build /startdir /srcdest /tinyhat /ccache /repo
+mkdir -p /var/lib/pacman/local /build /startdir /srcdest /tinyhat /ccache /gocache /sccache /repo
 [ -f /var/lib/pacman/local/ALPM_DB_VERSION ] || echo 9 >/var/lib/pacman/local/ALPM_DB_VERSION
 grep -q "^builder:" /etc/passwd || echo "builder:x:1000:1000:builder:/build:/bin/sh" >>/etc/passwd
 grep -q "^builder:" /etc/group || echo "builder:x:1000:" >>/etc/group
 pacargs="--arch i486 --arch i686"
 [ "$arch" != aarch64 ] || pacargs="--arch aarch64 --disable-sandbox"
 [ "$arch" != x86_64 ] || pacargs="--arch x86_64 --disable-sandbox"
+[ "$arch" != x86_64_v3 ] || pacargs="--arch x86_64_v3 --arch x86_64 --disable-sandbox"
 if [ -n "$pkgdeps" ]; then
   pacman -Udd --needed $pacargs --noconfirm --noscriptlet --overwrite "*" $pkgdeps
 fi
@@ -472,6 +522,8 @@ grep -qx '	options = network' "$dir/.SRCINFO" 2> /dev/null && buildnet=--share-n
 run() {
   net=$buildnet
   [ "${1-}" != --fetch ] || net=--share-net
+  dc=
+  case ${1-} in --fetch | --packagelist) ;; *) dc=$distcc ;; esac
   set -- -C /startdir -o /repo -s /srcdest -a "$arch" "$@"
   sandbox --uid 1000 --gid 1000 $net \
     --bind "$work/pkg/$base" /startdir \
@@ -483,7 +535,13 @@ run() {
     --setenv USER builder \
     --setenv CCACHE_DIR /ccache \
     --setenv CCACHE_BASEDIR /startdir \
-    --setenv CCACHE_MAXSIZE "${CCACHE_MAXSIZE:-20G}" \
+    --setenv CCACHE_MAXSIZE "${CCACHE_MAXSIZE:-30G}" \
+    --bind "$HOME/.cache/tinyhat-go" /gocache \
+    --setenv GOCACHE /gocache \
+    --bind "$HOME/.cache/tinyhat-sccache" /sccache \
+    --setenv SCCACHE_DIR /sccache \
+    --setenv SCCACHE_SERVER_UDS /build/.sccache.sock \
+    --setenv SCCACHE_CACHE_SIZE "${SCCACHE_CACHE_SIZE:-10G}" \
     --setenv TINYHAT_JOBS "$jobs" \
     --setenv TINYHAT_LOAD "$load" \
     --setenv CARGO_BUILD_JOBS "${PKG_CARGO_JOBS:-$(nproc)}" \
@@ -492,8 +550,11 @@ run() {
     --setenv MAKEP_CONF /tinyhat/packages/makep/root/etc/makep.conf \
     --setenv MAKEP_FETCH /tinyhat/scripts/fetch.sh \
     --setenv MAKEFLAGS "-j$jobs${load:+ -l$load}" \
+    ${dc:+--ro-bind $top/build/distcc/bin /opt/tinyhat-distcc --ro-bind $top/build/distcc/sock /run/distcc} \
+    ${dc:+--setenv CCACHE_PREFIX /opt/tinyhat-distcc/distcc --setenv CCACHE_DEPEND 1 --setenv DISTCC_DIR /tmp/distcc} \
+    ${dc:+--setenv DISTCC_HOSTS "localhost/4 127.0.0.1:3632/$jobs,lzo" --setenv TINYHAT_DISTCC_RELAY $dc} \
     --chdir /startdir \
-    /bin/sh -c 'exec 2>&9 9>&-; eval "$TINYHAT_THEMEENV"; exec fish /tinyhat/packages/makep/root/usr/bin/makep '"$ignorearch"' "$@"' sh "$@"
+    /bin/sh -c 'exec 2>&9 9>&-; [ -z "${TINYHAT_DISTCC_RELAY-}" ] || { mkdir -p "$DISTCC_DIR"; /opt/tinyhat-distcc/distcc-relay 3632 "/run/distcc/$TINYHAT_DISTCC_RELAY.sock" > /dev/null 2>&1 & }; eval "$TINYHAT_THEMEENV"; exec fish /tinyhat/packages/makep/root/usr/bin/makep '"$ignorearch"' "$@"' sh "$@"
 }
 
 exec 8> "$top/vendor/src/.lock"
@@ -522,3 +583,5 @@ if [ -z "$nobuild" ]; then
     exec 8>&-
   fi
 fi
+}
+main "$@"; exit

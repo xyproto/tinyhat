@@ -1,4 +1,5 @@
 #!/bin/sh
+main() {
 set -eu
 root=$(readlink -f "$1")
 tarball=$(readlink -f "$2")
@@ -17,3 +18,5 @@ rm -rf "$root/usr/lib/rustlib/i686-unknown-linux-gnu" "$root/usr/lib/rustlib/i58
 mv -f "$root/usr/bin/cargo" "$root/usr/lib/rustlib/cargo"
 install -m755 "$top/scripts/rust-i586/cargo" "$root/usr/bin/cargo"
 rm -rf "$work"
+}
+main "$@"; exit

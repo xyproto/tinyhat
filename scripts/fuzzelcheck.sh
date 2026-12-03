@@ -1,4 +1,5 @@
 #!/bin/sh
+main() {
 set -eu
 top=$(dirname "$(dirname "$(readlink -f "$0")")")
 pkgfile=$(python3 "$top/scripts/pkg.py" repofile "$top/build/repo" i686 fuzzel 2> /dev/null) || pkgfile=
@@ -37,3 +38,5 @@ if printf '%s\n' "$out" | grep "err:" | grep -vq "failed to connect to wayland";
   exit 1
 fi
 echo "fuzzel: ok (the shipped config loads)"
+}
+main "$@"; exit

@@ -2,6 +2,7 @@
 # MAKEINFO in every build (scripts/buildpackage.sh): Tiny Hat makes no Info manuals. This answers --version, so that
 # what checks for makeinfo (like gnulib's bootstrap) finds one, and writes the output file it was asked for, empty, so
 # that install rules that copy it work (the images leave out usr/share/info)
+main() {
 out=
 in=
 while [ $# -gt 0 ]; do
@@ -37,3 +38,5 @@ case $out in
 esac
 [ -e "$out" ] || : > "$out"
 exit 0
+}
+main "$@"; exit

@@ -1,4 +1,5 @@
 #!/bin/sh
+main() {
 set -eu
 umask 022
 root=$1
@@ -29,3 +30,5 @@ exec ${personality:+setarch "$personality"} bwrap \
   --setenv CXXFLAGS "$cflags" \
   --setenv LDFLAGS "-Wl,-O1,--sort-common,--as-needed,-z,relro,-z,now,--gc-sections" \
   "$@"
+}
+main "$@"; exit

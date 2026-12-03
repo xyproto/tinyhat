@@ -54,6 +54,7 @@ def parse(path):
             "makedepends_by_arch": {a: base.get("makedepends", []) + base.get(f"makedepends_{a}", [])
                                     for a in ("i486", "i686", "x32", "x86_64", "aarch64")},
             "makedepends_build": get({}, "makedepends_build"),
+            "makedepends_optional": get({}, "makedepends_optional"),
             "bootstrap_without": get({}, "bootstrap_without"),
             "constraints": constraints,
             "version": f"{epoch[0] if epoch else '0'}:{base.get('pkgver', [''])[0]}",
@@ -111,6 +112,31 @@ def exact_local(wanted, full, tinyhat, skip=frozenset()):
         if name not in out:
             out.append(name)
     return out
+
+
+UNMET = {}
+HOST_PACKAGES = set()
+
+
+def host_packages():
+    """The packages of the x86_64 build environment that the 32-bit one runs (the programs of [buildroot] host_tools
+    and host_python_tools, the directories of host_dirs), with what they provide, and the names of [buildroot] provided
+    and skip: dependencies that are met, or left out on purpose."""
+    section = distro.section("buildroot")
+    programs = {f"usr/bin/{t}" for t in section.get("host_tools", []) + section.get("host_python_tools", [])}
+    dirs = section.get("host_dirs", [])
+    names = set()
+    for p in distro.locked("buildroot-x86_64"):
+        path = os.path.join(TOP, "vendor", "pkg-x86_64", p.get("file", ""))
+        if not p.get("file") or not os.path.exists(path):
+            continue
+        files = [f.lstrip("./").rstrip("/") for f in archive_names(path)]
+        if not (programs.intersection(files) or any(fnmatch.fnmatch(f, g) for f in files for g in dirs)):
+            continue
+        names.add(p["name"])
+        names.update(re.split(r"[<>=]", line[len("provides = "):], maxsplit=1)[0]
+                     for line in archive_pkginfo(path).split("\n") if line.startswith("provides = "))
+    return names | set(section.get("provided", [])) | set(section.get("skip", []))
 
 
 # The versions of the packages in the 32-bit build environment (buildroot_index), for the keys of the builds
@@ -234,6 +260,10 @@ def auto_local(info, env, idx, prefs, versions, cross_built=frozenset(), image=f
     for dep in all_deps(info):
         envname = env.resolve(dep, prefs)
         localname = idx["i486"].resolve(dep, prefs)
+        bare = re.split(r"[<>=]", dep, maxsplit=1)[0]
+        if envname is None and localname is None and bare not in HOST_PACKAGES \
+                and bare not in info["makedepends_optional"]:
+            UNMET.setdefault(info["base"], set()).add(dep)
         wants = info["constraints"].get(dep)
         too_old = bool(wants and envname in env[0] and localname is not None
                        and not satisfies(env[0][envname]["version"], wants))
@@ -581,8 +611,157 @@ def write_plan(groups, extra):
                 f"  pool = {'heavy' if b['heavy'] else 'build'}", ""]
     for g in sorted(groups):
         out += [f"build build/pkg/group/{g}: group " + " ".join(f"build/pkg/{k}" for k in sorted(groups[g])), ""]
-    out += ["include build/vars.ninja", "include images.ninja", ""]
+    images_ninja(groups)
+    out += ["include build/vars.ninja", "include build/images.ninja", ""]
     distro.write_if_changed(NINJA, "\n".join(out))
+
+
+IMAGES_NINJA = os.path.join(TOP, "build", "images.ninja")
+X86_BOOT = ["grub", "linux-firmware", "intel-ucode", "memtest86+", "syslinux", "tinyhat-freedos", "kbd"]
+ROOTFS_TOOLS = ("scripts/mkrootfs.sh scripts/pkg.py scripts/inrootfs.sh scripts/mklocaldb.py scripts/fwprune.sh "
+                "scripts/elfshrink.py")
+SFS_CHECKS = "scripts/forbidcheck.py scripts/libcheck.py scripts/symcheck.sh scripts/elfshrink.py"
+
+
+def check_cmd(target, produce):
+    return (f"{produce} > {target}.new && {{ cmp -s {target}.new {target} && rm -f {target}.new || "
+            f"mv -f {target}.new {target}; }}")
+
+
+def images_ninja(groups):
+    out = ["rule run", "  command = $cmd", "  description = $desc", "",
+           "rule check", "  command = $cmd", "  description = $desc", "  restat = 1", "",
+           "rule bytime", "  command = $cmd", "  description = $desc", "  generator = 1", "",
+           "build always: phony", ""]
+
+    def build(target, rule, deps, cmd, desc=None, order=""):
+        out.extend([f"build {target}: {rule} {deps}".rstrip() + (f" | {order}" if order else ""),
+                    f"  cmd = {cmd}", f"  desc = {desc or target}", ""])
+
+    build("build/version", "check", "", 'echo "$version" > build/version.new && { cmp -s build/version.new build/version && '
+          'rm -f build/version.new || mv -f build/version.new build/version; }', "version $version", "always")
+    build("build/squashfs.mode", "check", "", 'echo "fast=$$TINYHAT_FAST_SQUASHFS" > build/squashfs.mode.new && '
+          '{ cmp -s build/squashfs.mode.new build/squashfs.mode && rm -f build/squashfs.mode.new || '
+          'mv -f build/squashfs.mode.new build/squashfs.mode; }', "squashfs mode", "always")
+    build("build/etc.sum", "check", "", check_cmd("build/etc.sum", "find config/etc -type f -print0 | LC_ALL=C sort -z | "
+          "xargs -0 sha256sum"), "config/etc", "always")
+    build("build/sources.list", "check", "", "python3 scripts/distro.py sources | awk '{ print $$1 }' > build/sources.list.want "
+          "&& while read -r f; do [ -e vendor/src/$$f ] || python3 scripts/pkg.py source vendor/src $$f || exit 1; done "
+          "< build/sources.list.want && mv -f build/sources.list.want build/sources.list.new && { cmp -s "
+          "build/sources.list.new build/sources.list && rm -f build/sources.list.new || mv -f build/sources.list.new "
+          "build/sources.list; }", "package sources", "always")
+    rust = sorted(n for n in distro.sources() if re.match(r"rust-(std-)?[0-9.]+-i[56]86-unknown-linux-gnu\.", n))
+    shim = sorted(n for n in distro.sources() if n.startswith("shim-"))
+    for n in rust + shim:
+        build(f"vendor/src/{n}", "run", "", f"python3 scripts/pkg.py source vendor/src {n}")
+    build("$sb_keys/tinyhat.cer", "run", "", "scripts/mksbkey.sh $sb_keys", "Secure Boot key")
+    for v in ("theme", "image"):
+        build(f"build/{v}.toml", "check", "distro.toml scripts/distro.py", f"python3 scripts/distro.py view {v} build/{v}.toml")
+    for a in ("x86_64", "aarch64"):
+        lock = f"build/buildroot-{a}.lock"
+        build(lock, "check", "distro.lock build/plan.json scripts/distro.py",
+              f"python3 scripts/distro.py lockfile buildroot-{a} {lock}")
+        build(f"build/.fetched-buildroot-{a}", "run", lock,
+              f"python3 scripts/pkg.py fetch {lock} vendor/pkg-{a} {a} && touch build/.fetched-buildroot-{a}",
+              f"fetching the {a} build environment")
+        post = " && scripts/postinstall.sh build/buildroot-x86_64 build/buildroot-x86_64.lock vendor/pkg-x86_64" \
+            if a == "x86_64" else ""
+        build(f"build/.buildroot-{a}", "run", f"build/.fetched-buildroot-{a}" + (" scripts/postinstall.sh" if post else ""),
+              f"chmod -R u+rwX build/buildroot-{a} 2>/dev/null; rm -rf build/buildroot-{a} && python3 scripts/pkg.py "
+              f"extract {lock} vendor/pkg-{a} build/buildroot-{a}{post} && touch build/.buildroot-{a}",
+              f"the {a} build environment")
+    build("build/buildroot.inputs", "check", "build/pkg/group/cross",
+          check_cmd("build/buildroot.inputs", "scripts/mkbuildroot.sh --inputs"), "build/buildroot.inputs", "always")
+    rustfiles = " ".join(f"vendor/src/{n}" for n in rust)
+    build("build/.buildroot", "run", "build/buildroot.inputs build/.buildroot-x86_64 scripts/mkbuildroot.sh "
+          f"scripts/makeinfo-stub scripts/postinstall.sh scripts/installrust.sh scripts/rust-i586/cargo {rustfiles}",
+          f"scripts/mkbuildroot.sh && scripts/installrust.sh build/buildroot {rustfiles} && touch build/.buildroot",
+          "the 32-bit build environment")
+
+    plats = distro.section("platform")
+    ready = {}
+    for name, p in plats.items():
+        arch, kpkg = p["arch"], p["kernel"]
+        group = f"rootfs-{arch}" if p["build_env"] == "i486" else arch
+        missing = [x for x in (f"group {group}" if group not in groups else "",
+                               f"{arch}/{kpkg}" if f"{arch}/{kpkg}" not in BUILDS else "") if x]
+        if missing:
+            print(f"build_planner.py: platform {name}: no " + " and no ".join(missing) + " yet, leaving its image out")
+            continue
+        ready[name] = p
+    x86 = [n for n, p in ready.items() if p["arch"] in ("i486", "i686", "x86_64", "x86_64_v3")]
+    arm = [n for n, p in ready.items() if p["arch"] == "aarch64"]
+    boot = " ".join(f"build/pkg/i486/{b}" for b in X86_BOOT)
+    initramfs = {"x86": "build/initramfs.img", "arm": "build/initramfs-aarch64.img"}
+    if x86:
+        build("build/initramfs.img", "run", "build/pkg/i486/tinyhat-mountroot build/pkg/i486/tinyhat-splash "
+              "build/pkg/i486/tinyhat-guru build/rootfs-i486.lock scripts/mkinitramfs.sh",
+              "scripts/mkinitramfs.sh build/initramfs.img")
+    if arm:
+        build("build/initramfs-aarch64.img", "run", "build/rootfs-aarch64.lock build/pkg/aarch64/tinyhat-mountroot "
+              "scripts/mkinitramfs.sh", "scripts/mkinitramfs.sh build/initramfs-aarch64.img aarch64")
+    out.append('mkrootfs = TINYHAT_VERSION="$version" scripts/userns.sh scripts/mkrootfs.sh\n')
+    for name, p in ready.items():
+        arch, kpkg, kbuild = p["arch"], p["kernel"], f"build/pkg/{p['arch']}/{p['kernel']}"
+        fam = "x86" if name in x86 else "arm"
+        img = f"build/tinyhat-{name}"
+        lock, rootfs, sfs = f"build/rootfs-{name}.lock", f"build/rootfs-{name}", f"build/root-{name}.sfs"
+        lic, licstamp, base = f"build/licenses-{name}", f"build/.licenses-{name}", f"build/rootfs-{name}.base.stamp"
+        kernel = f"build/vmlinuz-{name}" if fam == "x86" else f"build/Image-{name}"
+        efi64 = "efi64" in p["boot"]
+        if p["build_env"] == "i486":
+            build(lock, "check", f"build/pkg/group/rootfs-{arch} build/image.toml {kbuild}",
+                  f"python3 scripts/pkg.py local image {lock} build/repo {arch} && python3 scripts/pkg.py addpkg {lock} "
+                  f"build/repo {arch} {kpkg}")
+        else:
+            variant = {"efi-aa64": " uefi", "rpi": " rpi4"}.get(p["boot"][0], "")
+            deps = f"build/pkg/group/{arch}" + (" build/pkg/group/x86_64" if fam == "arm" else "") + " distro.lock"
+            build(lock, "check", deps, f"python3 scripts/pkg.py archrepo {arch} build/repo-{arch} {lock}{variant} && "
+                  f"python3 scripts/pkg.py addpkg {lock} build/repo-{arch} {arch} {kpkg}")
+        build(kernel, "run", f"{kbuild} scripts/kernelpkg.sh", f"scripts/kernelpkg.sh {arch} {kernel} {kpkg}")
+        if fam == "x86":
+            libdeps = f"{boot} build/pkg/i486/tinyhat-mountroot build/pkg/i486/tinyhat-splash build/pkg/i486/licenses"
+            libdeps += " build/pkg/i486/grub-efi64" if efi64 else ""
+        else:
+            libdeps = "build/pkg/i486/licenses"
+        build(licstamp, "run", f"{lock} {libdeps} build/sources.list scripts/mklicenses.py {kbuild}",
+              f"python3 scripts/mklicenses.py {lock} {lic} {arch} {arch} && touch {licstamp}", f"licenses ({name})")
+        build(base, "run", f"build/.buildroot-x86_64 scripts/x86_64-tool.sh build/image.toml build/theme.toml "
+              f"{ROOTFS_TOOLS} {lock}", f"$mkrootfs base {rootfs} {sfs} {lock} {lic} && touch {base}",
+              f"root file system ({name})")
+        build(sfs, "bytime" if fam == "arm" else "run", f"{base} build/squashfs.mode build/version build/theme.toml "
+              f"build/etc.sum {SFS_CHECKS} {licstamp}", f"$mkrootfs finalize {rootfs} {sfs} {lock} {lic}")
+        if fam == "x86":
+            deps = (f"{kernel} build/initramfs.img {sfs} build/theme.toml config/grub.cfg config/grub-early.cfg "
+                    f"scripts/mkimg.sh scripts/mkgrubtheme.py scripts/mbr.py scripts/xfsnormalize.py {boot} "
+                    "build/.buildroot-x86_64 build/pkg/x86_64/mtools")
+            if efi64:
+                deps += " build/pkg/i486/grub-efi64 build/pkg/i486/sbsigntools " + " ".join(
+                    f"vendor/src/{n}" for n in shim) + " $sb_keys/tinyhat.cer"
+            cmd = f"scripts/mkimg.sh {img}.img {kernel} build/initramfs.img {sfs}" + (" efi64 $sb_keys" if efi64 else "")
+        elif "rpi" in p["boot"]:
+            deps = (f"{kernel} build/initramfs-aarch64.img {sfs} build/.buildroot build/.buildroot-x86_64 "
+                    "build/pkg/x86_64/mtools scripts/mkimg-rpi.sh scripts/mkdisk.sh scripts/xfsnormalize.py "
+                    "config/rpi/config.txt config/rpi/cmdline.txt")
+            cmd = f"scripts/mkimg-rpi.sh {img}.img build/initramfs-aarch64.img {sfs} {kernel}"
+        else:
+            deps = (f"{kernel} build/initramfs-aarch64.img {sfs} build/.buildroot build/.buildroot-aarch64 "
+                    "build/.buildroot-x86_64 build/pkg/x86_64/mtools build/pkg/i486/grub build/pkg/aarch64/grub "
+                    "build/pkg/i486/kbd scripts/mkimg-aarch64.sh scripts/mkdisk.sh scripts/xfsnormalize.py "
+                    "scripts/mkgrubtheme.py config/grub.cfg config/grub-early.cfg")
+            cmd = f"scripts/mkimg-aarch64.sh {img}.img build/initramfs-aarch64.img {sfs} {kernel}"
+        build(f"{img}.img", "run", deps, f"{cmd} && ls -l {img}.img")
+        if "iso" in p["formats"]:
+            build(f"{img}.iso", "run", f"{img}.img scripts/mkiso.sh scripts/x86_64-tool.sh config/grub.cfg "
+                  "config/grub-early.cfg", f"scripts/mkiso.sh {img}.img {img}.iso")
+        if "ova" in p["formats"]:
+            ostype = "ArchLinux_64" if arch.startswith("x86_64") else "ArchLinux"
+            build(f"{img}.ova", "run", f"{img}.img scripts/mkova.sh scripts/x86_64-tool.sh build/.buildroot-x86_64",
+                  f"scripts/mkova.sh {img}.img {img}.ova {ostype} $version $disk_size && ls -l {img}.ova")
+    if "i686" in ready:
+        build("build/test-usb.img", "run", "build/tinyhat-i686.img",
+              "cp --sparse=always build/tinyhat-i686.img build/test-usb.img && truncate -s 4G build/test-usb.img")
+    distro.write_if_changed(IMAGES_NINJA, "\n".join(out))
 
 
 def keys_for(sel):
@@ -602,6 +781,7 @@ def cmd_mk():
     libs = read_libs()
     idx = indexes(infos)
     env = buildroot_index(infos)
+    HOST_PACKAGES.update(host_packages())
     ENV_VERSIONS.update({n: p["version"] for n, p in env.pkgs.items()})
     versions = {"local": {n: i["version"] for i in infos for n in i["pkgnames"]}, "env": dict(ENV_VERSIONS)}
     x32_base = {p["name"]: p["base"] for p in idx["x32"][0].values() if p["arch"] == "x32"}
@@ -762,39 +942,55 @@ def cmd_mk():
             if p["arch"] == "any" or p["base"] in x32_only:
                 x32_index.add(n, p, idx["x32"].provided_by(n))
     x32_targets, _, x32_skip = pkg.list_config("image-x32") if "image-x32" in distro.load() else (targets, lprefs, skip)
-    rootfs_x32 = pkg.resolve_targets(x32_targets, {"i686": with_metadata(as_built), "x32": x32_index}, "x32", lprefs, x32_skip)
+    rootfs_x32 = [] if x32_only == set() else pkg.resolve_targets(
+        x32_targets, {"i486": with_metadata(as_built), "x32": x32_index}, "x32", lprefs, x32_skip)
     x86_64_keys = arch_rules("x86_64", by_base, prefs)
+    x86_64_v3_keys = arch_rules("x86_64_v3", by_base, prefs)
     aarch64_keys = cross_rules(by_base, aarch64_roots(), "aarch64")
     cross_keys = cross_rules(by_base, cross_roots())
     rootfs_i686 = sorted({stamp("i686" if p["base"] in i686_built else "i486", p["base"]) for p in rootfs_i686})
     rootfs_i486, rootfs_x32 = keys_for(rootfs_i486), keys_for(rootfs_x32)
     need = needed_package_dirs(infos, rootfs_i486 + rootfs_i686 + rootfs_x32)
     groups = {"i486": i486_keys, "i686": i686_keys, "x32": x32_keys, "aarch64": aarch64_keys, "x86_64": x86_64_keys,
+              "x86_64_v3": x86_64_v3_keys,
               "cross": cross_keys, "rootfs-i486": rootfs_i486, "rootfs-i686": rootfs_i686, "rootfs-x32": rootfs_x32,
               "packages": [k for k in i486_keys + i686_keys if k.split("/", 1)[1] in need]}
     # used: the i686 and x32 package directories that the images use, with what builds them; needed: those and
     # everything the TINYBUILDs of the images depend on, for every architecture (for autoupdate.py)
     write_plan(groups, {"tinyhat_pkgs": sorted(tinyhat), "needed": sorted(need),
                         "used": sorted(needed_bases(rootfs_i486 + rootfs_i686 + rootfs_x32))})
+    built = {k.split("/", 1)[1] for k in groups["packages"]}
+    unmet = {b: sorted(d) for b, d in sorted(UNMET.items()) if b in built}
+    report = os.path.join(TOP, "build", "log", "unmet-deps.txt")
+    os.makedirs(os.path.dirname(report), exist_ok=True)
+    distro.write_if_changed(report, "".join(f"{b}: {' '.join(d)}\n" for b, d in unmet.items()))
+    if unmet:
+        sys.exit(f"build_planner.py: {len(unmet)} package directories declare dependencies that the 32-bit builds do not "
+                 f"get (nothing in the build environment, our builds or host_tools has them), see {report}: add what "
+                 f"is needed to [buildroot] in distro.toml or as a package, and name what a build can do without in "
+                 f"its TINYBUILD (set makedepends_optional NAME...)")
 
 
 def arch_rules(arch, by_base, prefs):
     """Rules for the package directories that "make lock-ARCH" decided to build for another architecture ([build-ARCH] in
-    distro.lock). Each one gets the other packages built for that architecture that it needs."""
-    built = [by_base[b] for b in sorted(distro.lock().get(f"build-{arch}", {})) if b in by_base]
+    distro.lock). Each one gets the other packages built for that architecture that it needs. An architecture in
+    pkg.LIKE (x86_64_v3) builds what the one it is like decided, with that one's dependencies, minus pkg.NOT_LIKE."""
+    like = pkg.LIKE.get(arch, arch)
+    built = [by_base[b] for b in sorted(distro.lock().get(f"build-{like}", {}))
+             if b in by_base and b not in pkg.NOT_LIKE.get(arch, ())]
     here = package_index(built, ("arch", "tinyhat"), arches=())
     names = here.pkgs
     plans = {}
     for info in built:
         own = set(info["pkgnames"])
-        plans[info["base"]] = (here.closure(all_deps(info, arch), runtime_deps(here), own),
-                               here.closure(info["makedepends_by_arch"][arch], runtime_deps(here), own))
+        plans[info["base"]] = (here.closure(all_deps(info, like), runtime_deps(here), own),
+                               here.closure(info["makedepends_by_arch"][like], runtime_deps(here), own))
     graph = {b: {names[d]["base"] for d in deps} - {b} for b, (deps, _) in plans.items()}
     for comp in sccs(graph):
         for b in comp if len(comp) > 1 else ():
             deps, make = plans[b]
             plans[b] = ([d for d in deps if names[d]["base"] not in comp or d in make], make)
-    in_env = set(distro.lock().get(f"buildroot-{arch}", {}))
+    in_env = set(distro.lock().get(f"buildroot-{like}", {}))
     provided = set(distro.section("buildroot").get("provided", []))
     env = in_env | {n for n in names if n in provided or set(names[n]["provides"].get(n, [])) & provided}
     env |= {n for n in names if "tinyhat-replaceable" in names[n]["groups"].get(n, [])
@@ -814,7 +1010,7 @@ def arch_rules(arch, by_base, prefs):
         target = stamp(arch, info["base"])
         stamps.append(target)
         rule(target, info, [stamp(arch, names[d]["base"]) for d in deps],
-             ["--arch", arch, info["dir"]] + [f"{arch}/{d}" for d in deps], f"{arch}-{info['base']}", f"buildroot-{arch}")
+             ["--arch", arch, info["dir"]] + [f"{arch}/{d}" for d in deps], f"{arch}-{info['base']}", f"buildroot-{like}")
     return stamps
 
 
@@ -1097,6 +1293,46 @@ PROGRAM_FILE = re.compile(r"usr/bin/([^/]+)$")
 _library_cache = {}
 
 
+ARCHIVE_NAMES = os.path.join(TOP, "build", "cache", "filelists")
+
+
+def archive_names(path):
+    """The file names in a package archive, cached by archive name and size: a package file is never rewritten under
+    the same name with other contents, and reading the list of a compressed archive means decompressing all of it."""
+    st = os.stat(path)
+    cached = os.path.join(ARCHIVE_NAMES, f"{os.path.basename(path)}.{st.st_size}")
+    try:
+        with open(cached) as f:
+            return f.read().split("\n")
+    except FileNotFoundError:
+        pass
+    with tarfile.open(path) as t:
+        names = t.getnames()
+    os.makedirs(ARCHIVE_NAMES, exist_ok=True)
+    distro.write_if_changed(cached, "\n".join(names))
+    return names
+
+
+def archive_pkginfo(path):
+    """The .PKGINFO of a package archive, cached like archive_names; read up to that member only."""
+    st = os.stat(path)
+    cached = os.path.join(ARCHIVE_NAMES, f"{os.path.basename(path)}.{st.st_size}.pkginfo")
+    try:
+        with open(cached) as f:
+            return f.read()
+    except FileNotFoundError:
+        pass
+    info = ""
+    with tarfile.open(path, "r|*") as t:
+        for m in t:
+            if m.name == ".PKGINFO":
+                info = t.extractfile(m).read().decode()
+                break
+    os.makedirs(ARCHIVE_NAMES, exist_ok=True)
+    distro.write_if_changed(cached, info)
+    return info
+
+
 def is_library(name, idx, by_base):
     """Whether package NAME is something to build against (headers, pkg-config or CMake files, libraries), from the
     files of our i486 build of it or of the x86_64 build environment's copy; build tools without those run from the
@@ -1109,11 +1345,10 @@ def is_library(name, idx, by_base):
     resolved = idx.resolve(name)
     if resolved is not None:
         info = by_base[idx.pkgs[resolved]["base"]]
-        for parch in ("i486", "any"):
+        for parch in ("i486", "i686", "any"):
             path = os.path.join(TOP, "build", "repo", f"{resolved}-{build_version(info, resolved)}-{parch}.pkg.tar.zst")
             if os.path.exists(path):
-                with tarfile.open(path) as t:
-                    files = t.getnames()
+                files = archive_names(path)
                 break
     if files is None:
         local = os.path.join(TOP, "build", "buildroot-x86_64", "var", "lib", "pacman", "local")
@@ -1122,6 +1357,17 @@ def is_library(name, idx, by_base):
                 with open(os.path.join(local, d, "files")) as f:
                     files = f.read().split("\n")
                 break
+    if files is None:
+        for p in distro.locked("buildroot-x86_64"):
+            path = os.path.join(TOP, "vendor", "pkg-x86_64", p.get("file", ""))
+            if p["name"] == name and p.get("file") and os.path.exists(path):
+                files = archive_names(path)
+                break
+    if files is None and resolved is not None:
+        older = sorted(f for f in os.listdir(os.path.join(TOP, "build", "repo"))
+                       if re.fullmatch(re.escape(resolved) + r"-[^-]+-[^-]+-(i486|i686|any)\.pkg\.tar\.zst", f))
+        if older:
+            files = archive_names(os.path.join(TOP, "build", "repo", older[-1]))
     if files is not None:
         files = [f.lstrip("./") for f in files]
     if files is None:
@@ -1174,9 +1420,12 @@ def cross_rules(by_base, roots, arch="i486"):
     while left:
         ready = sorted(b for b in left if graph[b] <= built)
         if not ready:
-            ready = sorted(b for b in left if graph[b] - built <= declared[b])[:1]
+            cyclic = {b for comp in sccs({b: graph[b] & left for b in left}) if len(comp) > 1 for b in comp}
+            ready = sorted(b for b in cyclic if graph[b] - built <= declared[b])[:1]
         if not ready:
-            ready = sorted(b for b in left if graph[b] - built <= soft[b])[:1]
+            def missing_libs(b):
+                return sum(1 for n in deps[b] if idx.pkgs[n]["base"] in graph[b] - built and is_library(n, idx, by_base))
+            ready = sorted((b for b in cyclic if graph[b] - built <= soft[b]), key=lambda b: (missing_libs(b), b))[:1]
         if not ready:
             cycle = sorted(b for b in left if graph[b] & left)
             sys.exit("build_planner.py: dependency cycle with no bootstrap_without to break it: " + " ".join(cycle))

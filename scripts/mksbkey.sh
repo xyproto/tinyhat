@@ -1,4 +1,5 @@
 #!/bin/sh
+main() {
 set -eu
 umask 077
 dir=$1
@@ -14,3 +15,5 @@ openssl req -new -x509 -newkey rsa:2048 -nodes -sha256 -days 36500 \
 openssl x509 -in "$dir/tinyhat.crt" -outform DER -out "$dir/tinyhat.cer"
 echo "Created a new Secure Boot signing key in $dir"
 echo "Back it up: images signed with a different key must be enrolled again on every PC."
+}
+main "$@"; exit

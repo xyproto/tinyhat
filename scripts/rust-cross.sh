@@ -1,4 +1,5 @@
 #!/bin/sh
+main() {
 set -eu
 top=$(dirname "$(dirname "$(readlink -f "$0")")")
 ver=1.99.1
@@ -22,3 +23,5 @@ bsdtar -xf "$top/vendor/src/rust-std-$ver-aarch64-unknown-linux-gnu.tar.xz" -C "
 "$work/std/install.sh" --prefix="$dest" --disable-ldconfig > /dev/null
 rm -rf "$work"
 echo "$ver" > "$dest/.version"
+}
+main "$@"; exit

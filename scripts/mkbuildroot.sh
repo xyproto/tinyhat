@@ -7,6 +7,7 @@
 # /host in every build (scripts/buildpackage.sh), [buildroot] host_tools are linked in /usr/bin and host_dirs at their
 # own paths. x86_64 programs run as on a multilib system: /lib64 has their loader, and ld.so.cache has /host/usr/lib
 # too (32-bit programs skip those 64-bit libraries).
+main() {
 set -eu
 umask 022
 top=$(dirname "$(dirname "$(readlink -f "$0")")")
@@ -50,6 +51,23 @@ for t in $(python3 scripts/distro.py packages buildroot host_tools); do
   [ ! -e "$root/usr/bin/$t" ] || { echo "mkbuildroot.sh: usr/bin/$t is in our packages too" >&2; exit 1; }
   ln -s "/host/usr/bin/$t" "$root/usr/bin/$t"
 done
+clangver=$(basename "$(ls -d "$host"/usr/lib/clang/[0-9]* | sort -V | tail -1)")
+gccver=$(basename "$(ls -d "$root"/usr/lib/gcc/i486-pc-linux-gnu/[0-9]* | sort -V | tail -1)")
+cp -p "$(readlink -f "$host/usr/bin/clang")" "$root/usr/bin/i486-pc-linux-gnu-clang"
+ln -s i486-pc-linux-gnu-clang "$root/usr/bin/i486-pc-linux-gnu-clang++"
+ln -s /host/usr/bin/ld.lld "$root/usr/bin/ld.lld"
+ln -s /host/usr/bin/clang-scan-deps "$root/usr/bin/clang-scan-deps"
+sed 's|"\.\./include/|"../../../../include/|' "$root/usr/lib/libstdc++.modules.json" \
+  > "$root/usr/lib/gcc/i486-pc-linux-gnu/$gccver/libstdc++.modules.json"
+grep -q '"\.\./\.\./\.\./\.\./include/c++/' "$root/usr/lib/gcc/i486-pc-linux-gnu/$gccver/libstdc++.modules.json"
+for c in clang clang++; do
+  printf '%s\n' "-resource-dir=/host/usr/lib/clang/$clangver" "--gcc-install-dir=/usr/lib/gcc/i486-pc-linux-gnu/$gccver" \
+    '$-Wl,--push-state,--as-needed,-latomic,--pop-state' > "$root/usr/bin/i486-pc-linux-gnu-$c.cfg"
+  ln -s /usr/bin/ccache "$root/usr/lib/ccache/bin/i486-pc-linux-gnu-$c"
+  for t in i586-unknown-linux-gnu i686-unknown-linux-gnu; do
+    ln -s "i486-pc-linux-gnu-$c.cfg" "$root/usr/bin/$t-$c.cfg"
+  done
+done
 for t in $(python3 scripts/distro.py packages buildroot host_python_tools); do
   [ -e "$host/usr/bin/$t" ] || { echo "mkbuildroot.sh: $host has no usr/bin/$t" >&2; exit 1; }
   printf '#!/bin/sh\n# The x86_64 build environment'"'"'s %s, with its own Python (scripts/mkbuildroot.sh)\nPYTHONHOME=/host/usr exec /host/usr/bin/python3 /host/usr/bin/%s "$@"\n' "$t" "$t" > "$root/usr/bin/$t"
@@ -82,3 +100,5 @@ printf '[options]\nArchitecture = i486 i686\nSigLevel = Never\n' > "$root/etc/pa
 bwrap --bind "$root" / --ro-bind "$host" /host --dev /dev --proc /proc --tmpfs /tmp --unshare-all --clearenv \
   --setenv PATH /usr/bin /usr/bin/ldconfig
 HOSTENV=$host scripts/postinstall.sh "$root" "$lock" build/repo
+}
+main "$@"; exit

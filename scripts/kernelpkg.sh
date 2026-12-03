@@ -1,10 +1,11 @@
 #!/bin/sh
+main() {
 set -eu
 umask 022
 top=$(dirname "$(dirname "$(readlink -f "$0")")")
 arch=$1
 out=$2
-pkgfile=$(python3 "$top/scripts/pkg.py" repofile "$top/build/repo" "$arch" linux-tinyhat)
+pkgfile=$(python3 "$top/scripts/pkg.py" repofile "$top/build/repo" "$arch" "${3:-linux-tinyhat}")
 work=$out.work
 rm -rf "$work" "$out.dtbs"
 mkdir -p "$work"
@@ -17,3 +18,5 @@ for k in "$work"/usr/lib/modules/*/; do
 done
 rm -rf "$work"
 mv "$out.new" "$out"
+}
+main "$@"; exit

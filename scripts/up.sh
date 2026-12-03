@@ -1,4 +1,5 @@
 #!/bin/sh
+main() {
 set -eu
 top=$(dirname "$(dirname "$(readlink -f "$0")")")
 cd "$top"
@@ -59,5 +60,7 @@ if [ -n "$bumped" ]; then
 fi
 
 REFRESH=1 ${MAKE:-make} lock lock-x86_64 lock-aarch64
-fish scripts/sumcheck.fish
+scripts/sumcheck.sh
 git status --short -- packages distro.lock
+}
+main "$@"; exit

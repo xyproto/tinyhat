@@ -1,4 +1,5 @@
 #!/bin/sh
+main() {
 set -eu
 umask 022
 top=$(dirname "$(dirname "$(readlink -f "$0")")")
@@ -53,3 +54,5 @@ rm -f "$out.tmp"
 mv "$out.tmp" "$out"
 rm -f "$work/esp.img"
 rm -rf "$work/efi"
+}
+main "$@"; exit

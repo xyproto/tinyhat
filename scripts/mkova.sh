@@ -1,4 +1,5 @@
 #!/bin/sh
+main() {
 set -eu
 top=$(dirname "$(dirname "$(readlink -f "$0")")")
 img=$1
@@ -199,3 +200,5 @@ tar --format=ustar --owner=0 --group=0 --numeric-owner --mode=a+r,u+w,go-w -C "$
   -cf "$out.tmp" "$base.ovf" "$base.mf" "$base-disk1.vmdk"
 mv "$out.tmp" "$out"
 rm -rf "$work"
+}
+main "$@"; exit

@@ -1,4 +1,5 @@
 #!/bin/bash
+main() {
 set -euo pipefail
 top=$(cd "$(dirname "$0")/.." && pwd)
 dir=$top/packages/tinyhat-alpine
@@ -71,3 +72,5 @@ cp -- "$work/TINYBUILD" "$dir/TINYBUILD"
 fish "$top/packages/makep/root/usr/bin/makep" -C "$dir" -s "$top/vendor/src" --updsums
 python3 "$top/scripts/srcinfo.py" "$dir"
 echo "alpine-pins: Alpine edge $release"
+}
+main "$@"; exit

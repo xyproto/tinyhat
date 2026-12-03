@@ -1,4 +1,5 @@
 #!/bin/sh
+main() {
 set -eu
 img=$1
 out=$2
@@ -47,3 +48,5 @@ chmod 755 "$work/$name/run.sh"
 tar -C "$work" -czf "$out.tmp" "$name"
 mv "$out.tmp" "$out"
 rm -rf "$work"
+}
+main "$@"; exit

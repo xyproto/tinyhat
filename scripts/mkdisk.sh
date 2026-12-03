@@ -1,4 +1,5 @@
 #!/bin/sh
+main() {
 set -eu
 umask 022
 top=$(dirname "$(dirname "$(readlink -f "$0")")")
@@ -25,3 +26,5 @@ printf 'label: dos\nlabel-id: 0x7417a700\nstart=2048, size=%d, type=%s\nstart=%d
 dd if="$first" of="$out" bs=1M seek=1 conv=notrunc status=none
 dd if="$part" of="$out" bs=1M seek="$((first_mib + 1))" conv=notrunc status=none
 rm -f "$part"
+}
+main "$@"; exit

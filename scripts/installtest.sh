@@ -1,4 +1,5 @@
 #!/bin/sh
+main() {
 out=/dev/ttyS0
 [ -c /dev/ttyAMA0 ] && [ "$(uname -m)" = aarch64 ] && out=/dev/ttyAMA0
 exec >"$out" 2>&1
@@ -46,7 +47,7 @@ case $arch in
 i?86)
 	check pkg-repos-archlinux32 sh -c 'pacman-conf --repo-list | grep -qx core'
 	check pacman-sync pacman -Sy --noconfirm
-	check pkg-unknown-message sh -c 'pkg install --noconfirm tinyhat-no-such-program 2>&1 | grep -q "no Arch Linux PKGBUILD found"'
+	check pkg-unknown-message sh -c 'pkg install --noconfirm tinyhat-no-such-program 2>&1 | grep -q "no PKGBUILD found"'
 	check archlinux32-install pkg install --noconfirm figlet
 	check archlinux32-run sh -c 'figlet hi | grep -q .'
 	if [ "$sse2" = yes ]; then
@@ -90,3 +91,5 @@ i?86)
 esac
 echo "TH-INFO free-after=$(df -m --output=avail / | tail -n 1 | tr -d ' ')MiB"
 echo TH-INSTALL-END
+}
+main "$@"; exit

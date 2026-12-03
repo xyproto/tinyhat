@@ -12,11 +12,11 @@ os.umask(0o022)
 
 TOP = pkg.TOP
 OUT = sys.argv[2] if len(sys.argv) > 2 else os.path.join(TOP, "build", "licenses")
-LOCK = sys.argv[1] if len(sys.argv) > 1 else os.path.join(TOP, "build", "rootfs.lock")
-ARCH = sys.argv[3] if len(sys.argv) > 3 else "i686"
+LOCK = sys.argv[1] if len(sys.argv) > 1 else os.path.join(TOP, "build", "rootfs-i486.lock")
+ARCH = sys.argv[3] if len(sys.argv) > 3 else "i486"
 KERNEL_ARCH = sys.argv[4] if len(sys.argv) > 4 else ARCH
 REPO = os.path.join(TOP, "build", "repo")
-PKGDIR = os.path.join(TOP, "build", f"repo-{ARCH}") if ARCH in ("aarch64", "x86_64") else REPO
+PKGDIR = os.path.join(TOP, "build", f"repo-{ARCH}") if ARCH in ("aarch64", "x86_64", "x86_64_v3") else REPO
 
 BOOT = ["tinyhat-mountroot", "memtest86+", "tinyhat-splash", "grub", "amd-ucode", "intel-ucode", "grub-efi64"]
 
@@ -32,8 +32,8 @@ def spdx_ids(expr):
 
 def main():
     spdx = {}
-    files = pkg.arch_files(REPO, ARCH)
-    with tarfile.open(pkg.arch_files(REPO, "i686")["licenses"]) as t:
+    files = pkg.arch_files(REPO, "i486" if ARCH != "aarch64" else ARCH)
+    with tarfile.open(pkg.arch_files(REPO, "i486")["licenses"]) as t:
         for m in t:
             if m.isfile() and m.name.startswith("usr/share/licenses/spdx/") and m.name.endswith(".txt"):
                 spdx[os.path.basename(m.name)[:-4]] = t.extractfile(m).read()
@@ -46,9 +46,10 @@ def main():
     for name in BOOT:
         if name in files and name not in {p["name"] for p in entries}:
             entries.append({"name": name, "version": pkg.pkginfo(files[name])["pkgver"][0], "path": files[name]})
-    if "linux-tinyhat" not in {p["name"] for p in entries}:
-        kernel = pkg.arch_files(REPO, KERNEL_ARCH)["linux-tinyhat"]
-        entries.append({"name": "linux-tinyhat", "version": pkg.pkginfo(kernel)["pkgver"][0], "path": kernel})
+    kname = "linux-tinyhat-486" if KERNEL_ARCH == "i486" else "linux-tinyhat"
+    if not any(p["name"].startswith("linux-tinyhat") for p in entries):
+        kernel = pkg.arch_files(REPO, KERNEL_ARCH)[kname]
+        entries.append({"name": kname, "version": pkg.pkginfo(kernel)["pkgver"][0], "path": kernel})
     for p in entries:
         path = os.path.join(OUT, p["name"])
         os.makedirs(path)

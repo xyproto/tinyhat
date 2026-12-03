@@ -16,7 +16,10 @@ def monitor(sock, cmd):
 KEYS = {" ": "spc", "\n": "ret", "-": "minus", "=": "equal", "/": "slash", ".": "dot", ",": "comma",
         ";": "semicolon", "'": "apostrophe", "\\": "backslash", "_": "shift-minus", "|": "shift-backslash",
         ">": "shift-dot", "<": "shift-comma", "(": "shift-9", ")": "shift-0", "&": "shift-7", ":": "shift-semicolon",
-        "?": "shift-slash", "+": "shift-equal", '"': "shift-apostrophe", "$": "shift-4", "~": "shift-grave_accent"}
+        "?": "shift-slash", "+": "shift-equal", '"': "shift-apostrophe", "$": "shift-4", "~": "shift-grave_accent",
+        "#": "shift-3", "{": "shift-bracket_left", "}": "shift-bracket_right", "[": "bracket_left",
+        "]": "bracket_right", "!": "shift-1", "*": "shift-8", "%": "shift-5", "@": "shift-2", "^": "shift-6",
+        "`": "grave_accent"}
 EXAMPLES = ("sh -c 'mkdir -p /tmp/th-ex; for n in $(ls $HOME/cprojects); do d=$HOME/cprojects/$n; "
             "f=$(cd $d && ls main.c hello.c 2>/dev/null | head -n 1); test -n \"$f\" || continue; cp -r $d /tmp/th-ex/; "
             "if (cd /tmp/th-ex/$n && timeout 300 o -b >/tmp/th-ex/$n.log 2>&1); then echo $n=ok; else echo $n=failed; "
@@ -26,6 +29,8 @@ REPORT = (EXAMPLES + "/usr/lib/tinyhat/startcheck >/tmp/th-start.txt 2>&1; doas 
           "systemd-analyze blame --no-pager | head -8; systemd-analyze critical-chain --no-pager | tail -n +3 | head -12; echo TH-COMPILE; R=/usr/share/tinyhat-bootsplash; "
           "for c in cc tcc; do command -v $c >/dev/null || continue; $c -o /tmp/th-$c -I$R/runtime $R/templates/basic/anim.c "
           "$R/runtime/draw.c $R/runtime/main.c -lm >/dev/null 2>&1 && echo $c=ok || echo $c=failed; done; "
+          "if command -v c++ >/dev/null; then printf \"#include <iostream>\\nint main(){{std::cout<<1;}}\\n\" >/tmp/th-cxx.cpp; "
+          "c++ -o /tmp/th-cxx /tmp/th-cxx.cpp >/dev/null 2>&1 && test \"$(/tmp/th-cxx)\" = 1 && echo c++=ok || echo c++=failed; fi; "
           "echo TH-EXAMPLES; cat /tmp/th-ex.txt; echo TH-START; cat /tmp/th-start.txt; echo TH-END) >/dev/{tty} 2>&1'\n")
 SEARCH = "https://html.duckduckgo.com/html/?q=tiny+hat+linux"
 LOBSTERS = "https://lobste.rs"

@@ -54,7 +54,7 @@ def image_state():
     infos = build_planner.load()
     versions = {n: i["version"] for i in infos for n in i["pkgnames"]}
     targets, prefs, skip = pkg.list_config("image")
-    pkgs = pkg.resolve_targets(targets, build_planner.indexes(infos), "i686", prefs, skip)
+    pkgs = pkg.resolve_targets(targets, build_planner.indexes(infos), "i486", prefs, skip)
     names = {p["name"] for p in pkgs}
     return names, {(p["name"], d) for p in pkgs for d in p["depends"]}, {n: versions.get(n) for n in names}
 

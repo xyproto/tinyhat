@@ -1,4 +1,5 @@
 #!/bin/sh
+main() {
 set -eu
 top=$(dirname "$(dirname "$(readlink -f "$0")")")
 br=$top/build/buildroot-x86_64
@@ -9,3 +10,5 @@ if [ ! -x "$br/usr/bin/$name" ]; then
   exit 1
 fi
 exec "$br/usr/lib/ld-linux-x86-64.so.2" --library-path "$br/usr/lib" "$br/usr/bin/$name" "$@"
+}
+main "$@"; exit

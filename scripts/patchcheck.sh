@@ -1,4 +1,5 @@
 #!/bin/sh
+main() {
 set -eu
 umask 022
 top=$(dirname "$(dirname "$(readlink -f "$0")")")
@@ -47,3 +48,5 @@ while IFS= read -r base; do
   rm -f "$top/build/log/patchcheck-$base.result"
 done < "$top/build/log/patchcheck.list"
 exit $rc
+}
+main "$@"; exit

@@ -1,4 +1,5 @@
 #!/bin/bash
+main() {
 set -u -o pipefail
 root=${1:?usage: symcheck.sh ROOT}
 top=$(dirname "$(dirname "$(readlink -f "$0")")")
@@ -96,3 +97,5 @@ END {
 	}
 	exit bad
 }'
+}
+main "$@"; exit

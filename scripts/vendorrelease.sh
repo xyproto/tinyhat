@@ -1,4 +1,5 @@
 #!/bin/sh
+main() {
 set -eu
 top=$(dirname "$(dirname "$(readlink -f "$0")")")
 tag=vendor
@@ -25,3 +26,5 @@ if [ -n "$missing" ]; then
 else
 	echo "vendorrelease.sh: every pinned package is already on the $tag release"
 fi
+}
+main "$@"; exit

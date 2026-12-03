@@ -1,9 +1,10 @@
 #!/bin/sh
+main() {
 set -eu
 umask 022
 top=$(dirname "$(dirname "$(readlink -f "$0")")")
 out=$1
-arch=${2:-i686}
+arch=${2:-i486}
 repo=$top/build/repo
 libs=$repo
 ld=usr/lib/ld-linux.so.2
@@ -48,3 +49,5 @@ x readline 'usr/lib/libreadline.so.8*'
 ln -s usr/lib "$work/lib"
 find "$work" -exec touch -h -d "@${SOURCE_DATE_EPOCH:-315532800}" {} +
 (cd "$work" && find . -mindepth 1 | LC_ALL=C sort | cpio --quiet --reproducible -o -H newc -R 0:0) | zstd -q -19 -T0 -f -o "$out"
+}
+main "$@"; exit

@@ -1,4 +1,5 @@
 #!/bin/sh
+main() {
 set -eu
 umask 022
 root=$1
@@ -16,3 +17,5 @@ case $(uname -m) in x86_64 | i?86) ;; *) personality= ;; esac
 rc=0
 env -i PATH=/usr/bin HOME=/root LANG=C.UTF-8 ${personality:+setarch "$personality"} chroot "$root" "$@" || rc=$?
 exit $rc
+}
+main "$@"; exit

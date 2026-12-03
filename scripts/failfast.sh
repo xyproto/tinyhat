@@ -1,6 +1,7 @@
 #!/bin/bash
 # Runs make with the given arguments and stops the whole build at the first error. The output also goes to
 # build/log/make-GOALS.log (like make-cross.log), and the package builds that failed are printed last.
+main() {
 set -uo pipefail
 
 top=$(cd "$(dirname "$0")/.." && pwd)
@@ -69,3 +70,5 @@ if [ "$failed" = 1 ] || [ "$rc" != 0 ]; then
 fi
 [ "$failed" = 1 ] && exit 2
 exit "$rc"
+}
+main "$@"; exit
