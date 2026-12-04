@@ -260,6 +260,9 @@ inputs=$({
   if [ "$seed" = "$top/build/buildroot" ] && [ -f "$seed/usr/bin/i486-pc-linux-gnu-clang.cfg" ]; then
     echo "clang $(cat "$seed"/usr/bin/i486-pc-linux-gnu-clang*.cfg | sha256sum | cut -d' ' -f1)"
   fi
+  if [ "$seed" = "$top/build/buildroot" ] && grep -qE '^\s*makedepends(_[a-z0-9]+)? = (rust|cargo)$' "$dir/.SRCINFO" 2> /dev/null; then
+    echo "rust $(cat "$top/scripts/rust32/cargo" "$top/scripts/rust32/i486-unknown-linux-gnu.json" | sha256sum | cut -d' ' -f1)"
+  fi
   for f in $keydeps $crossdeps; do echo "${f##*/}"; done
 })
 key=$(printf '%s\n' "$inputs" | sha256sum | cut -d' ' -f1)

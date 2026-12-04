@@ -5,6 +5,12 @@ cd "$(dirname "$0")/.."
 [ $# -eq 2 ] || { echo "usage: scripts/rebuild.sh ARCH NAME (as in build/pkg/ARCH/NAME), runs that one build of build/pkgs.ninja now" >&2; exit 2; }
 out=build/pkg/$1/$2
 scripts/plan.sh > /dev/null
+rule=$(awk -v t="build $out:" 'index($0, t) == 1 { print $3; exit }' build/pkgs.ninja)
+if [ "$rule" = fromcross ]; then
+	"$0" cross "$2"
+	cp -f "build/pkg/cross/$2" "$out"
+	exit
+fi
 block=$(awk -v t="build $out:" 'index($0, t) == 1 { on = 1; next } on && /^  / { print; next } on { exit }' build/pkgs.ninja)
 [ -n "$block" ] || { echo "rebuild.sh: build/pkgs.ninja has no build $out" >&2; exit 1; }
 name=$(printf '%s\n' "$block" | sed -n 's/^  name = //p')

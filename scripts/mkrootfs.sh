@@ -165,6 +165,9 @@ EOF
       sed -i "/^ID_LIKE=/a VERSION=\"$TINYHAT_VERSION\"\nVERSION_ID=$TINYHAT_VERSION" "$root/etc/os-release"
       sed -i "s/^title = \"Tiny Hat\"\$/title = \"Tiny Hat $TINYHAT_VERSION\"/" "$root/etc/tinyhat/dwl.toml"
     fi
+    if label=$(python3 "$top/scripts/distro.py" platform "$platform" label 2> /dev/null); then
+      sed -i "/^ID_LIKE=/a VARIANT=\"$label\"\nVARIANT_ID=$platform" "$root/etc/os-release"
+    fi
     # Modes from the checkout depend on the umask of whoever cloned it (cp -a copies config/etc's own mode to /etc too)
     (cd config/etc && find .) | while IFS= read -r p; do
       if [ -d "config/etc/$p" ]; then

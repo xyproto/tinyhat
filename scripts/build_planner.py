@@ -650,7 +650,7 @@ def images_ninja(groups):
           "< build/sources.list.want && mv -f build/sources.list.want build/sources.list.new && { cmp -s "
           "build/sources.list.new build/sources.list && rm -f build/sources.list.new || mv -f build/sources.list.new "
           "build/sources.list; }", "package sources", "always")
-    rust = sorted(n for n in distro.sources() if re.match(r"rust-(std-)?[0-9.]+-i[56]86-unknown-linux-gnu\.", n))
+    rust = sorted(n for n in distro.sources() if re.match(r"rust-(std-)?[0-9.]+-i[56]86-unknown-linux-gnu\.|rust-src-[0-9.]+\.tar", n))
     shim = sorted(n for n in distro.sources() if n.startswith("shim-"))
     for n in rust + shim:
         build(f"vendor/src/{n}", "run", "", f"python3 scripts/pkg.py source vendor/src {n}")
@@ -674,7 +674,7 @@ def images_ninja(groups):
           check_cmd("build/buildroot.inputs", "scripts/mkbuildroot.sh --inputs"), "build/buildroot.inputs", "always")
     rustfiles = " ".join(f"vendor/src/{n}" for n in rust)
     build("build/.buildroot", "run", "build/buildroot.inputs build/.buildroot-x86_64 scripts/mkbuildroot.sh "
-          f"scripts/makeinfo-stub scripts/postinstall.sh scripts/installrust.sh scripts/rust-i586/cargo {rustfiles}",
+          f"scripts/makeinfo-stub scripts/postinstall.sh scripts/installrust.sh scripts/rust32/cargo scripts/rust32/i486-unknown-linux-gnu.json {rustfiles}",
           f"scripts/mkbuildroot.sh && scripts/installrust.sh build/buildroot {rustfiles} && touch build/.buildroot",
           "the 32-bit build environment")
 

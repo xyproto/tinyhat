@@ -1,14 +1,16 @@
 #!/bin/sh
+main() {
 if [ "${CARCH-}" = i686 ]; then
 	export RUSTFLAGS="${RUSTFLAGS:+$RUSTFLAGS }-C target-cpu=pentium4"
 	exec /usr/lib/rustlib/cargo "$@"
 fi
-t=i586-unknown-linux-gnu
+t=i486-unknown-linux-gnu
 export CARGO_BUILD_TARGET=$t
-export CARGO_TARGET_I586_UNKNOWN_LINUX_GNU_LINKER=cc
-export CC_i586_unknown_linux_gnu=cc CXX_i586_unknown_linux_gnu=c++ AR_i586_unknown_linux_gnu=ar
+export RUST_TARGET_PATH=/usr/lib/rustlib/$t RUSTC_BOOTSTRAP=1
+export CARGO_TARGET_I486_UNKNOWN_LINUX_GNU_LINKER=cc
+export CC_i486_unknown_linux_gnu=cc CXX_i486_unknown_linux_gnu=c++ AR_i486_unknown_linux_gnu=ar
 export PKG_CONFIG_ALLOW_CROSS=1
-export RUSTFLAGS="${RUSTFLAGS:+$RUSTFLAGS }-C target-cpu=i686"
+export RUSTFLAGS="${RUSTFLAGS:+$RUSTFLAGS }-Zunstable-options"
 n=$#
 while [ "$n" -gt 0 ]; do
 	a=$1
@@ -58,3 +60,5 @@ for d in $dirs; do
 	done
 done
 exit $rc
+}
+main "$@"; exit
