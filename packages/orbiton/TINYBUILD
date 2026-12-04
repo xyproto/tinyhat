@@ -1,6 +1,6 @@
 set pkgname orbiton
-set -g _commit 8afddd93a96459e675fa8592426c6ec397c93b1a
-set pkgver 2.75.0.r16.g8afddd93
+set -g _commit 7f656ae210f40f39102b7150b10b07ce0d2216da
+set pkgver 2.75.0.r18.g7f656ae2
 set pkgrel 1
 set pkgdesc 'Editor and IDE'
 set arch i486 i686 x86_64 aarch64
@@ -10,7 +10,7 @@ set depends glibc
 set makedepends go-tinyhat
 set options '!buildflags'
 set source "orbiton-$_commit.tar.gz::https://github.com/xyproto/orbiton/archive/$_commit.tar.gz"
-set sha256sums bb68bb2823d434431f1b2f367bfbea3aefec1622c2ddeeccb061f728113e2d42
+set sha256sums 50f86454b131ecf8acb3469246961107378bcd99ba5c9a8533416c0c9b15aa87
 
 function build
     cd orbiton-$_commit/v2; or return
@@ -37,7 +37,7 @@ end
 
 function package
     install -Dm755 o "$pkgdir/usr/bin/o"; or return
-    for l in orbiton orbiton-nano nano feedgame obuild osudo vs
+    for l in orbiton orbiton-nano nano feedgame build osudo vs
         ln -sf o "$pkgdir/usr/bin/$l"; or return
     end
     install -Dm644 orbiton-$_commit/LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"; or return

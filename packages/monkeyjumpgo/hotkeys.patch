@@ -1,0 +1,222 @@
+--- a/board.go
++++ b/board.go
+@@ -642,11 +642,8 @@
+ 
+ // GnuGoInfo prints engine name, version, and settings.
+ func (b *Board) GnuGoInfo() {
+-	fmt.Println("Name:", b.gtp.SendExtract("name"))
+-	fmt.Println("Version:", b.gtp.SendExtract("version"))
+-	fmt.Println("Protocol:", b.gtp.SendExtract("protocol_version"))
+-	fmt.Println("Board size:", b.gtp.SendExtract("query_boardsize"))
+-	fmt.Println("Komi:", b.gtp.SendExtract("get_komi"))
++	status("%s %s, board %s, komi %s", b.gtp.SendExtract("name"), b.gtp.SendExtract("version"),
++		b.gtp.SendExtract("query_boardsize"), b.gtp.SendExtract("get_komi"))
+ }
+ 
+ // Console enters an interactive GTP command mode reading from stdin.
+--- a/conf/keybindings.conf
++++ b/conf/keybindings.conf
+@@ -30,11 +30,10 @@
+ s           savesgf saved.sgf
+ l           reloadsgf
+ n           next
+-p           previous
++o           previous
+ 
+ # GnuGo commands
+ F1          gnugoinfo
+-v           showboard
+ kp0         level 0
+ 1           level 1
+ 2           level 2
+@@ -48,14 +47,11 @@
+ 0           level 10
+ t           time 5 0 0
+ y           play100moves
+-o           futurewhite
+-F2          analyze
++p           analyze
+ 
+ # GnuGo GTP-commands
+ e           gtp estimate_score
+ f           gtp final_score
+-x           multigtp move_probabilities
+-F3          multigtp show_dragons
+ 
+ # Special functions
+ Escape      quit 0
+--- a/help.go
++++ b/help.go
+@@ -38,7 +38,7 @@
+ 	case "playwhite":
+ 		return "Play white, GnuGo answers"
+ 	case "myplay":
+-		return "Play " + arg + " yourself"
++		return "Pretty move as " + arg
+ 	case "gnugowhite":
+ 		return "GnuGo plays white"
+ 	case "gnugoblack":
+@@ -54,21 +54,21 @@
+ 	case "passwhite":
+ 		return "Pass as white"
+ 	case "showlastmove":
+-		return "Show the last move"
++		return "Go to the last move"
+ 	case "savesgf":
+ 		return "Save the game"
+ 	case "reloadsgf":
+ 		return "Load the saved game"
+ 	case "next":
+-		return "Next move"
++		return "Step forward (saved game)"
+ 	case "previous":
+-		return "Previous move"
++		return "Step back (saved game)"
+ 	case "level":
+ 		return "GnuGo strength"
+ 	case "play100moves":
+ 		return "GnuGo plays 100 moves"
+ 	case "analyze":
+-		return "Analyze the position"
++		return "Pretty move, GnuGo answers"
+ 	case "gtp":
+ 		switch arg {
+ 		case "estimate_score":
+@@ -76,6 +76,16 @@
+ 		case "final_score":
+ 			return "Final score"
+ 		}
++	case "gnugoinfo":
++		return "GnuGo version"
++	case "toggleillegal":
++		return "Illegal moves on/off"
++	case "time":
++		if len(args) > 0 {
++			return "Fast GnuGo (" + args[0] + " s per game)"
++		}
++	case "jumppos":
++		return "Jump to a star point"
+ 	case "quit":
+ 		return "Quit"
+ 	case "clear":
+@@ -87,7 +97,7 @@
+ 	case "status":
+ 		return "Score and level"
+ 	case "newasblack":
+-		return "New game as black"
++		return "New game at next level"
+ 	case "newaswhite":
+ 		return "New game as white"
+ 	}
+--- a/keybindings.go
++++ b/keybindings.go
+@@ -167,11 +167,10 @@
+ 	kb.Keys[ScancodeS] = Binding{Command: "savesgf", Args: []string{"saved.sgf"}}
+ 	kb.Keys[ScancodeL] = Binding{Command: "reloadsgf"}
+ 	kb.Keys[ScancodeN] = Binding{Command: "next"}
+-	kb.Keys[ScancodeP] = Binding{Command: "passblack"}
++	kb.Keys[ScancodeO] = Binding{Command: "previous"}
+ 
+ 	// GnuGo commands
+ 	kb.Keys[ScancodeF1] = Binding{Command: "gnugoinfo"}
+-	kb.Keys[ScancodeV] = Binding{Command: "showboard"}
+ 	kb.Keys[ScancodeKP0] = Binding{Command: "level", Args: []string{"0"}}
+ 	kb.Keys[Scancode1] = Binding{Command: "level", Args: []string{"1"}}
+ 	kb.Keys[Scancode2] = Binding{Command: "level", Args: []string{"2"}}
+@@ -185,14 +184,11 @@
+ 	kb.Keys[Scancode0] = Binding{Command: "level", Args: []string{"10"}}
+ 	kb.Keys[ScancodeT] = Binding{Command: "time", Args: []string{"5", "0", "0"}}
+ 	kb.Keys[ScancodeY] = Binding{Command: "play100moves"}
+-	kb.Keys[ScancodeO] = Binding{Command: "futurewhite"}
+-	kb.Keys[ScancodeF2] = Binding{Command: "analyze"}
++	kb.Keys[ScancodeP] = Binding{Command: "analyze"}
+ 
+ 	// GTP commands
+ 	kb.Keys[ScancodeE] = Binding{Command: "gtp", Args: []string{"estimate_score"}}
+ 	kb.Keys[ScancodeF] = Binding{Command: "gtp", Args: []string{"final_score"}}
+-	kb.Keys[ScancodeX] = Binding{Command: "multigtp", Args: []string{"move_probabilities"}}
+-	kb.Keys[ScancodeF3] = Binding{Command: "multigtp", Args: []string{"show_dragons"}}
+ 
+ 	// Special functions
+ 	kb.Keys[ScancodeEscape] = Binding{Command: "quit", Args: []string{"0"}}
+--- a/main.go
++++ b/main.go
+@@ -45,28 +45,24 @@
+ Keybindings:
+   Arrow keys       Move cursor
+   Space            Play black + GnuGo responds as white
+-  Tab              My play (analyzer/engine) as white
++  Tab              Pretty move as white
+   Return           Ask GnuGo to play white
+   m                Ask GnuGo to play black
+   w/b              Place white/black stone (no engine response)
+   u                Undo
+   a/z              Pass (black/white)
+-  g                Show last move
+-  v                Show board (text in terminal)
++  g                Go to the last move
+   e/f              Estimate / final score
+-  n/p              Next / previous SGF move
++  n/o              Step forward / back (saved game)
++  p                Pretty move as black, GnuGo answers
+   s                Save SGF
+   l                Reload SGF
+   i                Toggle illegal moves
+-  o                Show future white moves
+-  t                Set time (5s main)
+-  x                Show move probabilities
++  t                Fast GnuGo (5 s per game)
+   y                Play 100 auto-moves
+   Numpad 1-9       Jump to board positions
+   1-9, 0           Set GnuGo level (0 = level 10)
+-  F1               GnuGo engine info
+-  F2               Analyze (liberty-based move suggestion)
+-  F3               Show dragons
++  F1               GnuGo version
+   F12              Save screenshot (BMP)
+   Backspace        Clear board
+   q / Escape       Quit
+--- a/README.md
++++ b/README.md
+@@ -42,7 +42,7 @@
+ |-----|--------|
+ | Arrow keys | Move cursor |
+ | Space | Play black + GnuGo responds as white |
+-| Tab | My play (analyzer/engine) as white |
++| Tab | Pretty move as white |
+ | Return | Ask GnuGo to play white |
+ | m | Ask GnuGo to play black |
+ | w | Place white stone (no response) |
+@@ -50,26 +50,22 @@
+ | u | Undo |
+ | a | Pass (black) |
+ | z | Pass (white) |
+-| g | Show last move |
+-| v | Show board (text) |
++| g | Go to the last move |
+ | e | Estimate score |
+ | f | Final score |
+-| n | Next move (SGF) |
+-| p | Previous move (SGF) |
++| n | Step forward (saved game) |
++| o | Step back (saved game) |
++| p | Pretty move as black, GnuGo answers |
+ | s | Save SGF |
+ | l | Reload SGF |
+ | i | Toggle illegal moves |
+ | c | GTP console |
+-| o | Show future white moves |
+-| t | Set time (5s) |
+-| x | Show move probabilities |
++| t | Fast GnuGo (5 s per game) |
+ | y | Play 100 auto-moves |
+ | Numpad 1-9 | Jump to board positions |
+ | Numpad 0 | Set level 0 |
+ | 1-9, 0 | Set GnuGo level (0=level 10) |
+-| F1 | GnuGo engine info |
+-| F2 | Analyze (liberty-based move suggestion) |
+-| F3 | Show dragons |
++| F1 | GnuGo version |
+ | F12 | Save screenshot (BMP) |
+ | Backspace | Clear board |
+ | q / Escape | Quit |

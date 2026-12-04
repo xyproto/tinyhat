@@ -152,7 +152,10 @@ tree() {
 }
 
 ver() {
-	echo "Tiny Hat on Linux $(uname -r) ($(uname -m))"
+	(
+		. /etc/os-release
+		echo "Tiny Hat${VERSION:+ $VERSION}${VARIANT_ID:+ ($VARIANT_ID)} on Linux $(uname -r), $(uname -m) CPU"
+	)
 }
 
 alias cls='clear'

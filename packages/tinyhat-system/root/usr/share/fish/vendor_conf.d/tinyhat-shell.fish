@@ -181,7 +181,12 @@ function tree --description 'Show the directory tree (DOS: TREE)'
 end
 
 function ver --description 'Show the system version (DOS: VER)'
-    echo "Tiny Hat on Linux $(uname -r) ($(uname -m))"
+    set -l name Tiny Hat
+    set -l v (string replace -rf '^VERSION="?([^"]*)"?$' '$1' </etc/os-release)
+    set -l id (string replace -rf '^VARIANT_ID="?([^"]*)"?$' '$1' </etc/os-release)
+    set -q v[1]; and set -a name $v
+    set -q id[1]; and set -a name "($id)"
+    echo "$name on Linux $(uname -r), $(uname -m) CPU"
 end
 
 alias cls='clear'
@@ -202,31 +207,31 @@ function help --description 'DOS commands and their Linux names'
 ' $c[1] $c[2] $c[1] $c[2]
     printf '%-12s %-12s %s
 ' \
-        'dir' 'ls' 'list files' \
-        'cd' 'cd' 'change directory (cd .. goes up, cd alone goes home)' \
+        dir ls 'list files' \
+        cd cd 'change directory (cd .. goes up, cd alone goes home)' \
         'type file' 'cat file' 'show a text file' \
         'copy a b' 'cp a b' 'copy files' \
         'xcopy a b' 'cp -r a b' 'copy a directory' \
         'move a b' 'mv a b' 'move or rename' \
-        'ren a b' 'mv a b' 'rename' \
+        'ren a b' 'mv a b' rename \
         'del file' 'rm file' 'delete files' \
         'deltree dir' 'rm -r dir' 'delete a directory and its contents' \
         'md dir' 'mkdir dir' 'make a directory' \
         'rd dir' 'rmdir dir' 'remove an empty directory' \
-        'cls' 'clear' 'clear the screen' \
+        cls clear 'clear the screen' \
         'edit file' 'o file' 'edit a text file (Ctrl+S saves, Ctrl+Q quits)' \
-        'tree' 'find' 'show the directory tree' \
-        'mem' 'free -h' 'show memory use' \
-        'ver' 'uname -a' 'show the system version'
+        tree find 'show the directory tree' \
+        mem 'free -h' 'show memory use' \
+        ver 'uname -a' 'show the system version'
     echo
     echo 'Paths use / instead of \\ and names are case sensitive. USB sticks and CDs are in /media.'
     echo 'Tab completes names, Up repeats commands, and "man ls" explains any command.'
 end
 
 if type -q o; and type -q fastfetch
-  if mkdir /tmp/.tinyhat-fastfetch 2>/dev/null
-    fastfetch
-  else
-    o --upsie
-  end
+    if mkdir /tmp/.tinyhat-fastfetch 2>/dev/null
+        fastfetch
+    else
+        o --upsie
+    end
 end

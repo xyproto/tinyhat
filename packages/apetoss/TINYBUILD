@@ -1,0 +1,35 @@
+set pkgname apetoss
+set pkgver 1.1
+set pkgrel 1
+set pkgdesc 'Ape Toss, a DOS artillery game on the rooftops, with a launcher for DOSBox-X'
+set arch any
+set url https://github.com/xyproto/tinyhat
+set license BSD-3-Clause
+set optdepends 'dosbox-x: to play it on Linux'
+set conflicts tinyapes
+set replaces tinyapes
+set -g _ow 2026-10-01
+set source "open-watcom-$_ow.tar.xz::https://github.com/open-watcom/open-watcom-v2/releases/download/$_ow-Build/ow-snapshot.tar.xz" \
+    apetoss.c \
+    apetoss.sh \
+    apetoss.desktop
+set noextract open-watcom-$_ow.tar.xz
+set sha256sums e6aa1b1e40ac8bbf97658d2c70fff8a4242d6ca4a1c60806f2baa5317083d4fe \
+    a7bf9067e94210554ce1e417c78a62742261e2ff488ed0cda610c1b54b825ffc \
+    1aeefca7b3442b42161037eafe965dad44f348bec4e559f7ab9b11213f79cdd4 \
+    738cb5d341e7fd31e850e7af61b8f365172ff9feb4c19d31ae75479d359f80c9
+
+function build
+    rm -rf ow
+    mkdir -p ow; or return
+    bsdtar -xf open-watcom-$_ow.tar.xz -C ow ./binl ./h ./lib286; or return
+    env WATCOM=$srcdir/ow INCLUDE=$srcdir/ow/h PATH=$srcdir/ow/binl:$PATH \
+        wcl -q -bt=dos -ms -ox -fe=APETOSS.EXE apetoss.c; or return
+end
+
+function package
+    install -Dm644 APETOSS.EXE $pkgdir/usr/share/tinyhat/dos/APETOSS.EXE; or return
+    install -Dm644 apetoss.c $pkgdir/usr/share/apetoss/APETOSS.C; or return
+    install -Dm755 apetoss.sh $pkgdir/usr/bin/apetoss; or return
+    install -Dm644 apetoss.desktop $pkgdir/usr/share/applications/apetoss.desktop
+end

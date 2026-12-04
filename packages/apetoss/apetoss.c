@@ -655,9 +655,9 @@ static void togglesound(void)
 
 static int sunhit(int x, int y)
 {
-	int cx = SUNX < x - 3 ? x - 3 : SUNX > x + 2 ? x + 2 : SUNX;
-	int cy = SUNY < y - 3 ? y - 3 : SUNY > y + 2 ? y + 2 : SUNY;
-	return (cx - SUNX) * (cx - SUNX) + (cy - SUNY) * (cy - SUNY) <= 81;
+	long dx = (long)(SUNX < x - 3 ? x - 3 : SUNX > x + 2 ? x + 2 : SUNX) - SUNX;
+	long dy = (long)(SUNY < y - 3 ? y - 3 : SUNY > y + 2 ? y + 2 : SUNY) - SUNY;
+	return dx * dx + dy * dy <= 81;
 }
 
 static int readnum(int col, int row, const char *label, int max)
@@ -979,7 +979,7 @@ static int title(void)
 	rect(36, 46, 248, 132, HATBAND);
 	rect(38, 48, 244, 128, HATRED);
 	rect(40, 50, 240, 124, SKY);
-	text(11, 8, "T I N Y   A P E S", HATRED);
+	text(12, 8, "A P E   T O S S", HATRED);
 	drawsprite(ape, 14, 104, 86);
 	drawbig(hat, 4, 143, 82, 5);
 	drawsprite(apeup, 14, 203, 86);
