@@ -101,7 +101,7 @@ function build
         ':Prompt' 'vcls /fGray /bBlack' 'vcursor small' 'CWSDPMI.EXE -p -s- >NUL' 'cd %DOSDRV%\CODE' \
         'echo Type MENU or EXIT to return to the menu.' \
         'echo Programming tools: EDIT (text editor), NASM (assembler) and DEBUG.' \
-        'echo Example: EDIT MAIN.ASM, then NASM -f bin -o MAIN.COM MAIN.ASM, then MAIN'
+        'echo Example: edit main.asm, then nasm -f bin -o main.com main.asm, then main'
     _dosfile games/BATLINKS/KILOBLAS.BAT '@echo off' 'cd %DOSDRV%\GAMES\KILOBLAS' 'call KILO.BAT %1 %2 %3' 'cd \\'
     bsdtar -xf ctmouse-$pkgver.zip -C games BIN/CTMOUSE.EXE; or return
     mcopy -i $img games/BIN/CTMOUSE.EXE games/BIN/EDIT.EXE games/BIN/EDIT.HLP games/BIN/DEBUG.COM ::/FREEDOS/BIN/; or return

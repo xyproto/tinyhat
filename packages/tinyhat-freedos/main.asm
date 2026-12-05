@@ -1,8 +1,8 @@
-; MAIN.ASM - a plasma with palette cycling, for DOS and a VGA card
+; main.asm - a plasma with palette cycling, for DOS and a VGA card
 ;
-; Edit it:      EDIT MAIN.ASM
-; Compile it:   NASM -f bin -o MAIN.COM MAIN.ASM
-; Run it:       MAIN
+; Edit it:      edit main.asm
+; Compile it:   nasm -f bin -o main.com main.asm
+; Run it:       main
 ;
 ; Press any key to go back to DOS.
 ;
