@@ -1,4 +1,4 @@
-: "${BROWSER:=/usr/bin/tinysurf}"
+: "${BROWSER:=/usr/bin/tinyfox}"
 : "${EDITOR:=/usr/bin/o}"
 : "${MANPAGER:=/usr/bin/o}"
 export BROWSER EDITOR MANPAGER

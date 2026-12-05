@@ -4,32 +4,32 @@
 
 case $(uname -m) in
 i?86)
-	grep -qw sse2 /proc/cpuinfo ||
-		fail "Firefox needs a CPU with SSE2, and this CPU has none, so Firefox can not run on this PC.
-TinySurf is the web browser for this PC."
-	command -v wine >/dev/null || fail "Firefox for this PC is the Windows version, which needs Wine, and Wine is missing."
-	export WINEDEBUG=-all WINEPREFIX=${WINEPREFIX:-$HOME/.wine}
-	exe=$WINEPREFIX/drive_c/Program\ Files/Mozilla\ Firefox/firefox.exe
-	if [ ! -f "$exe" ]; then
-		have=$(free_bytes "$HOME")
-		[ -z "$have" ] || [ "$have" -ge $((700 * 1048576)) ] ||
-			fail "This needs about 700 MiB of free space, but only $(mib "$have") MiB are free."
-		if [ ! -d "$WINEPREFIX/drive_c" ]; then
-			printf '\nSetting up Wine in %s (one time only)...\n' "$WINEPREFIX"
-			WINEDLLOVERRIDES="winemenubuilder.exe=d" wineboot -i >/dev/null 2>&1 || fail "Could not set up $WINEPREFIX."
-		fi
-		tmp=$(mktemp -d /var/tmp/tinyhat-firefox.XXXXXX) || fail "Could not make a temporary directory."
-		trap 'rm -rf "$tmp"' EXIT
-		printf '\nDownloading Firefox for Windows (32-bit)...\n'
-		curl -fL --max-time 1800 -o "$tmp/setup.exe" \
-			"https://download.mozilla.org/?product=firefox-latest-ssl&os=win&lang=en-US" || fail "Could not download Firefox."
-		printf '\nInstalling Firefox...\n'
-		WINEDLLOVERRIDES="winemenubuilder.exe=d" wine "$tmp/setup.exe" /S >/dev/null 2>&1
-		wineserver -w
-		[ -f "$exe" ] || fail "Could not install Firefox."
-	fi
-	mkdir -p "$HOME/.local/share/applications"
-	cat >"$HOME/.local/share/applications/tinyhat-firefox-windows.desktop" <<'END'
+    grep -qw sse2 /proc/cpuinfo ||
+        fail "Firefox needs a CPU with SSE2, and this CPU has none, so Firefox can not run on this PC.
+TinyFox is the web browser for this PC."
+    command -v wine >/dev/null || fail "Firefox for this PC is the Windows version, which needs Wine, and Wine is missing."
+    export WINEDEBUG=-all WINEPREFIX=${WINEPREFIX:-$HOME/.wine}
+    exe=$WINEPREFIX/drive_c/Program\ Files/Mozilla\ Firefox/firefox.exe
+    if [ ! -f "$exe" ]; then
+        have=$(free_bytes "$HOME")
+        [ -z "$have" ] || [ "$have" -ge $((700 * 1048576)) ] ||
+            fail "This needs about 700 MiB of free space, but only $(mib "$have") MiB are free."
+        if [ ! -d "$WINEPREFIX/drive_c" ]; then
+            printf '\nSetting up Wine in %s (one time only)...\n' "$WINEPREFIX"
+            WINEDLLOVERRIDES="winemenubuilder.exe=d" wineboot -i >/dev/null 2>&1 || fail "Could not set up $WINEPREFIX."
+        fi
+        tmp=$(mktemp -d /var/tmp/tinyhat-firefox.XXXXXX) || fail "Could not make a temporary directory."
+        trap 'rm -rf "$tmp"' EXIT
+        printf '\nDownloading Firefox for Windows (32-bit)...\n'
+        curl -fL --max-time 1800 -o "$tmp/setup.exe" \
+            "https://download.mozilla.org/?product=firefox-latest-ssl&os=win&lang=en-US" || fail "Could not download Firefox."
+        printf '\nInstalling Firefox...\n'
+        WINEDLLOVERRIDES="winemenubuilder.exe=d" wine "$tmp/setup.exe" /S >/dev/null 2>&1
+        wineserver -w
+        [ -f "$exe" ] || fail "Could not install Firefox."
+    fi
+    mkdir -p "$HOME/.local/share/applications"
+    cat >"$HOME/.local/share/applications/tinyhat-firefox-windows.desktop" <<'END'
 [Desktop Entry]
 Type=Application
 Name=Firefox
@@ -39,12 +39,12 @@ Exec=env WINEDEBUG=-all MOZ_DISABLE_CONTENT_SANDBOX=1 wine "C:\\Program Files\\M
 Terminal=false
 Categories=Network;WebBrowser;
 END
-	;;
+    ;;
 *)
-	th_prepare
-	th_space $((64 * 1048576)) firefox
-	th_install firefox
-	;;
+    th_prepare
+    th_space $((64 * 1048576)) firefox
+    th_install firefox
+    ;;
 esac
 printf '\nFirefox is installed. Start Firefox from the menu.\nPress Enter to close.\n'
 read -r _

@@ -1,6 +1,6 @@
 set -g fish_greeting
 
-set -q BROWSER; or set -gx BROWSER /usr/bin/tinysurf
+set -q BROWSER; or set -gx BROWSER /usr/bin/tinyfoxsurf
 set -q EDITOR; or set -gx EDITOR /usr/bin/o
 set -q MANPAGER; or set -gx MANPAGER /usr/bin/o
 if test "$TERM" = linux
@@ -15,7 +15,7 @@ set -gx INCLUDE $WATCOM/h
 contains -- $WATCOM/bin $PATH; or set -a PATH $WATCOM/bin
 
 # DosBox and emulators
-set -gx DOSBOX_CONF /etc/tinyhat/dosbox-x.conf:/run/tinyhat-bench/dosbox-x.conf
+set -gx DOSBOX_CONF /etc/tinyfoxhat/dosbox-x.conf:/run/tinyfoxhat-bench/dosbox-x.conf
 set -gx PVSNESLIB_HOME /usr/share/pvsneslib
 contains -- $PVSNESLIB_HOME/devkitsnes/bin $PATH; or set -a PATH $PVSNESLIB_HOME/devkitsnes/bin
 
@@ -85,12 +85,12 @@ alias mv='mv -i'
 
 alias neofetch='fastfetch'
 
-alias update='doas /usr/lib/tinyhat/pacman -Syu'
+alias update='doas /usr/lib/tinyfoxhat/pacman -Syu'
 
 function cleanup --description 'Remove packages that nothing needs any more'
     set -l orphans (pacman -Qtdq)
     if set -q orphans[1]
-        doas /usr/lib/tinyhat/pacman -Rns $orphans
+        doas /usr/lib/tinyfoxhat/pacman -Rns $orphans
     else
         echo 'No orphaned packages.'
     end
@@ -229,7 +229,7 @@ function help --description 'DOS commands and their Linux names'
 end
 
 if type -q o; and type -q fastfetch
-    if mkdir /tmp/.tinyhat-fastfetch 2>/dev/null
+    if mkdir /tmp/.tinyfoxhat-fastfetch 2>/dev/null
         fastfetch
     else
         o --upsie

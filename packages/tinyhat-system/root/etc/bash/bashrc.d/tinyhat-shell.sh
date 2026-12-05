@@ -1,15 +1,15 @@
-[ -n "$BROWSER" ] || export BROWSER=/usr/bin/tinysurf
+[ -n "$BROWSER" ] || export BROWSER=/usr/bin/tinyfox
 if command -v o > /dev/null; then
-	tinyhat_editor=/usr/bin/o
+  tinyhat_editor=/usr/bin/o
 else
-	tinyhat_editor=/usr/bin/tinyhat-edit
+  tinyhat_editor=/usr/bin/tinyhat-edit
 fi
 [ -n "$EDITOR" ] || export EDITOR=$tinyhat_editor
 [ -n "$MANPAGER" ] || ! command -v o > /dev/null || export MANPAGER=/usr/bin/o
 if [ "$TERM" = linux ]; then
-	unset O_THEME
+  unset O_THEME
 elif [ -n "$WAYLAND_DISPLAY" ]; then
-	[ -n "$O_THEME" ] || export O_THEME=xoria
+  [ -n "$O_THEME" ] || export O_THEME=xoria
 fi
 
 export WATCOM=/usr/lib/watcom
@@ -21,22 +21,22 @@ export PVSNESLIB_HOME=/usr/share/pvsneslib
 case ":$PATH:" in *":$PVSNESLIB_HOME/devkitsnes/bin:"*) ;; *) PATH=$PATH:$PVSNESLIB_HOME/devkitsnes/bin ;; esac
 
 if [ -d "$HOME/.local/bin" ]; then
-	case ":$PATH:" in *":$HOME/.local/bin:"*) ;; *) PATH=$HOME/.local/bin:$PATH ;; esac
+  case ":$PATH:" in *":$HOME/.local/bin:"*) ;; *) PATH=$HOME/.local/bin:$PATH ;; esac
 fi
 export PATH
 
 HISTTIMEFORMAT='%F %T '
 
 backup() {
-	cp "$1" "$1.bak"
+  cp "$1" "$1.bak"
 }
 
 copy() {
-	if [ $# -eq 2 ] && [ -d "$1" ]; then
-		command cp -r "${1%/}" "$2"
-	else
-		command cp "$@"
-	fi
+  if [ $# -eq 2 ] && [ -d "$1" ]; then
+    command cp -r "${1%/}" "$2"
+  else
+    command cp "$@"
+  fi
 }
 
 alias ls='command ls --color=auto --group-directories-first'
@@ -57,56 +57,56 @@ alias neofetch='fastfetch'
 alias update='doas /usr/lib/tinyhat/pacman -Syu'
 
 cleanup() {
-	local orphans
-	orphans=$(pacman -Qtdq)
-	if [ -n "$orphans" ]; then
-		doas /usr/lib/tinyhat/pacman -Rns $orphans
-	else
-		echo 'No orphaned packages.'
-	fi
+  local orphans
+  orphans=$(pacman -Qtdq)
+  if [ -n "$orphans" ]; then
+    doas /usr/lib/tinyhat/pacman -Rns $orphans
+  else
+    echo 'No orphaned packages.'
+  fi
 }
 
 wget() {
-	local opts=(-fL --retry 3) out= urls=() a
-	while [ $# -gt 0 ]; do
-		a=$1
-		case $a in
-			-O | --output-document)
-				shift
-				out=$1
-				;;
-			-O?*) out=${a#-O} ;;
-			--output-document=*) out=${a#--output-document=} ;;
-			-q | --quiet) opts+=(-s) ;;
-			-nv | --no-verbose) opts+=(-sS) ;;
-			-c | --continue) opts+=(-C -) ;;
-			-*)
-				echo "wget: $a is not supported here, use curl directly" >&2
-				return 2
-				;;
-			*) urls+=("$a") ;;
-		esac
-		shift
-	done
-	if [ ${#urls[@]} -eq 0 ]; then
-		echo 'usage: wget [-q] [-c] [-O FILE] URL...' >&2
-		return 2
-	fi
-	if [ -z "$out" ]; then
-		command curl "${opts[@]}" --remote-name-all -- "${urls[@]}"
-	elif [ "$out" = - ]; then
-		command curl "${opts[@]}" -- "${urls[@]}"
-	else
-		command curl "${opts[@]}" -- "${urls[@]}" > "$out"
-	fi
+  local opts=(-fL --retry 3) out= urls=() a
+  while [ $# -gt 0 ]; do
+    a=$1
+    case $a in
+      -O | --output-document)
+        shift
+        out=$1
+        ;;
+      -O?*) out=${a#-O} ;;
+      --output-document=*) out=${a#--output-document=} ;;
+      -q | --quiet) opts+=(-s) ;;
+      -nv | --no-verbose) opts+=(-sS) ;;
+      -c | --continue) opts+=(-C -) ;;
+      -*)
+        echo "wget: $a is not supported here, use curl directly" >&2
+        return 2
+        ;;
+      *) urls+=("$a") ;;
+    esac
+    shift
+  done
+  if [ ${#urls[@]} -eq 0 ]; then
+    echo 'usage: wget [-q] [-c] [-O FILE] URL...' >&2
+    return 2
+  fi
+  if [ -z "$out" ]; then
+    command curl "${opts[@]}" --remote-name-all -- "${urls[@]}"
+  elif [ "$out" = - ]; then
+    command curl "${opts[@]}" -- "${urls[@]}"
+  else
+    command curl "${opts[@]}" -- "${urls[@]}" > "$out"
+  fi
 }
 
 ssh() {
-	if [ "$TERM" = foot ]; then
-		TERM=xterm-256color command ssh "$@"
-	else
-		command ssh "$@"
-	fi
+  if [ "$TERM" = foot ]; then
+    TERM=xterm-256color command ssh "$@"
+  else
+    command ssh "$@"
+  fi
 }
 
 alias fixpacman='doas rm /var/lib/pacman/db.lck'
@@ -118,44 +118,44 @@ alias week='date +%V'
 alias ukenr='date +%V'
 
 tinyhat_dos_args() {
-	local a
-	for a in "$@"; do
-		[[ $a =~ ^/[A-Za-z?]$ ]] || printf '%s\n' "$a"
-	done
+  local a
+  for a in "$@"; do
+    [[ $a =~ ^/[A-Za-z?]$ ]] || printf '%s\n' "$a"
+  done
 }
 
 dir() {
-	local args
-	mapfile -t args < <(tinyhat_dos_args "$@")
-	command ls -l --color=auto --group-directories-first "${args[@]}"
+  local args
+  mapfile -t args < <(tinyhat_dos_args "$@")
+  command ls -l --color=auto --group-directories-first "${args[@]}"
 }
 
 del() {
-	local args
-	mapfile -t args < <(tinyhat_dos_args "$@")
-	command rm -I "${args[@]}"
+  local args
+  mapfile -t args < <(tinyhat_dos_args "$@")
+  command rm -I "${args[@]}"
 }
 
 deltree() {
-	local args
-	mapfile -t args < <(tinyhat_dos_args "$@")
-	command rm -rI "${args[@]}"
+  local args
+  mapfile -t args < <(tinyhat_dos_args "$@")
+  command rm -rI "${args[@]}"
 }
 
 tree() {
-	local dirs d
-	mapfile -t dirs < <(tinyhat_dos_args "$@")
-	[ ${#dirs[@]} -gt 0 ] || dirs=(.)
-	for d in "${dirs[@]}"; do
-		find "$d" -not -path '*/.*' | sort | sed -e 's|[^/]*/|  |g'
-	done
+  local dirs d
+  mapfile -t dirs < <(tinyhat_dos_args "$@")
+  [ ${#dirs[@]} -gt 0 ] || dirs=(.)
+  for d in "${dirs[@]}"; do
+    find "$d" -not -path '*/.*' | sort | sed -e 's|[^/]*/|  |g'
+  done
 }
 
 ver() {
-	(
-		. /etc/os-release
-		echo "Tiny Hat${VERSION:+ $VERSION}${VARIANT_ID:+ ($VARIANT_ID)} on Linux $(uname -r), $(uname -m) CPU"
-	)
+  (
+    . /etc/os-release
+    echo "Tiny Hat${VERSION:+ $VERSION}${VARIANT_ID:+ ($VARIANT_ID)} on Linux $(uname -r), $(uname -m) CPU"
+  )
 }
 
 alias cls='clear'
@@ -171,37 +171,37 @@ alias mem='free -h'
 alias cd..='cd ..'
 
 help() {
-	if [ $# -gt 0 ]; then
-		builtin help "$@"
-		return
-	fi
-	printf '\033[38;2;125;207;255mDOS\033[0m          \033[38;2;125;207;255mLinux\033[0m        What it does\n'
-	printf '%-12s %-12s %s\n' \
-		'dir' 'ls' 'list files' \
-		'cd' 'cd' 'change directory (cd .. goes up, cd alone goes home)' \
-		'type file' 'cat file' 'show a text file' \
-		'copy a b' 'cp a b' 'copy files' \
-		'xcopy a b' 'cp -r a b' 'copy a directory' \
-		'move a b' 'mv a b' 'move or rename' \
-		'ren a b' 'mv a b' 'rename' \
-		'del file' 'rm file' 'delete files' \
-		'deltree dir' 'rm -r dir' 'delete a directory and its contents' \
-		'md dir' 'mkdir dir' 'make a directory' \
-		'rd dir' 'rmdir dir' 'remove an empty directory' \
-		'cls' 'clear' 'clear the screen' \
-		"edit file" "${tinyhat_editor##*/} file" 'edit a text file' \
-		'tree' 'find' 'show the directory tree' \
-		'mem' 'free -h' 'show memory use' \
-		'ver' 'uname -a' 'show the system version'
-	echo
-	echo 'Paths use / instead of \ and names are case sensitive. USB sticks and CDs are in /media.'
-	echo 'Tab completes names, Up repeats commands, and "man ls" explains any command.'
+  if [ $# -gt 0 ]; then
+    builtin help "$@"
+    return
+  fi
+  printf '\033[38;2;125;207;255mDOS\033[0m          \033[38;2;125;207;255mLinux\033[0m        What it does\n'
+  printf '%-12s %-12s %s\n' \
+    'dir' 'ls' 'list files' \
+    'cd' 'cd' 'change directory (cd .. goes up, cd alone goes home)' \
+    'type file' 'cat file' 'show a text file' \
+    'copy a b' 'cp a b' 'copy files' \
+    'xcopy a b' 'cp -r a b' 'copy a directory' \
+    'move a b' 'mv a b' 'move or rename' \
+    'ren a b' 'mv a b' 'rename' \
+    'del file' 'rm file' 'delete files' \
+    'deltree dir' 'rm -r dir' 'delete a directory and its contents' \
+    'md dir' 'mkdir dir' 'make a directory' \
+    'rd dir' 'rmdir dir' 'remove an empty directory' \
+    'cls' 'clear' 'clear the screen' \
+    "edit file" "${tinyhat_editor##*/} file" 'edit a text file' \
+    'tree' 'find' 'show the directory tree' \
+    'mem' 'free -h' 'show memory use' \
+    'ver' 'uname -a' 'show the system version'
+  echo
+  echo 'Paths use / instead of \ and names are case sensitive. USB sticks and CDs are in /media.'
+  echo 'Tab completes names, Up repeats commands, and "man ls" explains any command.'
 }
 
 if command -v fastfetch > /dev/null; then
-	if mkdir /tmp/.tinyhat-fastfetch 2> /dev/null; then
-		fastfetch
-	elif command -v o > /dev/null; then
-		o --upsie
-	fi
+  if mkdir /tmp/.tinyhat-fastfetch 2> /dev/null; then
+    fastfetch
+  elif command -v o > /dev/null; then
+    o --upsie
+  fi
 fi
