@@ -46,7 +46,7 @@
 - [ ] Set the keyboard layout first in QEMU tests, and check the window title width, Space in TinySurf and the menu installers.
 - [ ] Start XWayland on demand for X11-only programs, without having it in the images.
 - [ ] Let `pacman -S` of poppler-glib (evince) work without downgrading Tiny Hat's newer poppler, and make `sonamecheck.py` report only sonames that something depends on.
-- [ ] Include Lutris from its GTK4 branch, with wlr-randr, cabextract, psmisc, Pillow and the Python request libraries.
+- [ ] Tiny Ludo: CD/ISO installs (mount an image as a Wine CD drive), and cnc-ddraw for games started from the app menu.
 
 ### To test
 
