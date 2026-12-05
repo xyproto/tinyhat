@@ -1,6 +1,6 @@
 set pkgname dosbox-x
 set pkgver 2026.11.28
-set pkgrel 2
+set pkgrel 3
 set pkgdesc 'DOS emulator, Tiny Hat fork using SDL3'
 set arch i486 i686
 set url https://github.com/xyproto/dosbox-x
@@ -23,6 +23,7 @@ end
 
 function build
     cd dosbox-x-$pkgver; or return
+    contains $CARCH i486 i686; and set -x LDFLAGS "$LDFLAGS -no-pie"
     ./configure --prefix=/usr --enable-sdl3 --enable-opengl --disable-x11 --enable-core-inline \
         --disable-debug --disable-avcodec --enable-libfluidsynth --enable-libslirp \
         --disable-printer --disable-sdlnet; or return

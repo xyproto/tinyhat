@@ -1,6 +1,6 @@
 set pkgname glew
 set pkgver 2.3.1
-set pkgrel 2
+set pkgrel 3
 set pkgdesc 'The OpenGL Extension Wrangler Library'
 set arch i486 i686 x32
 set url https://github.com/nigels-com/glew
@@ -30,5 +30,7 @@ end
 function package
     cd $pkgname-$pkgver; or return
     make SYSTEM=linux-egl CC="$CC" LD="$CC" install.all DESTDIR="$pkgdir"; or return
+    sed -i 's/ -lGL$/ -lOpenGL/' "$pkgdir/usr/lib/pkgconfig/glew.pc"; or return
+    grep -q '^Libs: .* -lOpenGL$' "$pkgdir/usr/lib/pkgconfig/glew.pc"; or return
     install -D -m644 LICENSE.txt "$pkgdir/usr/share/licenses/$pkgname/LICENSE"; or return
 end

@@ -1,14 +1,18 @@
 set pkgname love
 set pkgver 12.0.r1853.gdef2451
 set -g _commit def245102c67909f9902095af613b1ae05249b62
-set pkgrel 2
+set pkgrel 3
 set pkgdesc 'An open-source 2D game engine which uses the versatile Lua scripting language to create dynamic gaming experiences'
 set arch i486 i686
 set url http://love2d.org/
 set nvchecker source=git git=https://github.com/love2d/love.git
 set license zlib
-set depends luajit freetype2 harfbuzz openal libvorbis libogg libmodplug sdl3 zlib shared-mime-info hicolor-icon-theme desktop-file-utils libtheora openssl
+set depends freetype2 harfbuzz openal libvorbis libogg libmodplug sdl3 zlib shared-mime-info hicolor-icon-theme desktop-file-utils libtheora openssl
 set makedepends cmake ninja git
+test $CARCH = i486; and set -a makedepends lua51
+test $CARCH = i486; or set -a makedepends luajit
+test $CARCH = i486; and set -a depends lua51
+test $CARCH = i486; or set -a depends luajit
 set flags arch
 set source "love::git+https://github.com/love2d/love#commit=$_commit" love-openssl4.patch
 set sha512sums bd159069b1e5dac11110d877d7d64a6606cce63dd77d48c0b8b00f272a1bccf56af044a9f9fa52323696672a4d0bcafe7f6a8134b6056eee15c1b3d1eb4f573f \
@@ -20,6 +24,7 @@ end
 
 function build
     cmake -S love -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr \
+        -DLOVE_JIT=(test $CARCH = i486; and echo OFF; or echo ON) \
         -DCMAKE_SHARED_LINKER_FLAGS="$LDFLAGS -Wl,--start-group"; or return
     ninja -C build; or return
 end

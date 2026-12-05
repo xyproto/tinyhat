@@ -1,25 +1,25 @@
 set pkgname tinyhat-freedos tinyhat-dosgames
 set pkgver 1.4
-set pkgrel 16
+set pkgrel 17
 set pkgdesc 'FreeDOS 1.4 live boot disk with free DOS games, EDIT, NASM and DEBUG, for the GRUB menu'
 set arch any
 set url https://www.freedos.org/
-set license GPL-2.0-or-later GPL-2.0-only BSD-2-Clause BSD-3-Clause MIT GPL-3.0-only LicenseRef-CWSDPMI LicenseRef-PSRINVAD
-set makedepends mtools apetoss unzip
+set license GPL-2.0-or-later GPL-2.0-only BSD-2-Clause BSD-3-Clause MIT GPL-3.0-only LicenseRef-CWSDPMI LicenseRef-Kiloblaster
+set makedepends_build mtools apetoss unzip
 set _games https://www.ibiblio.org/pub/micro/pc-stuff/freedos/files/repositories/1.4/games
 set _dosgames https://dosgames.com/files
 set source FD14-FloppyEdition.zip::https://www.ibiblio.org/pub/micro/pc-stuff/freedos/files/distributions/$pkgver/FD14-FloppyEdition.zip \
     vitetris-$pkgver.zip::$_games/vitetris.zip \
-    psrinvad-$pkgver.zip::$_games/psrinvad.zip \
+    kiloblas-$pkgver.zip::$_games/kiloblas.zip \
     ctmouse-$pkgver.zip::https://www.ibiblio.org/pub/micro/pc-stuff/freedos/files/repositories/$pkgver/base/ctmouse.zip \
     edit-$pkgver.zip::https://www.ibiblio.org/pub/micro/pc-stuff/freedos/files/repositories/$pkgver/base/edit.zip \
     debug-$pkgver.zip::https://www.ibiblio.org/pub/micro/pc-stuff/freedos/files/repositories/$pkgver/base/debug.zip \
     nasm-$pkgver.zip::https://www.ibiblio.org/pub/micro/pc-stuff/freedos/files/repositories/$pkgver/devel/nasm.zip \
     $_dosgames/dpacman.zip main.asm
-set noextract FD14-FloppyEdition.zip vitetris-$pkgver.zip psrinvad-$pkgver.zip ctmouse-$pkgver.zip edit-$pkgver.zip debug-$pkgver.zip nasm-$pkgver.zip dpacman.zip
+set noextract FD14-FloppyEdition.zip vitetris-$pkgver.zip kiloblas-$pkgver.zip ctmouse-$pkgver.zip edit-$pkgver.zip debug-$pkgver.zip nasm-$pkgver.zip dpacman.zip
 set sha256sums 45b1fa7c52dd996c3bfa5e352ffcd410781b952a6ad629f15a4c9ec4bbaefc5a \
     53a0be1c42ae9f2cb3e501d9cbf5e4b9d1d829b934966e2ca0d6ab0486dd7843 \
-    ae391d32165e83625da8fbed772d1571269399e62116da30a55ee0207a922818 \
+    74b580c38063e21d749e76c0e087d069ce69b8ad68ae3c39d7c4ce2f6ded3da6 \
     fd47069fb3d9559604dcaef34ca4f3705a7f2f2cff3e4b205e361b79f10a8200 \
     6fc7bb68283f22387d0d5f310bf0cfc40af37324ad6bea7a574b57287bbb9841 \
     edece56e84709d23c745733bcd1fbd076b8a6ee2aea2e2bd814f9dd1ca9ca479 \
@@ -57,7 +57,7 @@ function build
     _dosfile games/BATLINKS/DPACMAN.BAT '@echo off' 'cd %DOSDRV%\GAMES\DPACMAN' 'LOADFIX PACMAN.EXE %1 %2 %3' 'cd \\'
     bsdtar -xf vitetris-$pkgver.zip -C games GAMES/VITETRIS/TETRIS.EXE GAMES/VITETRIS/CWSDPMI.EXE GAMES/VITETRIS/CWSDPMI.DOC GAMES/VITETRIS/LICENCE.TXT GAMES/VITETRIS/README.TXT GAMES/VITETRIS/VITETRIS.CFG; or return
     _dosfile games/BATLINKS/TETRIS.BAT '@echo off' 'cd %DOSDRV%\GAMES\VITETRIS' 'CWSDPMI.EXE -p -s- >NUL' 'vcls /fGray /bBlack' 'TETRIS.EXE %1 %2 %3' 'CWSDPMI.EXE -u >NUL' 'cd \\'
-    bsdtar -xf psrinvad-$pkgver.zip -C games GAMES/PSRINVAD/INVADERS.COM GAMES/PSRINVAD/INVADERS.DOC APPINFO/PSRINVAD.LSM; or return
+    bsdtar -xf kiloblas-$pkgver.zip -C games GAMES/KILOBLAS; or return
     mkdir -p games/GAMES/APETOSS; or return
     cp /usr/share/tinyhat/dos/APETOSS.EXE /usr/share/apetoss/APETOSS.C games/GAMES/APETOSS/; or return
     _dosfile games/BATLINKS/APETOSS.BAT '@echo off' 'cd %DOSDRV%\GAMES\APETOSS' 'APETOSS.EXE' 'cd \\'
@@ -68,7 +68,7 @@ function build
         'vframe /x22 /y1 /w36 /h3 /fBlack /bCyan Single Shadow' "vecho /n /fBlack /bCyan \"           FreeDOS $pkgver\"" \
         'vgotoxy /x21 /y24' 'vecho /fDarkGray /bBlack "Use the arrow keys and Enter to choose"' \
         'vframe /x18 /y4 /w44 /h15 /fLightCyan /bBlue Double Shadow' \
-        'vecho /fWhite "  Games"' 'vecho /fLightGreen "  Ape Toss"' 'vecho /fLightGreen "  Invaders"' \
+        'vecho /fWhite "  Games"' 'vecho /fLightGreen "  Ape Toss"' 'vecho /fLightGreen "  Kiloblaster"' \
         'vecho /fLightGreen "  Tetris"' 'vecho /fLightGreen "  Double Pacman"' \
         vecho 'vecho /fWhite "  System"' \
         'vecho /fLightCyan "  Text editor"' 'vecho /fLightCyan "  DOS Prompt"' \
@@ -79,7 +79,7 @@ function build
         'if errorlevel 8 goto Prompt' 'if errorlevel 7 goto Edit' 'if errorlevel 6 goto Choose' \
         'if errorlevel 5 set GAME=DPACMAN' 'if errorlevel 5 goto Run' \
         'if errorlevel 4 set GAME=TETRIS' 'if errorlevel 4 goto Run' \
-        'if errorlevel 3 set GAME=INVADERS' 'if errorlevel 3 goto Run' \
+        'if errorlevel 3 set GAME=KILOBLAS' 'if errorlevel 3 goto Run' \
         'if errorlevel 2 set GAME=APETOSS' 'if errorlevel 2 goto Run' \
         'goto Choose' ':Moved' \
         'if errorlevel 102 if not errorlevel 103 set SEL=2' \
@@ -102,7 +102,7 @@ function build
         'echo Type MENU or EXIT to return to the menu.' \
         'echo Programming tools: EDIT (text editor), NASM (assembler) and DEBUG.' \
         'echo Example: EDIT MAIN.ASM, then NASM -f bin -o MAIN.COM MAIN.ASM, then MAIN'
-    _dosfile games/BATLINKS/INVADERS.BAT '@echo off' 'cd %DOSDRV%\GAMES\PSRINVAD' 'INVADERS.COM %1 %2 %3' 'cd \\'
+    _dosfile games/BATLINKS/KILOBLAS.BAT '@echo off' 'cd %DOSDRV%\GAMES\KILOBLAS' 'call KILO.BAT %1 %2 %3' 'cd \\'
     bsdtar -xf ctmouse-$pkgver.zip -C games BIN/CTMOUSE.EXE; or return
     mcopy -i $img games/BIN/CTMOUSE.EXE games/BIN/EDIT.EXE games/BIN/EDIT.HLP games/BIN/DEBUG.COM ::/FREEDOS/BIN/; or return
     rm -rf files
@@ -139,7 +139,7 @@ function package_tinyhat-dosgames
     set pkgdesc 'Free DOS games and EDIT from the FreeDOS boot disk, with launchers that run them in DOSBox-X'
     set -l dos $pkgdir/usr/share/tinyhat/dos
     install -d $dos/GAMES; or return
-    for g in PSRINVAD VITETRIS DPACMAN
+    for g in KILOBLAS VITETRIS DPACMAN
         cp -r games/GAMES/$g $dos/GAMES/; or return
     end
     install -Dm644 -t $dos games/BIN/EDIT.EXE games/BIN/EDIT.HLP; or return
@@ -155,6 +155,6 @@ function _doslicenses
     set -l l $pkgdir/usr/share/licenses/$pkgname
     install -Dm644 games/GAMES/DPACMAN/gpl-2.0.txt $l/DPACMAN; or return
     install -Dm644 games/GAMES/VITETRIS/LICENCE.TXT $l/VITETRIS; or return
-    install -Dm644 games/APPINFO/PSRINVAD.LSM $l/PSRINVAD; or return
+    install -Dm644 games/GAMES/KILOBLAS/LICENSE.TXT $l/KILOBLASTER; or return
     install -Dm644 games/DOC/EDIT/COPYING $l/EDIT
 end

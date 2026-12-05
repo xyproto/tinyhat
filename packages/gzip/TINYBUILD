@@ -1,6 +1,6 @@
 set pkgname gzip
 set pkgver 1.15
-set pkgrel 1
+set pkgrel 2
 set pkgdesc 'GNU compression utility'
 set arch i486 i686 x32
 set url https://www.gnu.org/software/gzip/
@@ -21,7 +21,7 @@ end
 
 function build
     cd "$pkgname-$pkgver"; or return
-    ./configure --prefix=/usr --disable-gcc-warnings; or return
+    ./configure --prefix=/usr --disable-gcc-warnings DEFS=NO_ASM; or return
     make; or return
 end
 

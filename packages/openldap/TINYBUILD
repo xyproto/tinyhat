@@ -6,7 +6,8 @@ set arch i486 i686 x32
 set url https://www.openldap.org/
 set nvchecker source=regex url=https://www.openldap.org/software/download/OpenLDAP/openldap-release/ encoding=utf8 'regex=openldap-([\d.]+).tgz'
 set license custom
-set makedepends libtool libsasl util-linux chrpath unixodbc libsodium systemd metatar
+set makedepends libtool libsasl util-linux chrpath unixodbc libsodium systemd
+set makedepends_build metatar
 set owners 'etc/openldap/slapd.conf 0:439 640' 'etc/openldap/slapd.ldif 0:439 640'
 set options '!makeflags' emptydirs '!lto'
 set source "https://www.openldap.org/software/download/OpenLDAP/openldap-release/$pkgbase-$pkgver.tgz" \

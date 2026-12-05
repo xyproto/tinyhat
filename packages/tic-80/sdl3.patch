@@ -1,5 +1,4 @@
 diff --git a/cmake/sdl.cmake b/cmake/sdl.cmake
-index de82fa0..dc1c6eb 100644
 --- a/cmake/sdl.cmake
 +++ b/cmake/sdl.cmake
 @@ -2,19 +2,11 @@
@@ -27,7 +26,7 @@ index de82fa0..dc1c6eb 100644
  endif()
  
  
-@@ -104,7 +96,7 @@ if(BUILD_SDL AND BUILD_PLAYER AND NOT RPI)
+@@ -104,7 +96,7 @@
          target_link_libraries(player-sdl PRIVATE SDL2main)
      endif()
  
@@ -36,7 +35,7 @@ index de82fa0..dc1c6eb 100644
          target_link_libraries(player-sdl PRIVATE SDL2-static)
      else()
          target_link_libraries(player-sdl PRIVATE SDL2)
-@@ -203,7 +195,7 @@ endif()
+@@ -203,7 +195,7 @@
  if(NOT EMSCRIPTEN)
      if(PREFER_SYSTEM_SDL2)
          target_link_libraries(sdlgpu SDL2)
@@ -45,7 +44,7 @@ index de82fa0..dc1c6eb 100644
          target_link_libraries(sdlgpu SDL2-static)
      else()
          target_link_libraries(sdlgpu SDL2)
-@@ -291,7 +283,7 @@ if(BUILD_SDL)
+@@ -291,7 +283,7 @@
          elseif(RPI)
              target_link_libraries(${TIC80_TARGET} libSDL2.a bcm_host pthread)
          else()
@@ -55,10 +54,9 @@ index de82fa0..dc1c6eb 100644
              else()
                  target_link_libraries(${TIC80_TARGET} SDL2)
 diff --git a/src/system/sdl/main.c b/src/system/sdl/main.c
-index baa7eda..e315eb6 100644
 --- a/src/system/sdl/main.c
 +++ b/src/system/sdl/main.c
-@@ -42,7 +42,7 @@ extern void gotoMenu(Studio* studio);
+@@ -43,7 +43,7 @@
  #if defined(CRT_SHADER_SUPPORT)
  #include <SDL_gpu.h>
  #else
@@ -67,16 +65,16 @@ index baa7eda..e315eb6 100644
  #endif
  
  #if defined(__EMSCRIPTEN__)
-@@ -194,7 +194,7 @@ static struct
+@@ -197,7 +197,7 @@
      {
-         SDL_mutex           *mutex;
-         SDL_AudioSpec       spec;
--        SDL_AudioDeviceID   device;
-+        SDL_AudioStream     *device;
-         s32                 bufferRemaining;
+         SDL_mutex* mutex;
+         SDL_AudioSpec spec;
+-        SDL_AudioDeviceID device;
++        SDL_AudioStream* device;
+         s32 bufferRemaining;
      } audio;
  
-@@ -295,7 +295,10 @@ static void renderCopy(Renderer render, Texture tex, SDL_Rect src, SDL_Rect dst)
+@@ -298,7 +298,10 @@
      else
  #endif
      {
@@ -88,13 +86,14 @@ index baa7eda..e315eb6 100644
      }
  }
  
-@@ -318,6 +321,19 @@ static void audioCallback(void* userdata, u8* stream, s32 len)
+@@ -322,6 +325,20 @@
      }
  }
  
 +static void audioStreamCallback(void* userdata, SDL_AudioStream* stream, s32 additional, s32 total)
 +{
 +    static u8 buf[4096];
++    (void)total;
 +
 +    while(additional > 0)
 +    {
@@ -108,21 +107,21 @@ index baa7eda..e315eb6 100644
  static void initSound()
  {
      platform.audio.mutex = SDL_CreateMutex();
-@@ -325,19 +341,19 @@ static void initSound()
+@@ -329,19 +346,19 @@
      SDL_AudioSpec want =
-     {
-         .freq = TIC80_SAMPLERATE,
--        .format = AUDIO_S16,
-+        .format = SDL_AUDIO_S16,
-         .channels = TIC80_SAMPLE_CHANNELS,
--        .userdata = NULL,
--        .callback = audioCallback,
--        .samples = 1024,
-     };
+         {
+             .freq = TIC80_SAMPLERATE,
+-            .format = AUDIO_S16,
++            .format = SDL_AUDIO_S16,
+             .channels = TIC80_SAMPLE_CHANNELS,
+-            .userdata = NULL,
+-            .callback = audioCallback,
+-            .samples = 1024,
+         };
  
 +    SDL_SetHint(SDL_HINT_AUDIO_DEVICE_SAMPLE_FRAMES, "1024");
 +
-     if (studio_config(platform.studio)->fft)
+     if(studio_config(platform.studio)->fft)
      {
          FFT_Open(studio_config(platform.studio)->fftcaptureplaybackdevices, studio_config(platform.studio)->fftdevice);
      }
@@ -132,42 +131,41 @@ index baa7eda..e315eb6 100644
 +    platform.audio.device = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &want, audioStreamCallback, NULL);
  }
  
- static const u8* getSpritePtr(const tic_tile* tiles, s32 x, s32 y)
-@@ -367,9 +383,7 @@ static void setWindowIcon()
+ static void setWindowIcon()
+@@ -367,9 +384,7 @@
                  pixels[index] = color == ColorKey ? 0 : pal.data[color];
              }
  
 -        SDL_Surface* surface = SDL_CreateRGBSurfaceFrom(pixels, Size, Size,
--            sizeof(s32) * BITS_IN_BYTE, Size * sizeof(s32),
--            0x000000ff, 0x0000ff00, 0x00ff0000, 0xff000000);
+-                                                        sizeof(s32) * BITS_IN_BYTE, Size * sizeof(s32),
+-                                                        0x000000ff, 0x0000ff00, 0x00ff0000, 0xff000000);
 +        SDL_Surface* surface = SDL_CreateSurfaceFrom(Size, Size, SDL_PIXELFORMAT_ABGR8888, pixels, Size * sizeof(s32));
  
          SCOPE(SDL_FreeSurface(surface))
          {
-@@ -586,17 +600,16 @@ static void initGPU()
+@@ -598,16 +613,16 @@
      else
  #endif
      {
 -        platform.screen.renderer.sdl = SDL_CreateRenderer(platform.window, -1,
  #if defined(CRT_SHADER_SUPPORT)
--            SDL_RENDERER_SOFTWARE
+-                                                          SDL_RENDERER_SOFTWARE
 -#else
--            (soft ? SDL_RENDERER_SOFTWARE : SDL_RENDERER_ACCELERATED)
+-                                                          (soft ? SDL_RENDERER_SOFTWARE : SDL_RENDERER_ACCELERATED)
 +        soft = true;
  #endif
--            | (!soft && vsync ? SDL_RENDERER_PRESENTVSYNC : 0)
--        );
+-                                                              | (!soft && vsync ? SDL_RENDERER_PRESENTVSYNC : 0));
 +        platform.screen.renderer.sdl = SDL_CreateRenderer(platform.window, soft ? SDL_SOFTWARE_RENDERER : NULL);
 +        if(!soft && vsync)
 +            SDL_SetRenderVSync(platform.screen.renderer.sdl, 1);
  
          platform.screen.texture.sdl = SDL_CreateTexture(platform.screen.renderer.sdl, SDL_PIXELFORMAT_ABGR8888,
-             SDL_TEXTUREACCESS_STREAMING, TIC80_FULLWIDTH, TIC80_FULLHEIGHT);
+                                                         SDL_TEXTUREACCESS_STREAMING, TIC80_FULLWIDTH, TIC80_FULLHEIGHT);
 +        SDL_SetTextureScaleMode(platform.screen.texture.sdl, SDL_SCALEMODE_NEAREST);
      }
  
  #if defined(TOUCH_INPUT_SUPPORT)
-@@ -677,13 +690,18 @@ static void calcTextureRect(SDL_Rect* rect)
+@@ -689,13 +704,18 @@
  static void processMouse()
  {
      tic_point pt;
@@ -187,9 +185,9 @@ index baa7eda..e315eb6 100644
 +        pt.x = (s32)fx;
 +        pt.y = (s32)fy;
  
-         input->mouse.rx = pt.x;
-         input->mouse.ry = pt.y;
-@@ -696,7 +714,7 @@ static void processMouse()
+         input->mouse.rx = (s8)(pt.x);
+         input->mouse.ry = (s8)(pt.y);
+@@ -708,7 +728,7 @@
          {
              if(!platform.mouse.moved)
              {
@@ -198,7 +196,7 @@ index baa7eda..e315eb6 100644
              }
              else
              {
-@@ -708,10 +726,10 @@ static void processMouse()
+@@ -720,10 +740,10 @@
                      tic_point m = {(pt.x - rect.x) * TIC80_FULLWIDTH / rect.w, (pt.y - rect.y) * TIC80_FULLHEIGHT / rect.h};
  
                      if(m.x < 0 || m.y < 0 || m.x >= TIC80_FULLWIDTH || m.y >= TIC80_FULLHEIGHT)
@@ -208,10 +206,10 @@ index baa7eda..e315eb6 100644
                      {
 -                        SDL_ShowCursor(SDL_DISABLE);
 +                        SDL_HideCursor();
-                         input->mouse.x = m.x;
-                         input->mouse.y = m.y;
+                         input->mouse.x = (u8)(m.x);
+                         input->mouse.y = (u8)(m.y);
                      }
-@@ -762,8 +780,8 @@ static void processKeyboard()
+@@ -774,8 +794,8 @@
      if(platform.keyboard.touch.state[tic_key_board])
      {
          *input->keyboard.keys = tic_key_board;
@@ -222,16 +220,34 @@ index baa7eda..e315eb6 100644
      }
  #endif
  
-@@ -826,7 +844,7 @@ static bool isKbdVisible()
+@@ -839,7 +859,7 @@
  
      return h - rect.h - KBD_ROWS * w / KBD_COLS >= 0
  #if defined(__TIC_ANDROID__)
--        && !SDL_IsTextInputActive()
-+        && !SDL_TextInputActive(platform.window)
+-           && !SDL_IsTextInputActive()
++           && !SDL_TextInputActive(platform.window)
  #endif
          ;
  }
-@@ -1068,8 +1086,9 @@ static void processGamepad()
+@@ -1030,7 +1050,7 @@
+                 {
+                     for(s32 j = 0; j < (s32)TIC_GAMEPADS; j++)
+                     {
+-                        if(platform.gamepad.mapping[j] == -1)
++                        if(platform.gamepad.mapping[j] == 0)
+                         {
+                             platform.gamepad.mapping[j] = id;
+                             break;
+@@ -1044,7 +1064,7 @@
+         {
+             SDL_JoystickID id = platform.gamepad.mapping[i];
+ 
+-            if(id == -1) continue;
++            if(id == 0) continue;
+ 
+             SDL_GameController* controller = SDL_GameControllerFromInstanceID(id);
+ 
+@@ -1089,8 +1109,9 @@
                              platform.mouse.x += (float)x_mag / 1000.0f;
                              platform.mouse.y += (float)y_mag / 1000.0f;
  
@@ -241,22 +257,31 @@ index baa7eda..e315eb6 100644
 +                            SDL_GetMouseState(&fmx, &fmy);
 +                            s32 mx = (s32)fmx, my = (s32)fmy;
  
-                             if (abs((s32)platform.mouse.x) > 0 || abs((s32)platform.mouse.y) > 0)
+                             if(abs((s32)platform.mouse.x) > 0 || abs((s32)platform.mouse.y) > 0)
                              {
-@@ -1194,9 +1213,9 @@ static void resetKeyboardStateOnFocusLoss()
+@@ -1171,7 +1192,7 @@
+ }
+ #endif
+ 
+-static const s32 KeyboardCodes[tic_keys_count] =
++static const SDL_Keycode KeyboardCodes[tic_keys_count] =
+     {
+ #include "keycodes.inl"
+ };
+@@ -1216,9 +1237,9 @@
  
  tic_layout detect_keyboard_layout()
  {
--    char q = SDL_GetKeyFromScancode(SDL_SCANCODE_Q);
--    char w = SDL_GetKeyFromScancode(SDL_SCANCODE_W);
--    char y = SDL_GetKeyFromScancode(SDL_SCANCODE_Y);
-+    char q = SDL_GetKeyFromScancode(SDL_SCANCODE_Q, SDL_KMOD_NONE, false);
-+    char w = SDL_GetKeyFromScancode(SDL_SCANCODE_W, SDL_KMOD_NONE, false);
-+    char y = SDL_GetKeyFromScancode(SDL_SCANCODE_Y, SDL_KMOD_NONE, false);
+-    char q = (char)(SDL_GetKeyFromScancode(SDL_SCANCODE_Q));
+-    char w = (char)(SDL_GetKeyFromScancode(SDL_SCANCODE_W));
+-    char y = (char)(SDL_GetKeyFromScancode(SDL_SCANCODE_Y));
++    char q = (char)(SDL_GetKeyFromScancode(SDL_SCANCODE_Q, SDL_KMOD_NONE, false));
++    char w = (char)(SDL_GetKeyFromScancode(SDL_SCANCODE_W, SDL_KMOD_NONE, false));
++    char y = (char)(SDL_GetKeyFromScancode(SDL_SCANCODE_Y, SDL_KMOD_NONE, false));
  
      tic_layout layout = tic_layout_unknown;
  
-@@ -1217,15 +1236,15 @@ static void pollEvents()
+@@ -1239,15 +1260,15 @@
      // check if releative mode was enabled
      {
          const tic_mem* tic = studio_mem(platform.studio);
@@ -275,95 +300,217 @@ index baa7eda..e315eb6 100644
  
  #if defined(TOUCH_INPUT_SUPPORT)
      ZEROMEM(platform.gamepad.touch.joystick);
-@@ -1269,7 +1288,7 @@ static void pollEvents()
+@@ -1262,7 +1283,7 @@
+     SDL_Event event;
+ 
+ // workaround for issue #1332 to not process keyboard when window gained focus
+-#if defined(__LINUX__)
++#if defined(SDL_PLATFORM_LINUX)
+     static s32 lockInput = 0;
+ 
+     if(lockInput)
+@@ -1289,9 +1310,9 @@
+             break;
+             case SDL_CONTROLLERDEVICEADDED:
              {
-                 s32 id = event.cdevice.which;
+-                s32 id = event.cdevice.which;
++                SDL_JoystickID id = event.gdevice.which;
  
 -                const char* name = SDL_GameControllerNameForIndex(id);
 +                const char* name = SDL_GetGamepadNameForID(id);
  
                  if(name && SDL_strcmp(name, "Serial/Keyboard/Mouse/Joystick") == 0)
                      break;
-@@ -1315,22 +1334,20 @@ static void pollEvents()
+@@ -1311,7 +1332,7 @@
+             break;
+             case SDL_CONTROLLERDEVICEREMOVED:
+             {
+-                s32 id = event.cdevice.which;
++                SDL_JoystickID id = event.gdevice.which;
+ 
+                 for(s32 i = 0; i < COUNT_OF(platform.gamepad.ports); i++)
+                 {
+@@ -1331,69 +1352,65 @@
+                 {
+                     if(platform.gamepad.mapping[i] == id)
+                     {
+-                        platform.gamepad.mapping[i] = -1;
++                        platform.gamepad.mapping[i] = 0;
+                         break;
+                     }
                  }
              }
              break;
--        case SDL_WINDOWEVENT:
--            switch(event.window.event)
--            {
-+            break;
-             case SDL_WINDOWEVENT_SHOWN:
-             case SDL_WINDOWEVENT_EXPOSED:
-             case SDL_WINDOWEVENT_RESTORED:
-             case SDL_WINDOWEVENT_RESIZED:
-                 platform.screen.force_redraw = true;
-                 break;
--            case SDL_WINDOWEVENT_ENTER:
+-            case SDL_WINDOWEVENT:
+-                switch(event.window.event)
+-                {
+-                    case SDL_WINDOWEVENT_SHOWN:
+-                    case SDL_WINDOWEVENT_EXPOSED:
+-                    case SDL_WINDOWEVENT_RESTORED:
+-                    case SDL_WINDOWEVENT_RESIZED:
+-                        platform.screen.force_redraw = true;
+-                        break;
+-                    case SDL_WINDOWEVENT_ENTER:
+-                        platform.mouse.focus = true;
+-                        break;
+-                    case SDL_WINDOWEVENT_LEAVE:
+-                        platform.mouse.focus = false;
+-                        break;
+-                    case SDL_WINDOWEVENT_SIZE_CHANGED:
+-                    {
+-                        platform.screen.force_redraw = true;
++            case SDL_WINDOWEVENT_SHOWN:
++            case SDL_WINDOWEVENT_EXPOSED:
++            case SDL_WINDOWEVENT_RESTORED:
++            case SDL_WINDOWEVENT_RESIZED:
++                platform.screen.force_redraw = true;
++                break;
 +            case SDL_EVENT_WINDOW_MOUSE_ENTER:
-                 platform.mouse.focus = true;
-                 break;
--            case SDL_WINDOWEVENT_LEAVE:
++                platform.mouse.focus = true;
++                break;
 +            case SDL_EVENT_WINDOW_MOUSE_LEAVE:
-                 platform.mouse.focus = false;
-                 break;
--            case SDL_WINDOWEVENT_SIZE_CHANGED:
++                platform.mouse.focus = false;
++                break;
 +            case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED:
-                 {
-                     platform.screen.force_redraw = true;
++            {
++                platform.screen.force_redraw = true;
  
-@@ -1358,20 +1375,18 @@ static void pollEvents()
-                 lockInput = 10;
-                 break;
+ #if defined(CRT_SHADER_SUPPORT)
+-                        if(!studio_config(platform.studio)->soft)
+-                        {
+-                            s32 w, h;
+-                            SDL_GetWindowSize(platform.window, &w, &h);
+-                            GPU_SetWindowResolution((Uint16)w, (Uint16)h);
+-                            GPU_SetVirtualResolution(platform.screen.renderer.gpu, (Uint16)w, (Uint16)h);
+-                        }
++                if(!studio_config(platform.studio)->soft)
++                {
++                    s32 w, h;
++                    SDL_GetWindowSize(platform.window, &w, &h);
++                    GPU_SetWindowResolution((Uint16)w, (Uint16)h);
++                    GPU_SetVirtualResolution(platform.screen.renderer.gpu, (Uint16)w, (Uint16)h);
++                }
  #endif
--            }
--            break;
- 
-         case SDL_KEYDOWN:
  
  #if defined(TOUCH_INPUT_SUPPORT)
-             platform.keyboard.touch.useText = false;
--            handleKeydown(event.key.keysym.sym, true, platform.keyboard.touch.state, NULL);
-+            handleKeydown(event.key.key, true, platform.keyboard.touch.state, NULL);
+-                        updateGamepadParts();
++                updateGamepadParts();
+ #endif
+-                    }
+-                    break;
+-                    case SDL_WINDOWEVENT_FOCUS_LOST:
+-                        resetKeyboardStateOnFocusLoss();
+-                        break;
+-#if defined(__LINUX__)
+-                    case SDL_WINDOWEVENT_FOCUS_GAINED:
+-                        // lock input for 10 ticks
+-                        lockInput = 10;
+-                        break;
+-#endif
+-                }
++            }
++            break;
++            case SDL_WINDOWEVENT_FOCUS_LOST:
++                resetKeyboardStateOnFocusLoss();
+                 break;
++#if defined(SDL_PLATFORM_LINUX)
++            case SDL_WINDOWEVENT_FOCUS_GAINED:
++                // lock input for 10 ticks
++                lockInput = 10;
++                break;
++#endif
++
+ 
+             case SDL_KEYDOWN:
+ 
+ #if defined(TOUCH_INPUT_SUPPORT)
+                 platform.keyboard.touch.useText = false;
+-                handleKeydown(event.key.keysym.sym, true, platform.keyboard.touch.state, NULL);
++                handleKeydown(event.key.key, true, platform.keyboard.touch.state, NULL);
  #endif
  
--            handleKeydown(event.key.keysym.sym, true, platform.keyboard.state, platform.keyboard.pressed);
-+            handleKeydown(event.key.key, true, platform.keyboard.state, platform.keyboard.pressed);
-             break;
-         case SDL_KEYUP:
--            handleKeydown(event.key.keysym.sym, false, platform.keyboard.state, platform.keyboard.pressed);
-+            handleKeydown(event.key.key, false, platform.keyboard.state, platform.keyboard.pressed);
-             break;
-         case SDL_KEYMAPCHANGED:
-             studio_keymapchanged(platform.studio, detect_keyboard_layout());
-@@ -1381,7 +1396,7 @@ static void pollEvents()
-                 platform.keyboard.text = event.text.text[0];
-             break;
-         case SDL_DROPFILE:
--            studio_load(platform.studio, event.drop.file);
-+            studio_load(platform.studio, event.drop.data);
-             break;
-         case SDL_QUIT:
-             studio_exit(platform.studio);
-@@ -1590,7 +1605,7 @@ bool tic_sys_fullscreen_get()
+-                handleKeydown(event.key.keysym.sym, true, platform.keyboard.state, platform.keyboard.pressed);
++                handleKeydown(event.key.key, true, platform.keyboard.state, platform.keyboard.pressed);
+                 break;
+             case SDL_KEYUP:
+-                handleKeydown(event.key.keysym.sym, false, platform.keyboard.state, platform.keyboard.pressed);
++                handleKeydown(event.key.key, false, platform.keyboard.state, platform.keyboard.pressed);
+                 break;
+             case SDL_KEYMAPCHANGED:
+                 studio_keymapchanged(platform.studio, detect_keyboard_layout());
+@@ -1403,7 +1420,7 @@
+                     platform.keyboard.text = event.text.text[0];
+                 break;
+             case SDL_DROPFILE:
+-                studio_load(platform.studio, event.drop.file);
++                studio_load(platform.studio, event.drop.data);
+                 break;
+             case SDL_QUIT:
+                 studio_exit(platform.studio);
+@@ -1421,7 +1438,7 @@
+ 
+     SCOPE(processKeyboard())
+     {
+-#if defined(__LINUX__)
++#if defined(SDL_PLATFORM_LINUX)
+         if(lockInput)
+             return;
+ #endif
+@@ -1624,7 +1641,7 @@
      else
  #endif
      {
 -        return SDL_GetWindowFlags(platform.window) & SDL_WINDOW_FULLSCREEN_DESKTOP
 +        return SDL_GetWindowFlags(platform.window) & SDL_WINDOW_FULLSCREEN
-             ? true : false;
+                    ? true
+                    : false;
      }
- }
-@@ -1605,8 +1620,7 @@ void tic_sys_fullscreen_set(bool value)
+@@ -1640,8 +1657,7 @@
      else
  #endif
      {
 -        SDL_SetWindowFullscreen(platform.window,
--            value ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0);
+-                                value ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0);
 +        SDL_SetWindowFullscreen(platform.window, value);
      }
  }
  
-@@ -1901,7 +1915,7 @@ void tic_sys_default_mapping(tic_mapping* mapping)
+@@ -1655,7 +1671,7 @@
+ {
+     char command[TICNAME_MAX];
+ 
+-#if defined(__WINDOWS__)
++#if defined(SDL_PLATFORM_WINDOWS)
+ 
+     sprintf(command, "explorer \"%s\"", path);
+ 
+@@ -1664,14 +1680,14 @@
+ 
+     _wsystem(wcommand);
+ 
+-#elif defined(__LINUX__)
++#elif defined(SDL_PLATFORM_LINUX)
+ 
+     sprintf(command, "xdg-open \"%s\"", path);
+     if(system(command))
+     {
+     }
+ 
+-#elif defined(__MACOSX__)
++#elif defined(SDL_PLATFORM_MACOS)
+ 
+     sprintf(command, "open \"%s\"", path);
+     system(command);
+@@ -1700,7 +1716,7 @@
+ 
+ void tic_sys_preseed()
+ {
+-#if defined(__MACOSX__)
++#if defined(SDL_PLATFORM_MACOS)
+     srandom(time(NULL));
+     random();
+ #else
+@@ -2080,7 +2096,7 @@
  
      for(s32 s = 0; s < COUNT_OF(Scancodes); ++s)
      {
@@ -372,17 +519,17 @@ index baa7eda..e315eb6 100644
  
          mapping->data[s] = Fallback[s];
  
-@@ -2069,18 +2083,17 @@ static void emsGpuTick()
+@@ -2251,18 +2267,17 @@
  
  s32 determineMaximumScale()
  {
 -    SDL_DisplayMode current;
 -    int result = SDL_GetCurrentDisplayMode(0, &current);
-+    const SDL_DisplayMode *mode = SDL_GetCurrentDisplayMode(SDL_GetPrimaryDisplay());
++    const SDL_DisplayMode* mode = SDL_GetCurrentDisplayMode(SDL_GetPrimaryDisplay());
      s32 maxScale;
  
--    if (result != 0)
-+    if (mode == NULL)
+-    if(result != 0)
++    if(mode == NULL)
      {
          SDL_Log("Unable to SDL_GetCurrentDisplayMode: %s", SDL_GetError());
          return INT32_MAX;
@@ -393,15 +540,24 @@ index baa7eda..e315eb6 100644
 +    int maxScaleByW = mode->w / TIC80_WIDTH;
 +    int maxScaleByH = mode->h / TIC80_HEIGHT;
  
-     if (maxScaleByH < maxScaleByW)
+     if(maxScaleByH < maxScaleByW)
      {
-@@ -2111,23 +2124,20 @@ static s32 start(s32 argc, char **argv, const char* folder)
+@@ -2285,7 +2300,7 @@
+ 
+ static s32 start(s32 argc, char** argv, const char* folder)
+ {
+-#if defined(__MACOSX__)
++#if defined(SDL_PLATFORM_MACOS)
+     SDL_SetHint(SDL_HINT_RENDER_DRIVER, "opengl");
+ #endif
+ 
+@@ -2293,27 +2308,24 @@
      SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS, "1");
  #endif
  
 -    int result = SDL_Init(SDL_INIT_VIDEO);
--    if (result != 0)
-+    if (!SDL_Init(SDL_INIT_VIDEO))
+-    if(result != 0)
++    if(!SDL_Init(SDL_INIT_VIDEO))
      {
 -        SDL_Log("Unable to initialize SDL Video: %i, %s\n", result, SDL_GetError());
 -        return result;
@@ -410,35 +566,41 @@ index baa7eda..e315eb6 100644
      }
  
 -    result = SDL_Init(SDL_INIT_AUDIO);
--    if (result != 0)
-+    if (!SDL_Init(SDL_INIT_AUDIO))
+-    if(result != 0)
++    if(!SDL_Init(SDL_INIT_AUDIO))
      {
 -        SDL_Log("Unable to initialize SDL Audio: %i, %s\n", result, SDL_GetError());
 +        SDL_Log("Unable to initialize SDL Audio: %s\n", SDL_GetError());
      }
  
 -    result = SDL_Init(SDL_INIT_GAMECONTROLLER);
--    if (result != 0)
-+    if (!SDL_Init(SDL_INIT_GAMEPAD))
+-    if(result != 0)
++    if(!SDL_Init(SDL_INIT_GAMEPAD))
      {
 -        SDL_Log("Unable to initialize SDL Game Controller: %i, %s\n", result, SDL_GetError());
 +        SDL_Log("Unable to initialize SDL Game Controller: %s\n", SDL_GetError());
      }
  
      for(s32 i = 0; i < COUNT_OF(platform.gamepad.mapping); i++)
-@@ -2150,9 +2160,9 @@ static s32 start(s32 argc, char **argv, const char* folder)
+-        platform.gamepad.mapping[i] = -1;
++        platform.gamepad.mapping[i] = 0;
+ 
+     platform.studio = studio_create(argc, argv, TIC80_SAMPLERATE, SCREEN_FORMAT, folder, determineMaximumScale(), detect_keyboard_layout());
+ 
+@@ -2332,9 +2344,9 @@
                  const s32 Width = TIC80_FULLWIDTH * studio_config(platform.studio)->uiScale;
                  const s32 Height = TIC80_FULLHEIGHT * studio_config(platform.studio)->uiScale;
  
 -                s32 flags = SDL_WINDOW_SHOWN
+-#if !defined(__EMSCRIPTEN__) && !defined(__MACOSX__)
+-                            | SDL_WINDOW_ALLOW_HIGHDPI
 +                SDL_WindowFlags flags = 0
- #if !defined(__EMSCRIPTEN__) && !defined(__MACOSX__)
--                        | SDL_WINDOW_ALLOW_HIGHDPI
-+                        | SDL_WINDOW_HIGH_PIXEL_DENSITY
++#if !defined(__EMSCRIPTEN__) && !defined(SDL_PLATFORM_MACOS)
++                            | SDL_WINDOW_HIGH_PIXEL_DENSITY
  #endif
-                         | SDL_WINDOW_RESIZABLE;
+                             | SDL_WINDOW_RESIZABLE;
  
-@@ -2162,7 +2172,11 @@ static s32 start(s32 argc, char **argv, const char* folder)
+@@ -2344,7 +2356,11 @@
                      flags |= SDL_WINDOW_OPENGL;
  #endif
  
@@ -451,8 +613,8 @@ index baa7eda..e315eb6 100644
  
                  setWindowIcon();
                  initGPU();
-@@ -2170,14 +2184,14 @@ static s32 start(s32 argc, char **argv, const char* folder)
- #if defined(__TIC_ANDROID__)
+@@ -2352,14 +2368,14 @@
+ #if defined(TOUCH_INPUT_SUPPORT) && defined(__TIC_ANDROID__)
                  // The SDLActivity from SDL v2.32 starts with text input active.
                  // We must explicitly stop it to show our custom keyboard by default.
 -                SDL_StopTextInput();
@@ -468,7 +630,7 @@ index baa7eda..e315eb6 100644
  
  #if defined(__EMSCRIPTEN__)
              emscripten_set_main_loop(emsGpuTick, 0, 1);
-@@ -2201,8 +2215,8 @@ static s32 start(s32 argc, char **argv, const char* folder)
+@@ -2383,8 +2399,8 @@
  #endif
  
  #if defined(TOUCH_INPUT_SUPPORT)
@@ -479,12 +641,12 @@ index baa7eda..e315eb6 100644
  #endif
  
              {
-@@ -2220,7 +2234,7 @@ static s32 start(s32 argc, char **argv, const char* folder)
+@@ -2402,7 +2418,7 @@
  #endif
  
                  SDL_DestroyWindow(platform.window);
 -                SDL_CloseAudioDevice(platform.audio.device);
 +                SDL_DestroyAudioStream(platform.audio.device);
  
-                 if (studio_config(platform.studio)->fft)
+                 if(studio_config(platform.studio)->fft)
                  {

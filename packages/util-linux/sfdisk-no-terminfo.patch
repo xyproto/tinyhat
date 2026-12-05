@@ -1,0 +1,50 @@
+diff --git a/lib/colors.c b/lib/colors.c
+index 92afc9b..813ba99 100644
+--- a/lib/colors.c
++++ b/lib/colors.c
+@@ -11,7 +11,7 @@
+ #include <dirent.h>
+ #include <ctype.h>
+ 
+-#if defined(HAVE_LIBNCURSES) || defined(HAVE_LIBNCURSESW)
++#if (defined(HAVE_LIBNCURSES) || defined(HAVE_LIBNCURSESW)) && !defined(UL_COLORS_NO_TERMINFO)
+ # if defined(HAVE_NCURSESW_NCURSES_H)
+ #  include <ncursesw/ncurses.h>
+ # elif defined(HAVE_NCURSES_NCURSES_H)
+@@ -555,7 +555,7 @@ static int colors_terminal_is_ready(void)
+ {
+ 	int ncolors = -1;
+ 
+-#if defined(HAVE_LIBNCURSES) || defined(HAVE_LIBNCURSESW)
++#if (defined(HAVE_LIBNCURSES) || defined(HAVE_LIBNCURSESW)) && !defined(UL_COLORS_NO_TERMINFO)
+ 	{
+ 		int ret;
+ 
+diff --git a/lib/meson.build b/lib/meson.build
+index c193aed..5b1df79 100644
+--- a/lib/meson.build
++++ b/lib/meson.build
+@@ -115,4 +115,10 @@ lib_tcolors = static_library(
+   include_directories : dir_include,
+   dependencies : curses_libs)
+ 
++lib_tcolors_noterm = static_library(
++  'tcolors_noterm',
++  lib_color_sources,
++  include_directories : dir_include,
++  c_args : ['-DUL_COLORS_NO_TERMINFO'])
++
+ lib_tcolors_manadocs = files('terminal-colors.d.5.adoc')
+diff --git a/meson.build b/meson.build
+index 3c754ef..3cc7054 100644
+--- a/meson.build
++++ b/meson.build
+@@ -2526,7 +2526,7 @@ exe = executable(
+   link_with : [lib_common,
+                lib_fdisk,
+                lib_smartcols,
+-               lib_tcolors],
++               lib_tcolors_noterm],
+   dependencies : [lib_readline],
+   install_dir : sbindir,
+   install : opt,

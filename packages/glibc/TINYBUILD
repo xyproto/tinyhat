@@ -33,7 +33,7 @@ function prepare
 end
 
 function build
-    if string match -q -- '*clang' $CC
+    if string match -q -- '*clang' $CC; and not contains -- $CARCH x86_64 x86_64_v3 aarch64
         set -gx CC gcc
         set -gx CXX g++
     end
@@ -47,8 +47,10 @@ function build
             set -a flags libc_cv_include_x86_isa_level=no --build=$CHOST --host=$CHOST
         case x86_64
             # Control-flow enforcement and SFrame are for 64-bit x86 only
-            set -a flags --enable-cet --enable-sframe
+            set -a flags --enable-cet
+            string match -q -- '*clang' $CC; or set -a flags --enable-sframe
     end
+    string match -q -- '*clang' $CC; and set -a flags libc_cv_cc_loop_to_function=no
     # _FORTIFY_SOURCE=3 is built in with --enable-fortify-source
     set CFLAGS (string replace -- -Wp,-D_FORTIFY_SOURCE=3 '' $CFLAGS)
     set CFLAGS (string replace -- -fno-plt '' $CFLAGS)

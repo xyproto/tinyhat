@@ -7,7 +7,8 @@ set url https://www.isc.org/software/bind/
 set nvchecker source=git git=https://gitlab.isc.org/isc-projects/bind9.git prefix=v 'exclude_regex=v[0-9]+\.[0-9]?[13579]\.[0-9]+'
 set license MPL2
 set depends bash dnssec-anchors e2fsprogs glibc libedit json-c krb5 libcap libidn2 libnsl libuv libxml2 openssl readline xz zlib jemalloc libnghttp2 liburcu
-set makedepends git metatar
+set makedepends git
+set makedepends_build metatar
 set owners 'etc/named.conf 0:40' 'var/named 0:40' 'var/named/localhost.zone 0:40' 'var/named/localhost.ip6.zone 0:40' 'var/named/127.0.0.zone 0:40'
 set provides bind-tools dnsutils dns-server
 set conflicts bind-tools dnsutils

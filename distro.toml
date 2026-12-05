@@ -2,11 +2,6 @@ name = "Tiny Hat"
 hat_color = "#922424"
 hat_highlight_color = "#f7768e"
 
-# Built as x32 for tinyhat64x32.img; everything else in that image is the i686 version.
-# Empty until the x32 toolchain (x32-gcc-stage1, glibc, x32-gcc) builds; the core set was:
-# glibc x32-runtime zlib zstd xz bzip2 libffi expat
-x32 = []
-
 [platform.i486]
 label = "486"
 arch = "i486"
@@ -100,6 +95,7 @@ image = [
 ]
 everywhere = [
     "appstream",
+    "supertux", "supertux-*",
     "at-spi2-core",
     # The initramfs runs tinyhat-mountroot, and the shells are bash and fish
     "busybox",
@@ -141,6 +137,7 @@ boot = [
 ]
 
 [image]
+max_mib = 880
 packages = [
     "filesystem", "tinyhat-keyring", "glibc", "bash", "coreutils", "util-linux", "kmod", "procps-ng", "sed", "grep",
     "nawk", "findutils", "less", "which", "file", "tar", "gzip", "zstd",
@@ -176,13 +173,13 @@ packages = [
     "sdl3", "sdl3_image", "sdl3_ttf", "raylib", "fluidsynth", "fontconfig", "libxml2",
     "libdisplay-info", "wlroots0.20", "dwl", "fuzzel", "swaylock", "wallutils", "tinyhat-gui", "tinyhat-system",
     "tinyhat-sudo", "tinyhat-tinybuilds", "tinyhat-alpine", "tinyhat-cowsay", "tinyhat-xdg-open", "pkg", "tinyhat-desktop", "tinyhat-gtk-theme",
-    "tinyhat-notify", "tinyhat-skel", "tinyhat-wine", "wine", "winetricks", "lutris", "tinyhat-watcom", "tinyhat-play",
+    "tinyhat-notify", "tinyhat-skel", "tinyhat-wine", "wine", "winetricks", "tiny-ludo", "tinyhat-watcom", "tinyhat-play",
     "zsnes", "dosbox-x", "tinyhat-dosgames", "sasteroids", "koules", "scummvm", "mgba", "vice", "tic-80", "octo",
     "furnace",
     "schismtracker",
     "libretro-blastem", "libretro-fuse", "z88dk", "tinyhat-bench", "abcmidi", "testcontroller", "gnugo",
     "monkeyjumpgo", "apetoss",
-    "aquarium", "orbiton", "grafx2", "gdb", "cc65", "gba-dev", "rfxgen", "make", "llvm-libs", "clang", "pvsneslib",
+    "aquarium", "orbiton", "grafx2", "gdb", "cc65", "gba-dev", "rfxgen", "make", "llvm-libs", "clang", "lld", "pvsneslib",
     "png2xpm", "tinyxxd", "qemacs", "nvi2",
 ]
 skip = [
@@ -192,7 +189,7 @@ skip = [
     "libretro-core-info", "sdl", "sdl12-compat", "gtk2", "gtkmm", "librsvg", "pulseaudio", "qt5-base", "qt6-base",
     "llvm", "llvm-lit",
 ]
-keep = { glibc = ["usr/lib/*.o", "usr/lib/libc_nonshared.a", "usr/lib/libanl.a", "usr/lib/libdl.a", "usr/lib/libpthread.a", "usr/lib/librt.a", "usr/lib/libutil.a"], tcc = ["usr/lib/tcc/**"], gcc = ["usr/lib/gcc/*/*/crt*.o", "usr/lib/gcc/*/*/libgcc*.a", "usr/lib/gcc/*/*/libgcc_s*.so"], arm-none-eabi-gcc = ["usr/lib/gcc/arm-none-eabi/*/cc1", "usr/lib/gcc/arm-none-eabi/*/collect2", "usr/lib/gcc/arm-none-eabi/*/liblto_plugin.so", "usr/lib/gcc/arm-none-eabi/*/include/**", "usr/lib/gcc/arm-none-eabi/*/include-fixed/**", "usr/lib/gcc/arm-none-eabi/*/libgcc.a", "usr/lib/gcc/arm-none-eabi/*/crt[bein]*.o", "usr/lib/gcc/arm-none-eabi/*/thumb/nofp/libgcc.a", "usr/lib/gcc/arm-none-eabi/*/thumb/nofp/crt[bein]*.o"], terminus-font = ["usr/share/kbd/consolefonts/ter-v24n.psf.gz", "usr/share/kbd/consolefonts/ter-v24b.psf.gz"], algernon = ["usr/share/doc/algernon/README.md"], clang-gcc-support = ["usr/lib/clang-gcc/**"], tinyhat-cc = ["usr/bin/cc", "usr/bin/c++", "usr/bin/cpp"], clang = ["usr/bin/clang++"], "libstdc++" = ["usr/lib/libstdc++.so"] }
+keep = { glibc = ["usr/lib/*.o", "usr/lib/libc_nonshared.a", "usr/lib/libanl.a", "usr/lib/libdl.a", "usr/lib/libpthread.a", "usr/lib/librt.a", "usr/lib/libutil.a"], tcc = ["usr/lib/tcc/**"], gcc = ["usr/lib/gcc/*/*/crt*.o", "usr/lib/gcc/*/*/libgcc*.a", "usr/lib/gcc/*/*/libgcc_s*.so"], arm-none-eabi-gcc = ["usr/lib/gcc/arm-none-eabi/*/cc1", "usr/lib/gcc/arm-none-eabi/*/collect2", "usr/lib/gcc/arm-none-eabi/*/liblto_plugin.so", "usr/lib/gcc/arm-none-eabi/*/include/**", "usr/lib/gcc/arm-none-eabi/*/include-fixed/**", "usr/lib/gcc/arm-none-eabi/*/libgcc.a", "usr/lib/gcc/arm-none-eabi/*/crt[bein]*.o", "usr/lib/gcc/arm-none-eabi/*/thumb/nofp/libgcc.a", "usr/lib/gcc/arm-none-eabi/*/thumb/nofp/crt[bein]*.o"], terminus-font = ["usr/share/kbd/consolefonts/ter-v24n.psf.gz", "usr/share/kbd/consolefonts/ter-v24b.psf.gz"], algernon = ["usr/share/doc/algernon/README.md"], clang-gcc-support = ["usr/lib/clang-gcc/**"], tinyhat-cc = ["usr/bin/cc", "usr/bin/c++", "usr/bin/cpp"], clang = ["usr/bin/clang++"], wine = ["usr/lib/wine/*-windows/*.a"], "libstdc++" = ["usr/lib/libstdc++.so"] }
 strip_unneeded = [
     "usr/lib/libLLVM*.so*", "usr/lib/libLTO*.so*", "usr/lib/libRemarks*.so*", "usr/lib/libclang-cpp*.so*",
     "usr/lib/libSDL3.so.*.*", "usr/lib/libwlroots-*.so", "usr/lib/libdisplay-info.so.*.*",
@@ -588,7 +585,7 @@ buildroot = ["go", "distcc"]
 # The firmware, kernel and device trees go on the FAT boot partition instead
 exclude = ["boot"]
 remove = [
-    "tinyhat-wine", "wine", "winetricks", "lutris", "archlinux32-keyring", "virtualbox-guest-utils-nox",
+    "tinyhat-wine", "wine", "winetricks", "archlinux32-keyring", "virtualbox-guest-utils-nox",
     "libresprite",
     # PC hardware
     "linux-firmware-radeon", "linux-firmware-intel", "linux-firmware-amdgpu", "linux-firmware-cirrus",
@@ -596,13 +593,11 @@ remove = [
 ]
 
 [image-i486]
-# The 486 image (tinyhat-i486.img): [image] packages with these changes. Rust programs need a Pentium or newer, so they
-# are replaced by programs in C and C++. Wine stays, though it needs a Pentium (cmpxchg8b in its Windows DLLs)
-remove = [
-    "fish", "pure-fish", "makep", "ripgrep", "bluetui", "impala", "python-pyxel", "tinyhat-tinybuilds",
-]
-add = ["ugrep"]
-exclude = ["usr/bin/tinyhat-pyxel"]
+# The 486 image (tinyhat-i486.img): the [image] packages, built for the 486. Wine needs a Pentium (cmpxchg8b in its
+# Windows DLLs)
+remove = []
+add = []
+exclude = []
 
 [image-x86_64]
 # The 64-bit x86 image (tinyhat64.img): [image] packages with these changes. It boots the 64-bit kernel and the
@@ -830,7 +825,6 @@ xdg-desktop-portal-impl = "xdg-desktop-portal-gtk"
 "rust-1.99.1-i686-unknown-linux-gnu.tar.xz" = { url = "https://static.rust-lang.org/dist/rust-1.99.1-i686-unknown-linux-gnu.tar.xz", sha256 = "f5fae4c94233314fef8cc186e0bb8b7cd4165ee39268fcdb5d1fcd69afd7d7ae" }
 "rust-1.99.1-x86_64-unknown-linux-gnu.tar.xz" = { url = "https://static.rust-lang.org/dist/2026-10-15/rust-1.99.1-x86_64-unknown-linux-gnu.tar.xz", sha256 = "231fcae47ee950621374725b5fc3b5441d2fbda2955ac45dd7dc816d8876cfe7" }
 "rust-src-1.99.1.tar.xz" = { url = "https://static.rust-lang.org/dist/2026-10-15/rust-src-1.99.1.tar.xz", sha256 = "e485a88c45db546b73571df7bebfcb4454ba4fb552c492e25fc5b00eeb5bf22d" }
-"rust-std-1.99.1-i586-unknown-linux-gnu.tar.xz" = { url = "https://static.rust-lang.org/dist/2026-10-15/rust-std-1.99.1-i586-unknown-linux-gnu.tar.xz", sha256 = "0a0d01938461c2cea3d9771f6a2f9b0bc42e8adbf5b45ecb9cb92b5371688ddf" }
 "rust-std-1.99.1-aarch64-unknown-linux-gnu.tar.xz" = { url = "https://static.rust-lang.org/dist/2026-10-15/rust-std-1.99.1-aarch64-unknown-linux-gnu.tar.xz", sha256 = "e25668477083d6a9ddb87b9beb9c00742225f38233ccb4bfba3afa7a07427f52" }
 "shim-x64-16.1-10.x86_64.rpm" = { url = "https://kojipkgs.fedoraproject.org/packages/shim/16.1/10/x86_64/shim-x64-16.1-10.x86_64.rpm", sha256 = "50ca8ad0f0893a9b69d257b232cc38fe572d7f2c814bc9aec4df5e492800cdc7" }
 
@@ -1317,9 +1311,6 @@ source = "sources"
 [python]
 source = "sources"
 
-[lutris]
-source = "sources"
-
 [libdisplay-info0.3]
 source = "sources"
 
@@ -1370,12 +1361,14 @@ source = "sources"
 
 [x32-gcc]
 source = "sources"
+skip_for_now = true
 
 [x32-gcc-stage1]
 source = "sources"
 
 [x32-runtime]
 source = "sources"
+skip_for_now = true
 
 [xfsprogs]
 source = "sources"
@@ -1390,4 +1383,7 @@ build_from_source = true
 source = "sources"
 
 [zsnes]
+source = "sources"
+
+[tiny-ludo]
 source = "sources"

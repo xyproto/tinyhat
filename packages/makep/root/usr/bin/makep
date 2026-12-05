@@ -253,6 +253,10 @@ function arch_makedepends -a a
     env CARCH=$a fish -c 'source $argv[1]; and printf "%s\n" $makedepends $makedepends_build $makedepends_host' $tinybuild
 end
 
+function arch_depends -a a
+    env CARCH=$a fish -c 'source $argv[1]; and printf "%s\n" $depends' $tinybuild
+end
+
 function print_srcinfo
     set -l arches i486 i686 x32 x86_64 aarch64
     set -l common $makedepends $makedepends_build $makedepends_host
@@ -265,6 +269,17 @@ function print_srcinfo
             contains -- $d $$var; and set -a keep $d
         end
         set common $keep
+    end
+    set -l common_depends $depends
+    for a in $arches
+        set -l out (arch_depends $a); or die "$tinybuild fails for CARCH=$a"
+        set -g depends_of_$a (string match -v -- '' $out)
+        set -l var depends_of_$a
+        set -l keep
+        for d in $common_depends
+            contains -- $d $$var; and set -a keep $d
+        end
+        set common_depends $keep
     end
     printf 'pkgbase = %s\n' $pkgbase
     print_field pkgdesc $pkgdesc
@@ -290,7 +305,13 @@ function print_srcinfo
     # Dependencies that the build can do without (it checks for them), so that in a dependency cycle it is built
     # first without them and then again with them (scripts/build_planner.py cross_rules)
     print_field bootstrap_without $bootstrap_without
-    print_field depends $depends
+    print_field depends $common_depends
+    for a in $arches
+        set -l var depends_of_$a
+        for d in $$var
+            contains -- $d $common_depends; or print_field depends_$a $d
+        end
+    end
     print_field optdepends $optdepends
     print_field provides $provides
     print_field conflicts $conflicts
@@ -385,7 +406,7 @@ set -gx CC $cc
 set -gx CXX $cxx
 set -gx CC_FOR_BUILD $cc
 set -gx CXX_FOR_BUILD $cxx
-if set -q SCCACHE_DIR; and command -q sccache
+if set -q SCCACHE_DIR; and command -q sccache; and test "$CARCH" != i486
     set -gx RUSTC_WRAPPER sccache
 end
 set -gx STRIP strip

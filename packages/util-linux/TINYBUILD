@@ -22,7 +22,8 @@ set source "git+https://github.com/util-linux/util-linux?signed#tag=v"(string re
     util-linux.sysusers \
     60-rfkill.rules \
     rfkill-unblock_.service \
-    rfkill-block_.service
+    rfkill-block_.service \
+    sfdisk-no-terminfo.patch
 set sha256sums 9f065d81ff7d1e7a18f875fd72fa88f5f69e8a0910fbaaca76e34dd757c18cca \
     6ffedbc0f7878612d2b23589f1ff2ab15633e1df7963a5d9fc750ec5500c7e7a \
     ee917d55042f78b8bb03f5467e5233e3e2ddc2fe01e302bc53b218003fe22275 \
@@ -33,7 +34,8 @@ set sha256sums 9f065d81ff7d1e7a18f875fd72fa88f5f69e8a0910fbaaca76e34dd757c18cca 
     4a0b3dd8aa6d34dd29e1d153f396cacf908b0d64f7218276cbcab684587c0a0a \
     7423aaaa09fee7f47baa83df9ea6fef525ff9aec395c8cbd9fe848ceb2643f37 \
     8ccec10a22523f6b9d55e0d6cbf91905a39881446710aa083e935e8073323376 \
-    a22e0a037e702170c7d88460cc9c9c2ab1d3e5c54a6985cd4a164ea7beff1b36
+    a22e0a037e702170c7d88460cc9c9c2ab1d3e5c54a6985cd4a164ea7beff1b36 \
+    5989242671d6cf9e636f0d1915cf743146d8a674f2d0baf02e8c0941e3e85202
 set flags arch
 
 set -g _backports
@@ -60,6 +62,7 @@ function prepare
         git log --oneline $_l $_c; or return
         git revert --mainline 1 --no-commit $_c; or return
     end
+    patch -Np1 -i ../sfdisk-no-terminfo.patch; or return
     # do not mark dirty
     sed -i '/dirty=/c dirty=' tools/git-version-gen; or return
 end
@@ -71,6 +74,7 @@ function build
         -Dlibutempter=disabled \
         -Dncurses=disabled \
         -Dncursesw=enabled \
+        -Dreadline=disabled \
         -Deconf=disabled \
         -Dbuild-chfn-chsh=enabled \
         -Dbuild-line=disabled \
@@ -105,7 +109,7 @@ function package_util-linux
     set conflicts rfkill hardlink
     set provides rfkill hardlink
     set replaces rfkill hardlink
-    set depends "util-linux-libs=$pkgver" coreutils file libmagic.so glibc libcap-ng libgcc libgcc_s.so libxcrypt libcrypt.so ncurses libncursesw.so pam readline shadow systemd-libs libsystemd.so libudev.so zlib
+    set depends "util-linux-libs=$pkgver" coreutils file libmagic.so glibc libcap-ng libgcc libgcc_s.so libxcrypt libcrypt.so ncurses libncursesw.so pam shadow systemd-libs libsystemd.so libudev.so zlib
     set optdepends 'words: default dictionary for look'
     set backup etc/pam.d/chfn etc/pam.d/chsh etc/pam.d/login etc/pam.d/remote etc/pam.d/runuser etc/pam.d/runuser-l etc/pam.d/su etc/pam.d/su-l
 

@@ -1,6 +1,6 @@
 set pkgname tic-80
-set pkgver 1.3.1
-set pkgrel 2
+set pkgver 1.4.1
+set pkgrel 1
 set pkgdesc 'TIC-80 fantasy console with Lua and Fennel'
 set arch i486 i686 x32
 set url https://tic80.com/
@@ -8,7 +8,7 @@ set nvchecker source=github github=nesbox/TIC-80 prefix=v use_latest_release=tru
 set license MIT LGPL-2.1-or-later Libpng Zlib Unlicense
 set depends sdl3
 set makedepends cmake ninja
-set -g _vendor argparse-0d5f5d07 blip-buf-330226d9 giflib-1aa11b06 jsmn-25647e69 libpng-ed217e3e lua-75ea9ccb naett-10a96244 zip-296ff242 zlib-51b7f2ab
+set -g _vendor argparse-0d5f5d07 blip-buf-330226d9 giflib-1aa11b06 jsmn-25647e69 libpng-ed217e3e lua-75ea9ccb naett-5f695cfa zip-296ff242 zlib-51b7f2ab
 set source "tic80-$pkgver.tar.gz::https://github.com/nesbox/TIC-80/archive/refs/tags/v$pkgver.tar.gz" \
     "tic80-argparse-0d5f5d07.tar.gz::https://github.com/cofyc/argparse/archive/0d5f5d0745df14a3f373f7eed85bf524714f4524.tar.gz" \
     "tic80-blip-buf-330226d9.tar.gz::https://github.com/nesbox/blip-buf/archive/330226d9b55ecbeea644e17b5e0f096a165ca07e.tar.gz" \
@@ -16,22 +16,22 @@ set source "tic80-$pkgver.tar.gz::https://github.com/nesbox/TIC-80/archive/refs/
     "tic80-jsmn-25647e69.tar.gz::https://github.com/zserge/jsmn/archive/25647e692c7906b96ffd2b05ca54c097948e879c.tar.gz" \
     "tic80-libpng-ed217e3e.tar.gz::https://github.com/glennrp/libpng/archive/ed217e3e601d8e462f7fd1e04bed43ac42212429.tar.gz" \
     "tic80-lua-75ea9ccb.tar.gz::https://github.com/lua/lua/archive/75ea9ccbea7c4886f30da147fb67b693b2624c26.tar.gz" \
-    "tic80-naett-10a96244.tar.gz::https://github.com/erkkah/naett/archive/10a9624456829e5f2b4c264e14760301125d12eb.tar.gz" \
+    "tic80-naett-5f695cfa.tar.gz::https://github.com/erkkah/naett/archive/5f695cfa9fcbf30668a4d3ac4b4abf1cd89a1302.tar.gz" \
     "tic80-zip-296ff242.tar.gz::https://github.com/kuba--/zip/archive/296ff2421b6bdb82575dd943fb8b5d7d5d443903.tar.gz" \
     "tic80-zlib-51b7f2ab.tar.gz::https://github.com/madler/zlib/archive/51b7f2abdade71cd9bb0e7a373ef2610ec6f9daf.tar.gz" \
     sdl3.patch
 set noextract $source[1..10]
-set sha256sums e99f26ba4b1cbad16bb1455bd14905bd912f13786b2f897e97733563c0475fe0 \
+set sha256sums ba60106a0d6caab99fb0612857ac61f8495cd5cabdab37972c90a48c62107877 \
     b14cfe4b95a4cd1cf148eeecf0dba94ebf5b4312de12f5f5254e7040017477f1 \
     e86870ecb4b7c3feac6afbf5ddd0aff809e14b2d16d9bde251b712fd4ecd6d99 \
     0061d8b362e1edce6d47c2cf6df218c3d7d4494bacae98d2f0552b8bb1ebc319 \
     02ac62537ea34ee33b55efa41a832b78086548715298a454b6f304e29a7c9d43 \
     3179215477e554acc3630b8a508488ade049a359c75253e377e136add1252c9d \
     9f2f625653b8a6ce9e4489385370256831e71fe2fc15801d9b738aadde45e98d \
-    f476b55a6983fc08150ed37cc91dbc0a0a24e05c0891de7e1c86b0536ac8eb76 \
+    65b68d645290ecd7478747d52feebf73b390021137a10897cc2a692bf6446afe \
     62d9fde7c175654d9d10f76460aae441b355b37cbec2263ef63dc9d149449269 \
     d9e270d46252734aa49770fbc544125391617956266f220bd63216c834f3a522 \
-    74f7f9b9e9b9e308f5f94cfd46615de1e859dbb8a2a31cbefcc67ee19c45fec1
+    dfd31486693636722277e968d14306ab419214702e0e93f0d02eaafcc6508ae2
 
 function prepare
     rm -rf tic80; or return
@@ -40,6 +40,10 @@ function prepare
     cd tic80; or return
     sed -i -e 's/ -flto -ffat-lto-objects / /' -e 's/ -flto / /' CMakeLists.txt; or return
     not grep -q -- -flto CMakeLists.txt; or return
+    set -l v (string split . $pkgver)
+    sed -i -e "s/^set(VERSION_MAJOR [0-9]*)/set(VERSION_MAJOR $v[1])/" -e "s/^set(VERSION_MINOR [0-9]*)/set(VERSION_MINOR $v[2])/" \
+        -e "s/^set(VERSION_REVISION [0-9]*)/set(VERSION_REVISION $v[3])/" cmake/version.cmake; or return
+    grep -q "^set(VERSION_REVISION $v[3])" cmake/version.cmake; or return
     for m in $_vendor
         set -l dir vendor/(string replace -r -- '-[^-]*$' '' $m)
         mkdir -p $dir; or return
@@ -51,16 +55,16 @@ end
 function build
     set -a CFLAGS -fno-pie
     set -a LDFLAGS -no-pie
-    cmake -S tic80 -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_STATIC=ON -DCMAKE_POSITION_INDEPENDENT_CODE=OFF \
+    cmake -S tic80 -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_STATIC=ON -DCMAKE_POSITION_INDEPENDENT_CODE=OFF -DCMAKE_DISABLE_FIND_PACKAGE_Git=ON \
         -DBUILD_WITH_ALL=OFF -DBUILD_WITH_LUA=ON -DBUILD_WITH_FENNEL=ON -DPREFER_SYSTEM_SDL2=ON \
-        -DBUILD_SDLGPU=OFF -DBUILD_SURF=OFF -DBUILD_PLAYER=OFF -DBUILD_STUB=OFF; or return
+        -DBUILD_SDL=ON -DBUILD_SOKOL=OFF -DBUILD_SDLGPU=OFF -DBUILD_SURF=OFF -DBUILD_PLAYER=OFF; or return
     ninja -C build; or return
     if string match -q -- '*-gcc' $CC
         env -u CMAKE_TOOLCHAIN_FILE -u CFLAGS -u CXXFLAGS -u CPPFLAGS -u LDFLAGS -u PKG_CONFIG_LIBDIR -u PKG_CONFIG_SYSROOT_DIR \
             -u PKG_CONFIG_PATH -u PKG_CONFIG_FDO_SYSROOT_RULES CC=$CC_FOR_BUILD CXX=$CXX_FOR_BUILD \
-            cmake -S tic80 -B build-native -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_STATIC=ON \
+            cmake -S tic80 -B build-native -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_STATIC=ON -DCMAKE_DISABLE_FIND_PACKAGE_Git=ON \
             -DBUILD_WITH_ALL=OFF -DBUILD_WITH_LUA=ON -DBUILD_WITH_FENNEL=ON -DPREFER_SYSTEM_SDL2=ON \
-            -DBUILD_SDLGPU=OFF -DBUILD_SURF=OFF -DBUILD_PLAYER=OFF -DBUILD_STUB=OFF; or return
+            -DBUILD_SDL=ON -DBUILD_SOKOL=OFF -DBUILD_SDLGPU=OFF -DBUILD_SURF=OFF -DBUILD_PLAYER=OFF; or return
         env -u CMAKE_TOOLCHAIN_FILE ninja -C build-native; or return
     end
 end

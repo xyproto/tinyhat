@@ -1,12 +1,12 @@
 set pkgname algernon
-set pkgver 1.18.0
+set pkgver 1.18.1
 set pkgrel 1
-set -g _commit 7f467ab8ae6fce70615aa8ee83f27f8e46759573
+set -g _commit 92516a2a6a640ddcc5ceabe3ed6bebfac6532706
 set pkgdesc 'Web server with Lua, Markdown, QUIC, Redis and PostgreSQL support'
 set arch i486 i686
 set url https://algernon.roboticoverlords.org/
 set license BSD-3-Clause
-set makedepends git go-tinyhat
+set makedepends git
 set depends glibc
 set optdepends 'mariadb: For using the MariaDB/MySQL database backend' \
     'ollama: For using Ollama from Lua or .prompt files' \
@@ -14,9 +14,9 @@ set optdepends 'mariadb: For using the MariaDB/MySQL database backend' \
     'redis: For using the Redis database backend' \
     'valkey: For using the Redis database backend'
 set options docs sstrip
-set makedepends_build elfkickers
+set makedepends_build go-tinyhat elfkickers
 set source "git+https://github.com/xyproto/algernon#commit=$_commit"
-set b2sums e4ecccf23759d97cddc1e5a126c24b02118eec6dead989386439fa346c0057489952f851a644a4876bbb6c1d36db271bec012344a2eacde90f67e252186cc3e5
+set b2sums 6ce0329f3b53858bdf6582cfdf47e86a3fb04b4ffbeba656dbc06795c48eb98908ec9eb85707662be46464fcd5a0d062d89ac10ec52dacfe74d5bde7d5cc4cb9
 set flags arch
 # network: go build downloads its Go modules (builds have no network access otherwise)
 set -a options network

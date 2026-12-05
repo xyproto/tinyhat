@@ -20,7 +20,7 @@ set b2sums 0baa724024b8740255708dd452b8215a74e61f00cdc5c78b2604b7c73ba5bb31decf8
 function build
     cd $_name-$pkgver; or return
     # pyproject.toml lists Cython for the C extension, which is not built
-    python -m build --wheel --no-isolation --skip-dependency-check --config-setting=--without-libyaml; or return
+    env PYYAML_FORCE_LIBYAML=0 python -m build --wheel --no-isolation --skip-dependency-check; or return
 end
 
 function check

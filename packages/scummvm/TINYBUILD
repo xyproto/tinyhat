@@ -1,6 +1,6 @@
 set pkgname scummvm
 set pkgver 2026.4.0
-set pkgrel 6
+set pkgrel 7
 set pkgdesc 'Engine for classic adventure games'
 set arch i486 i686 x32
 set url https://www.scummvm.org/
@@ -55,5 +55,6 @@ function package
     cd scummvm-$pkgver; or return
     make install DESTDIR="$pkgdir"; or return
     rm -f "$pkgdir/usr/share/applications/org.scummvm.scummvm.desktop"
+    rm "$pkgdir/usr/share/scummvm/fonts-cjk.dat"; or return
     install -Dm644 COPYING COPYRIGHT AUTHORS LICENSES/* -t "$pkgdir/usr/share/licenses/$pkgname/"; or return
 end

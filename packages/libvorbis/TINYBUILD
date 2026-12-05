@@ -20,6 +20,8 @@ function prepare
         sed -i 's/ -mno-ieee-fp//g' configure.ac; or return
         not grep -q -- -mno-ieee-fp configure.ac; or return
     end
+    sed -i -E 's/^(libvorbis(file|enc)_la_LIBADD = libvorbis\.la @OGG_LIBS@)$/\1 @VORBIS_LIBS@/' lib/Makefile.am; or return
+    test (grep -c '@OGG_LIBS@ @VORBIS_LIBS@$' lib/Makefile.am) -eq 2; or return
     ./autogen.sh; or return
 end
 

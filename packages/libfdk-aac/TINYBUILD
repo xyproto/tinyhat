@@ -1,6 +1,6 @@
 set pkgname libfdk-aac
 set pkgver 3.0.0
-set pkgrel 2
+set pkgrel 3
 set pkgdesc 'Fraunhofer FDK AAC codec library'
 set arch i486 i686 x32
 set url https://sourceforge.net/projects/opencore-amr/
@@ -21,7 +21,7 @@ end
 
 function build
     cd fdk-aac; or return
-    ./configure --prefix=/usr --disable-static; or return
+    ./configure --prefix=/usr --disable-static LIBS=-lstdc++; or return
     make; or return
 end
 
