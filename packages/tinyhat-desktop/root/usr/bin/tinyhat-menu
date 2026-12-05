@@ -1,5 +1,11 @@
 #!/bin/sh
-if pkill -x -u "$(id -u)" fuzzel; then
-	sleep 0.2
-fi
-exec fuzzel
+main() {
+	if pkill -x -u "$(id -u)" fuzzel; then
+		sleep 0.2
+	fi
+	if [ "${1-}" = --from-bar ]; then
+		exec fuzzel --anchor top-left
+	fi
+	exec fuzzel
+}
+main "$@"; exit
