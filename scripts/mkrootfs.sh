@@ -100,6 +100,15 @@ case $mode in
 
     scripts/fwprune.sh "$root"
     find "$root/usr/lib" -name '*.opt-[12].pyc' -type f -delete
+    for lib in "$root"/usr/lib/python3.*; do
+      [ -d "$lib" ] || continue
+      v=${lib##*/python}
+      [ "$(python3 -c 'import sys; print("%d.%d" % sys.version_info[:2])')" = "$v" ] || continue
+      python3 -m compileall -q -b -j 0 -d "/usr/lib/python$v" -x '/site-packages/' --invalidation-mode unchecked-hash "$lib" > /dev/null || true
+      find "$lib" -path "$lib/site-packages" -prune -o -name '*.py' -type f -exec sh -c 'for f; do [ ! -f "${f}c" ] || rm -f "$f"; done' sh {} +
+      find "$lib" -path '*/__pycache__/*.pyc' -not -path "$lib/site-packages/*" -type f -delete
+      find "$lib" -depth -type d -name __pycache__ -empty -not -path "$lib/site-packages/*" -delete
+    done
     python3 - "$root"/usr/lib/systemd/libsystemd-core-*.so << 'EOF'
 import sys
 d = open(sys.argv[1], "rb").read()
