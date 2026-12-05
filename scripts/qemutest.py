@@ -31,6 +31,10 @@ REPORT = (EXAMPLES + "/usr/lib/tinyhat/startcheck >/tmp/th-start.txt 2>&1; doas 
           "$R/runtime/draw.c $R/runtime/main.c -lm >/dev/null 2>&1 && echo $c=ok || echo $c=failed; done; "
           "if command -v c++ >/dev/null; then printf \"#include <iostream>\\nint main(){{std::cout<<1;}}\\n\" >/tmp/th-cxx.cpp; "
           "c++ -o /tmp/th-cxx /tmp/th-cxx.cpp >/dev/null 2>&1 && test \"$(/tmp/th-cxx)\" = 1 && echo c++=ok || echo c++=failed; fi; "
+          "if command -v winegcc >/dev/null; then printf \"#include <windows.h>\\nint main(void){{return GetTickCount()==0;}}\\n\" >/tmp/th-w.c; "
+          "for d in /usr/lib/wine/*-windows; do b=${{d##*/}}; b=${{b%-windows}}; test $b = i386 && b=i686; "
+          "winegcc -b $b-w64-mingw32 -o /tmp/th-w-$b.exe /tmp/th-w.c >/dev/null 2>&1 && test \"$(head -c 2 /tmp/th-w-$b.exe)\" = MZ "
+          "&& echo win-$b=ok || echo win-$b=failed; done; fi; "
           "echo TH-EXAMPLES; cat /tmp/th-ex.txt; echo TH-START; cat /tmp/th-start.txt; echo TH-END) >/dev/{tty} 2>&1'\n")
 SEARCH = "https://html.duckduckgo.com/html/?q=tiny+hat+linux"
 LOBSTERS = "https://lobste.rs"

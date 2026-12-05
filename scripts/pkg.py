@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 from typing import NamedTuple
+import collections
 import fnmatch
 import hashlib
+import json
 import os
 import pathlib
 import re
@@ -92,8 +94,84 @@ def sha256(path):
     return h.hexdigest()
 
 
+VERSION_OP = re.compile(r"[<>=]")
+
+
 def strip_ver(dep):
-    return re.split(r"[<>=]", dep, maxsplit=1)[0]
+    m = VERSION_OP.search(dep)
+    return dep if m is None else dep[:m.start()]
+
+
+def rpmvercmp(a, b):
+    if a == b:
+        return 0
+    p1 = p2 = 0
+    while p1 < len(a) and p2 < len(b):
+        s1, s2 = p1, p2
+        while p1 < len(a) and not a[p1].isalnum():
+            p1 += 1
+        while p2 < len(b) and not b[p2].isalnum():
+            p2 += 1
+        if p1 >= len(a) or p2 >= len(b):
+            break
+        if p1 - s1 != p2 - s2:
+            return -1 if p1 - s1 < p2 - s2 else 1
+        s1, s2 = p1, p2
+        isnum = a[p1].isdigit()
+        test = str.isdigit if isnum else str.isalpha
+        while p1 < len(a) and test(a[p1]):
+            p1 += 1
+        while p2 < len(b) and test(b[p2]):
+            p2 += 1
+        seg1, seg2 = a[s1:p1], b[s2:p2]
+        if not seg2:
+            return 1 if isnum else -1
+        if isnum:
+            seg1, seg2 = seg1.lstrip("0"), seg2.lstrip("0")
+            if len(seg1) != len(seg2):
+                return 1 if len(seg1) > len(seg2) else -1
+        if seg1 != seg2:
+            return 1 if seg1 > seg2 else -1
+    if p1 >= len(a) and p2 >= len(b):
+        return 0
+    if (p1 >= len(a) and not b[p2].isalpha()) or (p1 < len(a) and a[p1].isalpha()):
+        return -1
+    return 1
+
+
+def vercmp(a, b):
+    """Compare two pacman versions [epoch:]version[-release]; the release only counts when both have one."""
+    def split(v):
+        epoch, _, rest = v.rpartition(":")
+        version, _, release = rest.partition("-")
+        return int(epoch or 0), version, release
+    (e1, v1, r1), (e2, v2, r2) = split(a), split(b)
+    if e1 != e2:
+        return -1 if e1 < e2 else 1
+    return rpmvercmp(v1, v2) or (rpmvercmp(r1, r2) if r1 and r2 else 0)
+
+
+def deny_rules():
+    """[deny] image entries as (name pattern, operator, version): "perl*" or "llvm<23"."""
+    out = []
+    for e in distro.deny_image():
+        m = re.fullmatch(r"([^<>=]+)(<=|<)(.+)", e)
+        out.append((m.group(1), m.group(2), m.group(3)) if m else (e, None, None))
+    return out + [(name, None, None) for name in sorted(distro.excluded())]
+
+
+def denied(name, version=None, rules=None):
+    """Whether a package (with this version, if known) matches [deny] image. Version rules only match known versions."""
+    for pat, op, ver in deny_rules() if rules is None else rules:
+        if not fnmatch.fnmatchcase(name, pat):
+            continue
+        if op is None:
+            return True
+        if version is not None:
+            c = rpmvercmp(version.rpartition(":")[2].rsplit("-", 1)[0], ver)
+            if c < 0 or (op == "<=" and c == 0):
+                return True
+    return False
 
 
 def parse_desc(text):
@@ -172,14 +250,59 @@ class Index(NamedTuple):
 
     def closure(self, wanted, deps_of, skip=()):
         """The packages that wanted resolves to, and what they need, in breadth-first order."""
-        out, queue = [], list(wanted)
+        out, seen, queue = [], set(), collections.deque(wanted)
         while queue:
-            name = self.resolve(queue.pop(0))
-            if name is None or name in skip or name in out:
+            name = self.resolve(queue.popleft())
+            if name is None or name in skip or name in seen:
                 continue
+            seen.add(name)
             out.append(name)
             queue.extend(deps_of(name))
         return out
+
+
+DB_INDEX = os.path.join(TOP, "build", "cache", "dbindex")
+
+
+def read_db(path, repo):
+    """The packages of a repository database as (name, fields, provides), cached by the database's size and mtime
+    in build/cache/dbindex."""
+    st = os.stat(path)
+    prefix = os.path.relpath(path, TOP).replace("/", "_")
+    cached = os.path.join(DB_INDEX, f"{prefix}.{st.st_size}.{st.st_mtime_ns}.json")
+    try:
+        with open(cached) as f:
+            return json.load(f)
+    except FileNotFoundError:
+        pass
+    # Older databases (like Arch Linux ARM's) keep %DEPENDS% and %PROVIDES% in a separate "depends" file
+    entries = {}
+    with tarfile.open(path) as t:
+        for m in t:
+            d, _, kind = m.name.rpartition("/")
+            if kind not in ("desc", "depends") or not m.isfile():
+                continue
+            entries.setdefault(d, {}).update(parse_desc(t.extractfile(m).read().decode()))
+    out = []
+    for fields in entries.values():
+        if "NAME" not in fields:
+            continue
+        out.append((fields["NAME"][0], {
+            "name": fields["NAME"][0],
+            "base": fields.get("BASE", fields["NAME"])[0],
+            "repo": repo,
+            "version": fields["VERSION"][0],
+            "filename": fields["FILENAME"][0],
+            "sha256": fields["SHA256SUM"][0],
+            "depends": [strip_ver(d) for d in fields.get("DEPENDS", [])],
+            "provides_full": fields.get("PROVIDES", []),
+        }, fields.get("PROVIDES", [])))
+    os.makedirs(DB_INDEX, exist_ok=True)
+    for old in os.listdir(DB_INDEX):
+        if old.startswith(prefix + ".") and old.endswith(".json"):
+            os.unlink(os.path.join(DB_INDEX, old))
+    distro.write_if_changed(cached, json.dumps(out))
+    return out
 
 
 def load_db(dbdir, repos):
@@ -189,26 +312,8 @@ def load_db(dbdir, repos):
         path = os.path.join(dbdir, f"{repo}.db")
         if not os.path.exists(path):
             die(f"missing {path}")
-        # Older databases (like Arch Linux ARM's) keep %DEPENDS% and %PROVIDES% in a separate "depends" file
-        entries = {}
-        with tarfile.open(path) as t:
-            for m in t:
-                d, _, kind = m.name.rpartition("/")
-                if kind not in ("desc", "depends") or not m.isfile():
-                    continue
-                entries.setdefault(d, {}).update(parse_desc(t.extractfile(m).read().decode()))
-        for fields in entries.values():
-            if "NAME" not in fields:
-                continue
-            idx.add(fields["NAME"][0], {
-                "name": fields["NAME"][0],
-                "repo": repo,
-                "version": fields["VERSION"][0],
-                "filename": fields["FILENAME"][0],
-                "sha256": fields["SHA256SUM"][0],
-                "depends": [strip_ver(d) for d in fields.get("DEPENDS", [])],
-                "provides_full": fields.get("PROVIDES", []),
-            }, fields.get("PROVIDES", []))
+        for name, fields, provides in read_db(path, repo):
+            idx.add(name, fields, provides)
     return idx
 
 
@@ -406,8 +511,13 @@ def write_lock(sel, lockfile):
     print(f"{lockfile}: {len(sel)} packages", file=sys.stderr)
 
 
+_ARCH_DB = {}
+
+
 def arch_db(arch):
     """The package databases for another architecture (see ARCH_SOURCES), downloaded if missing or REFRESH is set."""
+    if arch in _ARCH_DB:
+        return _ARCH_DB[arch]
     src = ARCH_SOURCES[arch]
     os.makedirs(src["dbdir"], exist_ok=True)
     for repo in src["repos"]:
@@ -419,7 +529,8 @@ def arch_db(arch):
         other = arch_db(src["any_from"])
         for name, p in other.pkgs.items():
             if name not in idx.pkgs and re.search(r"-any\.pkg\.tar\.[a-z0-9]+$", p["filename"]):
-                idx.add(name, dict(p, repo=f"{src['any_from']}:{p['repo']}"), other.provided_by(name))
+                idx.add(name, dict(p, repo=f"{src['any_from']}:{p['repo']}"), p["provides_full"])
+    _ARCH_DB[arch] = idx
     return idx
 
 
@@ -437,8 +548,7 @@ def pkgbase(path, name):
         return name
 
 
-SEEDS = {"i486": "buildroot", "i686": "buildroot", "aarch64": "buildroot-aarch64", "x86_64": "buildroot-x86_64",
-         "x86_64_v3": "buildroot-x86_64"}
+SEEDS = {"aarch64": "buildroot-aarch64", "x86_64": "buildroot-x86_64", "x86_64_v3": "buildroot-x86_64"}
 LIKE = {"x86_64_v3": "x86_64"}
 NOT_LIKE = {"x86_64_v3": ("i486-cross", "aarch64-cross")}
 VARIANTS = ("uefi", "rpi4")

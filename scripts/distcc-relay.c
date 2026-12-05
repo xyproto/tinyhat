@@ -12,6 +12,7 @@
 
 static void pump(int a, int b)
 {
+	int fd[2] = { a, b };
 	struct pollfd p[2] = { { a, POLLIN, 0 }, { b, POLLIN, 0 } };
 	char buf[65536];
 	int open = 2;
@@ -19,15 +20,15 @@ static void pump(int a, int b)
 		for (int i = 0; i < 2; i++) {
 			if (!(p[i].revents & (POLLIN | POLLHUP | POLLERR)))
 				continue;
-			ssize_t n = read(p[i].fd, buf, sizeof(buf));
+			ssize_t n = read(fd[i], buf, sizeof(buf));
 			if (n <= 0) {
-				shutdown(p[!i].fd, SHUT_WR);
+				shutdown(fd[!i], SHUT_WR);
 				p[i].fd = -1;
 				open--;
 				continue;
 			}
 			for (ssize_t off = 0; off < n;) {
-				ssize_t w = write(p[!i].fd, buf + off, (size_t)(n - off));
+				ssize_t w = write(fd[!i], buf + off, (size_t)(n - off));
 				if (w <= 0)
 					return;
 				off += w;
@@ -65,10 +66,18 @@ int main(int argc, char **argv)
 		if (fork() == 0) {
 			prctl(PR_SET_PDEATHSIG, SIGTERM);
 			close(l);
-			int u = socket(AF_UNIX, SOCK_STREAM, 0);
-			if (u >= 0 && connect(u, (struct sockaddr *)&un, sizeof(un)) == 0)
-				pump(c, u);
-			_exit(0);
+			for (int try = 0; try < 50; try++) {
+				int u = socket(AF_UNIX, SOCK_STREAM, 0);
+				if (u >= 0 && connect(u, (struct sockaddr *)&un, sizeof(un)) == 0) {
+					pump(c, u);
+					_exit(0);
+				}
+				if (u >= 0)
+					close(u);
+				usleep(100000);
+			}
+			fprintf(stderr, "distcc-relay: %s: %m\n", un.sun_path);
+			_exit(1);
 		}
 		close(c);
 	}

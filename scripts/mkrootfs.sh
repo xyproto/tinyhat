@@ -99,6 +99,7 @@ case $mode in
     rm -f "$root/etc/fonts/conf.d/70-no-bitmaps-except-emoji.conf"
 
     scripts/fwprune.sh "$root"
+    find "$root/usr/lib" -name '*.opt-[12].pyc' -type f -delete
     python3 - "$root"/usr/lib/systemd/libsystemd-core-*.so << 'EOF'
 import sys
 d = open(sys.argv[1], "rb").read()

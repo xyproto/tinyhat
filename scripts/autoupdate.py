@@ -44,10 +44,6 @@ def log(msg):
     print(f"autoupdate: {msg}", file=sys.stderr, flush=True)
 
 
-def vercmp(a, b):
-    return int(subprocess.run(["vercmp", a, b], capture_output=True, text=True, check=True).stdout)
-
-
 def image_state():
     """The packages in the image and their dependency edges, resolved from the .SRCINFO files of the TINYBUILDs.
     Edges to skipped packages (like perl) are kept, since the skip list hides them from the package set."""
@@ -61,12 +57,12 @@ def image_state():
 
 def guard(before, after):
     """Return what an update newly pulls into the image that matches [image] deny."""
-    rules = build_planner.deny_rules()
+    rules = pkg.deny_rules()
 
     def found(state):
         names, edges, versions = state
-        out = {f"{n} {versions[n] or ''}".strip() for n in names if build_planner.denied(n, versions[n], rules)}
-        return out | {f"{a} → {b}" for a, b in edges if build_planner.denied(b, None, rules)}
+        out = {f"{n} {versions[n] or ''}".strip() for n in names if pkg.denied(n, versions[n], rules)}
+        return out | {f"{a} → {b}" for a, b in edges if pkg.denied(b, None, rules)}
 
     return sorted(found(after) - found(before))
 
@@ -132,12 +128,8 @@ def arch_versions():
         url = f"{ARCH_MIRROR}/{repo}/os/x86_64/{repo}.db"
         subprocess.run(["curl", "-sSfL", "--retry", "3", "--connect-timeout", "30", "--max-time", "300",
                         "-o", path, url], check=True)
-        with tarfile.open(path) as t:
-            for m in t:
-                if not m.name.endswith("/desc"):
-                    continue
-                fields = pkg.parse_desc(t.extractfile(m).read().decode())
-                out[fields.get("BASE", fields["NAME"])[0]] = fields["VERSION"][0]
+        for _, fields, _ in pkg.read_db(path, repo):
+            out[fields["base"]] = fields["version"]
     return out
 
 
@@ -165,7 +157,7 @@ def arch_updates(report, only):
         return
     for base in bases:
         old, new = imports[base]["version"], arch.get(base)
-        if not new or vercmp(new, old) <= 0:
+        if not new or pkg.vercmp(new, old) <= 0:
             continue
         o, n = importpkg.split_version(old), importpkg.split_version(new)
         if (o[0], o[1]) == (n[0], n[1]):
@@ -274,7 +266,7 @@ def upstream_updates(report, only, apply_bumps):
             tinybuild = os.path.join(TOP, "packages", base, "TINYBUILD")
             m = re.search(r"^set pkgver ['\"]?([^'\"\s#]+)", open(tinybuild).read(), re.M)
             old = m.group(1) if m else ""
-            if not old or vercmp(new, old) <= 0:
+            if not old or pkg.vercmp(new, old) <= 0:
                 continue
             if not apply_bumps:
                 report["upstream"].append((base, old, new))
@@ -284,7 +276,7 @@ def upstream_updates(report, only, apply_bumps):
                 report["bumped"].append((base, old, new))
         elif e.get("version") not in (None, "main", "latest"):
             old = importpkg.split_version(e["version"])[1]
-            if vercmp(new, old) > 0:
+            if pkg.vercmp(new, old) > 0:
                 report["upstream"].append((base, old, new))
 
 

@@ -8,6 +8,13 @@
   "env": "gnu",
   "has-rpath": true,
   "has-thread-local": true,
+  "late-link-args": {
+    "gnu-cc": [
+      "-Wl,--push-state,--as-needed",
+      "-latomic",
+      "-Wl,--pop-state"
+    ]
+  },
   "linker-flavor": "gnu-cc",
   "llvm-target": "i486-unknown-linux-gnu",
   "max-atomic-width": 64,

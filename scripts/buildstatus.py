@@ -21,18 +21,15 @@ NOISE = re.compile(r"(checking |Werror|-error|error\.[cho]\b|errors\.|strerror|f
 
 def graph(target):
     """The builds that TARGET (an image, or cross) needs, and the ones of them that ninja would
-    run (that may build, if their cache key changed), from build/plan.json."""
+    run (that may build, if their cache key changed), from the build graph and build/plan.json."""
     plan = distro.plan()
     if plan is None:
         sys.exit("buildstatus.py: build/plan.json is missing, run make first")
     builds = plan["builds"]
-    group = "cross" if target == "cross" else "rootfs-x32" if "64x32" in target else "rootfs-i486" if "486" in target else "rootfs-i686"
-    roots = list(plan["groups"].get(group, []))
-    if target != "cross":
-        with open(os.path.join(TOP, "Makefile")) as f:
-            boot = re.search(r"BOOT_PKGS := (.*)", f.read())
-        if boot:
-            roots += ["i486/" + n for n in re.findall(r"\$\(B\)/pkg/i486/([^ \n]+)", boot.group(1))]
+    goal = "build/pkg/group/cross" if target == "cross" else os.path.relpath(os.path.join(TOP, target), TOP)
+    inputs = subprocess.run(["ninja", "-f", "build/pkgs.ninja", "-t", "inputs", goal],
+                            cwd=TOP, capture_output=True, text=True).stdout.split()
+    roots = [f[len("build/pkg/"):] for f in inputs if f.startswith("build/pkg/")]
     needed, stack = set(), [r for r in roots if r in builds]
     while stack:
         key = stack.pop()
@@ -41,7 +38,7 @@ def graph(target):
             stack += builds[key]["deps"]
     by_name = {b["name"]: k for k, b in builds.items()}
     # ninja's targets are relative to the top directory
-    dry = subprocess.run(["ninja", "-f", "build/pkgs.ninja", "-n", f"build/pkg/group/{group}"],
+    dry = subprocess.run(["ninja", "-f", "build/pkgs.ninja", "-n", goal],
                          cwd=TOP, capture_output=True, text=True).stdout
     stale = {by_name[m] for m in re.findall(r"^\[\d+/\d+\] (\S+)", dry, re.M) if m in by_name}
     return needed, stale & needed

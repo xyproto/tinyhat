@@ -26,5 +26,8 @@ printf 'label: dos\nlabel-id: 0x7417a700\nstart=2048, size=%d, type=%s\nstart=%d
 dd if="$first" of="$out" bs=1M seek=1 conv=notrunc status=none
 dd if="$part" of="$out" bs=1M seek="$((first_mib + 1))" conv=notrunc status=none
 rm -f "$part"
+max_mib=$(python3 "$top/scripts/distro.py" get image max_mib)
+img_mib=$(($(stat -c %s "$out") / 1048576))
+[ "$img_mib" -le "$max_mib" ] || { echo "mkdisk.sh: $out is $img_mib MiB, over the $max_mib MiB limit (max_mib in [image] in distro.toml)" >&2; exit 1; }
 }
 main "$@"; exit

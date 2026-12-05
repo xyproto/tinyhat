@@ -8,6 +8,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import importpkg
 
 TOP = importpkg.TOP
+MAKEP = importpkg.MAKEP
 
 
 def stale(d):
@@ -15,6 +16,8 @@ def stale(d):
     if not os.path.exists(info):
         return True
     t = os.path.getmtime(info)
+    if os.path.getmtime(MAKEP) > t:
+        return True
     return any(os.path.getmtime(os.path.join(d, f)) > t
                for f in os.listdir(d) if f != ".SRCINFO" and os.path.exists(os.path.join(d, f)))
 

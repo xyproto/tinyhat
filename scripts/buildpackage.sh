@@ -245,6 +245,10 @@ keydeps=$(
 
 # What the build depends on, and so what its cache key is made of: the build options, the theme, the files in the
 # package directory (the TINYBUILD without its nvchecker settings), the makep configuration, and the packages it is built with
+noclang=
+if grep -qE '^\s*options = !clang$' "$dir/.SRCINFO" 2> /dev/null; then
+  noclang=1
+fi
 inputs=$({
   echo "$arch $bootstrap $nobuild${cross:+ cross}"
   for t in $env; do echo "tool $t"; done
@@ -257,11 +261,11 @@ inputs=$({
     fi
   done)
   env -i PATH="$PATH" MAKEP_CONF="$top/packages/makep/root/etc/makep.conf" fish "$top/packages/makep/root/usr/bin/makep" --print-config -a "$arch"
-  if [ "$seed" = "$top/build/buildroot" ] && [ -f "$seed/usr/bin/i486-pc-linux-gnu-clang.cfg" ]; then
+  if [ -z "$noclang" ] && [ "$seed" = "$top/build/buildroot" ] && [ -f "$seed/usr/bin/i486-pc-linux-gnu-clang.cfg" ]; then
     echo "clang $(cat "$seed"/usr/bin/i486-pc-linux-gnu-clang*.cfg | sha256sum | cut -d' ' -f1)"
   fi
   if [ "$seed" = "$top/build/buildroot" ] && grep -qE '^\s*makedepends(_[a-z0-9]+)? = (rust|cargo)$' "$dir/.SRCINFO" 2> /dev/null; then
-    echo "rust $(cat "$top/scripts/rust32/cargo" "$top/scripts/rust32/i486-unknown-linux-gnu.json" | sha256sum | cut -d' ' -f1)"
+    echo "rust $(cat "$top/scripts/rust32/cargo" "$top/scripts/rust32/i386-unknown-linux-gnu.json" | sha256sum | cut -d' ' -f1)"
   fi
   for f in $keydeps $crossdeps; do echo "${f##*/}"; done
 })
@@ -281,7 +285,7 @@ share() {
 }
 recorded() {
   [ -f "$cache.inputs" ] || return 1
-  [ "$(printf '%s\n' "$inputs" | grep -v '\.pkg\.tar\.zst$')" = "$(grep -v '\.pkg\.tar\.zst$' "$cache.inputs")" ] || return 1
+  [ "$(printf '%s\n' "$inputs" | grep -v '\.pkg\.tar\.zst$')" = "$(grep -v '\.pkg\.tar\.zst$' "$cache.inputs" | { if [ -n "$noclang" ]; then grep -v '^clang '; else cat; fi; })" ] || return 1
   ! printf '%s\n' "$inputs" | grep '\.pkg\.tar\.zst$' | grep -qvxF -f "$cache.inputs"
 }
 if [ -z "$nobuild" ] && [ -f "$cache" ] && { [ "$(head -n1 "$cache")" = "$key" ] || recorded; }; then

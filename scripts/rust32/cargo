@@ -1,14 +1,18 @@
 #!/bin/sh
 main() {
-if [ "${CARCH-}" = i686 ]; then
-	export RUSTFLAGS="${RUSTFLAGS:+$RUSTFLAGS }-C target-cpu=pentium4"
+if [ "${1-}" = xtask ] || [ -n "${CARGO_HOST_BUILD-}" ]; then
 	exec /usr/lib/rustlib/cargo "$@"
 fi
-t=i486-unknown-linux-gnu
+if [ "${CARCH-}" = i686 ]; then
+	export RUSTFLAGS="${RUSTFLAGS:+$RUSTFLAGS }-C target-cpu=pentium4"
+	export CARGO_TARGET_I686_UNKNOWN_LINUX_GNU_LINKER="${CC:-cc}"
+	exec /usr/lib/rustlib/cargo "$@"
+fi
+t=i386-unknown-linux-gnu
 export CARGO_BUILD_TARGET=$t
 export RUST_TARGET_PATH=/usr/lib/rustlib/$t RUSTC_BOOTSTRAP=1
-export CARGO_TARGET_I486_UNKNOWN_LINUX_GNU_LINKER=cc
-export CC_i486_unknown_linux_gnu=cc CXX_i486_unknown_linux_gnu=c++ AR_i486_unknown_linux_gnu=ar
+export CARGO_TARGET_I386_UNKNOWN_LINUX_GNU_LINKER="${CC:-cc}"
+export CC_i386_unknown_linux_gnu="${CC:-cc}" CXX_i386_unknown_linux_gnu="${CXX:-c++}" AR_i386_unknown_linux_gnu="${AR:-ar}"
 export PKG_CONFIG_ALLOW_CROSS=1
 export RUSTFLAGS="${RUSTFLAGS:+$RUSTFLAGS }-Zunstable-options"
 n=$#

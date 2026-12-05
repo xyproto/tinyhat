@@ -201,13 +201,14 @@ start() {
 		return 1
 	fi
 	mkdir -p "$d/sock"
+	echo "$(date '+%F %T') tunnel to $server" >> "$d/tunnel.log"
 	for e in $envs; do
 		rm -f "$d/sock/$e.sock"
 		fwd+=(-L "$d/sock/$e.sock:127.0.0.1:$(port "$e")")
 	done
 	setsid bash -c 'for f in /proc/$$/fd/*; do f=${f##*/}; [ "$f" -le 2 ] || eval "exec $f>&-"; done
 		sleep infinity | exec ssh -o ExitOnForwardFailure=yes -o ServerAliveInterval=30 -o ServerAliveCountMax=4 "$@"' \
-		sh "${fwd[@]}" "$server" "exec $rdir/serve.sh" > "$d/tunnel.log" 2>&1 < /dev/null &
+		sh "${fwd[@]}" "$server" "exec $rdir/serve.sh" >> "$d/tunnel.log" 2>&1 < /dev/null &
 	echo $! > "$d/tunnel.pid"
 	for _ in $(seq 50); do
 		[ ! -S "$d/sock/aarch64.sock" ] || break
@@ -215,7 +216,7 @@ start() {
 	done
 	if [ ! -S "$d/sock/aarch64.sock" ]; then
 		echo "distcc.sh: no tunnel to $server" >&2
-		cat "$d/tunnel.log" >&2
+		tail -n 20 "$d/tunnel.log" >&2
 		stop
 		return 1
 	fi

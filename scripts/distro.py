@@ -246,8 +246,8 @@ def write_if_changed(path, text):
 def write_lock(**changes):
     data = {**lock(), **changes}
     out = []
-    if "libpkgs" in data:
-        out.append("libpkgs = [\n" + "".join(f"    {value(n)},\n" for n in data["libpkgs"]) + "]\n")
+    for name in sorted(k for k, v in data.items() if isinstance(v, list)):
+        out.append(f"{name} = [\n" + "".join(f"    {value(n)},\n" for n in data[name]) + "]\n")
     for sect in sorted(k for k, v in data.items() if isinstance(v, dict)):
         if data[sect]:
             out.append(f"[{sect}]\n" + "".join(f"{key(n)} = {value(e)}\n" for n, e in sorted(data[sect].items())))
@@ -294,6 +294,8 @@ def main():
     elif cmd == "packages":
         # packages SECTION [KEY]: a list of a section, "packages" by default (like buildroot i686)
         print(" ".join(section(args[0]).get(args[1] if len(args) > 1 else "packages", [])))
+    elif cmd == "get":
+        print(section(args[0])[args[1]])
     elif cmd == "local":
         print(" ".join(section(args[0]).get("local", [])))
     elif cmd == "platforms":
@@ -309,7 +311,7 @@ def main():
     elif cmd == "caps":
         print("\n".join(caps(args[0])))
     else:
-        sys.exit("usage: distro.py view theme|image OUT | lockfile SECTION OUT | source BASE | mirrors | sources | unignored | caps ROOT | heavy BASE | packages SECTION | local SECTION | theme-env BASE")
+        sys.exit("usage: distro.py view theme|image OUT | lockfile SECTION OUT | source BASE | mirrors | sources | unignored | caps ROOT | heavy BASE | packages SECTION | local SECTION | get SECTION KEY | theme-env BASE")
 
 
 if __name__ == "__main__":
