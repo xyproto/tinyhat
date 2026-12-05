@@ -3,7 +3,7 @@ VERSION := 1.0.9
 UNAME := $(shell uname -s)
 
 # On macOS every goal is passed on to the build container, so file goals like build/tinyhat-i686.img are phony there too
-.PHONY: help all img iso ova up sumcheck $(PLATFORMS) $(addsuffix _iso,$(PLATFORMS)) 486 686 64 64v3 arm64 dist dist_nosign dist86 dist86_nosign dist_full dist_full_nosign sign packages cross orbiton x32packages aarch64packages x86_64packages fetch sources licenses lock lock-aarch64 lock-x86_64 lock-check vendor-release autoupdate latest import srcinfo test compilers patchcheck sourcecheck fuzzelcheck fishcheck run boottest qemutest $(addprefix boottest-,$(PLATFORMS)) status cleantest cleanchroot clean distclean container FORCE $(if $(filter Darwin,$(UNAME)),$(or $(MAKECMDGOALS),help))
+.PHONY: help all img iso ova up sumcheck $(PLATFORMS) $(addsuffix _iso,$(PLATFORMS)) 486 686 64 64v3 arm64 dist dist_nosign dist86 dist86_nosign dist_full dist_full_nosign sign packages cross orbiton aarch64packages x86_64packages fetch sources licenses lock lock-aarch64 lock-x86_64 lock-check vendor-release autoupdate latest import srcinfo test compilers patchcheck sourcecheck fuzzelcheck fishcheck run boottest qemutest $(addprefix boottest-,$(PLATFORMS)) status cleantest cleanchroot clean distclean container FORCE $(if $(filter Darwin,$(UNAME)),$(or $(MAKECMDGOALS),help))
 
 ifeq ($(UNAME),Darwin)
 PODMAN ?= podman
@@ -201,7 +201,7 @@ all: $(NINJA_DEPS)
 # (build/pkgs.ninja), and make asks ninja for a build (build/pkg/KIND/BASE) or a group of them (build/pkg/group/NAME).
 # A build's cache key (scripts/buildpackage.sh) decides whether it builds; its stamp changes only when its packages
 # did, so what depends on it runs only then
-$(B)/pkgs.ninja $(B)/plan.json &: scripts/build_planner.py scripts/pkg.py scripts/distro.py scripts/srcinfo.py scripts/plan.sh distro.toml distro.lock packages $(shell find packages -type f ! -name .SRCINFO)
+$(B)/pkgs.ninja $(B)/plan.json &: scripts/build_planner.py scripts/pkg.py scripts/distro.py scripts/srcinfo.py scripts/plan.sh scripts/mkinitramfs.sh distro.toml distro.lock $(wildcard packages/*) $(shell find packages -type f ! -name .SRCINFO)
 	@# The x86_64 and aarch64 locks follow the TINYBUILDs and distro.toml (like the build tools of the cross builds),
 	@# from the package databases already downloaded: newer Arch Linux packages come only with make lock-x86_64 and
 	@# make lock-aarch64 with REFRESH=1
@@ -236,7 +236,7 @@ FORCE:
 lock:
 	@mkdir -p $(B)
 	python3 scripts/srcinfo.py
-	python3 scripts/build_planner.py libs
+	python3 scripts/build_planner.py toolpkgs
 
 # Lock the prebuilt Arch Linux ARM packages for the aarch64 and rpi4 images
 lock-aarch64:
@@ -346,9 +346,6 @@ cross: $(NINJA_DEPS)
 orbiton: $(NINJA_DEPS)
 	$(NINJA) $(B)/pkg/group/cross $(B)/vmlinuz-i486 $(B)/.buildroot-x86_64 $(B)/pkg/x86_64/mtools
 	scripts/userns.sh scripts/mkimg-orbiton.sh
-
-x32packages: $(NINJA_DEPS)
-	$(NINJA) $(B)/pkg/group/rootfs-x32
 
 aarch64packages: $(NINJA_DEPS)
 	$(NINJA) $(B)/pkg/group/aarch64
