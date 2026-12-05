@@ -1,15 +1,14 @@
 ## Plans
 
 - [ ] Add Tiled, or a similar application written in C+GTK4.
-- [ ] Try out slab_tiny=1 / CONFIG_SLAB_TINY once Linux 7.5 is out.
 - [ ] When closing LibreSprite with alt-shift-w and it asks if the user wants to save,
       don't close the window after N seconds. LibreSprite is an exception.
-- [ ] Improve the TinySurf browser so that the Go Tutorial works well in it.
+- [ ] Improve the TinyFox browser so that the Go Tutorial works well in it.
 - [ ] Fix the performance issues in sasteroids.
 - [ ] Fix the FPS timing and also sound effects in koules.
 - [ ] Provide `x32_v3` as an additional platform (x86_64 v3 instructions, 32-bit pointers).
 - [ ] Report all the issues found in Arch Linux packages as part of creating Tiny Hat to the Arch Linux GitLab page.
-- [ ] Make it possible to install a `tinyhat-desktop` package on Arch Linux and get a similar experience on Arch.
+- [ ] Make it possible to install a `tinyfoxhat-desktop` package on Arch Linux and get a similar experience on Arch.
 - [ ] Split out all custom Tiny Hat programs into one or more separate repos.
 - [ ] Consider using gosh instead of bash.
 - [ ] When right-clicking the desktop background, then the background image should cycle.
@@ -43,14 +42,14 @@
 - [ ] Verify the source checksums of all PKGBUILDs and TINYBUILDs before a build starts.
 - [ ] Cross-build fuzzel and SDL3 for i686 against our own sysroot, and compare with today's builds.
 - [ ] Build everything in the images from source, then the sysroot libraries.
-- [ ] Set the keyboard layout first in QEMU tests, and check the window title width, Space in TinySurf and the menu installers.
+- [ ] Set the keyboard layout first in QEMU tests, and check the window title width, Space in TinyFox and the menu installers.
 - [ ] Start XWayland on demand for X11-only programs, without having it in the images.
 - [ ] Let `pacman -S` of poppler-glib (evince) work without downgrading Tiny Hat's newer poppler, and make `sonamecheck.py` report only sonames that something depends on.
-- [ ] Game Library (tinyhat-games): CD/ISO installs (mount an image as a Wine CD drive), and cnc-ddraw for games started from the app menu.
+- [ ] Game Library (tinyfoxhat-games): CD/ISO installs (mount an image as a Wine CD drive), and cnc-ddraw for games started from the app menu.
 
 ### To test
 
-- [ ] `sudo pacman -S kitty`, `sudo pacman -S firefox` and `sudo pacman -S lutris` work after booting tinyhat32 (once
+- [ ] `sudo pacman -S kitty`, `sudo pacman -S firefox` and `sudo pacman -S lutris` work after booting tinyfoxhat32 (once
       the versioned provides above are in place), and there is a menu entry for installing and starting Lutris.
       The same goes for Wine.
 - [ ] On real hardware: the desktop doodles (flames and the faster shapes), and the GRUB "start fresh" submenu borders.
