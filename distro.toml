@@ -173,13 +173,13 @@ packages = [
     "sdl3", "sdl3_image", "sdl3_ttf", "raylib", "fluidsynth", "fontconfig", "libxml2",
     "libdisplay-info", "wlroots0.20", "dwl", "fuzzel", "swaylock", "wallutils", "tinyhat-gui", "tinyhat-system",
     "tinyhat-sudo", "tinyhat-tinybuilds", "tinyhat-alpine", "tinyhat-cowsay", "tinyhat-xdg-open", "pkg", "tinyhat-desktop", "tinyhat-gtk-theme",
-    "tinyhat-notify", "tinyhat-skel", "tinyhat-wine", "wine", "winetricks", "tiny-ludo", "tinyhat-watcom", "tinyhat-play",
+    "tinyhat-notify", "tinyhat-skel", "tinyhat-wine", "wine", "winetricks", "tinyhat-games", "tinyhat-watcom", "tinyhat-play",
     "zsnes", "dosbox-x", "tinyhat-dosgames", "sasteroids", "koules", "scummvm", "mgba", "vice", "tic-80", "octo",
     "furnace",
     "schismtracker",
     "libretro-blastem", "libretro-fuse", "z88dk", "tinyhat-bench", "abcmidi", "testcontroller", "gnugo",
     "monkeyjumpgo", "apetoss",
-    "aquarium", "orbiton", "grafx2", "gdb", "cc65", "gba-dev", "rfxgen", "make", "llvm-libs", "clang", "lld", "pvsneslib",
+    "aquarium", "orbiton", "grafx2", "gdb", "cc65", "gba-dev", "rfxgen", "make", "llvm-libs", "clang", "lld", "elfkickers", "pvsneslib",
     "png2xpm", "tinyxxd", "qemacs", "nvi2",
 ]
 skip = [
@@ -196,7 +196,7 @@ strip_unneeded = [
     "usr/lib/libfluidsynth.so.*.*", "usr/lib/libSDL3_image.so.*.*", "usr/lib/libSDL3_ttf.so.*.*",
     "usr/lib/libraylib.so.*.*", "usr/lib/libfontconfig.so.*.*",
 ]
-exclude_all = ["usr/lib/modules/*/vmlinuz", "usr/lib/modules/*/dtbs"]
+exclude_all = ["usr/lib/modules/*/vmlinuz", "usr/lib/modules/*/dtbs", "usr/lib/liblld*.a", "usr/include/lld"]
 exclude = [
     # Headers, pkg-config, CMake and aclocal files stay, so programs can be built on Tiny Hat
     "usr/share/applications",
@@ -1385,5 +1385,5 @@ source = "sources"
 [zsnes]
 source = "sources"
 
-[tiny-ludo]
+[tinyhat-games]
 source = "sources"

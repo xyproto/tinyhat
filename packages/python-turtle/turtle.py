@@ -22,6 +22,11 @@ __all__ = ['ScrolledCanvas', 'TurtleScreen', 'Screen', 'RawTurtle', 'Turtle', 'R
            'write', 'xcor', 'ycor', 'done', 'Terminator']
 
 
+
+_DARK = os.environ.get('TINYHAT_TURTLE_THEME') == 'dark'
+_BG = (26, 27, 38) if _DARK else (255, 255, 255)
+_INK = (192, 202, 245) if _DARK else (0, 0, 0)
+
 class Terminator(Exception):
     pass
 
@@ -308,7 +313,7 @@ class TurtleScreen:
         self._w = self._h = 0
         self._items = []
         self._flushed = 0
-        self._bg = (255, 255, 255)
+        self._bg = _BG
         self._bgpic = None
         self._bgpicname = 'nopic'
         self._world = None
@@ -827,7 +832,7 @@ class TurtleScreen:
             t._dead = True
         self._turtles = []
         self._items = []
-        self._bg = (255, 255, 255)
+        self._bg = _BG
         self._bgpic = None
         self._bgpicname = 'nopic'
         self._keys_down, self._keys_up, self._clicks, self._timers = {}, {}, {}, []
@@ -1060,8 +1065,8 @@ class RawTurtle:
         self._heading = 90.0 if self._logo else 0.0
         self._down = True
         self._width = 1
-        self._pen = (0, 0, 0)
-        self._fillc = (0, 0, 0)
+        self._pen = _INK
+        self._fillc = _INK
         self._speed = 3
         self._stretch = (1.0, 1.0)
         self._outline = 1

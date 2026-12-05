@@ -1,0 +1,32 @@
+--- a/programs/wineboot/wineboot.c
++++ b/programs/wineboot/wineboot.c
+@@ -1567,9 +1567,18 @@
+     return 0;
+ }
+ 
++static BOOL tinyhat_notice( const char *text, const char *seconds )
++{
++    char *argv[] = { (char *)"tinyhat-notice", (char *)text, (char *)seconds, NULL };
++    if (GetEnvironmentVariableW( L"WINE_UPDATE_DIALOG", NULL, 0 )) return FALSE;
++    return !__wine_unix_spawnvp( argv, FALSE );
++}
++
+ static HWND show_wait_window(void)
+ {
+-    HWND hwnd = CreateDialogParamW( GetModuleHandleW(0), MAKEINTRESOURCEW(IDD_WAITDLG), 0,
++    HWND hwnd;
++    if (tinyhat_notice( "Setting up Wine, please wait...", NULL )) return 0;
++    hwnd = CreateDialogParamW( GetModuleHandleW(0), MAKEINTRESOURCEW(IDD_WAITDLG), 0,
+                                     wait_dlgproc, (LPARAM)prettyprint_configdir() );
+     ShowWindow( hwnd, SW_SHOWNORMAL );
+     return hwnd;
+@@ -1744,7 +1753,8 @@
+                     process = start_rundll32( inf_path, L"Wow64Install", machines[count].Machine );
+                 count++;
+             }
+-            DestroyWindow( hwnd );
++            if (hwnd) DestroyWindow( hwnd );
++            else tinyhat_notice( "Wine is ready", "3" );
+         }
+         install_root_pnp_devices();
+         update_user_profile();

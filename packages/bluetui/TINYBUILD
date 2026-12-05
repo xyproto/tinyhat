@@ -1,6 +1,6 @@
 set pkgname bluetui
 set pkgver 0.8.3
-set pkgrel 1
+set pkgrel 2
 set pkgdesc 'TUI for managing bluetooth devices'
 set arch i486 i686
 set url https://github.com/pythops/bluetui
@@ -17,6 +17,8 @@ set -a options network
 
 function prepare
     cd "$pkgname-$pkgver"; or return
+    sed -i '/^fn default_esc_quit() -> bool {$/,/^}$/s/^    false$/    true/' src/config.rs; or return
+    grep -A1 '^fn default_esc_quit() -> bool {$' src/config.rs | grep -q '^    true$'; or return
     cargo fetch --locked --target (rustc --print host-tuple); or return
 end
 

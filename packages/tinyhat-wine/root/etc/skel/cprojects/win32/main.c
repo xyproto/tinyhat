@@ -128,6 +128,24 @@ static void draw_torus(float time)
 	}
 }
 
+static void toggle_fullscreen(HWND hwnd)
+{
+	static WINDOWPLACEMENT windowed = { sizeof(WINDOWPLACEMENT) };
+	LONG style = GetWindowLongA(hwnd, GWL_STYLE);
+	if (style & WS_OVERLAPPEDWINDOW) {
+		MONITORINFO mi = { sizeof(mi) };
+		if (GetWindowPlacement(hwnd, &windowed) && GetMonitorInfoA(MonitorFromWindow(hwnd, MONITOR_DEFAULTTOPRIMARY), &mi)) {
+			SetWindowLongA(hwnd, GWL_STYLE, style & ~WS_OVERLAPPEDWINDOW);
+			SetWindowPos(hwnd, HWND_TOP, mi.rcMonitor.left, mi.rcMonitor.top, mi.rcMonitor.right - mi.rcMonitor.left,
+				mi.rcMonitor.bottom - mi.rcMonitor.top, SWP_NOOWNERZORDER | SWP_FRAMECHANGED);
+		}
+	} else {
+		SetWindowLongA(hwnd, GWL_STYLE, style | WS_OVERLAPPEDWINDOW);
+		SetWindowPlacement(hwnd, &windowed);
+		SetWindowPos(hwnd, NULL, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_FRAMECHANGED);
+	}
+}
+
 static LRESULT CALLBACK window_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam)
 {
 	switch (msg) {
@@ -152,6 +170,12 @@ static LRESULT CALLBACK window_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM l
 		if (wparam == VK_ESCAPE)
 			DestroyWindow(hwnd);
 		return 0;
+	case WM_SYSKEYDOWN:
+		if (wparam == VK_RETURN && (lparam & (1 << 29))) {
+			toggle_fullscreen(hwnd);
+			return 0;
+		}
+		break;
 	case WM_DESTROY:
 		PostQuitMessage(0);
 		return 0;
@@ -179,7 +203,7 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE previous, LPSTR cmdline, int sh
 	wc.hCursor = LoadCursor(NULL, IDC_ARROW);
 	wc.lpszClassName = "TinyHatMagicTunnel";
 	RegisterClassA(&wc);
-	HWND hwnd = CreateWindowA("TinyHatMagicTunnel", "Magic tunnel, Win32 (press Esc to quit)", WS_OVERLAPPEDWINDOW,
+	HWND hwnd = CreateWindowA("TinyHatMagicTunnel", "Magic Torus", WS_OVERLAPPEDWINDOW,
 		CW_USEDEFAULT, CW_USEDEFAULT, 800, 500, NULL, NULL, instance, NULL);
 	ShowWindow(hwnd, show);
 	SetTimer(hwnd, 1, 16, NULL);

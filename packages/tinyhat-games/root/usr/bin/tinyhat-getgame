@@ -1,5 +1,5 @@
 #!/bin/sh
-list=${TINY_LUDO_CATALOG:-/usr/share/tinyhat/games.tsv}
+list=${TINYHAT_GAMES_CATALOG:-/usr/share/tinyhat/games.tsv}
 
 entry() {
 	line=$(awk -F'\t' -v t="$1" '$2 == t' "$list")
@@ -28,7 +28,7 @@ install() {
 	entry "$1"
 	case $plat in
 	windows | win32 | win64)
-		echo "tinyhat-getgame: $title is a Windows game; tiny-ludo installs those" >&2
+		echo "tinyhat-getgame: $title is a Windows game; the Game Library installs those" >&2
 		exit 1
 		;;
 	linux)
@@ -89,7 +89,7 @@ main() {
 	case ${1-} in
 	--install) install "$2" ;;
 	--run) play "$2" ;;
-	"") exec tiny-ludo ;;
+	"") exec tinyhat-games ;;
 	*)
 		echo "usage: tinyhat-getgame [--install TITLE | --run TITLE]" >&2
 		exit 2

@@ -456,7 +456,17 @@ diff -ruN '--exclude=.git' '--exclude=config.h' orig/dwl/dwl.c dwl/dwl.c
  	struct wlr_box bounds; /* only width and height are used */
  	union {
  		struct wlr_xdg_surface *xdg;
-@@ -158,7 +179,10 @@
+@@ -142,6 +163,9 @@
+ 	struct wl_listener commit;
+ 	struct wl_listener map;
+ 	struct wl_listener maximize;
++	struct wl_listener request_move;
++	struct wl_listener request_resize;
++	long long maptime;
+ 	struct wl_listener unmap;
+ 	struct wl_listener destroy;
+ 	struct wl_listener set_title;
+@@ -158,7 +182,10 @@
  #endif
  	unsigned int bw;
  	uint32_t tags;
@@ -468,7 +478,7 @@ diff -ruN '--exclude=.git' '--exclude=config.h' orig/dwl/dwl.c dwl/dwl.c
  } Client;
  
  typedef struct {
-@@ -203,10 +227,19 @@
+@@ -203,10 +230,19 @@
  	void (*arrange)(Monitor *);
  } Layout;
  
@@ -488,7 +498,7 @@ diff -ruN '--exclude=.git' '--exclude=config.h' orig/dwl/dwl.c dwl/dwl.c
  	struct wlr_scene_rect *fullscreen_bg; /* See createmon() for info */
  	struct wl_listener frame;
  	struct wl_listener destroy;
-@@ -214,6 +247,11 @@
+@@ -214,6 +250,11 @@
  	struct wl_listener destroy_lock_surface;
  	struct wlr_session_lock_surface_v1 *lock_surface;
  	struct wlr_box m; /* monitor area, layout-relative */
@@ -500,13 +510,14 @@ diff -ruN '--exclude=.git' '--exclude=config.h' orig/dwl/dwl.c dwl/dwl.c
  	struct wlr_box w; /* window area, layout-relative */
  	struct wl_list layers[4]; /* LayerSurface.link */
  	const Layout *lt[2];
-@@ -224,9 +262,42 @@
+@@ -224,9 +265,43 @@
  	int gamma_lut_changed;
  	int nmaster;
  	char ltsymbol[16];
 +	Client *tasks[32];
 +	int taskx[33], ntasks, taskhover, titlex0, titlex1;
 +	int volx0, volx1;
++	int padx0, padx1;
 +	int clockx0, clockx1;
 +	int fanx0, fanx1;
 +	int launchx[9], nlaunch;
@@ -543,7 +554,7 @@ diff -ruN '--exclude=.git' '--exclude=config.h' orig/dwl/dwl.c dwl/dwl.c
  typedef struct {
  	const char *name;
  	float mfact;
-@@ -267,6 +338,13 @@
+@@ -267,6 +342,13 @@
  		struct wlr_box *usable_area, int exclusive);
  static void arrangelayers(Monitor *m);
  static void axisnotify(struct wl_listener *listener, void *data);
@@ -557,7 +568,7 @@ diff -ruN '--exclude=.git' '--exclude=config.h' orig/dwl/dwl.c dwl/dwl.c
  static void buttonpress(struct wl_listener *listener, void *data);
  static void capturerequest(struct wl_listener *listener, void *data);
  static void chvt(const Arg *arg);
-@@ -277,6 +355,7 @@
+@@ -277,6 +359,7 @@
  static void closemon(Monitor *m);
  static void commitlayersurfacenotify(struct wl_listener *listener, void *data);
  static void commitnotify(struct wl_listener *listener, void *data);
@@ -565,7 +576,7 @@ diff -ruN '--exclude=.git' '--exclude=config.h' orig/dwl/dwl.c dwl/dwl.c
  static void commitpopup(struct wl_listener *listener, void *data);
  static void createdecoration(struct wl_listener *listener, void *data);
  static void createidleinhibitor(struct wl_listener *listener, void *data);
-@@ -285,6 +364,7 @@
+@@ -285,6 +368,7 @@
  static void createlayersurface(struct wl_listener *listener, void *data);
  static void createlocksurface(struct wl_listener *listener, void *data);
  static void createmon(struct wl_listener *listener, void *data);
@@ -573,7 +584,7 @@ diff -ruN '--exclude=.git' '--exclude=config.h' orig/dwl/dwl.c dwl/dwl.c
  static void createnotify(struct wl_listener *listener, void *data);
  static void createpointer(struct wlr_pointer *pointer);
  static void createpointerconstraint(struct wl_listener *listener, void *data);
-@@ -299,17 +379,48 @@
+@@ -299,17 +383,50 @@
  static void destroylock(SessionLock *lock, int unlocked);
  static void destroylocksurface(struct wl_listener *listener, void *data);
  static void destroynotify(struct wl_listener *listener, void *data);
@@ -604,6 +615,8 @@ diff -ruN '--exclude=.git' '--exclude=config.h' orig/dwl/dwl.c dwl/dwl.c
 +static void tipupdate(void);
 +static void doodledraw(void);
 +static void doodleend(void);
++static int ispentagram(void);
++static void glitchstart(Monitor *m);
 +static void doodlestop(void);
 +static void wallupdate(void);
 +static void togglelayout(const Arg *arg);
@@ -622,7 +635,7 @@ diff -ruN '--exclude=.git' '--exclude=config.h' orig/dwl/dwl.c dwl/dwl.c
  static void incnmaster(const Arg *arg);
  static void inputdevice(struct wl_listener *listener, void *data);
  static const Key *keybinding(uint32_t mods, xkb_keysym_t sym);
-@@ -320,7 +431,6 @@
+@@ -320,7 +437,6 @@
  static void locksession(struct wl_listener *listener, void *data);
  static void mapnotify(struct wl_listener *listener, void *data);
  static void maximizenotify(struct wl_listener *listener, void *data);
@@ -630,7 +643,7 @@ diff -ruN '--exclude=.git' '--exclude=config.h' orig/dwl/dwl.c dwl/dwl.c
  static void motionabsolute(struct wl_listener *listener, void *data);
  static void motionnotify(uint32_t time, struct wlr_input_device *device, double sx,
  		double sy, double sx_unaccel, double sy_unaccel);
-@@ -331,7 +441,6 @@
+@@ -331,7 +447,6 @@
  static void outputmgrtest(struct wl_listener *listener, void *data);
  static void pointerfocus(Client *c, LayerSurface* l, struct wlr_surface *surface,
  		double sx, double sy, uint32_t time);
@@ -638,7 +651,7 @@ diff -ruN '--exclude=.git' '--exclude=config.h' orig/dwl/dwl.c dwl/dwl.c
  static void powermgrsetmode(struct wl_listener *listener, void *data);
  static void quit(const Arg *arg);
  static void rendermon(struct wl_listener *listener, void *data);
-@@ -348,27 +457,37 @@
+@@ -348,27 +463,39 @@
  static void setmfact(const Arg *arg);
  static void setmon(Client *c, Monitor *m, uint32_t newtags);
  static void setpsel(struct wl_listener *listener, void *data);
@@ -668,6 +681,8 @@ diff -ruN '--exclude=.git' '--exclude=config.h' orig/dwl/dwl.c dwl/dwl.c
 +static void updatebar(Monitor *m);
  static void updatetitle(struct wl_listener *listener, void *data);
  static void urgent(struct wl_listener *listener, void *data);
++static void requestmove(struct wl_listener *listener, void *data);
++static void requestresize(struct wl_listener *listener, void *data);
  static void view(const Arg *arg);
  static void virtualkeyboard(struct wl_listener *listener, void *data);
  static void virtualpointer(struct wl_listener *listener, void *data);
@@ -676,11 +691,11 @@ diff -ruN '--exclude=.git' '--exclude=config.h' orig/dwl/dwl.c dwl/dwl.c
  static void xytonode(double x, double y, struct wlr_surface **psurface,
  		Client **pc, LayerSurface **pl, double *nx, double *ny);
  static void zoom(const Arg *arg);
-@@ -380,9 +499,13 @@
+@@ -380,9 +507,13 @@
  static Client *focused_client;
  static struct wl_display *dpy;
  static struct wl_event_loop *event_loop;
-+static int hatframe, launchframe, launchpressed = -1;
++static int hatframe, launchframe, launchpressed = -1, iconwhite;
 +static struct wl_event_source *hattimer, *launchtimer;
  static struct wlr_backend *backend;
  static struct wlr_scene *scene;
@@ -690,7 +705,7 @@ diff -ruN '--exclude=.git' '--exclude=config.h' orig/dwl/dwl.c dwl/dwl.c
  static struct wlr_scene_tree *drag_icon;
  /* Map from ZWLR_LAYER_SHELL_* constants to Lyr* enum */
  static const int layermap[] = { LyrBg, LyrBottom, LyrTop, LyrOverlay };
-@@ -415,6 +538,9 @@
+@@ -415,6 +546,9 @@
  static struct wlr_xcursor_manager *cursor_mgr;
  
  static struct wlr_scene_rect *root_bg;
@@ -700,7 +715,7 @@ diff -ruN '--exclude=.git' '--exclude=config.h' orig/dwl/dwl.c dwl/dwl.c
  static struct wlr_session_lock_manager_v1 *session_lock_mgr;
  static struct wlr_scene_rect *locked_bg;
  static struct wlr_session_lock_v1 *cur_lock;
-@@ -424,6 +550,8 @@
+@@ -424,6 +558,8 @@
  static unsigned int cursor_mode;
  static Client *grabc;
  static int grabcx, grabcy; /* client-relative */
@@ -709,7 +724,7 @@ diff -ruN '--exclude=.git' '--exclude=config.h' orig/dwl/dwl.c dwl/dwl.c
  
  static struct wlr_output_layout *output_layout;
  static struct wlr_box sgeom;
-@@ -431,6 +559,22 @@
+@@ -431,6 +567,22 @@
  static Monitor *selmon;
  static int consumed[KEY_MAX + 1];
  
@@ -732,7 +747,7 @@ diff -ruN '--exclude=.git' '--exclude=config.h' orig/dwl/dwl.c dwl/dwl.c
  /* global event handlers */
  static struct wl_listener cursor_axis = {.notify = axisnotify};
  static struct wl_listener cursor_button = {.notify = buttonpress};
-@@ -465,6 +609,7 @@
+@@ -465,6 +617,7 @@
  #ifdef XWAYLAND
  static void activatex11(struct wl_listener *listener, void *data);
  static void associatex11(struct wl_listener *listener, void *data);
@@ -740,7 +755,7 @@ diff -ruN '--exclude=.git' '--exclude=config.h' orig/dwl/dwl.c dwl/dwl.c
  static void configurex11(struct wl_listener *listener, void *data);
  static void createnotifyx11(struct wl_listener *listener, void *data);
  static void dissociatex11(struct wl_listener *listener, void *data);
-@@ -479,6 +624,910 @@
+@@ -479,6 +632,910 @@
  /* configuration, allows nested code to access above variables */
  #include "config.h"
  
@@ -1651,7 +1666,7 @@ diff -ruN '--exclude=.git' '--exclude=config.h' orig/dwl/dwl.c dwl/dwl.c
  /* attempt to encapsulate suck into one file */
  #include "client.h"
  
-@@ -521,14 +1570,25 @@
+@@ -521,14 +1578,25 @@
  	/* rule matching */
  	const char *appid, *title;
  	uint32_t newtags = 0;
@@ -1679,7 +1694,7 @@ diff -ruN '--exclude=.git' '--exclude=config.h' orig/dwl/dwl.c dwl/dwl.c
  		if ((!r->title || strstr(title, r->title))
  				&& (!r->id || strstr(appid, r->id))) {
  			c->isfloating = r->isfloating;
-@@ -542,7 +1602,16 @@
+@@ -542,7 +1610,16 @@
  	}
  
  	c->isfloating |= client_is_float_type(c);
@@ -1696,7 +1711,7 @@ diff -ruN '--exclude=.git' '--exclude=config.h' orig/dwl/dwl.c dwl/dwl.c
  }
  
  void
-@@ -565,7 +1634,19 @@
+@@ -565,7 +1642,19 @@
  	wlr_scene_node_set_enabled(&m->fullscreen_bg->node,
  			(c = focustop(m)) && c->isfullscreen);
  
@@ -1717,7 +1732,7 @@ diff -ruN '--exclude=.git' '--exclude=config.h' orig/dwl/dwl.c dwl/dwl.c
  
  	/* We move all clients (except fullscreen and unmanaged) to LyrTile while
  	 * in floating layout to avoid "real" floating clients be always on top */
-@@ -620,6 +1701,11 @@
+@@ -620,6 +1709,11 @@
  	if (!m->wlr_output->enabled)
  		return;
  
@@ -1729,7 +1744,7 @@ diff -ruN '--exclude=.git' '--exclude=config.h' orig/dwl/dwl.c dwl/dwl.c
  	/* Arrange exclusive surfaces from top->bottom */
  	for (i = 3; i >= 0; i--)
  		arrangelayer(m, &m->layers[i], &usable_area, 1);
-@@ -650,12 +1736,139 @@
+@@ -650,12 +1744,139 @@
  	}
  }
  
@@ -1869,7 +1884,7 @@ diff -ruN '--exclude=.git' '--exclude=config.h' orig/dwl/dwl.c dwl/dwl.c
  	const Axis *a;
  	unsigned int adir;
  	struct wlr_keyboard *keyboard;
-@@ -667,6 +1880,21 @@
+@@ -667,6 +1888,21 @@
  		adir = event->delta > 0 ? AxisDown : AxisUp;
  	else
  		adir = event->delta > 0 ? AxisRight : AxisLeft;
@@ -1891,7 +1906,7 @@ diff -ruN '--exclude=.git' '--exclude=config.h' orig/dwl/dwl.c dwl/dwl.c
  	keyboard = wlr_seat_get_keyboard(seat);
  	mods = keyboard ? wlr_keyboard_get_modifiers(keyboard) : 0;
  	for (a = axes; a < END(axes); a++) {
-@@ -682,18 +1910,129 @@
+@@ -682,18 +1918,129 @@
  			event->delta_discrete, event->source, event->relative_direction);
  }
  
@@ -2021,7 +2036,7 @@ diff -ruN '--exclude=.git' '--exclude=config.h' orig/dwl/dwl.c dwl/dwl.c
  	switch (event->state) {
  	case WL_POINTER_BUTTON_STATE_PRESSED:
  		cursor_mode = CurPressed;
-@@ -701,10 +2040,91 @@
+@@ -701,10 +2048,95 @@
  		if (locked)
  			break;
  
@@ -2063,6 +2078,10 @@ diff -ruN '--exclude=.git' '--exclude=config.h' orig/dwl/dwl.c dwl/dwl.c
 +						trayclick((int)i, event->button);
 +						return;
 +					}
++				if (event->button == BTN_LEFT && selmon->padx1 > selmon->padx0 && cx >= selmon->padx0 && cx < selmon->padx1) {
++					spawn(&(Arg){.v = (const char *[]){ "tinyhat-gamepad", NULL }});
++					return;
++				}
 +				for (i = 0; event->button == BTN_LEFT && i < (unsigned int)selmon->nlaunch; i++)
 +					if (cx >= selmon->launchx[i] && cx < selmon->launchx[i + 1]) {
 +						launchpressed = (int)i;
@@ -2114,7 +2133,7 @@ diff -ruN '--exclude=.git' '--exclude=config.h' orig/dwl/dwl.c dwl/dwl.c
  			focusclient(c, 1);
  		} else if (l && l->layer_surface->current.keyboard_interactive) {
  			focusclient(NULL, 0);
-@@ -713,17 +2133,43 @@
+@@ -713,17 +2145,43 @@
  
  		keyboard = wlr_seat_get_keyboard(seat);
  		mods = keyboard ? wlr_keyboard_get_modifiers(keyboard) : 0;
@@ -2161,7 +2180,7 @@ diff -ruN '--exclude=.git' '--exclude=config.h' orig/dwl/dwl.c dwl/dwl.c
  			cursor_mode = CurNormal;
  			/* Update the cursor */
  			wlr_seat_pointer_clear_focus(seat);
-@@ -731,6 +2177,11 @@
+@@ -731,6 +2189,11 @@
  			/* Drop the window off on its new monitor */
  			selmon = xytomon(cursor->x, cursor->y);
  			setmon(grabc, selmon, 0);
@@ -2173,7 +2192,7 @@ diff -ruN '--exclude=.git' '--exclude=config.h' orig/dwl/dwl.c dwl/dwl.c
  			grabc = NULL;
  			return;
  		}
-@@ -814,6 +2265,8 @@
+@@ -814,6 +2277,8 @@
  	/* Destroy after the wayland display (when the monitors are already destroyed)
  	   to avoid destroying them with an invalid scene output. */
  	wlr_scene_node_destroy(&scene->tree.node);
@@ -2182,7 +2201,7 @@ diff -ruN '--exclude=.git' '--exclude=config.h' orig/dwl/dwl.c dwl/dwl.c
  }
  
  void
-@@ -829,6 +2282,12 @@
+@@ -829,6 +2294,12 @@
  			wlr_layer_surface_v1_destroy(l->layer_surface);
  	}
  
@@ -2195,7 +2214,7 @@ diff -ruN '--exclude=.git' '--exclude=config.h' orig/dwl/dwl.c dwl/dwl.c
  	wl_list_remove(&m->destroy.link);
  	wl_list_remove(&m->frame.link);
  	wl_list_remove(&m->link);
-@@ -841,6 +2300,7 @@
+@@ -841,6 +2312,7 @@
  
  	closemon(m);
  	wlr_scene_node_destroy(&m->fullscreen_bg->node);
@@ -2203,7 +2222,7 @@ diff -ruN '--exclude=.git' '--exclude=config.h' orig/dwl/dwl.c dwl/dwl.c
  	free(m);
  }
  
-@@ -877,8 +2337,10 @@
+@@ -877,8 +2349,10 @@
  	wl_list_remove(&new_session_lock.link);
  	wl_list_remove(&new_foreign_toplevel_capture_request.link);
  #ifdef XWAYLAND
@@ -2216,7 +2235,7 @@ diff -ruN '--exclude=.git' '--exclude=config.h' orig/dwl/dwl.c dwl/dwl.c
  #endif
  }
  
-@@ -908,7 +2370,7 @@
+@@ -908,7 +2382,7 @@
  			setmon(c, selmon, c->tags);
  	}
  	focusclient(focustop(selmon), 1);
@@ -2225,7 +2244,7 @@ diff -ruN '--exclude=.git' '--exclude=config.h' orig/dwl/dwl.c dwl/dwl.c
  }
  
  void
-@@ -952,10 +2414,26 @@
+@@ -952,10 +2426,26 @@
  }
  
  void
@@ -2252,7 +2271,7 @@ diff -ruN '--exclude=.git' '--exclude=config.h' orig/dwl/dwl.c dwl/dwl.c
  	if (c->surface.xdg->initial_commit) {
  		/*
  		 * Get the monitor this client will be rendered on
-@@ -980,6 +2458,16 @@
+@@ -980,6 +2470,16 @@
  		return;
  	}
  
@@ -2269,7 +2288,7 @@ diff -ruN '--exclude=.git' '--exclude=config.h' orig/dwl/dwl.c dwl/dwl.c
  	resize(c, c->geom, (c->isfloating && !c->isfullscreen));
  }
  
-@@ -1038,6 +2526,12 @@
+@@ -1038,6 +2538,12 @@
  void
  createkeyboard(struct wlr_keyboard *keyboard)
  {
@@ -2282,7 +2301,7 @@ diff -ruN '--exclude=.git' '--exclude=config.h' orig/dwl/dwl.c dwl/dwl.c
  	/* Set the keymap to match the group keymap */
  	wlr_keyboard_set_keymap(keyboard, kb_group->wlr_group->keyboard.keymap);
  
-@@ -1051,14 +2545,17 @@
+@@ -1051,14 +2557,17 @@
  	KeyboardGroup *group = ecalloc(1, sizeof(*group));
  	struct xkb_context *context;
  	struct xkb_keymap *keymap;
@@ -2302,7 +2321,7 @@ diff -ruN '--exclude=.git' '--exclude=config.h' orig/dwl/dwl.c dwl/dwl.c
  		die("failed to compile keymap");
  
  	wlr_keyboard_set_keymap(&group->wlr_group->keyboard, keymap);
-@@ -1164,18 +2661,26 @@
+@@ -1164,18 +2673,26 @@
  			m->nmaster = r->nmaster;
  			m->lt[0] = r->lt;
  			m->lt[1] = &layouts[LENGTH(layouts) > 1 && r->lt != &layouts[1]];
@@ -2331,7 +2350,7 @@ diff -ruN '--exclude=.git' '--exclude=config.h' orig/dwl/dwl.c dwl/dwl.c
  
  	/* Set up event listeners */
  	LISTEN(&wlr_output->events.frame, &m->frame, rendermon);
-@@ -1186,8 +2691,15 @@
+@@ -1186,8 +2703,15 @@
  	wlr_output_commit_state(wlr_output, &state);
  	wlr_output_state_finish(&state);
  
@@ -2348,7 +2367,7 @@ diff -ruN '--exclude=.git' '--exclude=config.h' orig/dwl/dwl.c dwl/dwl.c
  
  	/* The xdg-protocol specifies:
  	 *
-@@ -1214,6 +2726,35 @@
+@@ -1214,6 +2738,35 @@
  		wlr_output_layout_add(output_layout, wlr_output, m->m.x, m->m.y);
  }
  
@@ -2384,7 +2403,16 @@ diff -ruN '--exclude=.git' '--exclude=config.h' orig/dwl/dwl.c dwl/dwl.c
  void
  createnotify(struct wl_listener *listener, void *data)
  {
-@@ -1241,39 +2782,11 @@
+@@ -1232,6 +2785,8 @@
+ 	LISTEN(&toplevel->events.destroy, &c->destroy, destroynotify);
+ 	LISTEN(&toplevel->events.request_fullscreen, &c->fullscreen, fullscreennotify);
+ 	LISTEN(&toplevel->events.request_maximize, &c->maximize, maximizenotify);
++	LISTEN(&toplevel->events.request_move, &c->request_move, requestmove);
++	LISTEN(&toplevel->events.request_resize, &c->request_resize, requestresize);
+ 	LISTEN(&toplevel->events.set_title, &c->set_title, updatetitle);
+ }
+ 
+@@ -1241,39 +2796,11 @@
  	struct libinput_device *device;
  	if (wlr_input_device_is_libinput(&pointer->base)
  			&& (device = wlr_libinput_get_device_handle(&pointer->base))) {
@@ -2429,7 +2457,15 @@ diff -ruN '--exclude=.git' '--exclude=config.h' orig/dwl/dwl.c dwl/dwl.c
  	}
  
  	wlr_cursor_attach_input_device(cursor, &pointer->base);
-@@ -1452,6 +2965,13 @@
+@@ -1446,12 +2973,21 @@
+ 		wl_list_remove(&c->map.link);
+ 		wl_list_remove(&c->unmap.link);
+ 		wl_list_remove(&c->maximize.link);
++		wl_list_remove(&c->request_move.link);
++		wl_list_remove(&c->request_resize.link);
+ 		if (c->decoration) {
+ 			wl_list_remove(&c->set_decoration_mode.link);
+ 			wl_list_remove(&c->destroy_decoration.link);
  		}
  	}
  	free(c);
@@ -2443,7 +2479,7 @@ diff -ruN '--exclude=.git' '--exclude=config.h' orig/dwl/dwl.c dwl/dwl.c
  }
  
  void
-@@ -1504,6 +3024,1467 @@
+@@ -1504,6 +3040,1665 @@
  	return selmon;
  }
  
@@ -2466,15 +2502,13 @@ diff -ruN '--exclude=.git' '--exclude=config.h' orig/dwl/dwl.c dwl/dwl.c
 +	static const int hop[HatFrames + 1] = { 0, 2, 2, -1, -3, -4, -3, -1, 1, 0 };
 +	int h = m->b.height, s = h * 5 / 8, ox = (MENUW(m) - 28 * s / 19) / 2, oy = (h - s) / 2;
 +	if (hatframe) {
-+		int u = MAX(1, s / 12), line = MAX(2, h / 12), w = MENUW(m) * MIN(hatframe, 5) / 5;
-+		inkrect(m, colors[SchemeSel][ColBg], 0, 0, MENUW(m), h);
-+		inkrect(m, 0x922424ff, (MENUW(m) - w) / 2, h - line, (MENUW(m) + w) / 2, h);
++		int u = MAX(1, s / 12);
 +		oy += hop[hatframe] * u / 2;
 +		if (hatframe <= 2)
 +			ox += u / 2;
 +	}
 +	for (int r = 0; r < 4; r++)
-+		inkrect(m, hat[r][0] ? 0x494949ff : 0x922424ff, ox + (hat[r][1] - 2) * s / 19, oy + (hat[r][2] - 6) * s / 19,
++		inkrect(m, hatframe ? 0xffffffff : hat[r][0] ? 0x494949ff : 0x922424ff, ox + (hat[r][1] - 2) * s / 19, oy + (hat[r][2] - 6) * s / 19,
 +			ox + (hat[r][3] - 2) * s / 19, oy + (hat[r][4] - 6) * s / 19);
 +	/* Running from RAM: a small cyan feather next to the hat, for the lighter and faster system */
 +	if (live) {
@@ -2590,6 +2624,17 @@ diff -ruN '--exclude=.git' '--exclude=config.h' orig/dwl/dwl.c dwl/dwl.c
 +			return colors[SchemeStatus][2];
 +		return 0;
 +	}
++	case 'J': {
++		double bx = x < 0.42 ? 0.42 : x > 1.08 ? 1.08 : x;
++		int body = hypot(x - bx, (y - 0.47) * 1.15) < 0.32 || hypot(x - 0.36, y - 0.7) < 0.2 || hypot(x - 1.14, y - 0.7) < 0.2;
++		if (!body || y < 0.12)
++			return 0;
++		if ((fabs(x - 0.42) < 0.05 && fabs(y - 0.47) < 0.15) || (fabs(y - 0.47) < 0.05 && fabs(x - 0.42) < 0.15))
++			return 0;
++		if (hypot(x - 1.0, y - 0.38) < 0.065 || hypot(x - 1.13, y - 0.53) < 0.065)
++			return 0;
++		return fg;
++	}
 +	case 'W':
 +		dx = x - 0.575;
 +		dy = 0.86 - y;
@@ -2641,7 +2686,7 @@ diff -ruN '--exclude=.git' '--exclude=config.h' orig/dwl/dwl.c dwl/dwl.c
 +iconpx(Monitor *m, int kind)
 +{
 +	int s = m->b.height * 5 / 8;
-+	return (int)ceil(s * (kind == 'B' || kind == 'C' ? 1.45 : kind == 'H' ? 0.8 : kind == 'G' || kind == 'S' || kind == 'F' ? 1.0
++	return (int)ceil(s * (kind == 'B' || kind == 'C' ? 1.45 : kind == 'J' ? 1.5 : kind == 'H' ? 0.8 : kind == 'G' || kind == 'S' || kind == 'F' ? 1.0
 +		: kind == 'W' ? 1.15 : kind == 'K' ? 1.3 : 1.08));
 +}
 +
@@ -2660,7 +2705,7 @@ diff -ruN '--exclude=.git' '--exclude=config.h' orig/dwl/dwl.c dwl/dwl.c
 +				continue;
 +			for (int i = 0; i < 16; i++) {
 +				uint32_t c = iconpixel(kind, arg, (px + (i % 4 + 0.5) / 4) / s, (py + (i / 4 + 0.5) / 4) / s);
-+				c = c ? c : bg;
++				c = c ? (iconwhite ? 0xffffffff : c) : bg;
 +				r += c >> 24;
 +				g += c >> 16 & 0xff;
 +				b += c >> 8 & 0xff;
@@ -2708,9 +2753,15 @@ diff -ruN '--exclude=.git' '--exclude=config.h' orig/dwl/dwl.c dwl/dwl.c
 +}
 +
 +static int
++havepad(void)
++{
++	return access("/dev/input/js0", F_OK) == 0;
++}
++
++static int
 +launchw(Monitor *m)
 +{
-+	return conf.nlaunch ? conf.nlaunch * iconw(m, 'G') + drwl_font_getwidth(m->drw, " | ") : 0;
++	return conf.nlaunch ? conf.nlaunch * iconw(m, 'G') + (havepad() ? iconw(m, 'J') : 0) + drwl_font_getwidth(m->drw, " | ") : 0;
 +}
 +
 +static int
@@ -2719,19 +2770,21 @@ diff -ruN '--exclude=.git' '--exclude=config.h' orig/dwl/dwl.c dwl/dwl.c
 +	m->nlaunch = conf.nlaunch;
 +	for (int i = 0; i < conf.nlaunch; i++) {
 +		m->launchx[i] = x;
-+		if (launchframe && launchpressed == i)
-+			inkrect(m, colors[SchemeSel][ColBg], x, 0, x + iconw(m, 'G'), m->b.height);
++		iconwhite = launchframe && launchpressed == i;
 +		if (conf.launch[i].img)
 +			drawpng(m, x, conf.launch[i].img);
 +		else
 +			drawicon(m, x, 'G', 0);
-+		if (launchframe && launchpressed == i) {
-+			int iw = iconw(m, 'G'), line = MAX(2, m->b.height / 12), w = iw * MIN(launchframe, 6) / 6;
-+			inkrect(m, colors[SchemeSel][ColBorder], x + (iw - w) / 2, m->b.height - line, x + (iw + w) / 2, m->b.height);
-+		}
++		iconwhite = 0;
 +		x += iconw(m, 'G');
 +	}
 +	m->launchx[conf.nlaunch] = x;
++	m->padx0 = m->padx1 = x;
++	if (havepad()) {
++		drawicon(m, x, 'J', 0);
++		x += iconw(m, 'J');
++		m->padx1 = x;
++	}
 +	drwl_setscheme(m->drw, colors[SchemeStatus]);
 +	if (conf.nlaunch)
 +		x = drwl_text(m->drw, x, 0, drwl_font_getwidth(m->drw, " | "), m->b.height, 0, " | ", 0);
@@ -3003,6 +3056,185 @@ diff -ruN '--exclude=.git' '--exclude=config.h' orig/dwl/dwl.c dwl/dwl.c
 +doodlenoinput(struct wlr_scene_buffer *buffer, double *sx, double *sy)
 +{
 +	return false;
++}
++
++static int
++ispentagram(void)
++{
++	enum { N = 80 };
++	int n = MIN(doodle.strokepoints, doodle.npoints);
++	float x[FIREPOINTS], y[FIREPOINTS], rx[N + 1], ry[N + 1];
++	float minx = 1e9f, miny = 1e9f, maxx = -1e9f, maxy = -1e9f, len = 0, step, acc = 0;
++	double total = 0;
++	int corners = 0, prevcorner = 0, k = 1;
++	if (n < 16)
++		return 0;
++	for (int i = 0; i < n; i++) {
++		int idx = (doodle.firstpoint + doodle.npoints - n + i) % FIREPOINTS;
++		x[i] = doodle.points[idx].x;
++		y[i] = doodle.points[idx].y;
++		minx = MIN(minx, x[i]);
++		maxx = MAX(maxx, x[i]);
++		miny = MIN(miny, y[i]);
++		maxy = MAX(maxy, y[i]);
++		if (i)
++			len += hypotf(x[i] - x[i - 1], y[i] - y[i - 1]);
++	}
++	if (maxx - minx < 60 || maxy - miny < 60 || len < 300)
++		return 0;
++	if (hypotf(x[n - 1] - x[0], y[n - 1] - y[0]) > 0.3f * MAX(maxx - minx, maxy - miny))
++		return 0;
++	step = len / N;
++	rx[0] = x[0];
++	ry[0] = y[0];
++	for (int i = 1; i < n && k < N; i++) {
++		float px = x[i - 1], py = y[i - 1], d = hypotf(x[i] - px, y[i] - py);
++		while (d > 0 && acc + d >= step && k < N) {
++			float t = (step - acc) / d;
++			px += (x[i] - px) * t;
++			py += (y[i] - py) * t;
++			rx[k] = px;
++			ry[k] = py;
++			k++;
++			d = hypotf(x[i] - px, y[i] - py);
++			acc = 0;
++		}
++		acc += d;
++	}
++	if (k < N / 2)
++		return 0;
++	rx[k] = rx[0];
++	ry[k] = ry[0];
++	for (int i = 0; i < k; i++) {
++		int a = (i + k - 1) % k, b = i, c = (i + 1) % k;
++		double d1 = atan2(ry[b] - ry[a], rx[b] - rx[a]), d2 = atan2(ry[c] - ry[b], rx[c] - rx[b]);
++		double t = remainder(d2 - d1, 2 * 3.14159265358979);
++		total += t;
++	}
++	for (int i = 0; i < k; i++) {
++		int a = (i + k - 3) % k, b = i, c = (i + 3) % k;
++		double d1 = atan2(ry[b] - ry[a], rx[b] - rx[a]), d2 = atan2(ry[c] - ry[b], rx[c] - rx[b]);
++		int corner = fabs(remainder(d2 - d1, 2 * 3.14159265358979)) > 1.75;
++		if (corner && !prevcorner)
++			corners++;
++		prevcorner = corner;
++	}
++	return fabs(total) > 3.0 * 3.14159265358979 && fabs(total) < 5.0 * 3.14159265358979 && corners >= 4 && corners <= 7;
++}
++
++enum { GlitchFrames = 48, GlitchMs = 38 };
++
++static struct {
++	struct wlr_scene_tree *tree;
++	struct wl_event_source *timer;
++	int frame;
++	uint32_t seed;
++	Monitor *m;
++} glitch;
++
++static uint32_t
++glitchrand(void)
++{
++	glitch.seed = glitch.seed * 1664525u + 1013904223u;
++	return glitch.seed >> 8;
++}
++
++static double
++glitchpower(int f)
++{
++	double t = (double)f / GlitchFrames;
++	double p = t < 0.12 ? t / 0.12 : t < 0.5 ? 1.0 : 1.0 - (t - 0.5) / 0.5;
++	if (t > 0.6 && f % 7 == 2)
++		p = 0.95;
++	return p;
++}
++
++static void
++glitchrect(int x, int y, int w, int h, float r, float g, float b, float a)
++{
++	float color[4] = { r * a, g * a, b * a, a };
++	struct wlr_scene_rect *rect;
++	if (w < 1 || h < 1 || !(rect = wlr_scene_rect_create(glitch.tree, w, h, color)))
++		return;
++	wlr_scene_node_set_position(&rect->node, x, y);
++}
++
++static void
++glitchdraw(void)
++{
++	struct wlr_scene_node *n;
++	struct wlr_box mb;
++	double p;
++	if (glitch.tree)
++		wlr_scene_node_destroy(&glitch.tree->node);
++	glitch.tree = NULL;
++	if (glitch.frame >= GlitchFrames || !glitch.m)
++		return;
++	if (!(glitch.tree = wlr_scene_tree_create(wall_tree->node.parent)))
++		return;
++	wlr_scene_node_place_above(&glitch.tree->node, &wall_tree->node);
++	p = glitchpower(glitch.frame);
++	mb = glitch.m->m;
++	wl_list_for_each(n, &wall_tree->children, link) {
++		struct wlr_scene_buffer *sb;
++		int bw, bh, dw, dh, slices;
++		if (n->type != WLR_SCENE_NODE_BUFFER || !n->enabled)
++			continue;
++		sb = wlr_scene_buffer_from_node(n);
++		if (!sb->buffer)
++			continue;
++		bw = sb->buffer->width;
++		bh = sb->buffer->height;
++		dw = sb->dst_width ? sb->dst_width : bw;
++		dh = sb->dst_height ? sb->dst_height : bh;
++		slices = 2 + (int)(p * 10);
++		for (int i = 0; i < slices && dh > 8; i++) {
++			int sh = 2 + (int)(glitchrand() % (unsigned)MAX(3, dh / 9));
++			int sy = (int)(glitchrand() % (unsigned)MAX(1, dh - sh));
++			int dx = (int)(((int)(glitchrand() % 161) - 80) * p * (i % 3 ? 1 : 2.5));
++			struct wlr_scene_buffer *s2 = wlr_scene_buffer_create(glitch.tree, sb->buffer);
++			if (!s2)
++				continue;
++			wlr_scene_buffer_set_source_box(s2, &(struct wlr_fbox){ 0, (double)sy * bh / dh, bw, (double)sh * bh / dh });
++			wlr_scene_buffer_set_dest_size(s2, dw, sh);
++			wlr_scene_node_set_position(&s2->node, n->x + dx, n->y + sy);
++		}
++	}
++	glitchrect(mb.x, mb.y, mb.width, mb.height, 0.55f, 0.0f, 0.04f, (float)(0.30 * p + (glitch.frame % 5 == 0 ? 0.12 * p : 0)));
++	for (int i = 0; i < 1 + (int)(p * 5); i++) {
++		int y = mb.y + (int)(glitchrand() % (unsigned)MAX(1, mb.height)), h = 1 + (int)(glitchrand() % 5);
++		if (glitchrand() % 2)
++			glitchrect(mb.x, y, mb.width, h, 0.0f, 0.95f, 0.9f, (float)(0.45 * p));
++		else
++			glitchrect(mb.x, y, mb.width, h, 0.95f, 0.0f, 0.75f, (float)(0.45 * p));
++	}
++	for (int y = mb.y + (int)(glitch.frame % 4); y < mb.y + mb.height; y += 4)
++		glitchrect(mb.x, y, mb.width, 1, 0.0f, 0.0f, 0.0f, (float)(0.28 * p));
++}
++
++static int
++glitchtick(void *data)
++{
++	glitch.frame++;
++	glitchdraw();
++	if (glitch.frame < GlitchFrames)
++		wl_event_source_timer_update(glitch.timer, GlitchMs);
++	return 0;
++}
++
++static void
++glitchstart(Monitor *m)
++{
++	if (!m || !wall_tree)
++		return;
++	glitch.m = m;
++	glitch.frame = 0;
++	glitch.seed = (uint32_t)nowms() | 1;
++	if (!glitch.timer)
++		glitch.timer = wl_event_loop_add_timer(event_loop, glitchtick, NULL);
++	glitchdraw();
++	if (glitch.timer)
++		wl_event_source_timer_update(glitch.timer, GlitchMs);
 +}
 +
 +static void
@@ -3307,6 +3539,8 @@ diff -ruN '--exclude=.git' '--exclude=config.h' orig/dwl/dwl.c dwl/dwl.c
 +	doodle.active = 0;
 +	if (doodle.shape == 3) {
 +		doodle.count++;
++		if (ispentagram())
++			glitchstart(doodle.m ? doodle.m : selmon);
 +		return;
 +	}
 +	if (doodle.shapetimer)
@@ -3911,7 +4145,7 @@ diff -ruN '--exclude=.git' '--exclude=config.h' orig/dwl/dwl.c dwl/dwl.c
  void
  focusclient(Client *c, int lift)
  {
-@@ -1541,11 +4522,11 @@
+@@ -1541,11 +4736,11 @@
  		/* Don't change border color if there is an exclusive focus or we are
  		 * handling a drag operation */
  		if (!exclusive_focus && !seat->drag)
@@ -3925,7 +4159,7 @@ diff -ruN '--exclude=.git' '--exclude=config.h' orig/dwl/dwl.c dwl/dwl.c
  	 * and focus it after the overlay is closed. */
  	if (old && (!c || client_surface(c) != old)
  			&& old_client_type == LayerShell && wlr_scene_node_coords(
-@@ -1557,12 +4538,12 @@
+@@ -1557,12 +4752,12 @@
  	if (focused_client && focused_client != c && !(c && client_is_unmanaged(c))) {
  		struct wlr_surface *s = client_surface(focused_client);
  		if (c)
@@ -3940,7 +4174,7 @@ diff -ruN '--exclude=.git' '--exclude=config.h' orig/dwl/dwl.c dwl/dwl.c
  
  	if (!c) {
  		/* With no client, all we have left is to clear focus */
-@@ -1598,6 +4579,256 @@
+@@ -1598,6 +4793,265 @@
  	focusclient(focustop(selmon), 1);
  }
  
@@ -4124,6 +4358,8 @@ diff -ruN '--exclude=.git' '--exclude=config.h' orig/dwl/dwl.c dwl/dwl.c
 +	selmon = t->mon;
 +	setmaximized(t, !t->ismaximized);
 +	focusclient(t, 1);
++	if (!t->isfullscreen)
++		wlr_scene_node_raise_to_top(&t->scene->node);
 +	drawbars();
 +}
 +
@@ -4141,8 +4377,15 @@ diff -ruN '--exclude=.git' '--exclude=config.h' orig/dwl/dwl.c dwl/dwl.c
 +		resize(c, c->mon->w, 0);
 +		wlr_scene_node_raise_to_top(&c->scene->node);
 +	} else {
++		struct wlr_box b = c->presnap;
++		if (b.width <= 0 || b.height <= 0) {
++			b.width = c->mon->w.width * 3 / 4;
++			b.height = c->mon->w.height * 3 / 4;
++			b.x = c->mon->w.x + (c->mon->w.width - b.width) / 2;
++			b.y = c->mon->w.y + (c->mon->w.height - b.height) / 2;
++		}
 +		c->issnapped = c->ismaximized = 0;
-+		resize(c, c->presnap, 0);
++		resize(c, b, 0);
 +		setfloating(c, c->maxfloating);
 +	}
 +	client_set_maximized(c, maximized);
@@ -4197,7 +4440,7 @@ diff -ruN '--exclude=.git' '--exclude=config.h' orig/dwl/dwl.c dwl/dwl.c
  void
  focusstack(const Arg *arg)
  {
-@@ -1671,6 +4902,52 @@
+@@ -1671,6 +5125,52 @@
  }
  
  void
@@ -4250,7 +4493,7 @@ diff -ruN '--exclude=.git' '--exclude=config.h' orig/dwl/dwl.c dwl/dwl.c
  handlesig(int signo)
  {
  	if (signo == SIGCHLD)
-@@ -1727,13 +5004,48 @@
+@@ -1727,13 +5227,48 @@
  	 * processing.
  	 */
  	const Key *k;
@@ -4299,7 +4542,7 @@ diff -ruN '--exclude=.git' '--exclude=config.h' orig/dwl/dwl.c dwl/dwl.c
  void
  keypress(struct wl_listener *listener, void *data)
  {
-@@ -1768,6 +5080,8 @@
+@@ -1768,6 +5303,8 @@
  				break;
  			}
  		}
@@ -4308,7 +4551,7 @@ diff -ruN '--exclude=.git' '--exclude=config.h' orig/dwl/dwl.c dwl/dwl.c
  	}
  
  	if (handled && group->wlr_group->keyboard.repeat_info.delay > 0)
-@@ -1827,12 +5141,65 @@
+@@ -1827,12 +5364,65 @@
  	return 0;
  }
  
@@ -4377,7 +4620,7 @@ diff -ruN '--exclude=.git' '--exclude=config.h' orig/dwl/dwl.c dwl/dwl.c
  }
  
  void
-@@ -1898,7 +5265,7 @@
+@@ -1898,7 +5488,7 @@
  
  	for (i = 0; i < 4; i++) {
  		c->border[i] = wlr_scene_rect_create(c->scene, 0, 0,
@@ -4386,7 +4629,7 @@ diff -ruN '--exclude=.git' '--exclude=config.h' orig/dwl/dwl.c dwl/dwl.c
  		c->border[i]->node.data = c;
  	}
  
-@@ -1932,7 +5299,34 @@
+@@ -1932,7 +5522,37 @@
  	} else {
  		applyrules(c);
  	}
@@ -4418,11 +4661,14 @@ diff -ruN '--exclude=.git' '--exclude=config.h' orig/dwl/dwl.c dwl/dwl.c
 +		resize(c, c->geom, 0);
 +	}
 +	notice[0] = '\0';
++	c->maptime = nowms();
++	if (c->mon == selmon && !c->isfullscreen && client_wants_focus(c) && c->isfloating)
++		wlr_scene_node_raise_to_top(&c->scene->node);
 +	drawbars();
  
  unset_fullscreen:
  	m = c->mon ? c->mon : xytomon(c->geom.x, c->geom.y);
-@@ -1954,6 +5348,11 @@
+@@ -1954,6 +5574,11 @@
  	 * protocol version
  	 * wlr_xdg_surface_schedule_configure() is used to send an empty reply. */
  	Client *c = wl_container_of(listener, c, maximize);
@@ -4434,7 +4680,7 @@ diff -ruN '--exclude=.git' '--exclude=config.h' orig/dwl/dwl.c dwl/dwl.c
  	if (c->surface.xdg->initialized
  			&& wl_resource_get_version(c->surface.xdg->toplevel->resource)
  					< XDG_TOPLEVEL_WM_CAPABILITIES_SINCE_VERSION)
-@@ -1961,24 +5360,6 @@
+@@ -1961,24 +5586,6 @@
  }
  
  void
@@ -4459,7 +4705,7 @@ diff -ruN '--exclude=.git' '--exclude=config.h' orig/dwl/dwl.c dwl/dwl.c
  motionabsolute(struct wl_listener *listener, void *data)
  {
  	/* This event is forwarded by the cursor when a pointer emits an _absolute_
-@@ -2009,6 +5390,9 @@
+@@ -2009,6 +5616,9 @@
  	struct wlr_surface *surface = NULL;
  	struct wlr_pointer_constraint_v1 *constraint;
  
@@ -4469,7 +4715,7 @@ diff -ruN '--exclude=.git' '--exclude=config.h' orig/dwl/dwl.c dwl/dwl.c
  	/* Find the client under the pointer and send the event along. */
  	xytonode(cursor->x, cursor->y, &surface, &c, &l, &sx, &sy);
  
-@@ -2057,6 +5441,8 @@
+@@ -2057,6 +5667,8 @@
  	/* Update drag icon's position */
  	wlr_scene_node_set_position(&drag_icon->node, (int)round(cursor->x), (int)round(cursor->y));
  
@@ -4478,7 +4724,7 @@ diff -ruN '--exclude=.git' '--exclude=config.h' orig/dwl/dwl.c dwl/dwl.c
  	/* If we are currently grabbing the mouse, handle and return */
  	if (cursor_mode == CurMove) {
  		/* Move the grabbed client to the new position. */
-@@ -2072,10 +5458,26 @@
+@@ -2072,10 +5684,26 @@
  			ny = selmon->w.y + selmon->w.height - grabc->geom.height;
  		resize(grabc, (struct wlr_box){.x = nx, .y = ny,
  			.width = grabc->geom.width, .height = grabc->geom.height}, 1);
@@ -4507,7 +4753,40 @@ diff -ruN '--exclude=.git' '--exclude=config.h' orig/dwl/dwl.c dwl/dwl.c
  		return;
  	}
  
-@@ -2116,17 +5518,34 @@
+@@ -2103,6 +5731,32 @@
+ 			event->unaccel_dx, event->unaccel_dy);
+ }
+ 
++static void
++clientgrab(Client *c, unsigned int mode)
++{
++	Client *under = NULL;
++	if (!c || c->isfullscreen || (cursor_mode != CurNormal && cursor_mode != CurPressed))
++		return;
++	xytonode(cursor->x, cursor->y, NULL, &under, NULL, NULL, NULL);
++	if (under != c)
++		return;
++	moveresize(&(Arg){ .ui = mode });
++}
++
++void
++requestmove(struct wl_listener *listener, void *data)
++{
++	Client *c = wl_container_of(listener, c, request_move);
++	clientgrab(c, CurMove);
++}
++
++void
++requestresize(struct wl_listener *listener, void *data)
++{
++	Client *c = wl_container_of(listener, c, request_resize);
++	clientgrab(c, CurResize);
++}
++
+ void
+ moveresize(const Arg *arg)
+ {
+@@ -2116,17 +5770,34 @@
  	setfloating(grabc, 1);
  	switch (cursor_mode = arg->ui) {
  	case CurMove:
@@ -4548,7 +4827,7 @@ diff -ruN '--exclude=.git' '--exclude=config.h' orig/dwl/dwl.c dwl/dwl.c
  		break;
  	}
  }
-@@ -2181,6 +5600,8 @@
+@@ -2181,6 +5852,8 @@
  		struct wlr_output *wlr_output = config_head->state.output;
  		Monitor *m = wlr_output->data;
  
@@ -4557,7 +4836,7 @@ diff -ruN '--exclude=.git' '--exclude=config.h' orig/dwl/dwl.c dwl/dwl.c
  		/* Ensure displays previously disabled by wlr-output-power-management-v1
  		 * are properly handled*/
  		m->asleep = 0;
-@@ -2254,44 +5675,6 @@
+@@ -2254,44 +5927,6 @@
  }
  
  void
@@ -4602,7 +4881,7 @@ diff -ruN '--exclude=.git' '--exclude=config.h' orig/dwl/dwl.c dwl/dwl.c
  powermgrsetmode(struct wl_listener *listener, void *data)
  {
  	struct wlr_output_power_v1_set_mode_event *event = data;
-@@ -2379,6 +5762,10 @@
+@@ -2379,6 +6014,10 @@
  	/* Update scene-graph, including borders */
  	wlr_scene_node_set_position(&c->scene->node, c->geom.x, c->geom.y);
  	wlr_scene_node_set_position(&c->scene_surface->node, c->bw, c->bw);
@@ -4613,7 +4892,7 @@ diff -ruN '--exclude=.git' '--exclude=config.h' orig/dwl/dwl.c dwl/dwl.c
  	wlr_scene_rect_set_size(c->border[0], c->geom.width, c->bw);
  	wlr_scene_rect_set_size(c->border[1], c->geom.width, c->bw);
  	wlr_scene_rect_set_size(c->border[2], c->bw, c->geom.height - 2 * c->bw);
-@@ -2408,22 +5795,15 @@
+@@ -2408,22 +6047,15 @@
  
  	/* Now that the socket exists and the backend is started, run the startup command */
  	if (startup_cmd) {
@@ -4638,7 +4917,7 @@ diff -ruN '--exclude=.git' '--exclude=config.h' orig/dwl/dwl.c dwl/dwl.c
  	}
  
  	/* Mark stdout as non-blocking to avoid the startup script
-@@ -2433,7 +5813,7 @@
+@@ -2433,7 +6065,7 @@
  	if (fd_set_nonblock(STDOUT_FILENO) < 0)
  		close(STDOUT_FILENO);
  
@@ -4647,7 +4926,7 @@ diff -ruN '--exclude=.git' '--exclude=config.h' orig/dwl/dwl.c dwl/dwl.c
  
  	/* At this point the outputs are initialized, choose initial selmon based on
  	 * cursor position, and set default cursor image */
-@@ -2499,7 +5879,7 @@
+@@ -2499,7 +6131,7 @@
  			(p && p->isfullscreen) ? LyrFS
  			: c->isfloating ? LyrFloat : LyrTile]);
  	arrange(c->mon);
@@ -4656,7 +4935,7 @@ diff -ruN '--exclude=.git' '--exclude=config.h' orig/dwl/dwl.c dwl/dwl.c
  }
  
  void
-@@ -2522,21 +5902,45 @@
+@@ -2522,21 +6154,45 @@
  		resize(c, c->prev, 0);
  	}
  	arrange(c->mon);
@@ -4705,7 +4984,7 @@ diff -ruN '--exclude=.git' '--exclude=config.h' orig/dwl/dwl.c dwl/dwl.c
  }
  
  /* arg > 1.0 will set mfact absolutely */
-@@ -2570,13 +5974,75 @@
+@@ -2570,13 +6226,75 @@
  	if (m) {
  		/* Make sure window actually overlaps with the monitor */
  		resize(c, c->geom, 0);
@@ -4782,7 +5061,7 @@ diff -ruN '--exclude=.git' '--exclude=config.h' orig/dwl/dwl.c dwl/dwl.c
  void
  setpsel(struct wl_listener *listener, void *data)
  {
-@@ -2609,6 +6075,7 @@
+@@ -2609,6 +6327,7 @@
  	for (i = 0; i < (int)LENGTH(sig); i++)
  		sigaction(sig[i], &sa, NULL);
  
@@ -4790,7 +5069,7 @@ diff -ruN '--exclude=.git' '--exclude=config.h' orig/dwl/dwl.c dwl/dwl.c
  	wlr_log_init(log_level, NULL);
  
  	/* The Wayland display is managed by libwayland. It handles accepting
-@@ -2626,10 +6093,20 @@
+@@ -2626,10 +6345,20 @@
  	/* Initialize the scene graph used to lay out windows */
  	scene = wlr_scene_create();
  	root_bg = wlr_scene_rect_create(&scene->tree, 0, 0, rootcolor);
@@ -4811,7 +5090,7 @@ diff -ruN '--exclude=.git' '--exclude=config.h' orig/dwl/dwl.c dwl/dwl.c
  
  	/* Autocreates a renderer, either Pixman, GLES2 or Vulkan for us. The user
  	 * can also specify a renderer using the WLR_RENDERER env var.
-@@ -2713,6 +6190,7 @@
+@@ -2713,6 +6442,7 @@
  	 * https://drewdevault.com/2018/07/29/Wayland-shells.html
  	 */
  	wl_list_init(&clients);
@@ -4819,7 +5098,7 @@ diff -ruN '--exclude=.git' '--exclude=config.h' orig/dwl/dwl.c dwl/dwl.c
  	wl_list_init(&fstack);
  
  	xdg_shell = wlr_xdg_shell_create(dpy, 6);
-@@ -2762,7 +6240,8 @@
+@@ -2762,7 +6492,8 @@
  	 * Xcursor themes to source cursor images from and makes sure that cursor
  	 * images are available at all scale factors on the screen (necessary for
  	 * HiDPI support). Scaled cursors will be loaded with each output. */
@@ -4829,7 +5108,7 @@ diff -ruN '--exclude=.git' '--exclude=config.h' orig/dwl/dwl.c dwl/dwl.c
  	setenv("XCURSOR_SIZE", "24", 1);
  
  	/*
-@@ -2807,6 +6286,8 @@
+@@ -2807,6 +6538,8 @@
  
  	kb_group = createkeyboardgroup();
  	wl_list_init(&kb_group->destroy.link);
@@ -4838,7 +5117,7 @@ diff -ruN '--exclude=.git' '--exclude=config.h' orig/dwl/dwl.c dwl/dwl.c
  
  	output_mgr = wlr_output_manager_v1_create(dpy);
  	wl_signal_add(&output_mgr->events.apply, &output_mgr_apply);
-@@ -2816,6 +6297,11 @@
+@@ -2816,6 +6549,11 @@
  	text_input_manager = wlr_text_input_manager_v3_create(dpy);
  	input_method_relay = input_method_relay_create();
  
@@ -4850,7 +5129,7 @@ diff -ruN '--exclude=.git' '--exclude=config.h' orig/dwl/dwl.c dwl/dwl.c
  	/* Make sure XWayland clients don't connect to the parent X server,
  	 * e.g when running in the x11 backend or the wayland backend and the
  	 * compositor has Xwayland support */
-@@ -2840,8 +6326,11 @@
+@@ -2840,8 +6578,11 @@
  spawn(const Arg *arg)
  {
  	if (fork() == 0) {
@@ -4862,7 +5141,7 @@ diff -ruN '--exclude=.git' '--exclude=config.h' orig/dwl/dwl.c dwl/dwl.c
  		execvp(((char **)arg->v)[0], (char **)arg->v);
  		die("dwl: execvp %s failed:", ((char **)arg->v)[0]);
  	}
-@@ -2858,6 +6347,66 @@
+@@ -2858,6 +6599,66 @@
  	LISTEN_STATIC(&drag->icon->events.destroy, destroydragicon);
  }
  
@@ -4929,7 +5208,7 @@ diff -ruN '--exclude=.git' '--exclude=config.h' orig/dwl/dwl.c dwl/dwl.c
  void
  tag(const Arg *arg)
  {
-@@ -2868,7 +6417,7 @@
+@@ -2868,7 +6669,7 @@
  	sel->tags = arg->ui & TAGMASK;
  	focusclient(focustop(selmon), 1);
  	arrange(selmon);
@@ -4938,7 +5217,7 @@ diff -ruN '--exclude=.git' '--exclude=config.h' orig/dwl/dwl.c dwl/dwl.c
  }
  
  void
-@@ -2882,7 +6431,7 @@
+@@ -2882,7 +6683,7 @@
  void
  tile(Monitor *m)
  {
@@ -4947,7 +5226,7 @@ diff -ruN '--exclude=.git' '--exclude=config.h' orig/dwl/dwl.c dwl/dwl.c
  	int i, n = 0;
  	Client *c;
  
-@@ -2892,28 +6441,42 @@
+@@ -2892,28 +6693,42 @@
  	if (n == 0)
  		return;
  
@@ -4999,7 +5278,7 @@ diff -ruN '--exclude=.git' '--exclude=config.h' orig/dwl/dwl.c dwl/dwl.c
  togglefloating(const Arg *arg)
  {
  	Client *sel = focustop(selmon);
-@@ -2941,7 +6504,20 @@
+@@ -2941,7 +6756,20 @@
  	sel->tags = newtags;
  	focusclient(focustop(selmon), 1);
  	arrange(selmon);
@@ -5021,7 +5300,7 @@ diff -ruN '--exclude=.git' '--exclude=config.h' orig/dwl/dwl.c dwl/dwl.c
  }
  
  void
-@@ -2954,7 +6530,7 @@
+@@ -2954,7 +6782,7 @@
  	selmon->tagset[selmon->seltags] = newtagset;
  	focusclient(focustop(selmon), 1);
  	arrange(selmon);
@@ -5030,7 +5309,7 @@ diff -ruN '--exclude=.git' '--exclude=config.h' orig/dwl/dwl.c dwl/dwl.c
  }
  
  void
-@@ -2988,6 +6564,7 @@
+@@ -2988,6 +6816,7 @@
  	if (c == grabc) {
  		cursor_mode = CurNormal;
  		grabc = NULL;
@@ -5038,7 +5317,7 @@ diff -ruN '--exclude=.git' '--exclude=config.h' orig/dwl/dwl.c dwl/dwl.c
  	}
  	if (c == focused_client)
  		focused_client = NULL;
-@@ -3019,7 +6596,7 @@
+@@ -3019,7 +6848,7 @@
  	c->image_capture_source = NULL;
  	wlr_scene_node_destroy(&c->scene->node);
  	client_surface(c)->data = NULL;
@@ -5047,7 +5326,7 @@ diff -ruN '--exclude=.git' '--exclude=config.h' orig/dwl/dwl.c dwl/dwl.c
  	motionnotify(0, NULL, 0, 0, 0, 0);
  }
  
-@@ -3108,6 +6685,7 @@
+@@ -3108,6 +6937,7 @@
  			selmon = m;
  		}
  	}
@@ -5055,7 +5334,7 @@ diff -ruN '--exclude=.git' '--exclude=config.h' orig/dwl/dwl.c dwl/dwl.c
  
  	if (selmon && selmon->wlr_output->enabled) {
  		wl_list_for_each(c, &clients, link) {
-@@ -3122,6 +6700,13 @@
+@@ -3122,6 +6952,13 @@
  		}
  	}
  
@@ -5069,7 +5348,7 @@ diff -ruN '--exclude=.git' '--exclude=config.h' orig/dwl/dwl.c dwl/dwl.c
  	/* FIXME: figure out why the cursor image is at 0,0 after turning all
  	 * the monitors on.
  	 * Move the cursor image where it used to be. It does not generate a
-@@ -3133,11 +6718,44 @@
+@@ -3133,11 +6970,44 @@
  }
  
  void
@@ -5115,13 +5394,22 @@ diff -ruN '--exclude=.git' '--exclude=config.h' orig/dwl/dwl.c dwl/dwl.c
  
  	if (c->foreign_toplevel_handle) {
  		struct wlr_ext_foreign_toplevel_handle_v1_state foreign_toplevel_state = {
-@@ -3155,14 +6773,14 @@
+@@ -3155,14 +7025,23 @@
  	struct wlr_xdg_activation_v1_request_activate_event *event = data;
  	Client *c = NULL;
  	toplevel_from_wlr_surface(event->surface, &c, NULL);
 -	if (!c || c == focustop(selmon))
 +	if (!c || c == focustop(selmon) || c->nofocus)
++		return;
++	if (client_surface(c)->mapped && c->maptime && nowms() - c->maptime < 3000 && !c->isminimized) {
++		if (c->mon)
++			selmon = c->mon;
++		focusclient(c, 1);
++		if (!c->isfullscreen)
++			wlr_scene_node_raise_to_top(&c->scene->node);
++		drawbars();
  		return;
++	}
  
  	c->isurgent = 1;
 -	printstatus();
@@ -5133,7 +5421,7 @@ diff -ruN '--exclude=.git' '--exclude=config.h' orig/dwl/dwl.c dwl/dwl.c
  }
  
  void
-@@ -3175,7 +6793,7 @@
+@@ -3175,7 +7054,7 @@
  		selmon->tagset[selmon->seltags] = arg->ui & TAGMASK;
  	focusclient(focustop(selmon), 1);
  	arrange(selmon);
@@ -5142,7 +5430,7 @@ diff -ruN '--exclude=.git' '--exclude=config.h' orig/dwl/dwl.c dwl/dwl.c
  }
  
  void
-@@ -3213,12 +6831,25 @@
+@@ -3213,12 +7092,25 @@
  	return o ? o->data : NULL;
  }
  
@@ -5168,7 +5456,7 @@ diff -ruN '--exclude=.git' '--exclude=config.h' orig/dwl/dwl.c dwl/dwl.c
  	int layer;
  
  	for (layer = NUM_LAYERS - 1; !surface && layer >= 0; layer--) {
-@@ -3226,9 +6857,12 @@
+@@ -3226,9 +7118,12 @@
  				!(node = wlr_scene_node_at(&layers[layer]->node, x, y, nx, ny)))
  			continue;
  
@@ -5184,7 +5472,7 @@ diff -ruN '--exclude=.git' '--exclude=config.h' orig/dwl/dwl.c dwl/dwl.c
  	}
  
  	if (psurface) *psurface = surface;
-@@ -3286,6 +6920,7 @@
+@@ -3286,6 +7181,7 @@
  
  	LISTEN(&client_surface(c)->events.map, &c->map, mapnotify);
  	LISTEN(&client_surface(c)->events.unmap, &c->unmap, unmapnotify);
@@ -5192,7 +5480,7 @@ diff -ruN '--exclude=.git' '--exclude=config.h' orig/dwl/dwl.c dwl/dwl.c
  }
  
  void
-@@ -3299,6 +6934,10 @@
+@@ -3299,6 +7195,10 @@
  				event->x, event->y, event->width, event->height);
  		return;
  	}
@@ -5203,7 +5491,7 @@ diff -ruN '--exclude=.git' '--exclude=config.h' orig/dwl/dwl.c dwl/dwl.c
  	if ((c->isfloating && c != grabc) || !c->mon->lt[c->mon->sellt]->arrange) {
  		resize(c, (struct wlr_box){.x = event->x - c->bw,
  				.y = event->y - c->bw, .width = event->width + c->bw * 2,
-@@ -3338,6 +6977,16 @@
+@@ -3338,6 +7238,16 @@
  	Client *c = wl_container_of(listener, c, dissociate);
  	wl_list_remove(&c->map.link);
  	wl_list_remove(&c->unmap.link);
@@ -5220,7 +5508,7 @@ diff -ruN '--exclude=.git' '--exclude=config.h' orig/dwl/dwl.c dwl/dwl.c
  }
  
  void
-@@ -3362,10 +7011,10 @@
+@@ -3362,10 +7272,10 @@
  		return;
  
  	c->isurgent = xcb_icccm_wm_hints_get_urgency(c->surface.xwayland->hints);
@@ -5233,7 +5521,7 @@ diff -ruN '--exclude=.git' '--exclude=config.h' orig/dwl/dwl.c dwl/dwl.c
  }
  
  void
-@@ -3389,8 +7038,21 @@
+@@ -3389,8 +7299,21 @@
  	char *startup_cmd = NULL;
  	int c;
  
@@ -5257,7 +5545,7 @@ diff -ruN '--exclude=.git' '--exclude=config.h' orig/dwl/dwl.c dwl/dwl.c
  			startup_cmd = optarg;
  		else if (c == 'd')
  			log_level = WLR_DEBUG;
-@@ -3411,5 +7073,5 @@
+@@ -3411,5 +7334,5 @@
  	return EXIT_SUCCESS;
  
  usage:

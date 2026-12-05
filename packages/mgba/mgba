@@ -1,0 +1,9 @@
+#!/bin/sh
+main() {
+	TINYHAT_AUDIO_RATE=
+	TINYHAT_AUDIO_QUANTUM=
+	[ ! -r /usr/lib/tinyhat/bench-audio ] || . /usr/lib/tinyhat/bench-audio
+	set -- ${TINYHAT_AUDIO_RATE:+-C sampleRate=$TINYHAT_AUDIO_RATE} ${TINYHAT_AUDIO_QUANTUM:+-C audioBuffers=$TINYHAT_AUDIO_QUANTUM} "$@"
+	exec tinyhat-run -g /usr/bin/mgba-bin "$@"
+}
+main "$@"; exit

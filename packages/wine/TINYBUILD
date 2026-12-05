@@ -1,6 +1,6 @@
 set pkgname wine
 set pkgver 11.23
-set pkgrel 2
+set pkgrel 3
 set pkgdesc 'A compatibility layer for running Windows programs'
 set arch i486 i686 x86_64
 set url https://www.winehq.org
@@ -10,11 +10,17 @@ set makedepends_build bison flex mingw-w64-gcc
 set options !lto
 set source "https://dl.winehq.org/wine/source/11.x/wine-$pkgver.tar.xz" \
     30-win32-aliases.conf \
-    wine-binfmt.conf
+    wine-binfmt.conf \
+    tinyhat-update-notice.patch
 set sha256sums b3eeee8837383b3eefb65e5b95851a2568d1dc54702cb100207dd0082b1a227f \
     9901a5ee619f24662b241672a7358364617227937d5f6d3126f70528ee5111e7 \
-    6dfdefec305024ca11f35ad7536565f5551f09119dda2028f194aee8f77077a4
+    6dfdefec305024ca11f35ad7536565f5551f09119dda2028f194aee8f77077a4 \
+    19a0e080becfa84e89d7bb1e593804a63327e1c1e3f8e7998a6418efeaa2d870
 set flags arch
+
+function prepare
+    patch -d wine-$pkgver -Np1 -i "$srcdir/tinyhat-update-notice.patch"; or return
+end
 
 function build
     set -l _crossarch -march=pentium4 -mfpmath=sse

@@ -1,4 +1,5 @@
 #include <glib/gstdio.h>
+#include <unistd.h>
 #include <gtk/gtk.h>
 #include <stdio.h>
 #include <string.h>
@@ -9,12 +10,12 @@
 #define CNC_SUM "0b13ab89a64c9918189b1dadd449ef6ed3cb3b7b19cabd96d8adbd95505bb908"
 #define BNET_URL "https://www.battle.net/download/getInstallerForGame?os=win&version=LIVE&gameProgram=BATTLENET_APP"
 #define BNET_EXE "drive_c/Program Files (x86)/Battle.net/Battle.net.exe"
-#define RUN_WRAPPER "t=$(date +%s); \"$@\"; s=$?; [ -z \"$TINY_LUDO_RESULT\" ] || echo \"$s $(($(date +%s) - t))\" > \"$TINY_LUDO_RESULT\"; wineserver -w; exit $s"
+#define RUN_WRAPPER "t=$(date +%s); \"$@\"; s=$?; [ -z \"$TINYHAT_GAMES_RESULT\" ] || echo \"$s $(($(date +%s) - t))\" > \"$TINYHAT_GAMES_RESULT\"; wineserver -w; exit $s"
 #define SETUP_OVERRIDES "winemenubuilder.exe=d;mscoree=d;mshtml=d"
 
 typedef struct {
 	char *id, *dir, *name, *exe, *args, *desktop, *catalog, *platform;
-	gboolean fresh, cnc, net, sandbox, unsandboxed_once, sandboxed_once, ran_sandboxed, stopping, running, icon_tried;
+	gboolean fresh, favorite, cnc, net, sandbox, unsandboxed_once, sandboxed_once, ran_sandboxed, stopping, running, icon_tried;
 	GSubprocess *proc;
 	gint64 played, started, last;
 	GdkTexture *icon;
@@ -58,12 +59,50 @@ static void free_id(gpointer data, GClosure *closure)
 
 static char *data_dir(void)
 {
-	return g_build_filename(g_get_user_data_dir(), "tiny-ludo", NULL);
+	return g_build_filename(g_get_user_data_dir(), "tinyhat-games", NULL);
+}
+
+static void migrate_old_name(void)
+{
+	const char *bases[] = { g_get_user_data_dir(), g_get_user_cache_dir() };
+	for (int i = 0; i < 2; i++) {
+		char *from = g_build_filename(bases[i], "tiny-ludo", NULL);
+		char *to = g_build_filename(bases[i], "tinyhat-games", NULL);
+		if (g_file_test(from, G_FILE_TEST_IS_DIR) && !g_file_test(from, G_FILE_TEST_IS_SYMLINK) && !g_file_test(to, G_FILE_TEST_EXISTS)
+				&& g_rename(from, to) == 0 && i == 0)
+			if (symlink("tinyhat-games", from) != 0)
+				g_printerr("tinyhat-games: could not link %s\n", from);
+		g_free(from);
+		g_free(to);
+	}
+	char *apps = g_build_filename(g_get_user_data_dir(), "applications", NULL);
+	GDir *d = g_dir_open(apps, 0, NULL);
+	const char *n;
+	while (d && (n = g_dir_read_name(d))) {
+		if (!g_str_has_prefix(n, "tiny-ludo-") || !g_str_has_suffix(n, ".desktop"))
+			continue;
+		char *from = g_build_filename(apps, n, NULL), *text = NULL;
+		char *to = g_strdup_printf("%s/tinyhat-games-%s", apps, n + strlen("tiny-ludo-"));
+		if (g_file_get_contents(from, &text, NULL, NULL)) {
+			GString *t = g_string_new(text);
+			g_string_replace(t, "Exec=tiny-ludo ", "Exec=tinyhat-games ", 0);
+			g_string_replace(t, "(Tiny Ludo)", "(Game Library)", 0);
+			if (g_file_set_contents(to, t->str, -1, NULL))
+				g_unlink(from);
+			g_string_free(t, TRUE);
+		}
+		g_free(text);
+		g_free(from);
+		g_free(to);
+	}
+	if (d)
+		g_dir_close(d);
+	g_free(apps);
 }
 
 static char *cache_dir(void)
 {
-	return g_build_filename(g_get_user_cache_dir(), "tiny-ludo", NULL);
+	return g_build_filename(g_get_user_cache_dir(), "tinyhat-games", NULL);
 }
 
 static char *prefix_of(game *g)
@@ -128,6 +167,7 @@ static gboolean save_game(game *g)
 	g_key_file_set_boolean(k, "Game", "Sandbox", g->sandbox);
 	g_key_file_set_int64(k, "Game", "LastPlayed", g->last);
 	g_key_file_set_int64(k, "Game", "PlaySeconds", g->played);
+	g_key_file_set_boolean(k, "Game", "Favorite", g->favorite);
 	char *path = g_build_filename(g->dir, "game.ini", NULL);
 	GError *err = NULL;
 	gboolean ok = g_key_file_save_to_file(k, path, &err);
@@ -166,6 +206,7 @@ static game *load_game(const char *dir, const char *id)
 		g->sandbox = !g_key_file_has_key(k, "Game", "Sandbox", NULL) || g_key_file_get_boolean(k, "Game", "Sandbox", NULL);
 		g->last = g_key_file_get_int64(k, "Game", "LastPlayed", NULL);
 		g->played = g_key_file_get_int64(k, "Game", "PlaySeconds", NULL);
+		g->favorite = g_key_file_get_boolean(k, "Game", "Favorite", NULL);
 	}
 	g_key_file_unref(k);
 	g_free(path);
@@ -175,6 +216,8 @@ static game *load_game(const char *dir, const char *id)
 static gint by_name(gconstpointer a, gconstpointer b)
 {
 	const game *x = *(game *const *)a, *y = *(game *const *)b;
+	if (x->favorite != y->favorite)
+		return x->favorite ? -1 : 1;
 	if (x->last != y->last)
 		return x->last > y->last ? -1 : 1;
 	return g_utf8_collate(x->name, y->name);
@@ -527,6 +570,61 @@ static exe_facts exe_inspect(const char *path)
 	return e;
 }
 
+static gboolean online(void)
+{
+	char *text = NULL;
+	gboolean found = FALSE;
+	if (g_file_get_contents("/proc/net/route", &text, NULL, NULL)) {
+		char **lines = g_strsplit(text, "\n", -1);
+		for (int i = 1; lines[i] && !found; i++) {
+			char **f = g_strsplit_set(lines[i], " \t", -1);
+			int n = 0;
+			const char *col[4] = { NULL, NULL, NULL, NULL };
+			for (int j = 0; f[j] && n < 4; j++)
+				if (*f[j])
+					col[n++] = f[j];
+			found = n == 4 && strcmp(col[1], "00000000") == 0 && (strtoul(col[3], NULL, 16) & 1);
+			g_strfreev(f);
+		}
+		g_strfreev(lines);
+		g_free(text);
+	}
+	if (!found && g_file_get_contents("/proc/net/ipv6_route", &text, NULL, NULL)) {
+		char **lines = g_strsplit(text, "\n", -1);
+		for (int i = 0; lines[i] && !found; i++)
+			found = g_str_has_prefix(lines[i], "00000000000000000000000000000000 00 ") && !strstr(lines[i], " lo");
+		g_strfreev(lines);
+		g_free(text);
+	}
+	return found;
+}
+
+static gboolean need_online(const char *what)
+{
+	if (online())
+		return TRUE;
+	char *t = g_strdup_printf("An internet connection is needed to %s", what);
+	GtkAlertDialog *d = gtk_alert_dialog_new("%s", t);
+	gtk_alert_dialog_set_detail(d, "Connect to a network, then try again.");
+	gtk_alert_dialog_show(d, win ? GTK_WINDOW(win) : NULL);
+	g_object_unref(d);
+	g_free(t);
+	return FALSE;
+}
+
+static gboolean wants_sandbox(const char *exe)
+{
+	static const char *fast[] = { "doukutsu.exe", NULL };
+	if (!exe)
+		return TRUE;
+	char *base = g_path_get_basename(exe);
+	char *lower = g_utf8_strdown(base, -1);
+	gboolean hit = g_strv_contains(fast, lower);
+	g_free(lower);
+	g_free(base);
+	return !hit;
+}
+
 static gboolean wants_cnc(const char *exe)
 {
 	static const char *known[] = { "starcraft.exe", "diablo.exe", "warcraft ii bne.exe", "c&c95.exe", "ra95.exe", NULL };
@@ -569,7 +667,7 @@ static void set_env(GSubprocessLauncher *l, game *g, const char *overrides)
 	g_subprocess_launcher_setenv(l, "WINEPREFIX", prefix, TRUE);
 	g_subprocess_launcher_setenv(l, "WINEDEBUG", "-all", TRUE);
 	char *result = g_build_filename(g->dir, "last-run.txt", NULL);
-	g_subprocess_launcher_setenv(l, "TINY_LUDO_RESULT", result, TRUE);
+	g_subprocess_launcher_setenv(l, "TINYHAT_GAMES_RESULT", result, TRUE);
 	g_free(result);
 	g_subprocess_launcher_setenv(l, "WINEDLLOVERRIDES", overrides ? overrides : "winemenubuilder.exe=d", TRUE);
 	g_free(prefix);
@@ -606,14 +704,29 @@ static void sandbox_args(GPtrArray *a, game *g, const char *cwd)
 	args(a, "--ro-bind-try", "/var/cache/fontconfig", "/var/cache/fontconfig", "--proc", "/proc", "--dev", "/dev",
 		"--dev-bind-try", "/dev/dri", "/dev/dri", "--dev-bind-try", "/dev/snd", "/dev/snd",
 		"--dev-bind-try", "/dev/input", "/dev/input", "--dev-bind-try", "/dev/ntsync", "/dev/ntsync",
+		"--dev-bind-try", "/dev/uinput", "/dev/uinput",
 		"--ro-bind-try", "/sys", "/sys", "--ro-bind-try", "/run/udev", "/run/udev", NULL);
 	if (!g->net)
 		args(a, "--unshare-net", NULL);
+	GDir *dev = g_dir_open("/dev", 0, NULL);
+	if (dev) {
+		const char *e;
+		while ((e = g_dir_read_name(dev))) {
+			if (g_str_has_prefix(e, "hidraw")) {
+				char *node = g_build_filename("/dev", e, NULL);
+				args(a, "--dev-bind-try", node, node, NULL);
+				g_free(node);
+			}
+		}
+		g_dir_close(dev);
+	}
 	const char *rt = g_get_user_runtime_dir();
 	const char *wl = g_getenv("WAYLAND_DISPLAY");
 	char *wayland = wl && wl[0] == '/' ? g_strdup(wl) : g_build_filename(rt, wl ? wl : "wayland-0", NULL);
 	char *pipewire = g_build_filename(rt, "pipewire-0", NULL);
-	args(a, "--dir", rt, "--bind-try", wayland, wayland, "--bind-try", pipewire, pipewire, NULL);
+	char *bar = g_build_filename(rt, "tinyhat-bar", NULL);
+	args(a, "--dir", rt, "--bind-try", wayland, wayland, "--bind-try", pipewire, pipewire, "--bind-try", bar, bar, NULL);
+	g_free(bar);
 	g_free(pipewire);
 	g_free(wayland);
 	char *tmp = g_build_filename(g->dir, "tmp", NULL);
@@ -850,6 +963,7 @@ static void set_exe(game *g, const char *exe)
 	g_clear_object(&g->icon);
 	g->icon_tried = FALSE;
 	g->cnc = wants_cnc(exe);
+	g->sandbox = wants_sandbox(exe);
 	save_game(g);
 	refresh();
 }
@@ -1106,9 +1220,13 @@ static gboolean have(const char *program)
 	return ok;
 }
 
+static int wine_state = -1;
+
 static gboolean have_wine(void)
 {
-	return have("wine");
+	if (wine_state < 0)
+		wine_state = g_file_test("/usr/bin/wine", G_FILE_TEST_IS_EXECUTABLE);
+	return wine_state;
 }
 
 static gboolean offer_fits(const offer *o)
@@ -1151,7 +1269,7 @@ static void offer_free(offer *o)
 static GPtrArray *load_offers(void)
 {
 	GPtrArray *out = g_ptr_array_new_with_free_func((GDestroyNotify)offer_free);
-	const char *path = g_getenv("TINY_LUDO_CATALOG");
+	const char *path = g_getenv("TINYHAT_GAMES_CATALOG");
 	char *text = NULL;
 	if (!g_file_get_contents(path ? path : "/usr/share/tinyhat/games.tsv", &text, NULL, NULL))
 		return out;
@@ -1231,7 +1349,7 @@ static gboolean has_game(const char *name)
 
 static void install_windows_offer(game *g, const offer *o)
 {
-	char *cache = g_build_filename(g_get_user_cache_dir(), "tiny-ludo", "downloads", NULL);
+	char *cache = g_build_filename(g_get_user_cache_dir(), "tinyhat-games", "downloads", NULL);
 	char *file = g_build_filename(cache, o->file, NULL);
 	char *sum = g_strconcat(file, ".sha256", NULL);
 	char *line = g_strdup_printf("%s  %s\n", o->sha, file);
@@ -1275,9 +1393,14 @@ static void install_offer(const offer *o)
 		return;
 	}
 	if (has_game(o->title)) {
-		alert("This game is already in Tiny Ludo", o->title);
+		alert("This game is already in your Game Library", o->title);
 		return;
 	}
+	char *what = g_strdup_printf("download %s", o->title);
+	gboolean ok = need_online(what);
+	g_free(what);
+	if (!ok)
+		return;
 	game *g = new_game(o->title);
 	if (!g)
 		return;
@@ -1380,8 +1503,84 @@ static void fill_explore(void)
 			"Choose the program that starts it", "app.add"));
 		if (is_x86_64())
 			gtk_box_append(GTK_BOX(explore_box), big_button("web-browser-symbolic", "Install Battle.net",
-				"Blizzard's launcher, downloaded from battle.net (needs internet)", "app.battlenet"));
+				"Blizzard's launcher, downloaded from battle.net", "app.battlenet"));
 	}
+	if (have("tinyhat-wine")) {
+		explore_heading("Wine");
+		if (have_wine())
+			gtk_box_append(GTK_BOX(explore_box), big_button("user-trash-symbolic", "Remove Wine",
+				"Frees disk space. Your games and their Wine folders are kept.", "app.wine"));
+		else
+			gtk_box_append(GTK_BOX(explore_box), big_button("system-software-install-symbolic", "Install Wine",
+				"Play Windows games and write Win32 and Win64 programs in C. Adds Wine, winetricks and two example programs.",
+				"app.wine"));
+	}
+}
+
+static GtkWidget *add_button;
+
+static void fill_add_menu(void)
+{
+	GMenu *m = g_menu_new();
+	if (have_wine()) {
+		g_menu_append(m, "Install from a setup program…", "app.install");
+		g_menu_append(m, "Add an installed game…", "app.add");
+	}
+	if (have_wine() && is_x86_64())
+		g_menu_append(m, "Install Battle.net", "app.battlenet");
+	gtk_menu_button_set_menu_model(GTK_MENU_BUTTON(add_button), G_MENU_MODEL(m));
+	g_object_unref(m);
+	gtk_widget_set_visible(add_button, have_wine());
+}
+
+static void hide_wine_setup(gboolean hide)
+{
+	char *dir = g_build_filename(g_get_user_data_dir(), "applications", NULL);
+	char *path = g_build_filename(dir, "tinyhat-wine.desktop", NULL);
+	if (hide) {
+		g_mkdir_with_parents(dir, 0755);
+		g_file_set_contents(path, "[Desktop Entry]\nType=Application\nName=Set up Wine\nExec=tinyhat-wine\nNoDisplay=true\n", -1, NULL);
+	} else {
+		g_unlink(path);
+	}
+	g_free(path);
+	g_free(dir);
+}
+
+static void wine_installer_done(GPid pid, gint status, gpointer data)
+{
+	gboolean installing = GPOINTER_TO_INT(data);
+	g_spawn_close_pid(pid);
+	wine_state = -1;
+	if (add_button)
+		fill_add_menu();
+	fill_explore();
+	if (installing && have_wine())
+		hide_wine_setup(TRUE);
+	else if (!installing && !have_wine())
+		hide_wine_setup(FALSE);
+	else if (installing)
+		alert("Wine was not installed", "Try again when you are online, or run tinyhat-wine in a terminal to see what went wrong.");
+}
+
+static void install_wine(void)
+{
+	gboolean installing = !have_wine();
+	char *argv[] = { "tinyhat-wine", installing ? NULL : "--remove", NULL };
+	GPid pid;
+	GError *err = NULL;
+	if (busy_game) {
+		alert("Please wait", "A game is being installed.");
+		return;
+	}
+	if (installing && !need_online("install Wine"))
+		return;
+	if (!g_spawn_async(NULL, argv, NULL, G_SPAWN_SEARCH_PATH | G_SPAWN_DO_NOT_REAP_CHILD, NULL, NULL, &pid, &err)) {
+		alert("Could not start the Wine installer", err->message);
+		g_error_free(err);
+		return;
+	}
+	g_child_watch_add(pid, wine_installer_done, GINT_TO_POINTER(installing));
 }
 
 static void show_explore(void)
@@ -1396,16 +1595,20 @@ static void install_battlenet(void)
 		alert("Please wait", "Another installation is running.");
 		return;
 	}
+	if (!need_online("install Battle.net"))
+		return;
 	game *g = new_game("Battle.net");
 	if (!g)
 		return;
+	g->sandbox = FALSE;
+	g->net = TRUE;
 	save_game(g);
 	g_ptr_array_insert(games, 0, g);
 	char *cache = cache_dir();
 	char *setup = g_build_filename(cache, "Battle.net-Setup.exe", NULL);
 	g_mkdir_with_parents(cache, 0755);
 	queue_prefix_setup(g);
-	queue_run("Installing fonts and the Visual C++ runtime (needs internet)", FALSE, NULL, NULL, "winetricks", "-q", "corefonts", "tahoma", "vcrun2022", NULL);
+	queue_run("Installing fonts and the Visual C++ runtime", FALSE, NULL, NULL, "winetricks", "-q", "corefonts", "tahoma", "vcrun2022", NULL);
 	queue_fn("Configuring Battle.net", bnet_config, NULL);
 	queue_run("Downloading Battle.net", TRUE, NULL, NULL, "curl", "-fL", "--max-time", "600", "-o", setup, BNET_URL, NULL);
 	queue_run("Running the Battle.net installer: log in or close the login window when it appears", FALSE, SETUP_OVERRIDES, cache, "wine", setup, NULL);
@@ -1435,6 +1638,10 @@ static void do_install(pending *p)
 		pending_free(p);
 		return;
 	}
+	if (p->extras && !need_online("install the core fonts and the Visual C++ 6 runtime")) {
+		pending_free(p);
+		return;
+	}
 	game *g = new_game(p->name);
 	if (!g) {
 		pending_free(p);
@@ -1444,10 +1651,11 @@ static void do_install(pending *p)
 	g_ptr_array_insert(games, 0, g);
 	queue_prefix_setup(g);
 	if (p->extras)
-		queue_run("Installing the core fonts and the Visual C++ 6 runtime (needs internet)", FALSE, NULL, NULL, "winetricks", "-q", "corefonts", "vcrun6", NULL);
+		queue_run("Installing the core fonts and the Visual C++ 6 runtime", FALSE, NULL, NULL, "winetricks", "-q", "corefonts", "vcrun6", NULL);
 	if (p->existing) {
 		g->exe = g_strdup(p->file);
 		g->cnc = wants_cnc(p->file);
+		g->sandbox = wants_sandbox(p->file);
 		save_game(g);
 	} else {
 		char *dir = g_path_get_dirname(p->file);
@@ -1622,7 +1830,7 @@ static void show_add(gboolean existing, const char *file)
 	gtk_box_append(GTK_BOX(box), left_label("Name"));
 	GtkWidget *name = gtk_entry_new();
 	gtk_box_append(GTK_BOX(box), name);
-	GtkWidget *extras = gtk_check_button_new_with_label("Install the core fonts and the Visual C++ 6 runtime (needs internet)");
+	GtkWidget *extras = gtk_check_button_new_with_label("Install the core fonts and the Visual C++ 6 runtime");
 	gtk_box_append(GTK_BOX(box), extras);
 	GtkWidget *row = button_row(box);
 	GtkWidget *cancel = gtk_button_new_with_label("Cancel");
@@ -2047,12 +2255,39 @@ static void remove_answer(GObject *src, GAsyncResult *res, gpointer user)
 	refresh();
 }
 
+static guint64 disk_usage(const char *path)
+{
+	GStatBuf st;
+	guint64 total = 0;
+	if (g_lstat(path, &st) != 0)
+		return 0;
+	if (S_ISREG(st.st_mode))
+		return (guint64)st.st_blocks * 512;
+	if (!S_ISDIR(st.st_mode))
+		return 0;
+	GDir *d = g_dir_open(path, 0, NULL);
+	const char *n;
+	while (d && (n = g_dir_read_name(d))) {
+		char *c = g_build_filename(path, n, NULL);
+		total += disk_usage(c);
+		g_free(c);
+	}
+	if (d)
+		g_dir_close(d);
+	return total;
+}
+
 static void ask_remove(game *g)
 {
 	GtkAlertDialog *d = gtk_alert_dialog_new("Remove %s?", g->name);
+	char *size = g_format_size(disk_usage(g->dir));
+	char *detail = g_strdup_printf("This deletes the game's Wine folder, with everything installed in it and its saved games. "
+		"That frees %s.", size);
 	gtk_alert_dialog_set_detail(d, g->catalog
-		? "This removes it from Tiny Ludo. Its files stay where Tiny Hat keeps games (like the roms folder), so emulators and Tiny Hat Play still find them."
-		: "This deletes the game's Wine folder, with everything installed in it and its saved games.");
+		? "This removes it from the Game Library. Its files stay where Tiny Hat keeps games (like the roms folder), so emulators and Game Search still find them."
+		: detail);
+	g_free(detail);
+	g_free(size);
 	const char *buttons[] = { "Cancel", "Remove", NULL };
 	gtk_alert_dialog_set_buttons(d, buttons);
 	gtk_alert_dialog_set_cancel_button(d, 0);
@@ -2070,6 +2305,19 @@ static void open_folder(game *g)
 	g_object_unref(l);
 	g_object_unref(f);
 	g_free(dir);
+}
+
+static void controllers(game *g)
+{
+	char *argv[] = { "wine", "control", "joy.cpl", NULL };
+	GError *err = NULL;
+	GSubprocess *p = spawn(g, argv, NULL, NULL, FALSE, &err);
+	if (p)
+		g_object_unref(p);
+	else {
+		alert("Could not open the game controller settings", err->message);
+		g_error_free(err);
+	}
 }
 
 static void winecfg(game *g)
@@ -2096,6 +2344,8 @@ static void game_action(GSimpleAction *a, GVariant *param, gpointer user)
 		show_settings(g);
 	else if (strcmp(name, "folder") == 0)
 		open_folder(g);
+	else if (strcmp(name, "controllers") == 0)
+		controllers(g);
 	else if (strcmp(name, "winecfg") == 0)
 		winecfg(g);
 	else if (strcmp(name, "stop") == 0)
@@ -2110,6 +2360,11 @@ static void game_action(GSimpleAction *a, GVariant *param, gpointer user)
 		else
 			g->sandboxed_once = TRUE;
 		play(g);
+	} else if (strcmp(name, "favorite") == 0) {
+		g->favorite = !g->favorite;
+		save_game(g);
+		g_ptr_array_sort(games, by_name);
+		refresh();
 	} else if (strcmp(name, "shortcut") == 0) {
 		if (has_shortcut(g))
 			remove_shortcut(g);
@@ -2137,21 +2392,42 @@ static GdkTexture *game_icon(game *g)
 	return g->icon;
 }
 
+static char *last_played(gint64 last)
+{
+	GDateTime *now = g_date_time_new_now_local(), *then = g_date_time_new_from_unix_local(last);
+	GDateTime *today = g_date_time_new_local(g_date_time_get_year(now), g_date_time_get_month(now), g_date_time_get_day_of_month(now), 0, 0, 0);
+	gint64 days = then ? (g_date_time_difference(today, then) + G_TIME_SPAN_DAY - 1) / G_TIME_SPAN_DAY : -1;
+	char *s = days < 0 ? g_strdup("") : days == 0 ? g_strdup("today") : days == 1 ? g_strdup("yesterday")
+		: days < 7 ? g_strdup_printf("%" G_GINT64_FORMAT " days ago", days) : g_date_time_format(then, "%-d %b %Y");
+	g_date_time_unref(today);
+	if (then)
+		g_date_time_unref(then);
+	g_date_time_unref(now);
+	return s;
+}
+
 static char *play_time(game *g)
 {
 	gint64 m = g->played / 60;
-	if (g->played <= 0)
-		return g_strdup(g->last > 0 ? "Played less than a minute" : "Not played yet");
+	char *amount, *when, *s;
+	if (g->played <= 0 && g->last <= 0)
+		return g_strdup("Not played yet");
 	if (m < 1)
-		return g_strdup("Played less than a minute");
-	if (m < 60)
-		return g_strdup_printf("Played %" G_GINT64_FORMAT " min", m);
-	return g_strdup_printf("Played %" G_GINT64_FORMAT " h %" G_GINT64_FORMAT " min", m / 60, m % 60);
+		amount = g_strdup("< 1 min");
+	else if (m < 60)
+		amount = g_strdup_printf("%" G_GINT64_FORMAT " min", m);
+	else
+		amount = g_strdup_printf("%" G_GINT64_FORMAT " h %" G_GINT64_FORMAT " min", m / 60, m % 60);
+	when = g->last > 0 ? last_played(g->last) : g_strdup("");
+	s = *when ? g_strdup_printf("%s · %s", amount, when) : g_strdup_printf("Played %s", amount);
+	g_free(amount);
+	g_free(when);
+	return s;
 }
 
 static char *shortcut_path(game *g)
 {
-	char *name = g_strdup_printf("tiny-ludo-%s.desktop", g->id);
+	char *name = g_strdup_printf("tinyhat-games-%s.desktop", g->id);
 	char *path = g_build_filename(g_get_user_data_dir(), "applications", name, NULL);
 	g_free(name);
 	return path;
@@ -2164,8 +2440,8 @@ static void write_shortcut(game *g)
 	char *icon = g_build_filename(g->dir, "icon.png", NULL);
 	GdkTexture *t = game_icon(g);
 	gboolean has_icon = t && gdk_texture_save_to_png(t, icon);
-	char *text = g_strdup_printf("[Desktop Entry]\nType=Application\nName=%s\nComment=Play %s with Wine (Tiny Ludo)\n"
-		"Exec=tiny-ludo --play %s\nIcon=%s\nTerminal=false\nCategories=Game;\n",
+	char *text = g_strdup_printf("[Desktop Entry]\nType=Application\nName=%s\nComment=Play %s with Wine (Game Library)\n"
+		"Exec=tinyhat-games --play %s\nIcon=%s\nTerminal=false\nCategories=Game;\n",
 		g->name, g->name, g->id, has_icon ? icon : "applications-games");
 	g_mkdir_with_parents(dir, 0755);
 	if (!g_file_set_contents(path, text, -1, NULL))
@@ -2218,6 +2494,12 @@ static GtkWidget *make_card(game *g)
 	g->timelabel = gtk_label_new(NULL);
 	gtk_widget_add_css_class(g->timelabel, "dim-label");
 	gtk_widget_add_css_class(g->timelabel, "caption");
+	if (g->favorite) {
+		GtkWidget *star = gtk_image_new_from_icon_name("starred-symbolic");
+		gtk_image_set_pixel_size(GTK_IMAGE(star), 12);
+		gtk_widget_set_tooltip_text(star, "Favorite");
+		gtk_box_append(GTK_BOX(caption), star);
+	}
 	gtk_box_append(GTK_BOX(caption), g->shield);
 	gtk_box_append(GTK_BOX(caption), g->timelabel);
 	gtk_box_append(GTK_BOX(box), caption);
@@ -2233,11 +2515,14 @@ static GtkWidget *make_card(game *g)
 	GMenu *m = g_menu_new();
 	if (!g->catalog)
 		menu_item(m, g->sandbox ? "Play without sandbox" : "Play in sandbox", "win.playalt", g->id);
+	menu_item(m, g->favorite ? "Remove from favorites" : "Add to favorites", "win.favorite", g->id);
 	menu_item(m, "Settings", "win.settings", g->id);
 	menu_item(m, has_shortcut(g) ? "Remove from the app menu" : "Add to the app menu", "win.shortcut", g->id);
 	menu_item(m, "Open folder", "win.folder", g->id);
 	if (!g->catalog)
 		menu_item(m, "Wine settings", "win.winecfg", g->id);
+	if (!g->catalog)
+		menu_item(m, "Game controllers", "win.controllers", g->id);
 	menu_item(m, "Stop all its programs", "win.stop", g->id);
 	menu_item(m, "Remove", "win.remove", g->id);
 	GtkWidget *more = gtk_menu_button_new();
@@ -2290,6 +2575,41 @@ static void refresh(void)
 	fill_explore();
 }
 
+static GtkWidget *search;
+
+static gboolean card_visible(GtkFlowBoxChild *child, gpointer user)
+{
+	const char *text = search ? gtk_editable_get_text(GTK_EDITABLE(search)) : "";
+	int i = gtk_flow_box_child_get_index(child);
+	if (!*text || i < 0 || (guint)i >= games->len)
+		return TRUE;
+	game *g = g_ptr_array_index(games, i);
+	char *needle = g_utf8_casefold(text, -1), *hay = g_utf8_casefold(g->name, -1);
+	gboolean hit = strstr(hay, needle) != NULL;
+	g_free(needle);
+	g_free(hay);
+	return hit;
+}
+
+static void search_changed(GtkSearchEntry *e, gpointer user)
+{
+	gtk_flow_box_invalidate_filter(GTK_FLOW_BOX(flow));
+}
+
+static void search_activate(GtkSearchEntry *e, gpointer user)
+{
+	const char *text = gtk_editable_get_text(GTK_EDITABLE(e));
+	for (guint i = 0; *text && i < games->len; i++) {
+		GtkFlowBoxChild *c = gtk_flow_box_get_child_at_index(GTK_FLOW_BOX(flow), (int)i);
+		if (c && card_visible(c, NULL)) {
+			game *g = g_ptr_array_index(games, i);
+			if (!g->running && busy_game != g)
+				play(g);
+			return;
+		}
+	}
+}
+
 static void child_activated(GtkFlowBox *box, GtkFlowBoxChild *child, gpointer user)
 {
 	(void)box;
@@ -2315,6 +2635,8 @@ static void app_action(GSimpleAction *a, GVariant *param, gpointer user)
 		install_battlenet();
 	else if (strcmp(name, "explore") == 0)
 		show_explore();
+	else if (strcmp(name, "wine") == 0)
+		install_wine();
 }
 
 static GtkWidget *big_button(const char *icon, const char *title, const char *detail, const char *action)
@@ -2352,7 +2674,7 @@ static GtkWidget *welcome_page(void)
 	GtkWidget *img = gtk_image_new_from_icon_name("applications-games");
 	gtk_image_set_pixel_size(GTK_IMAGE(img), 96);
 	gtk_box_append(GTK_BOX(box), img);
-	GtkWidget *title = gtk_label_new("Welcome to Tiny Ludo");
+	GtkWidget *title = gtk_label_new("Welcome to your Game Library");
 	gtk_widget_add_css_class(title, "title-1");
 	gtk_box_append(GTK_BOX(box), title);
 	GtkWidget *sub = gtk_label_new("Your games will be here. Explore games for Windows, DOS, retro consoles, ScummVM and Linux, "
@@ -2402,7 +2724,7 @@ static gboolean dropped(GtkDropTarget *target, const GValue *value, double x, do
 	if (ok)
 		open_program(path, !setup);
 	else
-		alert("Tiny Ludo can only use Windows programs", "Drop a setup program (.exe or .msi) or the program that starts a game (.exe).");
+		alert("The Game Library can only use Windows programs", "Drop a setup program (.exe or .msi) or the program that starts a game (.exe).");
 	g_free(base);
 	g_free(lower);
 	g_free(path);
@@ -2418,14 +2740,16 @@ static void activate(GtkApplication *a, gpointer user)
 	}
 	load_games();
 	win = gtk_application_window_new(a);
-	gtk_window_set_title(GTK_WINDOW(win), "Tiny Ludo");
+	gtk_window_set_title(GTK_WINDOW(win), "Game Library");
 	gtk_window_set_default_size(GTK_WINDOW(win), 760, 520);
 	static const GActionEntry wins[] = {
 		{ "settings", game_action, "s", NULL, NULL, { 0 } },
 		{ "folder", game_action, "s", NULL, NULL, { 0 } },
 		{ "winecfg", game_action, "s", NULL, NULL, { 0 } },
+		{ "controllers", game_action, "s", NULL, NULL, { 0 } },
 		{ "stop", game_action, "s", NULL, NULL, { 0 } },
 		{ "remove", game_action, "s", NULL, NULL, { 0 } },
+		{ "favorite", game_action, "s", NULL, NULL, { 0 } },
 		{ "shortcut", game_action, "s", NULL, NULL, { 0 } },
 		{ "playalt", game_action, "s", NULL, NULL, { 0 } },
 	};
@@ -2435,23 +2759,15 @@ static void activate(GtkApplication *a, gpointer user)
 		{ "add", app_action, NULL, NULL, NULL, { 0 } },
 		{ "battlenet", app_action, NULL, NULL, NULL, { 0 } },
 		{ "explore", app_action, NULL, NULL, NULL, { 0 } },
+		{ "wine", app_action, NULL, NULL, NULL, { 0 } },
 	};
 	g_action_map_add_action_entries(G_ACTION_MAP(a), apps, G_N_ELEMENTS(apps), NULL);
 	GtkWidget *header = gtk_header_bar_new();
-	GMenu *m = g_menu_new();
-	if (have_wine()) {
-		g_menu_append(m, "Install from a setup program…", "app.install");
-		g_menu_append(m, "Add an installed game…", "app.add");
-	}
-	if (have_wine() && is_x86_64())
-		g_menu_append(m, "Install Battle.net", "app.battlenet");
-	GtkWidget *add = gtk_menu_button_new();
-	gtk_menu_button_set_icon_name(GTK_MENU_BUTTON(add), "list-add-symbolic");
-	gtk_widget_set_tooltip_text(add, "Add a game");
-	gtk_menu_button_set_menu_model(GTK_MENU_BUTTON(add), G_MENU_MODEL(m));
-	g_object_unref(m);
-	gtk_header_bar_pack_start(GTK_HEADER_BAR(header), add);
-	gtk_widget_set_visible(add, have_wine());
+	add_button = gtk_menu_button_new();
+	gtk_menu_button_set_icon_name(GTK_MENU_BUTTON(add_button), "list-add-symbolic");
+	gtk_widget_set_tooltip_text(add_button, "Add a game");
+	fill_add_menu();
+	gtk_header_bar_pack_start(GTK_HEADER_BAR(header), add_button);
 	views = gtk_stack_new();
 	gtk_stack_set_transition_type(GTK_STACK(views), GTK_STACK_TRANSITION_TYPE_CROSSFADE);
 	GtkWidget *switcher = gtk_stack_switcher_new();
@@ -2472,9 +2788,22 @@ static void activate(GtkApplication *a, gpointer user)
 	gtk_widget_set_margin_end(flow, 8);
 	gtk_widget_set_margin_top(flow, 8);
 	g_signal_connect(flow, "child-activated", G_CALLBACK(child_activated), NULL);
+	gtk_flow_box_set_filter_func(GTK_FLOW_BOX(flow), card_visible, NULL, NULL);
 	GtkWidget *scroll = gtk_scrolled_window_new();
 	gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(scroll), flow);
-	gtk_stack_add_named(GTK_STACK(stack), scroll, "games");
+	gtk_widget_set_vexpand(scroll, TRUE);
+	search = gtk_search_entry_new();
+	gtk_search_entry_set_placeholder_text(GTK_SEARCH_ENTRY(search), "Type to search your games");
+	gtk_search_entry_set_key_capture_widget(GTK_SEARCH_ENTRY(search), win);
+	gtk_widget_set_margin_start(search, 14);
+	gtk_widget_set_margin_end(search, 14);
+	gtk_widget_set_margin_top(search, 10);
+	g_signal_connect(search, "search-changed", G_CALLBACK(search_changed), NULL);
+	g_signal_connect(search, "activate", G_CALLBACK(search_activate), NULL);
+	GtkWidget *library = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
+	gtk_box_append(GTK_BOX(library), search);
+	gtk_box_append(GTK_BOX(library), scroll);
+	gtk_stack_add_named(GTK_STACK(stack), library, "games");
 	gtk_stack_add_titled(GTK_STACK(views), stack, "library", "Games");
 	explore_box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 6);
 	gtk_widget_set_margin_start(explore_box, 18);
@@ -2533,7 +2862,7 @@ static int play_game(const char *id)
 	load_games();
 	game *g = find_game(id);
 	if (!g || !g->exe || !*g->exe) {
-		g_printerr("tiny-ludo: no game with the id %s (see tiny-ludo --list)\n", id);
+		g_printerr("tinyhat-games: no game with the id %s (see tinyhat-games --list)\n", id);
 		return 1;
 	}
 	GPtrArray *a = g_ptr_array_new_with_free_func(g_free);
@@ -2562,7 +2891,7 @@ static int play_game(const char *id)
 	g_free(dir);
 	g_ptr_array_free(a, TRUE);
 	if (!p) {
-		g_printerr("tiny-ludo: %s\n", err->message);
+		g_printerr("tinyhat-games: %s\n", err->message);
 		g_error_free(err);
 		return 1;
 	}
@@ -2589,7 +2918,7 @@ static int command_line(GApplication *a, GApplicationCommandLine *cl, gpointer u
 	} else if (argc == 2 && argv[1][0] != '-') {
 		arg = argv[1];
 	} else if (argc > 1) {
-		g_application_command_line_printerr(cl, "tiny-ludo: unknown arguments, see tiny-ludo --help\n");
+		g_application_command_line_printerr(cl, "tinyhat-games: unknown arguments, see tinyhat-games --help\n");
 	}
 	int status = 0;
 	if (arg) {
@@ -2598,7 +2927,7 @@ static int command_line(GApplication *a, GApplicationCommandLine *cl, gpointer u
 		if (path && g_file_test(path, G_FILE_TEST_IS_REGULAR)) {
 			open_program(path, known ? existing : guess_existing(path));
 		} else {
-			g_application_command_line_printerr(cl, "tiny-ludo: %s is not a file\n", arg);
+			g_application_command_line_printerr(cl, "tinyhat-games: %s is not a file\n", arg);
 			status = 1;
 		}
 		g_free(path);
@@ -2610,13 +2939,14 @@ static int command_line(GApplication *a, GApplicationCommandLine *cl, gpointer u
 
 int main(int argc, char **argv)
 {
+	migrate_old_name();
 	if (argc == 2 && (strcmp(argv[1], "--version") == 0 || strcmp(argv[1], "-v") == 0)) {
-		g_print("tiny-ludo " VERSION "\n");
+		g_print("tinyhat-games " VERSION "\n");
 		return 0;
 	}
 	if (argc == 2 && (strcmp(argv[1], "--help") == 0 || strcmp(argv[1], "-h") == 0)) {
-		g_print("Usage: tiny-ludo [FILE.EXE | --install SETUP.EXE | --add GAME.EXE | --list | --play ID | --version]\n"
-			"Install and play Windows games with Wine, each in its own Wine folder under %s/tiny-ludo.\n",
+		g_print("Usage: tinyhat-games [FILE.EXE | --install SETUP.EXE | --add GAME.EXE | --list | --play ID | --version]\n"
+			"Install and play Windows games with Wine, each in its own Wine folder under %s/tinyhat-games.\n",
 			g_get_user_data_dir());
 		return 0;
 	}
@@ -2624,7 +2954,7 @@ int main(int argc, char **argv)
 		return list_games();
 	if (argc == 3 && strcmp(argv[1], "--play") == 0)
 		return play_game(argv[2]);
-	app = gtk_application_new("org.tinyhat.TinyLudo", G_APPLICATION_HANDLES_COMMAND_LINE);
+	app = gtk_application_new("org.tinyhat.Games", G_APPLICATION_HANDLES_COMMAND_LINE);
 	g_signal_connect(app, "activate", G_CALLBACK(activate), NULL);
 	g_signal_connect(app, "command-line", G_CALLBACK(command_line), NULL);
 	int status = g_application_run(G_APPLICATION(app), argc, argv);

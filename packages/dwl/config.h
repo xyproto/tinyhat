@@ -266,9 +266,9 @@ static const Key keys[] = {
 
 static const Button buttons[] = {
     { ClkLtSymbol, 0,      BTN_LEFT,   togglelayout,   {0} },
-    { ClkTitle,    0,      BTN_LEFT,   taskclick,      {0} },
+    { ClkTitle,    0,      BTN_LEFT,   taskmaximize,   {0} },
     { ClkTitle,    0,      BTN_MIDDLE, taskclose,      {0} },
-    { ClkTitle,    0,      BTN_RIGHT,  taskmaximize,   {0} },
+    { ClkTitle,    0,      BTN_RIGHT,  taskclick,      {0} },
     { ClkStatus,   0,      BTN_LEFT,   spawn,          {.v = menucmd} },
     { ClkRoot,     0,      BTN_MIDDLE, rootmiddle,     {0} },
     { ClkRoot,     0,      BTN_RIGHT,  rootright,      {0} },

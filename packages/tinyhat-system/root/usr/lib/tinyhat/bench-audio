@@ -1,0 +1,9 @@
+bench=/run/tinyhat-bench/bench.conf
+if [ -r "$bench" ]; then
+	TINYHAT_AUDIO_RATE=$(sed -n 's/^rate=//p' "$bench")
+	TINYHAT_AUDIO_QUANTUM=$(sed -n 's/^quantum=//p' "$bench")
+	if [ -n "$TINYHAT_AUDIO_QUANTUM" ] && [ -z "${ZSNES_PIPEWIRE_LATENCY_MS-}" ]; then
+		ZSNES_PIPEWIRE_LATENCY_MS=$((TINYHAT_AUDIO_QUANTUM * 1000 / 48000))
+		export ZSNES_PIPEWIRE_LATENCY_MS
+	fi
+fi

@@ -1,6 +1,22 @@
 #!/bin/sh
-[ "$1" = --run ] || exec foot -T "Set up Wine" "$0" --run
+case $1 in
+--run|--run-remove) ;;
+--remove) exec foot -T "Remove Wine" "$0" --run-remove ;;
+*) exec foot -T "Set up Wine" "$0" --run ;;
+esac
 . /usr/lib/tinyhat/installer
+
+if [ "$1" = --run-remove ]; then
+	pkgs=$(pacman -Qq wine wine-staging winetricks wine-mono wine-gecko 2>/dev/null)
+	[ -n "$pkgs" ] || { printf 'Wine is not installed.\nPress Enter to close.\n'; read -r _; exit 0; }
+	printf 'This removes %s.\nYour games and Wine folders are kept. Remove Wine? [y/N] ' "$(echo $pkgs)"
+	read -r answer
+	case $answer in y|Y|yes) ;; *) exit 1 ;; esac
+	doas /usr/lib/tinyhat/pacman -Rns --noconfirm $pkgs || fail "Could not remove Wine. Programs that need Wine (like Battle.net) must be removed first."
+	printf '\nWine is removed. Press Enter to close.\n'
+	read -r _
+	exit 0
+fi
 cncurl=https://github.com/FunkyFr3sh/cnc-ddraw/releases/download/v7.1.0.0/cnc-ddraw.zip
 cncsum=0b13ab89a64c9918189b1dadd449ef6ed3cb3b7b19cabd96d8adbd95505bb908
 
@@ -46,7 +62,15 @@ else
 	printf '\nCould not download cnc-ddraw. Older DirectDraw games may show wrong colours or a white window.\n'
 fi
 
-printf '\nTo install and play Windows games, start Tiny Ludo from the application menu.\n'
+for d in win32 win64; do
+	[ -d "/etc/skel/cprojects/$d" ] || continue
+	mkdir -p "$HOME/cprojects/$d"
+	for f in "/etc/skel/cprojects/$d"/*; do
+		[ -e "$HOME/cprojects/$d/${f##*/}" ] || \cp "$f" "$HOME/cprojects/$d/"
+	done
+done
+
+printf '\nTo install and play Windows games, start the Game Library from the application menu (Ctrl+Alt+A).\n'
 wineserver -w
 
 printf '\nWine is ready. Start Windows programs with "wine program.exe", or run .exe files directly.\n'

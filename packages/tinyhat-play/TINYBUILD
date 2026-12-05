@@ -1,6 +1,6 @@
 set pkgname tinyhat-play
 set pkgver 1.3.8
-set pkgrel 3
+set pkgrel 4
 set pkgdesc 'Search for, download and launch homebrew games for classic gaming platforms'
 set arch i486 i686 x32
 set url https://github.com/xyproto/tinyhat-play
@@ -27,4 +27,6 @@ end
 
 function package
     make -C tinyhat-play-$pkgver DESTDIR="$pkgdir" PREFIX=/usr install; or return
+    sed -i -e 's/^Name=.*/Name=Game Search/' -e 's/^Comment=.*/Comment=Search for freeware and homebrew games by name, then download and play them/' "$pkgdir/usr/share/applications/tinyhat-play.desktop"; or return
+    grep -qx 'Name=Game Search' "$pkgdir/usr/share/applications/tinyhat-play.desktop"; or return
 end
