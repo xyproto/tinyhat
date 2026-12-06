@@ -47,6 +47,7 @@ static void fill_explore(void);
 static void update_play(game *g);
 static void run_next(void);
 static void play_now(game *g);
+static gboolean slow_gpu(void);
 static gboolean has_shortcut(game *g);
 static void write_shortcut(game *g);
 static void remove_shortcut(game *g);
@@ -726,7 +727,8 @@ static void set_env(GSubprocessLauncher *l, game *g, const char *overrides)
 	char *prefix = prefix_of(g);
 	g_subprocess_launcher_setenv(l, "WINEPREFIX", prefix, TRUE);
 	g_subprocess_launcher_setenv(l, "WINEDEBUG", "-all", TRUE);
-	g_subprocess_launcher_setenv(l, "TINYHAT_GAME", "1", TRUE);
+	if (!(g->cnc && !g->catalog && slow_gpu()))
+		g_subprocess_launcher_setenv(l, "TINYHAT_GAME", "1", TRUE);
 	char *result = g_build_filename(g->dir, "last-run.txt", NULL);
 	g_subprocess_launcher_setenv(l, "TINYHAT_GAMES_RESULT", result, TRUE);
 	g_free(result);
@@ -1947,6 +1949,55 @@ static gboolean cnc_verify(game *g, step *s)
 	return TRUE;
 }
 
+static gboolean slow_gpu(void)
+{
+	char *path = g_build_filename(g_get_user_runtime_dir(), "tinyhat", "gpu", NULL);
+	char *data = NULL;
+	gboolean slow = FALSE;
+	if (g_file_get_contents(path, &data, NULL, NULL))
+		slow = strstr(data, "slow=1\n") != NULL;
+	g_free(data);
+	g_free(path);
+	return slow;
+}
+
+static void cnc_gpu_settings(game *g)
+{
+	if (!slow_gpu())
+		return;
+	char *dir = exe_dir(g);
+	char *ini = g_build_filename(dir, "ddraw.ini", NULL);
+	char *data = NULL;
+	if (g_file_get_contents(ini, &data, NULL, NULL)) {
+		GString *out = g_string_new(NULL);
+		char **lines = g_strsplit(data, "\n", -1);
+		gboolean section = FALSE;
+		for (int i = 0; lines[i]; i++) {
+			char *l = lines[i];
+			const char *cr = g_str_has_suffix(l, "\r") ? "\r" : "";
+			if (l[0] == '[')
+				section = g_str_has_prefix(l, "[ddraw]");
+			if (section && g_str_has_prefix(l, "renderer="))
+				g_string_append_printf(out, "renderer=opengl%s", cr);
+			else if (section && g_str_has_prefix(l, "shader="))
+				g_string_append_printf(out, "shader=%s", cr);
+			else if (section && g_str_has_prefix(l, "windowed="))
+				g_string_append_printf(out, "windowed=false%s", cr);
+			else
+				g_string_append(out, l);
+			if (lines[i + 1])
+				g_string_append_c(out, '\n');
+		}
+		if (strcmp(out->str, data) != 0)
+			g_file_set_contents(ini, out->str, out->len, NULL);
+		g_string_free(out, TRUE);
+		g_strfreev(lines);
+	}
+	g_free(data);
+	g_free(ini);
+	g_free(dir);
+}
+
 static gboolean cnc_copy(game *g, step *s)
 {
 	char *src = g_build_filename(s->data, "ddraw.dll", NULL);
@@ -1988,6 +2039,7 @@ static gboolean cnc_copy(game *g, step *s)
 	g_free(dll);
 	g_free(dir);
 	g_free(src);
+	cnc_gpu_settings(g);
 	return TRUE;
 }
 
@@ -2140,6 +2192,8 @@ static void play(game *g)
 	g_free(dll);
 	g_free(dir);
 	if (!need_cnc) {
+		if (g->cnc)
+			cnc_gpu_settings(g);
 		play_now(g);
 		return;
 	}
@@ -2938,6 +2992,8 @@ static int play_game(const char *id)
 		g_printerr("tinyhat-games: no game with the id %s (see tinyhat-games --list)\n", id);
 		return 1;
 	}
+	if (!g->catalog && g->cnc)
+		cnc_gpu_settings(g);
 	GPtrArray *a = g_ptr_array_new_with_free_func(g_free);
 	if (g->catalog) {
 		g_ptr_array_add(a, g_strdup("tinyhat-getgame"));

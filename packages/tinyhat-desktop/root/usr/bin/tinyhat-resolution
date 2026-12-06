@@ -1,0 +1,28 @@
+#!/bin/sh
+pkill -x -u "$(id -u)" fuzzel && exit 0
+info=$(wlr-randr) || exit 1
+out=$(printf '%s\n' "$info" | awk '/^[^ ]/ { o = $1 } /^  Enabled: yes/ { print o; exit }')
+[ -n "$out" ] || exit 1
+list=$(printf '%s\n' "$info" | awk -v o="$out" '
+	/^[^ ]/ { cur = ($1 == o) }
+	cur && /^  Modes:/ { m = 1; next }
+	cur && m && /^    [0-9]+x[0-9]+ px/ {
+		res = $1; hz = $3 + 0
+		rank = $0 ~ /current/ ? 2 : $0 ~ /preferred/ ? 1 : 0
+		if (!(res in best) || rank > pick[res] || (rank == pick[res] && hz > best[res])) { best[res] = hz; raw[res] = $3; pick[res] = rank }
+		if ($0 ~ /current/) now = res
+		if (!(res in seen)) { seen[res] = 1; order[++n] = res }
+		next
+	}
+	m && !/^    / { m = 0 }
+	END {
+		for (i = 1; i <= n; i++) {
+			r = order[i]
+			printf "%s, %d Hz%s\t%s@%sHz\n", r, best[r] + 0.5, r == now ? " (current)" : "", r, raw[r]
+		}
+	}')
+[ -n "$list" ] || exit 1
+choice=$(printf '%s\n' "$list" | cut -f1 | fuzzel --dmenu --anchor top-left --x-margin 8 --y-margin 5 --prompt "Resolution ❯ ") || exit 0
+mode=$(printf '%s\n' "$list" | awk -F'\t' -v c="$choice" '$1 == c { print $2; exit }')
+[ -n "$mode" ] || exit 0
+exec wlr-randr --output "$out" --mode "$mode"

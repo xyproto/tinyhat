@@ -1,0 +1,23 @@
+set pkgname wlr-randr
+set pkgver 0.5.0
+set pkgrel 1
+set pkgdesc 'Utility to manage outputs of a Wayland compositor'
+set arch i486 i686 x32
+set url https://gitlab.freedesktop.org/emersion/wlr-randr
+set nvchecker source=git 'git=https://gitlab.freedesktop.org/emersion/wlr-randr.git' prefix=v
+set license MIT
+set depends wayland
+set makedepends git meson ninja
+set source "git+https://gitlab.freedesktop.org/emersion/wlr-randr#tag=v$pkgver"
+set sha256sums b71d04696e366ffd2f4abe6a219c9f1696396abe953397529f4e1c7a0fe5784c
+set flags arch
+
+function build
+    arch-meson build "$pkgname"; or return
+    ninja -C build; or return
+end
+
+function package
+    DESTDIR="$pkgdir" ninja -C build install; or return
+    install -Dm644 $pkgname/LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"; or return
+end
