@@ -11,8 +11,6 @@
 - [ ] Make it possible to install a `tinyfoxhat-desktop` package on Arch Linux and get a similar experience on Arch.
 - [ ] Split out all custom Tiny Hat programs into one or more separate repos.
 - [ ] Consider using gosh instead of bash.
-- [ ] When right-clicking the desktop background, then the background image should cycle.
-      But, when a doodle is active, the doodle should be cleared and the doodles reset instead.
 - [ ] Move vendored files into build/ and download them as needed when building instead of including them
       into this git repository. They take up too much space, unfortunately. Or! Split up this repo into
       several git repositories.
