@@ -147,6 +147,8 @@ help:
 	$(call target,packages,"build or fetch every package the images need")
 	$(call target,cross,"build the i486 packages of [image-orbiton] from our TINYBUILDs$(comma) with the i486-cross toolchain")
 	$(call target,orbiton,"$(B)/tinyhat-orbiton.img with only GRUB$(comma) Linux and Orbiton$(comma) from those packages")
+	$(call target,up,"update checksums$(comma) .SRCINFO and the locks after editing packages (PKG=\"a b\" for some$(comma) ALL=1 for every package)")
+	$(call target,sumcheck,"check the checksums of the files in the package directories")
 	$(call target,lock,"update distro.lock")
 	$(call target,lock-check,"check that distro.lock is up to date")
 	$(call target,lock-x86_64,"lock the prebuilt Arch Linux packages for the x86_64 image")
