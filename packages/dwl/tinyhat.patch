@@ -768,7 +768,7 @@ diff -ruN '--exclude=.git' '--exclude=config.h' '--exclude=dwl.bin' orig/dwl/dwl
  static void configurex11(struct wl_listener *listener, void *data);
  static void createnotifyx11(struct wl_listener *listener, void *data);
  static void dissociatex11(struct wl_listener *listener, void *data);
-@@ -479,6 +638,919 @@
+@@ -479,6 +638,923 @@
  /* configuration, allows nested code to access above variables */
  #include "config.h"
  
@@ -1386,8 +1386,12 @@ diff -ruN '--exclude=.git' '--exclude=config.h' '--exclude=dwl.bin' orig/dwl/dwl
 +static void
 +rootright(const Arg *arg)
 +{
-+	if (doodle.node) {
++	if (doodle.active || doodle.count || doodle.node) {
++		doodle.active = 0;
 +		doodlestop();
++		if (doodle.shapetimer)
++			wl_event_source_timer_update(doodle.shapetimer, 0);
++		doodle.shapepending = 0;
 +		doodle.count = 0;
 +		doodle.teal = 0;
 +		return;
