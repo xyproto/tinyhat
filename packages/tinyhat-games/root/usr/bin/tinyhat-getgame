@@ -46,13 +46,13 @@ install() {
 	curl -fsSL --max-time 900 -o "$tmp/$file" "$url" || { echo "tinyhat-getgame: could not download $url" >&2; exit 1; }
 	echo "$sum  $tmp/$file" | sha256sum -c --status || { echo "tinyhat-getgame: $file is not the expected file" >&2; exit 1; }
 	case $file in
-	*.zip)
+	*.zip | *.rar)
 		mkdir "$tmp/x" && bsdtar -xf "$tmp/$file" -C "$tmp/x" || exit 1
 		case $plat in
 		c64) find "$tmp/x" -iname "$run" -exec cp {} "$dir/$run" \; ;;
 		dos)
 			src=$tmp/x
-			[ "$(find "$src" -mindepth 1 -maxdepth 1 | wc -l)" = 1 ] && [ -d "$src/${run%%/*}" ] && src=$src/${run%%/*}
+			case $run in */*) [ -d "$src/${run%/*}" ] && src=$src/${run%/*} ;; esac
 			cp -r "$src/." "$dir/"
 			for f in "$dir"/*; do
 				u=$(printf '%s' "${f##*/}" | tr 'a-z' 'A-Z')

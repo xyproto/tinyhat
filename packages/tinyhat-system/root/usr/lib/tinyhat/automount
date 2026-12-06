@@ -55,7 +55,7 @@ case " $(cat /proc/cmdline) " in
 *" tinyhat.persist=none "* | *" tinyhat.nopersist "*) [ "$what" = "Hard disk" ] && opts=ro ;;
 esac
 case $type in
-vfat) opts=$opts,uid=$uid,gid=$uid,fmask=0022,dmask=0022,flush ;;
+vfat) opts=$opts,uid=$uid,gid=$uid,fmask=0022,dmask=0022,flush,iocharset=iso8859-1,utf8 ;;
 exfat) opts=$opts,uid=$uid,gid=$uid,fmask=0022,dmask=0022 ;;
 ntfs) type=ntfs3 opts=$opts,uid=$uid,gid=$uid ;;
 ext2 | ext3 | ext4) [ "$opts" = ro ] && opts=ro,noload ;;

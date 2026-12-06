@@ -619,7 +619,7 @@ static int host_mount(const char *d, const char *opts)
 	char o[128];
 	snprintf(o, sizeof o, "%s", opts);
 	if (!strcmp(t, "vfat"))
-		strcat(o, ",flush");
+		strcat(o, ",flush,iocharset=iso8859-1,utf8");
 	else if (!strcmp(t, "ntfs"))
 		t = "ntfs3";
 	else if (strcmp(t, "ext4") && strcmp(t, "xfs") && strcmp(t, "exfat"))

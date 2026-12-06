@@ -13,6 +13,8 @@ udevadm trigger --type=devices --action=add
 udevadm settle -t 10
 /usr/lib/tinyhat/persist >/dev/null 2>&1
 /usr/lib/systemd/systemd-vconsole-setup /dev/tty1 2>/dev/null
+export SDL_AUDIO_DRIVER=alsa SDL_AUDIO_ALSA_DEFAULT_DEVICE=sysdefault
+ls /dev/snd/pcmC*p >/dev/null 2>&1 || SDL_AUDIO_DRIVER=dummy
 cd "$HOME"
 action=reboot
 if ! setsid -w -c setpriv --reuid=tinyhat --regid=tinyhat --init-groups o "$HOME" </dev/tty1 >/dev/tty1 2>&1; then

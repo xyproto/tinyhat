@@ -46,9 +46,11 @@ if mountpoint -q /persist && [ ! -f /persist/timezone ]; then
 fi
 
 kb=
+kbtz=${tz-}
+[ -n "$kbtz" ] || [ ! -f /persist/timezone ] || kbtz=$(cat /persist/timezone)
 cmdkb=$(tr ' ' '\n' </proc/cmdline | sed -n 's/^tinyhat\.keyboard=//p' | tr : ' ')
-if [ -n "$cmdkb" ] || { [ -n "${tz-}" ] && [ ! -f /persist/vconsole.conf ]; }; then
-	kb=${cmdkb:-$(/usr/lib/tinyhat/tzkeyboard "$tz")}
+if [ -n "$cmdkb" ] || { [ -n "$kbtz" ] && [ ! -f /persist/vconsole.conf ]; }; then
+	kb=${cmdkb:-$(/usr/lib/tinyhat/tzkeyboard "$kbtz")}
 	layout=${kb%% *}
 	variant=
 	[ "$kb" = "$layout" ] || variant=${kb#* }
