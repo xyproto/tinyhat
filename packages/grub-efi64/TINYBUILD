@@ -1,18 +1,21 @@
 set pkgname grub-efi64
 set pkgver 2.14
-set pkgrel 3
+set pkgrel 4
 set pkgdesc 'GRUB for 64-bit UEFI, used to build the x32 image'
 set arch i486 i686
 set url https://www.gnu.org/software/grub/
 set license GPL-3.0-or-later
 set makedepends x32-gcc-stage1 flex bison python
 set options '!buildflags' '!strip' '!elfcheck'
-set source "https://ftp.gnu.org/gnu/grub/grub-$pkgver.tar.xz"
-set sha256sums bc8d3c73535b8838d8c8e2654d73edc4e6ae8c8acdb45d5df5dc9a1547446d43
+set source "https://ftp.gnu.org/gnu/grub/grub-$pkgver.tar.xz" \
+    cpuid-x86-64-v3.patch
+set sha256sums bc8d3c73535b8838d8c8e2654d73edc4e6ae8c8acdb45d5df5dc9a1547446d43 \
+    989db6ae72b2b53a76cdf332710e5bbc70d7ddc60640f9879fc4b172518a06d0
 
 function prepare
     cd grub-$pkgver; or return
     echo 'depends bli part_gpt' >grub-core/extra_deps.lst; or return
+    patch -Np1 -i "$srcdir/cpuid-x86-64-v3.patch"; or return
 end
 
 function build

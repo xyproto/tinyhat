@@ -1,0 +1,88 @@
+--- a/grub-core/commands/i386/cpuid.c
++++ b/grub-core/commands/i386/cpuid.c
+@@ -35,13 +35,15 @@
+        no argument is specified.  */
+     {"long-mode", 'l', 0, N_("Check if CPU supports 64-bit (long) mode (default)."), 0, 0},
+     {"pae", 'p', 0, N_("Check if CPU supports Physical Address Extension."), 0, 0},
++    {"x86-64-v3", 'v', 0, N_("Check if CPU supports the x86-64-v3 instruction sets."), 0, 0},
+     {0, 0, 0, 0, 0, 0}
+   };
+ 
+ enum
+   {
+     MODE_LM = 0,
+-    MODE_PAE = 1
++    MODE_PAE = 1,
++    MODE_V3 = 2
+   };
+ 
+ enum
+@@ -55,13 +57,58 @@
+ 
+ unsigned char grub_cpuid_has_longmode = 0, grub_cpuid_has_pae = 0;
+ 
++static void
++cpuid_count (grub_uint32_t leaf, grub_uint32_t sub, grub_uint32_t *a,
++	     grub_uint32_t *b, grub_uint32_t *c, grub_uint32_t *d)
++{
++#ifdef __x86_64__
++  asm volatile ("cpuid"
++		: "=a" (*a), "=b" (*b), "=c" (*c), "=d" (*d)
++		: "0" (leaf), "2" (sub));
++#else
++  asm volatile ("xchgl %%ebx, %1; cpuid; xchgl %%ebx, %1"
++		: "=a" (*a), "=r" (*b), "=c" (*c), "=d" (*d)
++		: "0" (leaf), "2" (sub));
++#endif
++}
++
++static int
++cpuid_has_v3 (void)
++{
++  const grub_uint32_t ecx1 = (1 << 0) | (1 << 9) | (1 << 12) | (1 << 13)
++    | (1 << 19) | (1 << 20) | (1 << 22) | (1 << 23) | (1 << 26) | (1 << 28)
++    | (1 << 29);
++  const grub_uint32_t ebx7 = (1 << 3) | (1 << 5) | (1 << 8);
++  const grub_uint32_t ecxe = (1 << 0) | (1 << 5);
++  grub_uint32_t a, b, c, d;
++
++  if (!grub_cpu_is_cpuid_supported ())
++    return 0;
++  cpuid_count (0, 0, &a, &b, &c, &d);
++  if (a < 7)
++    return 0;
++  cpuid_count (1, 0, &a, &b, &c, &d);
++  if ((c & ecx1) != ecx1)
++    return 0;
++  cpuid_count (7, 0, &a, &b, &c, &d);
++  if ((b & ebx7) != ebx7)
++    return 0;
++  cpuid_count (0x80000000, 0, &a, &b, &c, &d);
++  if (a < 0x80000001)
++    return 0;
++  cpuid_count (0x80000001, 0, &a, &b, &c, &d);
++  return (c & ecxe) == ecxe;
++}
++
+ static grub_err_t
+ grub_cmd_cpuid (grub_extcmd_context_t ctxt,
+ 		int argc __attribute__ ((unused)),
+ 		char **args __attribute__ ((unused)))
+ {
+   int val = 0;
+-  if (ctxt->state[MODE_PAE].set)
++  if (ctxt->state[MODE_V3].set)
++    val = cpuid_has_v3 ();
++  else if (ctxt->state[MODE_PAE].set)
+     val = grub_cpuid_has_pae;
+   else
+     val = grub_cpuid_has_longmode;
+@@ -116,7 +163,7 @@
+ #endif
+ 
+   cmd = grub_register_extcmd ("cpuid", grub_cmd_cpuid, 0,
+-			      "[-l]", N_("Check for CPU features."), options);
++			      "[-l|-p|-v]", N_("Check for CPU features."), options);
+ }
+ 
+ GRUB_MOD_FINI(cpuid)
