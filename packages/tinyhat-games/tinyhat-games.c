@@ -37,7 +37,7 @@ struct step {
 
 static GtkApplication *app;
 static GtkWidget *win, *stack, *flow, *busybar, *busylabel, *spinner, *views, *explore_box;
-static GPtrArray *games;
+static GPtrArray *games, *gone_games;
 static GQueue steps = G_QUEUE_INIT;
 static game *busy_game;
 static char *setup_file;
@@ -230,11 +230,49 @@ static gint by_name(gconstpointer a, gconstpointer b)
 	return g_utf8_collate(x->name, y->name);
 }
 
+static GHashTable *missing_catalog_games(GPtrArray *all)
+{
+	GHashTable *gone = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, NULL);
+	GPtrArray *argv = g_ptr_array_new();
+	g_ptr_array_add(argv, "tinyhat-getgame");
+	g_ptr_array_add(argv, "--missing");
+	for (guint i = 0; i < all->len; i++) {
+		game *g = g_ptr_array_index(all, i);
+		if (g->catalog && !g->fresh)
+			g_ptr_array_add(argv, g->catalog);
+	}
+	g_ptr_array_add(argv, NULL);
+	char *out = NULL;
+	gint status = 0;
+	if (argv->len > 3 && g_spawn_sync(NULL, (char **)argv->pdata, NULL, G_SPAWN_SEARCH_PATH | G_SPAWN_STDERR_TO_DEV_NULL,
+			NULL, NULL, &out, NULL, &status, NULL) && out) {
+		char **lines = g_strsplit(out, "\n", -1);
+		for (char **l = lines; *l; l++)
+			if (**l)
+				g_hash_table_add(gone, g_strdup(*l));
+		g_strfreev(lines);
+	}
+	g_free(out);
+	g_ptr_array_free(argv, TRUE);
+	return gone;
+}
+
+static gboolean files_gone(const game *g, GHashTable *gone_catalog)
+{
+	if (g->catalog)
+		return g_hash_table_contains(gone_catalog, g->catalog);
+	return g->exe && *g->exe && !g_file_test(g->exe, G_FILE_TEST_EXISTS);
+}
+
 static void load_games(void)
 {
 	if (games)
 		g_ptr_array_free(games, TRUE);
+	if (gone_games)
+		g_ptr_array_free(gone_games, TRUE);
 	games = g_ptr_array_new_with_free_func((GDestroyNotify)game_free);
+	gone_games = g_ptr_array_new_with_free_func((GDestroyNotify)game_free);
+	GPtrArray *all = g_ptr_array_new();
 	char *dir = data_dir();
 	GDir *d = g_dir_open(dir, 0, NULL);
 	if (d) {
@@ -242,12 +280,27 @@ static void load_games(void)
 		while ((e = g_dir_read_name(d))) {
 			game *g = load_game(dir, e);
 			if (g)
-				g_ptr_array_add(games, g);
+				g_ptr_array_add(all, g);
 		}
 		g_dir_close(d);
 	}
 	g_free(dir);
+	GHashTable *gone_catalog = missing_catalog_games(all);
+	for (guint i = 0; i < all->len; i++) {
+		game *g = g_ptr_array_index(all, i);
+		g_ptr_array_add(files_gone(g, gone_catalog) ? gone_games : games, g);
+	}
+	g_hash_table_unref(gone_catalog);
+	g_ptr_array_free(all, TRUE);
 	g_ptr_array_sort(games, by_name);
+}
+
+static game *take_gone_game(const char *name)
+{
+	for (guint i = 0; gone_games && i < gone_games->len; i++)
+		if (g_ascii_strcasecmp(((game *)g_ptr_array_index(gone_games, i))->name, name) == 0)
+			return g_ptr_array_steal_index(gone_games, i);
+	return NULL;
 }
 
 static game *find_game(const char *id)
@@ -1409,7 +1462,14 @@ static void install_offer(const offer *o)
 	g_free(what);
 	if (!ok)
 		return;
-	game *g = new_game(o->title);
+	game *g = take_gone_game(o->title);
+	if (g) {
+		g_clear_pointer(&g->exe, g_free);
+		g_clear_pointer(&g->catalog, g_free);
+		g_clear_pointer(&g->platform, g_free);
+	} else {
+		g = new_game(o->title);
+	}
 	if (!g)
 		return;
 	if (is_windows_plat(o->plat)) {
@@ -2869,6 +2929,11 @@ static int play_game(const char *id)
 {
 	load_games();
 	game *g = find_game(id);
+	for (guint i = 0; !g && i < gone_games->len; i++)
+		if (strcmp(((game *)g_ptr_array_index(gone_games, i))->id, id) == 0) {
+			g_printerr("tinyhat-games: the files of %s are gone; install it again in the Game Library\n", id);
+			return 1;
+		}
 	if (!g || !g->exe || !*g->exe) {
 		g_printerr("tinyhat-games: no game with the id %s (see tinyhat-games --list)\n", id);
 		return 1;

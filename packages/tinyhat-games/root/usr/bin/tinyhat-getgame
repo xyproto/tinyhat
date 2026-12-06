@@ -85,13 +85,30 @@ play() {
 	esac
 }
 
+missing() {
+	for t; do
+		(
+			entry "$t"
+			case $plat in
+			linux) command -v "$run" >/dev/null || echo "$t" ;;
+			windows | win32 | win64) ;;
+			*) [ -e "$target" ] || echo "$t" ;;
+			esac
+		)
+	done
+}
+
 main() {
 	case ${1-} in
 	--install) install "$2" ;;
 	--run) play "$2" ;;
+	--missing)
+		shift
+		missing "$@"
+		;;
 	"") exec tinyhat-games ;;
 	*)
-		echo "usage: tinyhat-getgame [--install TITLE | --run TITLE]" >&2
+		echo "usage: tinyhat-getgame [--install TITLE | --run TITLE | --missing TITLE...]" >&2
 		exit 2
 		;;
 	esac
