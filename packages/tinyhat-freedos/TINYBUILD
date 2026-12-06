@@ -1,11 +1,11 @@
 set pkgname tinyhat-freedos tinyhat-dosgames
 set pkgver 1.4
-set pkgrel 20
+set pkgrel 21
 set pkgdesc 'FreeDOS 1.4 live boot disk with free DOS games, EDIT, NASM and DEBUG, for the GRUB menu'
 set arch any
 set url https://www.freedos.org/
 set license GPL-2.0-or-later GPL-2.0-only BSD-2-Clause BSD-3-Clause MIT GPL-3.0-only LicenseRef-CWSDPMI LicenseRef-Kiloblaster
-set makedepends_build mtools apetoss unzip
+set makedepends_build mtools apetoss unzip nasm
 set _games https://www.ibiblio.org/pub/micro/pc-stuff/freedos/files/repositories/1.4/games
 set _dosgames https://dosgames.com/files
 set source FD14-FloppyEdition.zip::https://www.ibiblio.org/pub/micro/pc-stuff/freedos/files/distributions/$pkgver/FD14-FloppyEdition.zip \
@@ -17,18 +17,20 @@ set source FD14-FloppyEdition.zip::https://www.ibiblio.org/pub/micro/pc-stuff/fr
     edit-$pkgver.zip::https://www.ibiblio.org/pub/micro/pc-stuff/freedos/files/repositories/$pkgver/base/edit.zip \
     debug-$pkgver.zip::https://www.ibiblio.org/pub/micro/pc-stuff/freedos/files/repositories/$pkgver/base/debug.zip \
     nasm-$pkgver.zip::https://www.ibiblio.org/pub/micro/pc-stuff/freedos/files/repositories/$pkgver/devel/nasm.zip \
-    $_dosgames/dpacman.zip main.asm
+    $_dosgames/dpacman.zip main.asm flpybird-com.patch
 set noextract FD14-FloppyEdition.zip vitetris-$pkgver.zip kiloblas-$pkgver.zip zmiy-$pkgver.zip flpybird-$pkgver.zip ctmouse-$pkgver.zip edit-$pkgver.zip debug-$pkgver.zip nasm-$pkgver.zip dpacman.zip
 set sha256sums 45b1fa7c52dd996c3bfa5e352ffcd410781b952a6ad629f15a4c9ec4bbaefc5a \
     53a0be1c42ae9f2cb3e501d9cbf5e4b9d1d829b934966e2ca0d6ab0486dd7843 \
     74b580c38063e21d749e76c0e087d069ce69b8ad68ae3c39d7c4ce2f6ded3da6 \
-    86faa9a6d27f847082e419ffe018f14bcd419e0c9720e005b64a04b4dbda52d1 \
+    bcfa0602568678a5180787ac19b064e62d131fc586fe67af9b567dddd0f4c464 \
+    a6f5c0c1bf5aa1746c9a335714c58835d4ce1ed90caa8de9072d9fb7f1d08ac9 \
     fd47069fb3d9559604dcaef34ca4f3705a7f2f2cff3e4b205e361b79f10a8200 \
     6fc7bb68283f22387d0d5f310bf0cfc40af37324ad6bea7a574b57287bbb9841 \
     edece56e84709d23c745733bcd1fbd076b8a6ee2aea2e2bd814f9dd1ca9ca479 \
     f3497ec94f76b508a74904926a479cf33d75f6da332c432dfa72d5aaa2903cbe \
     a1d48a73ec21c267d032e5f5cf67b761d3147f7a4492fba371304d4f4126e2a7 \
-    f499184f97dab6670e7d207d84cddcfab8d8b4105ffc3d12a67f861e4fa37d50
+    f499184f97dab6670e7d207d84cddcfab8d8b4105ffc3d12a67f861e4fa37d50 \
+    de8954942525706aabe08783fb4c01b94a25715658e0e7bca50e12c8ef4442e3
 
 function _dosfile -a path
     string join \r\n -- $argv[2..] '' >$path
@@ -63,7 +65,12 @@ function build
     bsdtar -xf kiloblas-$pkgver.zip -C games GAMES/KILOBLAS; or return
     bsdtar -xf zmiy-$pkgver.zip -C games GAMES/ZMIY; or return
     _dosfile games/BATLINKS/ZMIY.BAT '@echo off' 'cd %DOSDRV%\GAMES\ZMIY' 'ZMIY.EXE' 'cd \\'
-    bsdtar -xf flpybird-$pkgver.zip -C games GAMES/FLPYBIRD/FLPYBIRD.COM GAMES/FLPYBIRD/LICENSE GAMES/FLPYBIRD/README.MD; or return
+    bsdtar -xf flpybird-$pkgver.zip -C games GAMES/FLPYBIRD/LICENSE GAMES/FLPYBIRD/README.MD; or return
+    rm -rf flpybird-src
+    mkdir flpybird-src; or return
+    bsdtar -xOf flpybird-$pkgver.zip SOURCE/FLPYBIRD/SOURCES.ZIP | bsdtar -xf - -C flpybird-src; or return
+    patch -d flpybird-src -Np1 -i $srcdir/flpybird-com.patch; or return
+    env -C flpybird-src nasm -isrc/ -DCOM -f bin -o ../games/GAMES/FLPYBIRD/FLPYBIRD.COM src/com.asm; or return
     _dosfile games/BATLINKS/FLPYBIRD.BAT '@echo off' 'cd %DOSDRV%\GAMES\FLPYBIRD' 'FLPYBIRD.COM' 'cd \\'
     mkdir -p games/GAMES/APETOSS; or return
     cp /usr/share/tinyhat/dos/APETOSS.EXE /usr/share/apetoss/APETOSS.C games/GAMES/APETOSS/; or return
@@ -77,7 +84,7 @@ function build
         'vframe /x18 /y4 /w44 /h17 /fLightCyan /bBlack Double Shadow' \
         'vecho /fLightRed "  Games"' 'vecho /fWhite "  Ape Toss (optional sound)"' 'vecho /fWhite "  Kiloblaster (with sound)"' \
         'vecho /fWhite "  Tetris (quiet)"' 'vecho /fWhite "  Double Pacman (with sound)"' \
-        'vecho /fWhite "  Floppy Bird (PC speaker)"' 'vecho /fWhite "  Zmiy, a snake game (quiet)"' \
+        'vecho /fWhite "  Floppy Bird (with sound)"' 'vecho /fWhite "  Zmiy, a snake game (quiet)"' \
         vecho 'vecho /fLightRed "  System"' \
         'vecho /fWhite "  Text editor"' 'vecho /fWhite "  DOS Prompt"' \
         'vecho /fWhite "  Install FreeDOS on a hard disk"' 'vecho /fLightCyan "  Restart the computer"' \

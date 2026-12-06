@@ -1,0 +1,34 @@
+diff -ruN a/src/com.asm b/src/com.asm
+--- a/src/com.asm
++++ b/src/com.asm
+@@ -6,6 +6,9 @@
+ 
+ ; entry point
+ _start:
++	mov ax, cs
++	add ax, 0x1000
++	mov [vidmem], ax
+ 	call main	; call main
+ 	jmp $		; loop forever
+ 
+diff -ruN a/src/sys/vga.asm b/src/sys/vga.asm
+--- a/src/sys/vga.asm
++++ b/src/sys/vga.asm
+@@ -1,7 +1,7 @@
+ %define VIDMEW 320		  ; video memory width
+ %define VIDMEH 200		  ; video memory height
+ %define VIDMES 64000	  ; video memory size
+-%define VIDMEM IMAGE_SIZE ; back buffer video memory
++%define VIDMEM [cs:vidmem] ; back buffer video memory
+ %define VIDMED 0xA000	  ; system video memory
+ 
+ ; ==========================================
+@@ -9,6 +9,8 @@
+ ; INPUT		: n/a
+ ; RETURN	: n/a
+ ; ==========================================
++vidmem: dw IMAGE_SIZE
++
+ set_vga_mode:
+ 	pusha
+ 
