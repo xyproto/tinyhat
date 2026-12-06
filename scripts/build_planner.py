@@ -700,7 +700,7 @@ def images_ninja(groups):
             if efi64:
                 deps += " build/pkg/i486/grub-efi64 build/pkg/i486/sbsigntools " + " ".join(
                     f"vendor/src/{n}" for n in shim) + " $sb_keys/tinyhat.cer"
-            cmd = (f"TINYHAT_VERSION=\"$version\" scripts/mkimg.sh {img}.img {kernel} build/initramfs.img {sfs}"
+            cmd = (f"TINYHAT_VERSION=\"$version\" TINYHAT_ARCH={arch} scripts/mkimg.sh {img}.img {kernel} build/initramfs.img {sfs}"
                    + (" efi64 $sb_keys" if efi64 else ""))
         elif "rpi" in p["boot"]:
             deps = (f"{kernel} build/initramfs-aarch64.img {sfs} build/.buildroot build/.buildroot-x86_64 "

@@ -37,6 +37,7 @@ cp "$top/config/grub.cfg" "$work/root/boot/grub/grub.cfg"
 [ -z "${TINYHAT_DEFAULT-}" ] || sed -i "s/^set default=0$/set default=$TINYHAT_DEFAULT/" "$work/root/boot/grub/grub.cfg"
 if [ -n "$efi64" ]; then
   echo "set tinyhat_arch=x86_64" > "$work/root/boot/grub/arch.cfg"
+  [ "${TINYHAT_ARCH-}" != x86_64_v3 ] || echo "set tinyhat_cpu=x86-64-v3" >> "$work/root/boot/grub/arch.cfg"
 else
   echo "set tinyhat_arch=i686" > "$work/root/boot/grub/arch.cfg"
 fi
