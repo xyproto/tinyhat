@@ -213,11 +213,18 @@ static game *load_game(const char *dir, const char *id)
 	return g;
 }
 
+static gboolean is_windows_game(const game *g)
+{
+	return !g->platform || !*g->platform || g_str_has_prefix(g->platform, "win");
+}
+
 static gint by_name(gconstpointer a, gconstpointer b)
 {
 	const game *x = *(game *const *)a, *y = *(game *const *)b;
 	if (x->favorite != y->favorite)
 		return x->favorite ? -1 : 1;
+	if (is_windows_game(x) != is_windows_game(y))
+		return is_windows_game(x) ? 1 : -1;
 	if (x->last != y->last)
 		return x->last > y->last ? -1 : 1;
 	return g_utf8_collate(x->name, y->name);
