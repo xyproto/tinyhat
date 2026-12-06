@@ -1,8 +1,6 @@
-diff --git main.c main.c
-index feacd8d..80ec352 100644
 --- a/main.c
 +++ b/main.c
-@@ -7,6 +7,7 @@
+@@ -8,6 +8,7 @@
  #include <stdlib.h>
  #include <string.h>
  #include <sys/stat.h>
@@ -10,11 +8,12 @@ index feacd8d..80ec352 100644
  #include <time.h>
  #include <unistd.h>
  
-@@ -67,10 +68,11 @@ static const Platform platforms[] = {
+@@ -69,11 +70,11 @@
      { "Sega Master System", "sms", "roms/sms", "sega master system rom", " sms gg ", "\\b(master ?system|sms|game ?gear)\\b", "tinyhat-emulate", 8 * MB },
      { "CHIP-8", "chip8", "roms/chip8", "chip-8 rom", " ch8 c8 sc8 xo8 ", "\\b(chip-?8|super-?chip|xo-?chip|octo)\\b", "octo-run", MB },
      { "ZX Spectrum", "zx", "roms/zx", "zx spectrum game", " tap tzx z80 sna szx dsk trd scl ", "\\b(zx ?spectrum|speccy)\\b", "tinyhat-emulate", 16 * MB },
 -    { "WINE", "wine", "roms/wine", "WIN32", " exe ", "\\b(windows|win32|wine)\\b", "wine", 512 * MB },
+-    { "WINE", "wine", "roms/wine", "WIN64", " exe ", "\\b(windows|win64|wine)\\b", "wine", 512 * MB },
 +    { "Win32", "win32", "roms/win32", "freeware windows game download", " exe ", "\\b(windows|win32|wine)\\b", "wine", 512 * MB },
 +    { "Win64", "win64", "roms/win64", "freeware 64-bit windows game download", " exe ", "\\b(windows|win64|x64|64-?bit)\\b", "wine", (gsize)2048 * MB },
  };
@@ -24,7 +23,7 @@ index feacd8d..80ec352 100644
  static GtkWidget* radios[G_N_ELEMENTS(platforms)];
  
  static const Platform* plat = &platforms[0];
-@@ -89,11 +91,19 @@ static const char* home(void)
+@@ -92,11 +93,19 @@
      return h && *h ? h : "/tmp";
  }
  
@@ -45,8 +44,17 @@ index feacd8d..80ec352 100644
      found = g_find_program_in_path("wine");
      g_free(found);
      return found != NULL;
-@@ -1201,6 +1211,28 @@ static int tic_cart_ok(const unsigned char* d, size_t n)
-     return 0;
+@@ -1303,7 +1312,7 @@
+         return;
+     }
+     score = match_score(query, name);
+-    if (score <= 0 && page_score > 0 && (!strcmp(plat->dir, "dos") || !strcmp(plat->dir, "wine")))
++    if (score <= 0 && page_score > 0 && (!strcmp(plat->dir, "dos") || is_windows(plat)))
+         score = page_score / 2;
+     g_free(name);
+     if (score <= 0)
+@@ -1652,6 +1661,28 @@
+     return 1;
  }
  
 +static int pe_runs(const char* path)
@@ -74,27 +82,36 @@ index feacd8d..80ec352 100644
  static int rom_ok(const char* path)
  {
      unsigned char b[0x110];
-@@ -1232,8 +1264,8 @@ static int rom_ok(const char* path)
+@@ -1683,8 +1714,8 @@
          g_free(all);
          return ok;
      }
 -    if (!strcmp(plat->dir, "wine"))
--        return !memcmp(b, "MZ", 2);
+-        return pe_header_ok(path, 1);
 +    if (is_windows(plat))
-+        return !memcmp(b, "MZ", 2) && pe_runs(path);
++        return pe_header_ok(path, 1) && pe_runs(path);
+     if (!strcmp(plat->dir, "dos"))
+         return dos_file_ok(path);
      if (!strcmp(plat->dir, "gba"))
-         return b[0xb2] == 0x96;
-     if (!strcmp(plat->dir, "nes") && ext_in(path, " nes "))
-@@ -1351,7 +1383,7 @@ static void dos_scan(const char* dir, int depth, const char* game, const char* q
+@@ -1833,7 +1864,7 @@
              g_free(p);
              continue;
          }
 -        if (!strcmp(plat->dir, "wine"))
 +        if (is_windows(plat))
-             rank = ext_in(n, " exe ") ? 1 : 0;
+             rank = ext_in(n, " exe ") ? 10 : 0;
          else
-             rank = ext_in(n, " bat ") ? 1 : ext_in(n, " exe ") ? 2
-@@ -1495,7 +1527,7 @@ static char* install(const char* query, Candidate* c, const char* work)
+             rank = ext_in(n, " bat ") ? 10 : ext_in(n, " exe ") ? 20
+@@ -1846,7 +1877,7 @@
+             g_free(p);
+             continue;
+         }
+-        if ((!strcmp(plat->dir, "wine") && !pe_header_ok(p, 1))
++        if ((is_windows(plat) && !pe_header_ok(p, 1))
+             || (!strcmp(plat->dir, "dos") && !dos_file_ok(p))) {
+             g_free(p);
+             continue;
+@@ -1989,7 +2020,7 @@
          argv[4] = extract;
          status("Extracting %s", name);
          if (g_spawn_sync(NULL, argv, NULL, G_SPAWN_SEARCH_PATH | G_SPAWN_STDOUT_TO_DEV_NULL | G_SPAWN_STDERR_TO_DEV_NULL, NULL, NULL, NULL, NULL, &st, NULL) && g_spawn_check_wait_status(st, NULL)) {
@@ -103,3 +120,12 @@ index feacd8d..80ec352 100644
                  char* game = stem(c->name ? c->name : name);
                  dest = install_dos(extract, game, query);
                  g_free(game);
+@@ -2232,7 +2263,7 @@
+         rom = try_candidates(cands, query);
+         g_ptr_array_set_size(cands, 0);
+     }
+-    gboolean allow_itch = strcmp(plat->dir, "dos") && strcmp(plat->dir, "wine");
++    gboolean allow_itch = strcmp(plat->dir, "dos") && !is_windows(plat);
+     if (!rom) {
+         GPtrArray* results = ignore_cache ? NULL : search_cache_load(query);
+         gboolean from_cache = results != NULL;

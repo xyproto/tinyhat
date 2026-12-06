@@ -1,0 +1,1198 @@
+diff --git a/main.c b/main.c
+index feacd8d..4a4fcb6 100644
+--- a/main.c
++++ b/main.c
+@@ -3,6 +3,7 @@
+ #include <dirent.h>
+ #include <glib/gstdio.h>
+ #include <gtk/gtk.h>
++#include <stdint.h>
+ #include <stdio.h>
+ #include <stdlib.h>
+ #include <string.h>
+@@ -15,7 +16,8 @@
+ #define MAX_RESULTS 10
+ #define MB (1024 * 1024)
+ 
+-static GtkWidget *win, *entry, *button, *statuslbl;
++static GtkWidget *win, *entry, *button, *statuslbl, *setup_check, *ems_check, *ignore_cache_check;
++static gboolean ems_on = TRUE;
+ static gboolean busy = FALSE;
+ static gboolean headless = FALSE;
+ static int host_is(const char* host, const char* domain);
+@@ -61,13 +63,14 @@ static const Platform platforms[] = {
+     { "GBA", "gba", "roms/gba", "gba rom", " gba ", "\\b(gba|game ?boy advance)\\b", "tinyhat-emulate", 64 * MB },
+     { "Sega Genesis", "genesis", "roms/genesis", "sega genesis rom", " md gen smd bin ", "\\b(genesis|mega ?drive)\\b", "tinyhat-emulate", 32 * MB },
+     { "C64", "c64", "roms/c64", "c64 game", " d64 d71 d81 g64 prg t64 tap crt p00 ", "\\b(commodore ?64|c64)\\b", "tinyhat-emulate", 16 * MB },
+-    { "DOS", "dos", "roms/DOS", "dos game", " exe com bat iso img cue ", "\\b(dos|ms-?dos)\\b", "tinyhat-dosbox", 512 * MB },
++    { "DOS", "dos", "roms/DOS", "DOS download", " exe com bat iso img cue ", "\\b(dos|ms-?dos)\\b", "tinyhat-dosbox", 512 * MB },
+     { "TIC-80", "tic80", "roms/tic80", "tic-80 game", " tic tic80 ", "\\b(tic-?80)\\b", "tic80", 16 * MB },
+     { "NES", "nes", "roms/NES", "nes rom", " nes fds unf unif ", "\\b(nes|famicom|nintendo entertainment system)\\b", "tinyhat-emulate", 8 * MB },
+     { "Sega Master System", "sms", "roms/sms", "sega master system rom", " sms gg ", "\\b(master ?system|sms|game ?gear)\\b", "tinyhat-emulate", 8 * MB },
+     { "CHIP-8", "chip8", "roms/chip8", "chip-8 rom", " ch8 c8 sc8 xo8 ", "\\b(chip-?8|super-?chip|xo-?chip|octo)\\b", "octo-run", MB },
+     { "ZX Spectrum", "zx", "roms/zx", "zx spectrum game", " tap tzx z80 sna szx dsk trd scl ", "\\b(zx ?spectrum|speccy)\\b", "tinyhat-emulate", 16 * MB },
+     { "WINE", "wine", "roms/wine", "WIN32", " exe ", "\\b(windows|win32|wine)\\b", "wine", 512 * MB },
++    { "WINE", "wine", "roms/wine", "WIN64", " exe ", "\\b(windows|win64|wine)\\b", "wine", 512 * MB },
+ };
+ 
+ static const int radio_order[] = { 3, 4, 1, 6, 2, 7, 0, 5, 8, 9, 10 };
+@@ -197,6 +200,11 @@ static char* index_key(const char* query, const Platform* p)
+     return g_strdup_printf("%s/%s", p->dir, nq);
+ }
+ 
++static int dos_file_ok(const char* path);
++static int name_affinity(const char* a, const char* b);
++static void dos_scan(const char* dir, int depth, const char* game, const char* query, char** best, int* best_rank,
++    int* best_depth);
++
+ static char* index_lookup(const char* query, const Platform* p)
+ {
+     char *key = index_key(query, p), *path = index_path(), *data = NULL, *found = NULL;
+@@ -207,7 +215,8 @@ static char* index_lookup(const char* query, const Platform* p)
+             if (!tab)
+                 continue;
+             *tab = '\0';
+-            if (!strcmp(lines[i], key) && g_file_test(tab + 1, G_FILE_TEST_IS_REGULAR))
++            if (!strcmp(lines[i], key) && g_file_test(tab + 1, G_FILE_TEST_IS_REGULAR)
++                && (strcmp(p->dir, "dos") || dos_file_ok(tab + 1)))
+                 found = g_strdup(tab + 1);
+         }
+         g_strfreev(lines);
+@@ -232,6 +241,15 @@ static void index_add(const char* query, const char* rom, const Platform* p)
+     g_free(key);
+ }
+ 
++static void search_cache_save(const char* query, GPtrArray* results);
++
++typedef struct {
++    char* rom;
++    char* query;
++    gboolean run_setup;
++    GPtrArray* search_results;
++} Launch;
++
+ static char* find_cached(const char* query, const Platform** found_plat)
+ {
+     char* best_path = NULL;
+@@ -255,7 +273,39 @@ static char* find_cached(const char* query, const Platform** found_plat)
+         if (d) {
+             while ((e = readdir(d))) {
+                 int s;
+-                if (e->d_name[0] == '.' || !ext_in(e->d_name, p->exts))
++                if (e->d_name[0] == '.')
++                    continue;
++                if (!strcmp(p->dir, "dos")) {
++                    char *sub = g_build_filename(dir, e->d_name, NULL), *exe = NULL, ns[64], *st;
++                    const Platform* saved = plat;
++                    int rank = 0, depth = 0;
++                    if (!g_file_test(sub, G_FILE_TEST_IS_DIR) || g_file_test(sub, G_FILE_TEST_IS_SYMLINK)) {
++                        g_free(sub);
++                        continue;
++                    }
++                    plat = p;
++                    dos_scan(sub, 0, NULL, query, &exe, &rank, &depth);
++                    plat = saved;
++                    g_free(sub);
++                    if (!exe)
++                        continue;
++                    st = stem(exe);
++                    norm(st, ns, sizeof(ns));
++                    g_free(st);
++                    s = MAX(match_score(query, e->d_name), match_score(query, exe));
++                    if (!s)
++                        s = name_affinity(ns, query) * 150;
++                    if (s > best_score) {
++                        g_free(best_path);
++                        best_path = exe;
++                        best_score = s;
++                        best_plat = p;
++                    } else {
++                        g_free(exe);
++                    }
++                    continue;
++                }
++                if (!ext_in(e->d_name, p->exts))
+                     continue;
+                 s = match_score(query, e->d_name);
+                 if (s > best_score) {
+@@ -301,16 +351,275 @@ static void set_controls(gboolean active)
+     busy = !active;
+     if (headless)
+         return;
++    if (!active)
++        gtk_window_set_focus(GTK_WINDOW(win), NULL);
+     gtk_widget_set_sensitive(button, active);
+     gtk_widget_set_sensitive(entry, active);
++    if (setup_check)
++        gtk_widget_set_sensitive(setup_check, active);
++    if (ems_check)
++        gtk_widget_set_sensitive(ems_check, active);
++    if (ignore_cache_check)
++        gtk_widget_set_sensitive(ignore_cache_check, active);
+     for (size_t i = 0; i < G_N_ELEMENTS(radios); i++)
+         if (radios[i])
+             gtk_widget_set_sensitive(radios[i], active);
++    if (active)
++        gtk_widget_grab_focus(entry);
++}
++
++static char* find_dos_setup(const char* rom)
++{
++    char* dir = g_path_get_dirname(rom);
++    GDir* d = g_dir_open(dir, 0, NULL);
++    const char* n;
++    char* found = NULL;
++    size_t found_rank = 0;
++    static const char* names[] = { "setup", "setsound", "sndsetup", "sound", "config" };
++    if (!d) {
++        g_free(dir);
++        return NULL;
++    }
++    while ((n = g_dir_read_name(d))) {
++        char *p, *st, ns[64];
++        if (!ext_in(n, " exe com bat "))
++            continue;
++        st = stem(n);
++        norm(st, ns, sizeof(ns));
++        g_free(st);
++        for (size_t i = 0; i < G_N_ELEMENTS(names) && (!found || i < found_rank); i++) {
++            if (strcmp(ns, names[i]))
++                continue;
++            p = g_build_filename(dir, n, NULL);
++            if (dos_file_ok(p)) {
++                g_free(found);
++                found = p;
++                found_rank = i;
++            } else {
++                g_free(p);
++            }
++            break;
++        }
++    }
++    g_dir_close(d);
++    g_free(dir);
++    return found;
++}
++
++typedef struct {
++    char* exe;
++    char* args;
++} BatStep;
++
++static void bat_step_free(gpointer p)
++{
++    BatStep* s = p;
++    g_free(s->exe);
++    g_free(s->args);
++    g_free(s);
++}
++
++static char* dos_resolve_cmd(const char* dir, const char* cmd)
++{
++    static const char* exts[] = { "", ".com", ".exe", ".bat" };
++    char* clean = g_strdup(cmd);
++    char* slash;
++    for (char* p = clean; *p; p++)
++        if (*p == '\\')
++            *p = '/';
++    slash = strrchr(clean, '/');
++    const char* base = slash ? slash + 1 : clean;
++    char* sub = slash ? g_strndup(clean, (gsize)(slash - clean)) : NULL;
++    char* search_dir = (sub && sub[0] && sub[1] != ':') ? g_build_filename(dir, sub, NULL) : g_strdup(dir);
++    GDir* d = g_dir_open(search_dir, 0, NULL);
++    char* found = NULL;
++    if (d) {
++        GPtrArray* names = g_ptr_array_new_with_free_func(g_free);
++        const char* n;
++        while ((n = g_dir_read_name(d)))
++            g_ptr_array_add(names, g_strdup(n));
++        g_dir_close(d);
++        for (size_t e = 0; e < G_N_ELEMENTS(exts) && !found; e++) {
++            char* target = g_strconcat(base, exts[e], NULL);
++            for (guint i = 0; i < names->len; i++) {
++                const char* fn = names->pdata[i];
++                if (!g_ascii_strcasecmp(fn, target)) {
++                    char* full = g_build_filename(search_dir, fn, NULL);
++                    if (g_file_test(full, G_FILE_TEST_IS_REGULAR)) {
++                        found = full;
++                        break;
++                    }
++                    g_free(full);
++                }
++            }
++            g_free(target);
++        }
++        g_ptr_array_free(names, TRUE);
++    }
++    g_free(search_dir);
++    g_free(sub);
++    g_free(clean);
++    return found;
++}
++
++static char* bat_expand_vars(const char* line, GHashTable* vars)
++{
++    GString* out = g_string_new(NULL);
++    for (const char* p = line; *p;) {
++        if (*p == '%' && isdigit((unsigned char)p[1])) {
++            p += 2;
++        } else if (*p == '%' && p[1] == '%') {
++            g_string_append_c(out, '%');
++            p += 2;
++        } else if (*p == '%') {
++            const char* end = strchr(p + 1, '%');
++            if (end && end > p + 1) {
++                char* key = g_ascii_strup(p + 1, (gssize)(end - (p + 1)));
++                const char* val = g_hash_table_lookup(vars, key);
++                if (val)
++                    g_string_append(out, val);
++                g_free(key);
++                p = end + 1;
++                continue;
++            }
++            g_string_append_c(out, *p++);
++        } else {
++            g_string_append_c(out, *p++);
++        }
++    }
++    return g_string_free(out, FALSE);
++}
++
++static void expand_bat_rec(const char* bat_path, GPtrArray* steps, GHashTable* vars, GHashTable* visited, int depth)
++{
++    char* data = NULL;
++    char* dir;
++    char** lines;
++    if (depth > 8 || g_hash_table_contains(visited, bat_path))
++        return;
++    g_hash_table_add(visited, g_strdup(bat_path));
++    if (!g_file_get_contents(bat_path, &data, NULL, NULL))
++        return;
++    dir = g_path_get_dirname(bat_path);
++    lines = g_strsplit(data, "\n", -1);
++    for (int i = 0; lines[i]; i++) {
++        char* raw = g_strstrip(lines[i]);
++        while (*raw == '@')
++            raw++;
++        while (isspace((unsigned char)*raw))
++            raw++;
++        if (!*raw || *raw == ':' || (!g_ascii_strncasecmp(raw, "rem", 3) && (!raw[3] || isspace((unsigned char)raw[3]))))
++            continue;
++        char* line = g_strstrip(bat_expand_vars(raw, vars));
++        if (!*line) {
++            g_free(line);
++            continue;
++        }
++        char* sp = line;
++        while (*sp && !isspace((unsigned char)*sp) && *sp != '=')
++            sp++;
++        char* kw = g_ascii_strdown(line, (gssize)(sp - line));
++        char* rest = sp;
++        while (isspace((unsigned char)*rest))
++            rest++;
++        if (!strcmp(kw, "echo") || !strcmp(kw, "cls") || !strcmp(kw, "pause") || !strcmp(kw, "verify")
++            || !strcmp(kw, "break") || !strcmp(kw, "prompt") || !strcmp(kw, "path") || !strcmp(kw, "goto")) {
++            g_free(kw);
++            g_free(line);
++            continue;
++        }
++        if (!strcmp(kw, "set")) {
++            char* eq = strchr(rest, '=');
++            if (eq && eq > rest) {
++                char* k = g_ascii_strup(rest, (gssize)(eq - rest));
++                g_hash_table_replace(vars, g_strstrip(k), g_strdup(eq + 1));
++            }
++            g_free(kw);
++            g_free(line);
++            continue;
++        }
++        if (!strcmp(kw, "cd") || !strcmp(kw, "chdir")) {
++            if (*rest && strcmp(rest, ".") && strcmp(rest, "\\")) {
++                char* sub = g_strdup(rest);
++                for (char* p = sub; *p; p++)
++                    if (*p == '\\')
++                        *p = '/';
++                char* next_dir = g_build_filename(dir, sub, NULL);
++                if (g_file_test(next_dir, G_FILE_TEST_IS_DIR)) {
++                    g_free(dir);
++                    dir = next_dir;
++                } else {
++                    g_free(next_dir);
++                }
++                g_free(sub);
++            }
++            g_free(kw);
++            g_free(line);
++            continue;
++        }
++        char* cmd_line = (!strcmp(kw, "call") || !strcmp(kw, "lh") || !strcmp(kw, "loadhigh")) ? rest : line;
++        g_free(kw);
++        if (!*cmd_line) {
++            g_free(line);
++            continue;
++        }
++        char* end_tok = cmd_line;
++        while (*end_tok && !isspace((unsigned char)*end_tok))
++            end_tok++;
++        char* cmd = g_strndup(cmd_line, (gsize)(end_tok - cmd_line));
++        char* args = g_strstrip(g_strdup(end_tok));
++        char* resolved = dos_resolve_cmd(dir, cmd);
++        if (resolved) {
++            if (ext_in(resolved, " bat ")) {
++                expand_bat_rec(resolved, steps, vars, visited, depth + 1);
++                g_free(resolved);
++                g_free(args);
++            } else {
++                BatStep* s = g_new0(BatStep, 1);
++                s->exe = resolved;
++                s->args = *args ? args : NULL;
++                if (!s->args)
++                    g_free(args);
++                g_ptr_array_add(steps, s);
++            }
++        } else {
++            g_free(args);
++        }
++        g_free(cmd);
++        g_free(line);
++    }
++    g_strfreev(lines);
++    g_free(dir);
++    g_free(data);
++}
++
++static GPtrArray* expand_bat(const char* target)
++{
++    GPtrArray* steps = g_ptr_array_new_with_free_func(bat_step_free);
++    if (ext_in(target, " bat ")) {
++        GHashTable* vars = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, g_free);
++        GHashTable* visited = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, NULL);
++        expand_bat_rec(target, steps, vars, visited, 0);
++        g_hash_table_destroy(visited);
++        g_hash_table_destroy(vars);
++    }
++    if (!steps->len && !ext_in(target, " bat ")) {
++        BatStep* s = g_new0(BatStep, 1);
++        s->exe = g_strdup(target);
++        g_ptr_array_add(steps, s);
++    }
++    return steps;
+ }
+ 
+-static gboolean spawn_game(const char* rom, GError** err)
++static void close_window(GtkWindow* w)
+ {
+-    char* argv[4];
++    gtk_window_set_focus(w, NULL);
++    gtk_window_destroy(w);
++}
++
++static gboolean spawn_game(const char* rom, gboolean run_setup, GError** err)
++{
++    char* argv[6];
+     if (!rom)
+         return FALSE;
+     if (!strcmp(plat->launcher, "tinyhat-emulate")) {
+@@ -329,10 +638,66 @@ static gboolean spawn_game(const char* rom, GError** err)
+         return ok;
+     } else if (!strcmp(plat->launcher, "tinyhat-dosbox")) {
+         char* found = g_find_program_in_path("tinyhat-dosbox");
+-        argv[0] = found ? "tinyhat-dosbox" : "dosbox-x";
++        char* setup = run_setup ? find_dos_setup(rom) : NULL;
++        const char* ems = ems_on ? "ems=true" : "ems=false";
++        gboolean ok = FALSE;
++        if (setup && strcmp(setup, rom)) {
++            char* sdir = g_path_get_dirname(setup);
++            if (found) {
++                char* sav[] = { "tinyhat-dosbox", setup, "-set", (char*)ems, NULL };
++                g_spawn_sync(sdir, sav, NULL, G_SPAWN_SEARCH_PATH, NULL, NULL, NULL, NULL, NULL, NULL);
++            } else {
++                char* sbase = g_path_get_basename(setup);
++                char* mnt = strchr(sdir, ' ') ? g_strdup_printf("mount c \"%s\"", sdir) : g_strdup_printf("mount c %s", sdir);
++                char* sav[] = { "dosbox-x", "-set", (char*)ems, "-set", "umb=true", "-c", mnt, "-c", "c:", "-c", sbase, "-c", "exit", NULL };
++                g_spawn_sync(sdir, sav, NULL, G_SPAWN_SEARCH_PATH, NULL, NULL, NULL, NULL, NULL, NULL);
++                g_free(mnt);
++                g_free(sbase);
++            }
++            g_free(sdir);
++        }
++        g_free(setup);
++        if (found) {
++            char* rdir = g_path_get_dirname(rom);
++            char* rav[] = { "tinyhat-dosbox", (char*)rom, "-set", (char*)ems, NULL };
++            ok = g_spawn_async(rdir, rav, NULL, G_SPAWN_SEARCH_PATH, NULL, NULL, NULL, err);
++            g_free(rdir);
++            g_free(found);
++            return ok;
++        }
++        GPtrArray* steps = expand_bat(rom);
++        if (steps->len) {
++            BatStep* first = steps->pdata[0];
++            char* tdir = g_path_get_dirname(first->exe);
++            {
++                GPtrArray* av = g_ptr_array_new_with_free_func(g_free);
++                g_ptr_array_add(av, g_strdup("dosbox-x"));
++                g_ptr_array_add(av, g_strdup("-set"));
++                g_ptr_array_add(av, g_strdup(ems));
++                g_ptr_array_add(av, g_strdup("-set"));
++                g_ptr_array_add(av, g_strdup("umb=true"));
++                g_ptr_array_add(av, g_strdup("-c"));
++                g_ptr_array_add(av, strchr(tdir, ' ') ? g_strdup_printf("mount c \"%s\"", tdir) : g_strdup_printf("mount c %s", tdir));
++                g_ptr_array_add(av, g_strdup("-c"));
++                g_ptr_array_add(av, g_strdup("c:"));
++                for (guint s = 0; s < steps->len; s++) {
++                    BatStep* step = steps->pdata[s];
++                    char* tbase = g_path_get_basename(step->exe);
++                    g_ptr_array_add(av, g_strdup("-c"));
++                    g_ptr_array_add(av, step->args ? g_strdup_printf("%s %s", tbase, step->args) : g_strdup(tbase));
++                    g_free(tbase);
++                }
++                g_ptr_array_add(av, g_strdup("-c"));
++                g_ptr_array_add(av, g_strdup("exit"));
++                g_ptr_array_add(av, NULL);
++                ok = g_spawn_async(tdir, (char**)av->pdata, NULL, G_SPAWN_SEARCH_PATH, NULL, NULL, NULL, err);
++                g_ptr_array_free(av, TRUE);
++            }
++            g_free(tdir);
++        }
++        g_ptr_array_free(steps, TRUE);
+         g_free(found);
+-        argv[1] = (char*)rom;
+-        argv[2] = NULL;
++        return ok;
+     } else {
+         argv[0] = (char*)plat->launcher;
+         argv[1] = (char*)rom;
+@@ -357,23 +722,40 @@ static void notify(const char* summary, const char* body)
+     g_object_unref(bus);
+ }
+ 
++static void launch_free(Launch* l)
++{
++    if (!l)
++        return;
++    g_free(l->rom);
++    g_free(l->query);
++    if (l->search_results)
++        g_ptr_array_free(l->search_results, TRUE);
++    g_free(l);
++}
++
+ static gboolean launch_idle(gpointer data)
+ {
++    Launch* l = data;
+     GError* err = NULL;
+-    if (!data) {
++    if (!l || !l->rom) {
++        launch_free(l);
+         set_controls(TRUE);
+         return G_SOURCE_REMOVE;
+     }
+-    if (spawn_game(data, &err)) {
+-        char* b = g_path_get_basename(data);
++    if (spawn_game(l->rom, l->run_setup, &err)) {
++        char* b = g_path_get_basename(l->rom);
+         char* summary = g_strdup_printf("Starting %s", b);
+         char* body = g_strdup_printf("%s game", plat->name);
++        if (l->query)
++            index_add(l->query, l->rom, plat);
++        if (l->query && l->search_results && l->search_results->len)
++            search_cache_save(l->query, l->search_results);
+         notify(summary, body);
+         g_free(summary);
+         g_free(body);
+         g_free(b);
+-        g_free(data);
+-        gtk_window_destroy(GTK_WINDOW(win));
++        launch_free(l);
++        close_window(GTK_WINDOW(win));
+         return G_SOURCE_REMOVE;
+     }
+     {
+@@ -382,23 +764,33 @@ static gboolean launch_idle(gpointer data)
+         g_free(m);
+         g_error_free(err);
+     }
+-    g_free(data);
++    launch_free(l);
+     set_controls(TRUE);
+     return G_SOURCE_REMOVE;
+ }
+ 
+-static void finish(char* rom)
++static void finish(char* rom, const char* query, gboolean run_setup, GPtrArray* search_results)
+ {
++    Launch* l = g_new0(Launch, 1);
++    l->rom = rom;
++    l->query = g_strdup(query);
++    l->run_setup = run_setup;
++    l->search_results = search_results;
+     if (headless) {
+         GError* err = NULL;
+-        play_ok = rom && spawn_game(rom, &err);
++        play_ok = rom && spawn_game(rom, run_setup, &err);
+         if (rom && !play_ok) {
+             fprintf(stderr, "tinyhat-play: could not start the emulator: %s\n", err->message);
+             g_error_free(err);
++        } else if (play_ok) {
++            if (query)
++                index_add(query, rom, plat);
++            if (query && search_results && search_results->len)
++                search_cache_save(query, search_results);
+         }
+-        g_free(rom);
++        launch_free(l);
+     } else {
+-        g_idle_add(launch_idle, rom);
++        g_idle_add(launch_idle, l);
+     }
+ }
+ 
+@@ -824,7 +1216,7 @@ static void itch_uploads(GPtrArray* cands, const char* html, const char* page, i
+             c->page = g_strdup(page);
+             c->name = g_strdup_printf("%s.%s", slug, ext);
+             c->direct = ext_in(c->name, plat->exts);
+-            c->score = base + (c->direct ? 50 : 0) - i;
++            c->score = base + (c->direct ? 25 : -25) - i;
+             if (strstr(lower, "source"))
+                 c->score -= 300;
+             if (g_regex_match_simple("\\b(old|beta|demo)\\b", lower, 0, 0))
+@@ -895,12 +1287,12 @@ static char* itch_resolve(Candidate* cand)
+     return url;
+ }
+ 
+-static void consider(GPtrArray* cands, GHashTable* seen, const char* query, const char* url)
++static void consider(GPtrArray* cands, GHashTable* seen, const char* query, const char* url, int page_score)
+ {
+     char *name, *raw;
+     int direct, score;
+     Candidate* c;
+-    if (g_hash_table_contains(seen, url) || skip_host(url))
++    if (skip_host(url))
+         return;
+     name = url_filename(url);
+     if (!name)
+@@ -911,9 +1303,13 @@ static void consider(GPtrArray* cands, GHashTable* seen, const char* query, cons
+         return;
+     }
+     score = match_score(query, name);
++    if (score <= 0 && page_score > 0 && (!strcmp(plat->dir, "dos") || !strcmp(plat->dir, "wine")))
++        score = page_score / 2;
+     g_free(name);
+     if (score <= 0)
+         return;
++    if (g_hash_table_contains(seen, url))
++        return;
+     g_hash_table_add(seen, g_strdup(url));
+     raw = github_raw(url);
+     c = g_new0(Candidate, 1);
+@@ -923,6 +1319,20 @@ static void consider(GPtrArray* cands, GHashTable* seen, const char* query, cons
+     g_ptr_array_add(cands, c);
+ }
+ 
++static int is_download_hop(const char* base, const char* url, const char* query)
++{
++    char *bh = url_host(base), *uh = url_host(url), *lower;
++    int same = bh && uh && !strcmp(bh, uh);
++    g_free(bh);
++    g_free(uh);
++    if (!same)
++        return 0;
++    lower = g_ascii_strdown(url, -1);
++    int ok = strstr(lower, "download") || strstr(lower, "/files") || strstr(lower, "/get/") || match_score(query, url) > 0;
++    g_free(lower);
++    return ok;
++}
++
+ static GPtrArray* extract_links(const char* html, const char* base)
+ {
+     GPtrArray* links = g_ptr_array_new_with_free_func(g_free);
+@@ -1201,6 +1611,47 @@ static int tic_cart_ok(const unsigned char* d, size_t n)
+     return 0;
+ }
+ 
++static int pe_header_ok(const char* path, int want_pe)
++{
++    unsigned char b[0x40];
++    uint32_t off;
++    unsigned char sig[4] = { 0 };
++    FILE* f = fopen(path, "rb");
++    if (!f)
++        return 0;
++    if (fread(b, 1, sizeof(b), f) < sizeof(b) || memcmp(b, "MZ", 2)) {
++        fclose(f);
++        return 0;
++    }
++    unsigned char stub[256] = { 0 };
++    size_t sn = fread(stub, 1, sizeof(stub) - 1, f);
++    for (size_t i = 0; i + 18 <= sn; i++) {
++        if (!memcmp(stub + i, "run in DOS mode", 15)) {
++            fclose(f);
++            return want_pe;
++        }
++    }
++    off = (uint32_t)b[0x3c] | ((uint32_t)b[0x3d] << 8) | ((uint32_t)b[0x3e] << 16) | ((uint32_t)b[0x3f] << 24);
++    if (off >= 0x40 && fseek(f, (long)off, SEEK_SET) == 0 && fread(sig, 1, 4, f) >= 2) {
++        fclose(f);
++        if (!memcmp(sig, "PE\0\0", 4))
++            return want_pe;
++        if (!memcmp(sig, "NE", 2))
++            return 0;
++        /* LE/LX are used by DOS/4GW extenders, so allow them for DOS */
++        return !want_pe;
++    }
++    fclose(f);
++    return !want_pe;
++}
++
++static int dos_file_ok(const char* path)
++{
++    if (ext_in(path, " exe "))
++        return pe_header_ok(path, 0);
++    return 1;
++}
++
+ static int rom_ok(const char* path)
+ {
+     unsigned char b[0x110];
+@@ -1233,7 +1684,9 @@ static int rom_ok(const char* path)
+         return ok;
+     }
+     if (!strcmp(plat->dir, "wine"))
+-        return !memcmp(b, "MZ", 2);
++        return pe_header_ok(path, 1);
++    if (!strcmp(plat->dir, "dos"))
++        return dos_file_ok(path);
+     if (!strcmp(plat->dir, "gba"))
+         return b[0xb2] == 0x96;
+     if (!strcmp(plat->dir, "nes") && ext_in(path, " nes "))
+@@ -1329,6 +1782,34 @@ static int same_name(const char* ns, const char* name)
+     return nw[0] && (!strcmp(ns, nw) || (strlen(ns) == 8 && !strncmp(ns, nw, 8)));
+ }
+ 
++static int name_affinity(const char* a, const char* b)
++{
++    char nb[256];
++    size_t la, lb, pre = 0;
++    if (!a || !b)
++        return 0;
++    norm(b, nb, sizeof(nb));
++    la = strlen(a);
++    lb = strlen(nb);
++    if (la < 3 || lb < 3)
++        return 0;
++    if ((la >= 4 && strstr(nb, a)) || (lb >= 4 && strstr(a, nb)))
++        return 2;
++    while (pre < la && pre < lb && a[pre] == nb[pre])
++        pre++;
++    return pre >= 4 ? 1 : 0;
++}
++
++static int dos_junk(const char* ns)
++{
++    static const char* prefixes[] = { "setup", "install", "setsound", "sndsetup", "catalog", "order", "readme", "manual",
++        "uninst", "dos4gw", "cwsdpmi", "univbe", "pkunzip", "pkunzjr", "loadfix", "mpscopy" };
++    for (size_t i = 0; i < G_N_ELEMENTS(prefixes); i++)
++        if (!strncmp(ns, prefixes[i], strlen(prefixes[i])))
++            return 1;
++    return 0;
++}
++
+ static void dos_scan(const char* dir, int depth, const char* game, const char* query, char** best, int* best_rank,
+     int* best_depth)
+ {
+@@ -1347,25 +1828,38 @@ static void dos_scan(const char* dir, int depth, const char* game, const char* q
+             continue;
+         }
+         if (g_file_test(p, G_FILE_TEST_IS_DIR)) {
+-            dos_scan(p, depth + 1, game, query, best, best_rank, best_depth);
++            if (strcmp(n, "__MACOSX"))
++                dos_scan(p, depth + 1, game, query, best, best_rank, best_depth);
+             g_free(p);
+             continue;
+         }
+         if (!strcmp(plat->dir, "wine"))
+-            rank = ext_in(n, " exe ") ? 1 : 0;
++            rank = ext_in(n, " exe ") ? 10 : 0;
+         else
+-            rank = ext_in(n, " bat ") ? 1 : ext_in(n, " exe ") ? 2
+-                : ext_in(n, " com ")                           ? 3
+-                                                               : 0;
++            rank = ext_in(n, " bat ") ? 10 : ext_in(n, " exe ") ? 20
++                : ext_in(n, " com ")                            ? 30
++                                                                : 0;
+         st = stem(n);
+         norm(st, ns, sizeof(ns));
+         g_free(st);
+-        if (!rank || !strncmp(ns, "setup", 5) || !strncmp(ns, "install", 7)) {
++        if (!rank || dos_junk(ns)) {
++            g_free(p);
++            continue;
++        }
++        if ((!strcmp(plat->dir, "wine") && !pe_header_ok(p, 1))
++            || (!strcmp(plat->dir, "dos") && !dos_file_ok(p))) {
+             g_free(p);
+             continue;
+         }
+-        if (same_name(ns, game) || same_name(ns, query) || (depth && same_name(ns, folder)))
++        int aff = MAX(name_affinity(ns, game), MAX(name_affinity(ns, query), depth ? name_affinity(ns, folder) : 0));
++        if (same_name(ns, game) || same_name(ns, query) || (depth && same_name(ns, folder)) || (ext_in(n, " bat ") && aff == 2))
+             rank = 0;
++        else if (!strcmp(ns, "go") || !strcmp(ns, "play") || !strcmp(ns, "start") || !strcmp(ns, "run") || !strcmp(ns, "game"))
++            rank = 3;
++        else if (aff == 2)
++            rank = 5;
++        else if (name_affinity(ns, game) || name_affinity(ns, query) || (depth && name_affinity(ns, folder)))
++            rank += -2;
+         if (!*best || rank < *best_rank || (rank == *best_rank && (depth < *best_depth || (depth == *best_depth && strcmp(p, *best) < 0)))) {
+             g_free(*best);
+             *best = p;
+@@ -1416,7 +1910,7 @@ static char* install_dos(const char* extract, const char* game, const char* quer
+     g_mkdir_with_parents(dir, 0755);
+     target = g_build_filename(dir, base, NULL);
+     for (char i = '2'; g_file_test(target, G_FILE_TEST_EXISTS) && i <= '9'; i++) {
+-        size_t k = strlen(base) < lim ? strlen(base) : lim - 1;
++        size_t k = len < lim ? len : lim - 1;
+         base[k] = i;
+         base[k + 1] = '\0';
+         g_free(target);
+@@ -1711,7 +2205,19 @@ static void hh_search(GPtrArray* cands, const char* query)
+     g_free(esc);
+ }
+ 
+-static char* search_platform(const char* query, GPtrArray** itch)
++static int page_match_score(const char* html, const char* url, const char* query)
++{
++    const char *t = strstr(html, "<title>"), *te = t ? strstr(t + 7, "</title>") : NULL;
++    int score = match_score(query, url);
++    if (t && te && te > t + 7) {
++        char* title = g_strndup(t + 7, (gsize)(te - (t + 7)));
++        score = MAX(score, match_score(query, title));
++        g_free(title);
++    }
++    return score;
++}
++
++static char* search_platform(const char* query, gboolean ignore_cache, GPtrArray** itch, GPtrArray** fresh_results)
+ {
+     char* rom = NULL;
+     GPtrArray* cands = g_ptr_array_new_with_free_func(cand_free);
+@@ -1726,13 +2232,13 @@ static char* search_platform(const char* query, GPtrArray** itch)
+         rom = try_candidates(cands, query);
+         g_ptr_array_set_size(cands, 0);
+     }
++    gboolean allow_itch = strcmp(plat->dir, "dos") && strcmp(plat->dir, "wine");
+     if (!rom) {
+-        GPtrArray* results = search_cache_load(query);
++        GPtrArray* results = ignore_cache ? NULL : search_cache_load(query);
++        gboolean from_cache = results != NULL;
+         if (!results && !ddg_blocked) {
+             status("Searching DuckDuckGo for a %s game named \"%s\"", plat->name, query);
+             results = ddg_search(query);
+-            if (results->len)
+-                search_cache_save(query, results);
+         }
+         if (!results)
+             results = g_ptr_array_new_with_free_func(g_free);
+@@ -1740,25 +2246,52 @@ static char* search_platform(const char* query, GPtrArray** itch)
+             const char* url = results->pdata[i];
+             char* eff = NULL;
+             GString* page;
+-            consider(cands, seen, query, url);
+-            itch_discover(cands, seen, query, url);
++            consider(cands, seen, query, url, 0);
++            if (allow_itch)
++                itch_discover(cands, seen, query, url);
+             status("Looking at %s (%u/%u)", url, i + 1, results->len);
+             page = fetch_page(url, NULL, &eff);
+             if (page) {
++                int pscore = page_match_score(page->str, eff, query);
+                 GPtrArray* links = extract_links(page->str, eff);
++                int hops = 0;
+                 for (guint j = 0; j < links->len; j++) {
+-                    consider(cands, seen, query, links->pdata[j]);
+-                    itch_discover(cands, seen, query, links->pdata[j]);
++                    const char* link = links->pdata[j];
++                    consider(cands, seen, query, link, pscore);
++                    if (allow_itch)
++                        itch_discover(cands, seen, query, link);
++                    if (pscore > 0 && hops < 3 && !strcmp(plat->dir, "dos") && is_download_hop(eff, link, query)
++                        && !g_hash_table_contains(seen, link)) {
++                        char* sub_eff = NULL;
++                        GString* sub;
++                        g_hash_table_add(seen, g_strdup(link));
++                        hops++;
++                        sub = fetch_page(link, NULL, &sub_eff);
++                        if (sub) {
++                            GPtrArray* sub_links = extract_links(sub->str, sub_eff);
++                            for (guint k = 0; k < sub_links->len; k++)
++                                consider(cands, seen, query, sub_links->pdata[k], pscore);
++                            g_ptr_array_free(sub_links, TRUE);
++                            g_string_free(sub, TRUE);
++                        }
++                        g_free(sub_eff);
++                    }
+                 }
+                 g_ptr_array_free(links, TRUE);
+                 g_string_free(page, TRUE);
+             }
+             g_free(eff);
+         }
+-        g_ptr_array_free(results, TRUE);
+         rom = try_candidates(cands, query);
++        if (rom && !from_cache && results->len && fresh_results) {
++            if (*fresh_results)
++                g_ptr_array_free(*fresh_results, TRUE);
++            *fresh_results = results;
++        } else {
++            g_ptr_array_free(results, TRUE);
++        }
+     }
+-    if (!rom) {
++    if (!rom && allow_itch) {
+         if (!*itch)
+             *itch = itch_search(query);
+         g_ptr_array_set_size(cands, 0);
+@@ -1771,24 +2304,35 @@ static char* search_platform(const char* query, GPtrArray** itch)
+     return rom;
+ }
+ 
++typedef struct {
++    char* query;
++    gboolean run_setup;
++    gboolean ignore_cache;
++} Job;
++
+ static gpointer worker(gpointer data)
+ {
+-    char *query = data, *rom;
++    Job* job = data;
++    char *query = job->query, *rom = NULL;
++    gboolean run_setup = job->run_setup;
++    gboolean ignore_cache = job->ignore_cache;
+     const Platform* found = NULL;
+-    GPtrArray* itch = NULL;
+-    rom = find_cached(query, &found);
++    GPtrArray *itch = NULL, *fresh_results = NULL;
++    g_free(job);
++    if (!ignore_cache)
++        rom = find_cached(query, &found);
+     if (rom) {
+         char* b = g_path_get_basename(rom);
+         plat = found;
+         status("Playing %s (cached)", b);
+         g_free(b);
+-        finish(rom);
++        finish(rom, NULL, run_setup, NULL);
+         g_free(query);
+         return NULL;
+     }
+     if (!online()) {
+         status("The system appears to be offline, so \"%s\" can not be searched for", query);
+-        finish(NULL);
++        finish(NULL, NULL, FALSE, NULL);
+         g_free(query);
+         return NULL;
+     }
+@@ -1799,16 +2343,15 @@ static gpointer worker(gpointer data)
+         for (size_t i = 0; i < G_N_ELEMENTS(platforms) && !rom; i++) {
+             plat = &platforms[i];
+             if (available(plat))
+-                rom = search_platform(query, &itch);
++                rom = search_platform(query, ignore_cache, &itch, &fresh_results);
+         }
+     } else {
+-        rom = search_platform(query, &itch);
++        rom = search_platform(query, ignore_cache, &itch, &fresh_results);
+     }
+     if (itch)
+         g_ptr_array_free(itch, TRUE);
+     if (rom) {
+         char* b = g_path_get_basename(rom);
+-        index_add(query, rom, plat);
+         status("Playing %s (%s)", b, plat->name);
+         g_free(b);
+     } else if (g_hash_table_size(host_limited)) {
+@@ -1830,7 +2373,7 @@ static gpointer worker(gpointer data)
+     g_hash_table_destroy(host_limited);
+     g_hash_table_destroy(host_last);
+     host_limited = host_last = NULL;
+-    finish(rom);
++    finish(rom, query, run_setup, fresh_results);
+     g_free(query);
+     return NULL;
+ }
+@@ -1839,6 +2382,7 @@ static void on_play(GtkWidget* w, gpointer data)
+ {
+     const char* q = gtk_editable_get_text(GTK_EDITABLE(entry));
+     char* trimmed;
++    Job* job;
+     (void)w;
+     (void)data;
+     if (busy)
+@@ -1849,15 +2393,27 @@ static void on_play(GtkWidget* w, gpointer data)
+         g_free(trimmed);
+         return;
+     }
++    job = g_new0(Job, 1);
++    job->query = trimmed;
++    job->run_setup = !strcmp(plat->dir, "dos") && setup_check
++        && gtk_check_button_get_active(GTK_CHECK_BUTTON(setup_check));
++    ems_on = !ems_check || gtk_check_button_get_active(GTK_CHECK_BUTTON(ems_check));
++    job->ignore_cache = ignore_cache_check
++        && gtk_check_button_get_active(GTK_CHECK_BUTTON(ignore_cache_check));
+     busy = TRUE;
+     set_controls(FALSE);
+-    g_thread_unref(g_thread_new("tinyhat-play", worker, trimmed));
++    g_thread_unref(g_thread_new("tinyhat-play", worker, job));
+ }
+ 
+ static void on_platform_toggled(GtkCheckButton* b, gpointer data)
+ {
+-    if (gtk_check_button_get_active(b))
++    if (gtk_check_button_get_active(b)) {
+         plat = data;
++        if (setup_check)
++            gtk_widget_set_visible(setup_check, !strcmp(plat->dir, "dos"));
++        if (ems_check)
++            gtk_widget_set_visible(ems_check, !strcmp(plat->dir, "dos"));
++    }
+ }
+ 
+ static gboolean on_key(GtkEventControllerKey* c, guint keyval, guint keycode, GdkModifierType state, gpointer data)
+@@ -1868,7 +2424,7 @@ static gboolean on_key(GtkEventControllerKey* c, guint keyval, guint keycode, Gd
+     (void)data;
+     if (keyval != GDK_KEY_Escape)
+         return FALSE;
+-    gtk_window_destroy(GTK_WINDOW(win));
++    close_window(GTK_WINDOW(win));
+     return TRUE;
+ }
+ 
+@@ -2160,7 +2716,7 @@ static int offline_menu(void)
+         if (strcmp(d->label, chosen))
+             continue;
+         plat = d->plat;
+-        if (!spawn_game(d->path, &err)) {
++        if (!spawn_game(d->path, FALSE, &err)) {
+             fprintf(stderr, "tinyhat-play: could not start the emulator: %s\n", err->message);
+             g_error_free(err);
+             rc = 1;
+@@ -2187,6 +2743,7 @@ int main(int argc, char** argv)
+     if (argc > 1) {
+         GString* q = g_string_new(NULL);
+         char* query;
++        Job* job;
+         headless = TRUE;
+         for (int i = 1; i < argc; i++) {
+             if (i > 1)
+@@ -2199,7 +2756,10 @@ int main(int argc, char** argv)
+             curl_global_cleanup();
+             return 1;
+         }
+-        worker(query);
++        job = g_new0(Job, 1);
++        job->query = query;
++        job->run_setup = FALSE;
++        worker(job);
+         curl_global_cleanup();
+         return play_ok ? 0 : 1;
+     }
+@@ -2247,6 +2807,17 @@ int main(int argc, char** argv)
+         pos++;
+     }
+     gtk_box_append(GTK_BOX(box), grid);
++    setup_check = gtk_check_button_new_with_label("Run setup first");
++    gtk_check_button_set_active(GTK_CHECK_BUTTON(setup_check), FALSE);
++    gtk_widget_set_visible(setup_check, FALSE);
++    gtk_box_append(GTK_BOX(box), setup_check);
++    ems_check = gtk_check_button_new_with_label("Expanded memory (EMS)");
++    gtk_check_button_set_active(GTK_CHECK_BUTTON(ems_check), TRUE);
++    gtk_widget_set_tooltip_text(ems_check, "Most DOS games want it. Turn it off if a game crashes or says it needs more memory.");
++    gtk_widget_set_visible(ems_check, FALSE);
++    gtk_box_append(GTK_BOX(box), ems_check);
++    ignore_cache_check = gtk_check_button_new_with_label("Ignore previous searches");
++    gtk_box_append(GTK_BOX(box), ignore_cache_check);
+     gtk_check_button_set_active(GTK_CHECK_BUTTON(radios[0]), TRUE);
+     entry = gtk_entry_new();
+     g_signal_connect(entry, "activate", G_CALLBACK(on_play), NULL);
+diff --git a/tinyhat-emulate b/tinyhat-emulate
+index a974058..8cbeed2 100755
+--- a/tinyhat-emulate
++++ b/tinyhat-emulate
+@@ -1,4 +1,5 @@
+ #!/bin/sh
++export TINYHAT_GAME=1
+ notice() {
+ 	if command -v tinyhat-notice >/dev/null 2>&1; then
+ 		tinyhat-notice "$1" 6
+diff --git a/tinyhat-retro.c b/tinyhat-retro.c
+index 7fa7219..a0494e3 100644
+--- a/tinyhat-retro.c
++++ b/tinyhat-retro.c
+@@ -7,6 +7,7 @@
+ #include <stdio.h>
+ #include <stdlib.h>
+ #include <string.h>
++#include <strings.h>
+ #include <sys/stat.h>
+ #include "libretro.h"
+ 
+@@ -46,6 +47,67 @@ static char data_dir[1024];
+ static char save_base[2048];
+ static bool keyboard_core;
+ 
++enum { LAYOUT_SNES, LAYOUT_GENESIS, LAYOUT_SMS };
++static int layout = LAYOUT_SNES;
++
++struct face {
++    unsigned id;
++    SDL_Scancode key, alt;
++    SDL_GamepadButton button;
++};
++
++static const struct face faces[3][6] = {
++    [LAYOUT_SNES] = {
++        { RETRO_DEVICE_ID_JOYPAD_B, SDL_SCANCODE_S, SDL_SCANCODE_SPACE, SDL_GAMEPAD_BUTTON_SOUTH },
++        { RETRO_DEVICE_ID_JOYPAD_A, SDL_SCANCODE_D, SDL_SCANCODE_UNKNOWN, SDL_GAMEPAD_BUTTON_EAST },
++        { RETRO_DEVICE_ID_JOYPAD_Y, SDL_SCANCODE_A, SDL_SCANCODE_UNKNOWN, SDL_GAMEPAD_BUTTON_WEST },
++        { RETRO_DEVICE_ID_JOYPAD_X, SDL_SCANCODE_W, SDL_SCANCODE_UNKNOWN, SDL_GAMEPAD_BUTTON_NORTH },
++        { RETRO_DEVICE_ID_JOYPAD_L, SDL_SCANCODE_Q, SDL_SCANCODE_UNKNOWN, SDL_GAMEPAD_BUTTON_LEFT_SHOULDER },
++        { RETRO_DEVICE_ID_JOYPAD_R, SDL_SCANCODE_E, SDL_SCANCODE_UNKNOWN, SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER },
++    },
++    [LAYOUT_GENESIS] = {
++        { RETRO_DEVICE_ID_JOYPAD_B, SDL_SCANCODE_A, SDL_SCANCODE_UNKNOWN, SDL_GAMEPAD_BUTTON_WEST },
++        { RETRO_DEVICE_ID_JOYPAD_A, SDL_SCANCODE_S, SDL_SCANCODE_SPACE, SDL_GAMEPAD_BUTTON_SOUTH },
++        { RETRO_DEVICE_ID_JOYPAD_R, SDL_SCANCODE_D, SDL_SCANCODE_UNKNOWN, SDL_GAMEPAD_BUTTON_EAST },
++        { RETRO_DEVICE_ID_JOYPAD_Y, SDL_SCANCODE_Q, SDL_SCANCODE_UNKNOWN, SDL_GAMEPAD_BUTTON_LEFT_SHOULDER },
++        { RETRO_DEVICE_ID_JOYPAD_X, SDL_SCANCODE_W, SDL_SCANCODE_UNKNOWN, SDL_GAMEPAD_BUTTON_NORTH },
++        { RETRO_DEVICE_ID_JOYPAD_L, SDL_SCANCODE_E, SDL_SCANCODE_UNKNOWN, SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER },
++    },
++    [LAYOUT_SMS] = {
++        { RETRO_DEVICE_ID_JOYPAD_A, SDL_SCANCODE_S, SDL_SCANCODE_SPACE, SDL_GAMEPAD_BUTTON_SOUTH },
++        { RETRO_DEVICE_ID_JOYPAD_R, SDL_SCANCODE_D, SDL_SCANCODE_UNKNOWN, SDL_GAMEPAD_BUTTON_EAST },
++    },
++};
++
++static SDL_Scancode player2_key(SDL_Scancode k)
++{
++    switch (k) {
++    case SDL_SCANCODE_UP: return SDL_SCANCODE_KP_8;
++    case SDL_SCANCODE_LEFT: return SDL_SCANCODE_KP_4;
++    case SDL_SCANCODE_DOWN: return SDL_SCANCODE_KP_5;
++    case SDL_SCANCODE_RIGHT: return SDL_SCANCODE_KP_6;
++    case SDL_SCANCODE_S: return SDL_SCANCODE_KP_0;
++    case SDL_SCANCODE_D: return SDL_SCANCODE_KP_PERIOD;
++    case SDL_SCANCODE_A: return SDL_SCANCODE_KP_1;
++    case SDL_SCANCODE_W: return SDL_SCANCODE_KP_3;
++    case SDL_SCANCODE_Q: return SDL_SCANCODE_KP_7;
++    case SDL_SCANCODE_E: return SDL_SCANCODE_KP_9;
++    case SDL_SCANCODE_RETURN: return SDL_SCANCODE_KP_ENTER;
++    case SDL_SCANCODE_RSHIFT: return SDL_SCANCODE_KP_PLUS;
++    default: return SDL_SCANCODE_UNKNOWN;
++    }
++}
++
++static const struct face *face_for(unsigned id)
++{
++    for (int i = 0; i < 6; i++) {
++        const struct face *f = &faces[layout][i];
++        if (f->key != SDL_SCANCODE_UNKNOWN && f->id == id)
++            return f;
++    }
++    return NULL;
++}
++
+ static void core_log(enum retro_log_level level, const char *fmt, ...)
+ {
+     if (level < RETRO_LOG_WARN) {
+@@ -143,7 +205,7 @@ static bool key(SDL_Scancode a, SDL_Scancode b)
+ static bool start_key(void)
+ {
+     static bool alt_enter;
+-    bool down = key(SDL_SCANCODE_RETURN, SDL_SCANCODE_KP_ENTER);
++    bool down = key(SDL_SCANCODE_RETURN, SDL_SCANCODE_UNKNOWN);
+     if (down && (SDL_GetModState() & SDL_KMOD_ALT))
+         alt_enter = true;
+     else if (!down)
+@@ -202,30 +264,54 @@ static int16_t input_state(unsigned port, unsigned device, unsigned index, unsig
+         case RETRO_DEVICE_ID_JOYPAD_RIGHT:
+             if (SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_DPAD_RIGHT) || SDL_GetGamepadAxis(pad, SDL_GAMEPAD_AXIS_LEFTX) > 16000) return 1;
+             break;
+-        case RETRO_DEVICE_ID_JOYPAD_B: if (SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_SOUTH)) return 1; break;
+-        case RETRO_DEVICE_ID_JOYPAD_A: if (SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_EAST)) return 1; break;
+-        case RETRO_DEVICE_ID_JOYPAD_Y: if (SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_WEST)) return 1; break;
+-        case RETRO_DEVICE_ID_JOYPAD_X: if (SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_NORTH)) return 1; break;
+-        case RETRO_DEVICE_ID_JOYPAD_L: if (SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_LEFT_SHOULDER)) return 1; break;
+-        case RETRO_DEVICE_ID_JOYPAD_R: if (SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER)) return 1; break;
++        case RETRO_DEVICE_ID_JOYPAD_B:
++        case RETRO_DEVICE_ID_JOYPAD_A:
++        case RETRO_DEVICE_ID_JOYPAD_Y:
++        case RETRO_DEVICE_ID_JOYPAD_X:
++        case RETRO_DEVICE_ID_JOYPAD_L:
++        case RETRO_DEVICE_ID_JOYPAD_R: {
++            const struct face *f = face_for(id);
++            if (f && SDL_GetGamepadButton(pad, f->button)) return 1;
++            break;
++        }
+         case RETRO_DEVICE_ID_JOYPAD_START: if (SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_START)) return 1; break;
+         case RETRO_DEVICE_ID_JOYPAD_SELECT: if (SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_BACK)) return 1; break;
+         }
+     }
+-    if (port != 0 || keyboard_core) {
++    if (port > 1 || keyboard_core) {
+         return 0;
+     }
++    if (port == 1) {
++        SDL_Scancode k = SDL_SCANCODE_UNKNOWN;
++        const struct face *f;
++        switch (id) {
++        case RETRO_DEVICE_ID_JOYPAD_UP: k = SDL_SCANCODE_UP; break;
++        case RETRO_DEVICE_ID_JOYPAD_DOWN: k = SDL_SCANCODE_DOWN; break;
++        case RETRO_DEVICE_ID_JOYPAD_LEFT: k = SDL_SCANCODE_LEFT; break;
++        case RETRO_DEVICE_ID_JOYPAD_RIGHT: k = SDL_SCANCODE_RIGHT; break;
++        case RETRO_DEVICE_ID_JOYPAD_START: k = SDL_SCANCODE_RETURN; break;
++        case RETRO_DEVICE_ID_JOYPAD_SELECT: k = SDL_SCANCODE_RSHIFT; break;
++        default:
++            if ((f = face_for(id)))
++                k = f->key;
++        }
++        k = player2_key(k);
++        return k != SDL_SCANCODE_UNKNOWN && key(k, SDL_SCANCODE_UNKNOWN);
++    }
+     switch (id) {
+     case RETRO_DEVICE_ID_JOYPAD_UP: return key(SDL_SCANCODE_UP, SDL_SCANCODE_UNKNOWN);
+     case RETRO_DEVICE_ID_JOYPAD_DOWN: return key(SDL_SCANCODE_DOWN, SDL_SCANCODE_UNKNOWN);
+     case RETRO_DEVICE_ID_JOYPAD_LEFT: return key(SDL_SCANCODE_LEFT, SDL_SCANCODE_UNKNOWN);
+     case RETRO_DEVICE_ID_JOYPAD_RIGHT: return key(SDL_SCANCODE_RIGHT, SDL_SCANCODE_UNKNOWN);
+-    case RETRO_DEVICE_ID_JOYPAD_B: return key(SDL_SCANCODE_Z, SDL_SCANCODE_UNKNOWN);
+-    case RETRO_DEVICE_ID_JOYPAD_A: return key(SDL_SCANCODE_X, SDL_SCANCODE_UNKNOWN);
+-    case RETRO_DEVICE_ID_JOYPAD_Y: return key(SDL_SCANCODE_A, SDL_SCANCODE_UNKNOWN);
+-    case RETRO_DEVICE_ID_JOYPAD_X: return key(SDL_SCANCODE_S, SDL_SCANCODE_UNKNOWN);
+-    case RETRO_DEVICE_ID_JOYPAD_L: return key(SDL_SCANCODE_Q, SDL_SCANCODE_UNKNOWN);
+-    case RETRO_DEVICE_ID_JOYPAD_R: return key(SDL_SCANCODE_W, SDL_SCANCODE_UNKNOWN);
++    case RETRO_DEVICE_ID_JOYPAD_B:
++    case RETRO_DEVICE_ID_JOYPAD_A:
++    case RETRO_DEVICE_ID_JOYPAD_Y:
++    case RETRO_DEVICE_ID_JOYPAD_X:
++    case RETRO_DEVICE_ID_JOYPAD_L:
++    case RETRO_DEVICE_ID_JOYPAD_R: {
++        const struct face *f = face_for(id);
++        return f && key(f->key, f->alt);
++    }
+     case RETRO_DEVICE_ID_JOYPAD_START: return start_key();
+     case RETRO_DEVICE_ID_JOYPAD_SELECT: return key(SDL_SCANCODE_RSHIFT, SDL_SCANCODE_BACKSPACE);
+     }
+@@ -395,6 +481,12 @@ int main(int argc, char **argv)
+     const char *base = strrchr(name, '/');
+     name = base ? base + 1 : name;
+     snprintf(save_base, sizeof(save_base), "%s/%s", data_dir, name);
++    const char *corename = strrchr(argv[1], '/');
++    corename = corename ? corename + 1 : argv[1];
++    if (!strncmp(corename, "blastem", 7)) {
++        const char *ext = strrchr(name, '.');
++        layout = ext && (!strcasecmp(ext, ".sms") || !strcasecmp(ext, ".gg")) ? LAYOUT_SMS : LAYOUT_GENESIS;
++    }
+ 
+     if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_GAMEPAD)) {
+         fprintf(stderr, "tinyhat-retro: %s\n", SDL_GetError());

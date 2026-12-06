@@ -1,0 +1,10 @@
+[Unit]
+Description=Unload GPU drivers that drive no device (they match by PCI class but do not support the GPU)
+After=systemd-udev-trigger.service systemd-udevd.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/tinyhat/unload-unused-gpu
+
+[Install]
+WantedBy=multi-user.target

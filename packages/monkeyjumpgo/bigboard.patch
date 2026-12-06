@@ -1,0 +1,33 @@
+diff -ruN a/app.go b/app.go
+--- a/app.go
++++ b/app.go
+@@ -26,6 +26,11 @@
+ 	if err := sdlInit(); err != nil {
+ 		return nil, err
+ 	}
++	if boardSize == 19 && !tiny {
++		if h := usableHeight(); h > 0 {
++			winSize = h * 4 / 5
++		}
++	}
+ 
+ 	title := "Monkeyjump Go"
+ 	if filename != "" {
+diff -ruN a/sdl.go b/sdl.go
+--- a/sdl.go
++++ b/sdl.go
+@@ -20,6 +20,14 @@
+ 	return nil
+ }
+ 
++func usableHeight() int {
++	var r C.SDL_Rect
++	if !C.SDL_GetDisplayUsableBounds(C.SDL_GetPrimaryDisplay(), &r) {
++		return 0
++	}
++	return int(r.h)
++}
++
+ func sdlQuit() {
+ 	C.SDL_Quit()
+ }

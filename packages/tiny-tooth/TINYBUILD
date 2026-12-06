@@ -1,0 +1,18 @@
+set pkgname tiny-tooth
+set pkgver 1.0.0
+set pkgrel 1
+set pkgdesc 'Pair, connect and forget Bluetooth devices, with a Bluetooth status icon in the Tiny Hat bar'
+set arch i486 i686 x32
+set url https://github.com/xyproto/tinyhat
+set license BSD-3-Clause
+set depends gtk4 bluez
+set source tiny-tooth.c
+set sha256sums 34238f19895930c744361a60009348e321c9f72e0bfe762895e8b6ce6bd72c95
+
+function build
+    $CC -std=gnu23 $CFLAGS (pkg-config --cflags gtk4 | string split -n ' ') -o tiny-tooth tiny-tooth.c $LDFLAGS (pkg-config --libs gtk4 | string split -n ' '); or return
+end
+
+function package
+    install -Dm755 tiny-tooth "$pkgdir/usr/bin/tiny-tooth"; or return
+end

@@ -1,0 +1,48 @@
+#!/bin/sh
+main() {
+	case ${1-} in
+	--run) ;;
+	*) exec foot -T "Gravis Ultrasound sounds" "$0" --run ;;
+	esac
+	dir=${XDG_DATA_HOME:-$HOME/.local/share}/tinyhat/ultrasnd
+	url=https://deb.debian.org/debian/pool/main/f/freepats/freepats_20060219.orig.tar.gz
+	sum=70bf8ca084df3903d6c9de43fe20539fc0a553d95cfba4d525da3fe66fda5f10
+	if [ -f "$dir/ULTRASND.INI" ]; then
+		printf 'The Gravis Ultrasound sounds are installed in %s.\nRemove them? [y/N] ' "$dir"
+		read -r answer
+		case $answer in
+		y | Y | yes)
+			rm -rf -- "$dir"
+			printf 'Removed. DOS games now use the Sound Blaster.\n'
+			;;
+		esac
+		finish
+	fi
+	printf 'This downloads FreePats (25 MB) and turns it into Gravis Ultrasound sounds for DOS games.\n\n'
+	tmp=$(mktemp -d) || fail "Could not make a temporary folder."
+	trap 'rm -rf -- "$tmp"' EXIT
+	curl -fL --progress-bar --max-time 900 -o "$tmp/freepats.tar.gz" "$url" || fail "Could not download $url"
+	echo "$sum  $tmp/freepats.tar.gz" | sha256sum -c --status || fail "The download is not the expected file."
+	tar -xzf "$tmp/freepats.tar.gz" -C "$tmp" || fail "Could not unpack the download."
+	tar -xjf "$tmp"/freepats-20060219/upstream/freepats-20060219.tar.bz2 -C "$tmp" || fail "Could not unpack FreePats."
+	rm -rf -- "$dir.new"
+	python3 /usr/lib/tinyhat/mkultrasnd.py "$tmp/freepats" "$dir.new" || fail "Could not make the sounds."
+	install -Dm644 "$tmp/freepats/COPYING" "$dir.new/COPYING"
+	rm -rf -- "$dir"
+	mv -- "$dir.new" "$dir" || fail "Could not install the sounds."
+	printf '\nDone. DOS games set to Gravis Ultrasound now have music and sound effects.\n'
+	finish
+}
+
+fail() {
+	printf '\n%s\n' "$1"
+	finish 1
+}
+
+finish() {
+	printf 'Press Enter to close.\n'
+	read -r _
+	exit "${1:-0}"
+}
+
+main "$@"; exit

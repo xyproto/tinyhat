@@ -43,7 +43,8 @@ ae() { printf '%s\n' "$@" >>"$conf"; }
 printf '[autoexec]\n' >"$conf"
 set -- "$@" -conf "$conf"
 ae "@echo off" "mount y /usr/share/tinyhat/dos -ro" "set PATH=Z:\\;Y:\\"
-[ ! -d /usr/share/tinyhat/ultrasnd ] || ae "mount u /usr/share/tinyhat/ultrasnd -ro"
+gus=${XDG_DATA_HOME:-$HOME/.local/share}/tinyhat/ultrasnd
+[ ! -f "$gus/ULTRASND.INI" ] || ae "mount u \"$gus\" -ro"
 tp=${XDG_DATA_HOME:-$HOME/.local/share}/tinyhat/tp55
 if [ -f "$tp/TURBO.EXE" ]; then
 	[ -f "$tp/TPC.CFG" ] || printf '/UT:\\\r\n/IT:\\\r\n/OT:\\\r\n' >"$tp/TPC.CFG"
@@ -89,16 +90,14 @@ if [ -n "$prog" ]; then
 	mark=${XDG_CACHE_HOME:-$HOME/.cache}/tinyhat/dos-setup/$(printf '%s' "$gdir" | tr / _)
 	if [ -n "$gdir" ] && [ ! -e "$mark" ]; then
 		setup=
-		for want in setup install; do
-			for f in "$dos/$gdir"/*; do
-				case $(printf '%s' "${f##*/}" | tr 'A-Z' 'a-z') in
-				"$want"*.bat | "$want"*.exe | "$want"*.com) setup=${f##*/} && break 2 ;;
-				esac
-			done
+		for f in "$dos/$gdir"/*; do
+			case $(printf '%s' "${f##*/}" | tr 'A-Z' 'a-z') in
+			setup*.bat | setup*.exe | setup*.com) setup=${f##*/} && break ;;
+			esac
 		done
 		mkdir -p "${mark%/*}" && : >"$mark"
 		[ -z "$setup" ] || ae "$setup"
 	fi
 	ae "${prog##*/}"
 fi
-LD_BIND_NOW=1 SDL_VIDEO_WAYLAND_MODE_SCALING=aspect43 exec nice -n -5 dosbox-x "$@"
+TINYHAT_GAME=1 LD_BIND_NOW=1 SDL_VIDEO_WAYLAND_MODE_SCALING=aspect43 exec nice -n -5 dosbox-x "$@"

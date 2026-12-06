@@ -9,6 +9,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/ioctl.h>
+#include <sys/socket.h>
 #include <sys/stat.h>
 #include <sys/wait.h>
 #include <time.h>
@@ -333,6 +335,40 @@ static bool hasfans(void)
 	return yes;
 }
 
+static bool hciup(int id)
+{
+	unsigned char info[128] = { 0 };
+	int fd = socket(AF_BLUETOOTH, SOCK_RAW | SOCK_CLOEXEC, 1);
+	if (fd < 0)
+		return false;
+	info[0] = id & 0xff;
+	info[1] = (id >> 8) & 0xff;
+	bool up = ioctl(fd, _IOR('H', 211, int), info) == 0 && (info[16] & 1);
+	close(fd);
+	return up;
+}
+
+static int bluetooth(void)
+{
+	auto d = opendir("/sys/class/bluetooth");
+	struct dirent *e;
+	int adapters = 0, up = 0, links = 0;
+	if (!d)
+		return -1;
+	while ((e = readdir(d))) {
+		if (strncmp(e->d_name, "hci", 3))
+			continue;
+		if (strchr(e->d_name, ':'))
+			links++;
+		else {
+			adapters++;
+			up |= hciup(atoi(e->d_name + 3));
+		}
+	}
+	closedir(d);
+	return adapters ? up ? 1 + links : 0 : -1;
+}
+
 static void add(char *line, size_t size, const char *item)
 {
 	size_t len = strlen(line);
@@ -385,6 +421,11 @@ static void status(char *line, size_t size, const char *rundir, bool cachedvolum
 	}
 	if (hot())
 		add(line, size, "H");
+	int bt = bluetooth();
+	if (bt >= 0) {
+		snprintf(item, sizeof item, "T %d", bt);
+		add(line, size, item);
+	}
 	volume(text, sizeof text, cachedvolume);
 	if (*text)
 		add(line, size, text);

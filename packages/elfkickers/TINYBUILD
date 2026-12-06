@@ -18,11 +18,16 @@ function prepare
     end
 end
 
+function _cross_args
+    test $CARCH = aarch64; or return
+    printf '%s\n' "CC=$CC" "PROGRAMS=elfls objres rebind sstrip ebfc infect"
+end
+
 function build
-    make -C ELFKickers -j1; or return
+    make -C ELFKickers (_cross_args) -j1; or return
 end
 
 function package
     install -d $pkgdir/usr/bin $pkgdir/usr/share/man/man1; or return
-    make -C ELFKickers prefix=$pkgdir/usr install -j1; or return
+    make -C ELFKickers (_cross_args) prefix=$pkgdir/usr install -j1; or return
 end

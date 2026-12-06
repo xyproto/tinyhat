@@ -666,6 +666,7 @@ static void set_env(GSubprocessLauncher *l, game *g, const char *overrides)
 	char *prefix = prefix_of(g);
 	g_subprocess_launcher_setenv(l, "WINEPREFIX", prefix, TRUE);
 	g_subprocess_launcher_setenv(l, "WINEDEBUG", "-all", TRUE);
+	g_subprocess_launcher_setenv(l, "TINYHAT_GAME", "1", TRUE);
 	char *result = g_build_filename(g->dir, "last-run.txt", NULL);
 	g_subprocess_launcher_setenv(l, "TINYHAT_GAMES_RESULT", result, TRUE);
 	g_free(result);
@@ -2284,7 +2285,7 @@ static void ask_remove(game *g)
 	char *detail = g_strdup_printf("This deletes the game's Wine folder, with everything installed in it and its saved games. "
 		"That frees %s.", size);
 	gtk_alert_dialog_set_detail(d, g->catalog
-		? "This removes it from the Game Library. Its files stay where Tiny Hat keeps games (like the roms folder), so emulators and Game Search still find them."
+		? "This removes it from the Game Library. Its files stay where Tiny Hat keeps games (like the roms folder), so emulators and Homebrew Search still find them."
 		: detail);
 	g_free(detail);
 	g_free(size);

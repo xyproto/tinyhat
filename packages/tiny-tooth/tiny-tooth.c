@@ -12,11 +12,6 @@
 #define BATTERY_IFACE "org.bluez.Battery1"
 #define AGENT_PATH "/org/tinyhat/tinytooth/agent"
 
-typedef struct {
-	char *path;
-	char *busy;
-} Row;
-
 static GtkApplication *app;
 static GtkWidget *win, *stack, *power, *mine, *others, *mine_title, *others_box, *spinner, *scan_label, *off_label;
 static GDBusObjectManager *om;
@@ -27,6 +22,7 @@ static guint agent_id, rebuild_id, status_id, watch_id;
 static gboolean scanning;
 
 static void rebuild(void);
+static void register_agent(void);
 
 static void refresh_status(void)
 {
@@ -380,8 +376,10 @@ static void main_clicked(GtkButton *b, gpointer data)
 		if (!prop_bool(d, "Trusted"))
 			set_property(path, DEVICE_IFACE, "Trusted", g_variant_new_boolean(TRUE), discovery_done, NULL);
 		device_call(path, "Connect", "Connecting…", connect_done, 30000);
-	} else
+	} else {
+		register_agent();
 		device_call(path, "Pair", "Pairing…", pair_done, 60000);
+	}
 	g_object_unref(d);
 }
 
@@ -582,13 +580,11 @@ static gboolean rebuild_now(gpointer data)
 		GDBusProxy *d = iface_of(l->data, DEVICE_IFACE);
 		if (!d)
 			continue;
-		char *owner = prop_str(d, "Adapter");
 		GVariant *v = prop(d, "Adapter");
 		const char *ad = v ? g_variant_get_string(v, NULL) : NULL;
 		gboolean ours = ad && !g_strcmp0(ad, adapter_path);
 		if (v)
 			g_variant_unref(v);
-		g_free(owner);
 		GVariant *nm = prop(d, "Name");
 		gboolean paired = prop_bool(d, "Paired");
 		if (!ours || (!paired && !nm)) {
@@ -725,6 +721,11 @@ static gboolean ask_close(GtkWindow *w, gpointer data)
 	return FALSE;
 }
 
+static void ask_free(gpointer data, GObject *gone)
+{
+	g_free(data);
+}
+
 static void ask_code(GDBusMethodInvocation *inv, const char *path, gboolean passkey)
 {
 	Ask *k = g_new0(Ask, 1);
@@ -759,7 +760,7 @@ static void ask_code(GDBusMethodInvocation *inv, const char *path, gboolean pass
 	gtk_box_append(GTK_BOX(box), b);
 	gtk_window_set_child(GTK_WINDOW(k->dialog), box);
 	g_signal_connect(k->dialog, "close-request", G_CALLBACK(ask_close), k);
-	g_object_weak_ref(G_OBJECT(k->dialog), (GWeakNotify)g_free, k);
+	g_object_weak_ref(G_OBJECT(k->dialog), ask_free, k);
 	gtk_window_present(GTK_WINDOW(k->dialog));
 	g_free(msg);
 	g_free(name);
@@ -877,8 +878,8 @@ static void bluez_appeared(GDBusConnection *c, const char *name, const char *own
 	if (agent_id) {
 		g_dbus_connection_unregister_object(bus, agent_id);
 		agent_id = 0;
+		register_agent();
 	}
-	register_agent();
 	rebuild();
 }
 
@@ -1026,7 +1027,7 @@ static int toggle(void)
 {
 	GError *err = NULL;
 	if (!connect_bus(&err)) {
-		fprintf(stderr, "tinytooth: %s\n", err ? err->message : "no system bus");
+		fprintf(stderr, "tiny-tooth: %s\n", err ? err->message : "no system bus");
 		return 1;
 	}
 	find_adapter();
@@ -1048,7 +1049,7 @@ static int toggle(void)
 	g_spawn_async(NULL, argv, NULL, G_SPAWN_SEARCH_PATH, NULL, NULL, NULL, NULL);
 	refresh_status();
 	if (err) {
-		fprintf(stderr, "tinytooth: %s\n", err->message);
+		fprintf(stderr, "tiny-tooth: %s\n", err->message);
 		g_error_free(err);
 		return 1;
 	}
@@ -1058,24 +1059,24 @@ static int toggle(void)
 int main(int argc, char **argv)
 {
 	if (argc == 2 && (!strcmp(argv[1], "--version") || !strcmp(argv[1], "-v"))) {
-		puts("tinytooth " VERSION);
+		puts("tiny-tooth " VERSION);
 		return 0;
 	}
 	if (argc == 2 && (!strcmp(argv[1], "--help") || !strcmp(argv[1], "-h"))) {
-		puts("Usage: tinytooth [--toggle | --version | --help]\n"
+		puts("Usage: tiny-tooth [--toggle | --version | --help]\n"
 			"Pair, connect and forget Bluetooth devices. --toggle turns Bluetooth on or off.");
 		return 0;
 	}
 	if (argc == 2 && !strcmp(argv[1], "--toggle"))
 		return toggle();
 	if (argc > 1) {
-		fprintf(stderr, "tinytooth: unknown argument %s, see tinytooth --help\n", argv[1]);
+		fprintf(stderr, "tiny-tooth: unknown argument %s, see tiny-tooth --help\n", argv[1]);
 		return 2;
 	}
 	GError *err = NULL;
 	busy = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, g_free);
 	if (!connect_bus(&err)) {
-		fprintf(stderr, "tinytooth: %s\n", err ? err->message : "no system bus");
+		fprintf(stderr, "tiny-tooth: %s\n", err ? err->message : "no system bus");
 		g_clear_error(&err);
 	}
 	app = gtk_application_new("org.tinyhat.TinyTooth", G_APPLICATION_DEFAULT_FLAGS);

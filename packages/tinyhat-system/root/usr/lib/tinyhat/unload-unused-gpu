@@ -1,0 +1,15 @@
+#!/bin/sh
+main() {
+	udevadm settle --timeout=30 2>/dev/null
+	for m in amdgpu radeon nouveau i915 xe; do
+		[ -d "/sys/module/$m" ] || continue
+		[ "$(cat "/sys/module/$m/refcnt" 2>/dev/null)" = 0 ] || continue
+		bound=0
+		for d in "/sys/bus/pci/drivers/$m"/*:*; do
+			[ -e "$d" ] && bound=1
+		done
+		[ "$bound" = 0 ] || continue
+		modprobe -r "$m" && echo "unloaded $m, which drives no device here"
+	done
+}
+main "$@"; exit 0

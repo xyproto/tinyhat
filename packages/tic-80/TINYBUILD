@@ -1,6 +1,6 @@
 set pkgname tic-80
 set pkgver 1.4.1
-set pkgrel 1
+set pkgrel 2
 set pkgdesc 'TIC-80 fantasy console with Lua and Fennel'
 set arch i486 i686 x32
 set url https://tic80.com/
@@ -85,7 +85,7 @@ function package
     printf '%s\n' '#!/bin/sh' \
         'd=${XDG_DATA_HOME:-$HOME/.local/share}/com.nesbox.tic/TIC-80' \
         '[ -e "$d" ] || { mkdir -p "$d" && cp -r /usr/share/tic80/demos/. "$d/"; }' \
-        'exec tinyhat-run -g /usr/lib/tic80/tic80 "$@"' >"$pkgdir/usr/bin/tic80"; or return
+        'TINYHAT_GAME=1 exec tinyhat-run -g /usr/lib/tic80/tic80 "$@"' >"$pkgdir/usr/bin/tic80"; or return
     chmod 755 "$pkgdir/usr/bin/tic80"; or return
     set -l l "$pkgdir/usr/share/licenses/$pkgname"
     install -Dm644 tic80/LICENSE "$l/LICENSE"; or return
