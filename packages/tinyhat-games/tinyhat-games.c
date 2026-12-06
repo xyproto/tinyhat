@@ -1200,7 +1200,7 @@ typedef struct {
 	char *plat, *title, *desc, *file, *url, *sha, *run;
 } offer;
 
-static const char *platform_order[] = { "windows", "win64", "win32", "dos", "scummvm", "nes", "genesis", "gba", "c64", "chip8", "linux", NULL };
+static const char *platform_order[] = { "dos", "scummvm", "nes", "genesis", "gba", "c64", "chip8", "linux", "windows", "win64", "win32", NULL };
 
 static const char *platform_label(const char *plat)
 {
