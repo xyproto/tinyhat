@@ -13,7 +13,7 @@ work=$top/build/img/$(basename "$out" .img)
 br=$top/build/buildroot
 esp_mib=16
 efi_modules="fat part_msdos part_gpt xfs search search_label normal linux echo test sleep reboot halt configfile efi_gop font gfxterm gfxmenu png loadenv smbios regexp"
-host() { python3 "$top/scripts/pkg.py" repofile "$top/build/repo" i686 "$1"; }
+host() { python3 "$top/scripts/pkg.py" repofile "$top/build/repo" i486 "$1"; }
 rm -rf "$work"
 mkdir -p "$work/root/boot/grub" "$work/root/tinyhat" "$work/grub" "$work/grubarm" "$work/kbd"
 cp "$kernel" "$work/root/boot/vmlinuz"
