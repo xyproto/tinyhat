@@ -1,5 +1,6 @@
 ## Plans
 
+- [ ] Upgrade FreeDOS 1.4 to T2610 or later.
 - [ ] Add Tiled, or a similar application written in C+GTK4.
 - [ ] When closing LibreSprite with alt-shift-w and it asks if the user wants to save,
       don't close the window after N seconds. LibreSprite is an exception.
