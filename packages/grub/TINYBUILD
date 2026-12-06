@@ -1,6 +1,6 @@
 set pkgname grub
 set pkgver 2.16
-set pkgrel 2
+set pkgrel 3
 set epoch 2
 set pkgdesc 'GNU GRand Unified Bootloader (2)'
 set arch i486 i686 aarch64
@@ -39,14 +39,14 @@ set source "https://gitlab.freedesktop.org/api/v4/projects/26558/packages/generi
     0001-00_header-add-GRUB_COLOR_-variables.patch \
     0002-10_linux-detect-archlinux-initramfs.patch \
     0003-support-dropins-for-default-configuration.patch \
-    cpuid-x86-64-v3.patch \
+    cpuid-features.patch \
     grub.default \
     sbat.csv
 set sha256sums f0db0104927df0b9a48bc41b735c702936190d17eb2d73d3018fa77474a0cabe \
     5dee6628c48eef79812bb9e86ee772068d85e7fcebbd2b2b8d1e19d24eda9dab \
     8488aec30a93e8fe66c23ef8c23aefda39c38389530e9e73ba3fbcc8315d244d \
     b5d9fcd62ffb3c3950fdeb7089ec2dc2294ac52e9861980ad90a437dedbd3d47 \
-    989db6ae72b2b53a76cdf332710e5bbc70d7ddc60640f9879fc4b172518a06d0 \
+    4afa4674d65db9657a91252475adfd756c84b542673fb99707248cd1b915d697 \
     7df3f5cb5df7d2dfb17f4c9b5c5dedc9519ddce6f8d2c6cd43d1be17cecb65cb \
     2448f41911a6c1eb80cdbccb72cc10721293ed4811c9526330f373e91df7a3f0
 set flags arch
@@ -69,7 +69,7 @@ function prepare
     patch -Np1 -i "$srcdir/0001-00_header-add-GRUB_COLOR_-variables.patch"; or return
     patch -Np1 -i "$srcdir/0002-10_linux-detect-archlinux-initramfs.patch"; or return
     patch -Np1 -i "$srcdir/0003-support-dropins-for-default-configuration.patch"; or return
-    patch -Np1 -i "$srcdir/cpuid-x86-64-v3.patch"; or return
+    patch -Np1 -i "$srcdir/cpuid-features.patch"; or return
     sed 's| ro | rw |g' -i util/grub.d/10_linux.in; or return
     sed 's|GNU/Linux|Linux|' -i util/grub.d/10_linux.in; or return
     sed -i '1i /^PO-Revision-Date:/ d' po/*.sed; or return

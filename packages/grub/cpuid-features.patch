@@ -1,10 +1,11 @@
 --- a/grub-core/commands/i386/cpuid.c
 +++ b/grub-core/commands/i386/cpuid.c
-@@ -35,13 +35,15 @@
+@@ -35,13 +35,17 @@
         no argument is specified.  */
      {"long-mode", 'l', 0, N_("Check if CPU supports 64-bit (long) mode (default)."), 0, 0},
      {"pae", 'p', 0, N_("Check if CPU supports Physical Address Extension."), 0, 0},
 +    {"x86-64-v3", 'v', 0, N_("Check if CPU supports the x86-64-v3 instruction sets."), 0, 0},
++    {"sse2", 's', 0, N_("Check if CPU supports SSE2 and CMOV."), 0, 0},
      {0, 0, 0, 0, 0, 0}
    };
  
@@ -13,11 +14,12 @@
      MODE_LM = 0,
 -    MODE_PAE = 1
 +    MODE_PAE = 1,
-+    MODE_V3 = 2
++    MODE_V3 = 2,
++    MODE_SSE2 = 3
    };
  
  enum
-@@ -55,13 +57,58 @@
+@@ -55,13 +59,75 @@
  
  unsigned char grub_cpuid_has_longmode = 0, grub_cpuid_has_pae = 0;
  
@@ -34,6 +36,21 @@
 +		: "=a" (*a), "=r" (*b), "=c" (*c), "=d" (*d)
 +		: "0" (leaf), "2" (sub));
 +#endif
++}
++
++static int
++cpuid_has_sse2 (void)
++{
++  const grub_uint32_t edx1 = (1 << 15) | (1 << 26);
++  grub_uint32_t a, b, c, d;
++
++  if (!grub_cpu_is_cpuid_supported ())
++    return 0;
++  cpuid_count (0, 0, &a, &b, &c, &d);
++  if (a < 1)
++    return 0;
++  cpuid_count (1, 0, &a, &b, &c, &d);
++  return (d & edx1) == edx1;
 +}
 +
 +static int
@@ -71,18 +88,20 @@
  {
    int val = 0;
 -  if (ctxt->state[MODE_PAE].set)
-+  if (ctxt->state[MODE_V3].set)
++  if (ctxt->state[MODE_SSE2].set)
++    val = cpuid_has_sse2 ();
++  else if (ctxt->state[MODE_V3].set)
 +    val = cpuid_has_v3 ();
 +  else if (ctxt->state[MODE_PAE].set)
      val = grub_cpuid_has_pae;
    else
      val = grub_cpuid_has_longmode;
-@@ -116,7 +163,7 @@
+@@ -116,7 +182,7 @@
  #endif
  
    cmd = grub_register_extcmd ("cpuid", grub_cmd_cpuid, 0,
 -			      "[-l]", N_("Check for CPU features."), options);
-+			      "[-l|-p|-v]", N_("Check for CPU features."), options);
++			      "[-l|-p|-v|-s]", N_("Check for CPU features."), options);
  }
  
  GRUB_MOD_FINI(cpuid)

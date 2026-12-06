@@ -303,7 +303,8 @@ test: patchcheck sourcecheck fuzzelcheck fishcheck
 	@for f in packages/tinyhat-*/root/usr/bin/* scripts/*.sh; do head -1 "$$f" | grep -q fish || sh -n "$$f" || exit 1; done
 	@for f in *.sh scripts/*.sh scripts/rust-cross/* scripts/makeinfo-stub; do grep -qx 'main() {' "$$f" && [ "$$(tail -n 1 "$$f")" = 'main "$$@"; exit' ] || { echo "$$f: put the script body in main() { ... } and end with: main \"\$$@\"; exit (so that editing it cannot break a running build)" >&2; exit 1; }; done
 	@echo "shell scripts: ok"
-	@scripts/inbuildroot.sh $(B)/buildroot --bind $(CURDIR)/config /cfg grub-script-check /cfg/grub.cfg
+	@mkdir -p $(B)/qmt/gsc && bsdtar -xf "$$(python3 scripts/pkg.py repofile $(B)/repo i486 grub)" -C $(B)/qmt/gsc usr/bin/grub-script-check
+	@scripts/inbuildroot.sh $(B)/buildroot --bind $(CURDIR)/config /cfg --bind $(CURDIR)/$(B)/qmt/gsc /gsc /gsc/usr/bin/grub-script-check /cfg/grub.cfg
 	@echo "grub.cfg: ok"
 
 dist: dist86

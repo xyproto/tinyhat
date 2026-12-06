@@ -30,17 +30,17 @@ cp "$kernel" "$work/root/boot/vmlinuz"
 cp "$initrd" "$work/root/boot/initramfs.img"
 bsdtar -xf "$(pkg amd-ucode)" -C "$work/root" boot/amd-ucode.img
 bsdtar -xf "$(pkg intel-ucode)" -C "$work/root" boot/intel-ucode.img
-bsdtar -xf "$(pkg grub)" -C "$work/grub" usr/bin/grub-mkimage usr/lib/grub/i386-pc usr/lib/grub/i386-efi
+bsdtar -xf "$(pkg grub)" -C "$work/grub" usr/bin/grub-mkimage usr/bin/grub-script-check usr/lib/grub/i386-pc usr/lib/grub/i386-efi
 bsdtar -xf "$(pkg kbd)" -C "$work/kbd" usr/share/kbd/consolefonts/default8x16.psfu.gz
 cp "$top/config/grub.cfg" "$work/root/boot/grub/grub.cfg"
 # TINYHAT_DEFAULT: the id of the menu entry to start by default, such as orbiton
 [ -z "${TINYHAT_DEFAULT-}" ] || sed -i "s/^set default=0$/set default=$TINYHAT_DEFAULT/" "$work/root/boot/grub/grub.cfg"
 if [ -n "$efi64" ]; then
   echo "set tinyhat_arch=x86_64" > "$work/root/boot/grub/arch.cfg"
-  [ "${TINYHAT_ARCH-}" != x86_64_v3 ] || echo "set tinyhat_cpu=x86-64-v3" >> "$work/root/boot/grub/arch.cfg"
 else
   echo "set tinyhat_arch=i686" > "$work/root/boot/grub/arch.cfg"
 fi
+echo "set tinyhat_edition=${TINYHAT_ARCH-}" >> "$work/root/boot/grub/arch.cfg"
 bsdtar -xf "$(pkg memtest86+)" -C "$work/root" boot/memtest86+/memtest.bin
 bsdtar -xf "$(pkg syslinux)" -C "$work/root" -s ',^usr/lib/syslinux/bios/memdisk$,boot/memdisk,' usr/lib/syslinux/bios/memdisk
 bsdtar -xf "$(pkg tinyhat-freedos)" -C "$work/root" -s ',^usr/share/tinyhat/freedos.img$,boot/freedos.img,' usr/share/tinyhat/freedos.img
@@ -56,6 +56,7 @@ for size in 16 32; do
   rm -f "$theme/vga-$size.bdf"
 done
 
+"$top/scripts/inbuildroot.sh" "$br" --bind "$work" /img /img/grub/usr/bin/grub-script-check /img/root/boot/grub/grub.cfg
 "$top/scripts/inbuildroot.sh" "$br" --bind "$work" /img \
   /img/grub/usr/bin/grub-mkimage -d /img/grub/usr/lib/grub/i386-pc -O i386-pc -o /img/core.img -c /img/early.cfg -p /boot/grub \
   biosdisk part_msdos xfs search search_label normal linux linux16 chain vbe echo test sleep reboot halt configfile cpuid font gfxterm gfxmenu png fat loadenv smbios regexp
