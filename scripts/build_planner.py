@@ -696,11 +696,12 @@ def images_ninja(groups):
         if fam == "x86":
             deps = (f"{kernel} build/initramfs.img {sfs} build/theme.toml config/grub.cfg config/grub-early.cfg "
                     f"scripts/mkimg.sh scripts/mkgrubtheme.py scripts/mbr.py scripts/xfsnormalize.py {boot} "
-                    "build/.buildroot-x86_64 build/pkg/x86_64/mtools")
+                    "build/.buildroot-x86_64 build/pkg/x86_64/mtools build/version")
             if efi64:
                 deps += " build/pkg/i486/grub-efi64 build/pkg/i486/sbsigntools " + " ".join(
                     f"vendor/src/{n}" for n in shim) + " $sb_keys/tinyhat.cer"
-            cmd = f"scripts/mkimg.sh {img}.img {kernel} build/initramfs.img {sfs}" + (" efi64 $sb_keys" if efi64 else "")
+            cmd = (f"TINYHAT_VERSION=\"$version\" scripts/mkimg.sh {img}.img {kernel} build/initramfs.img {sfs}"
+                   + (" efi64 $sb_keys" if efi64 else ""))
         elif "rpi" in p["boot"]:
             deps = (f"{kernel} build/initramfs-aarch64.img {sfs} build/.buildroot build/.buildroot-x86_64 "
                     "build/pkg/x86_64/mtools scripts/mkimg-rpi.sh scripts/mkdisk.sh scripts/xfsnormalize.py "

@@ -100,6 +100,18 @@ truncate -s "${esp_mib}M" "$work/esp.img"
 mtools=$(python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import pkg; print(pkg.arch_files(sys.argv[2], "x86_64")["mtools"])' "$top/scripts" "$top/build/repo")
 mkdir -p "$work/mtools"
 bsdtar -xf "$mtools" -C "$work/mtools" usr/bin
+if [ -n "${TINYHAT_VERSION-}" ]; then
+  pad=$(((${#TINYHAT_VERSION} + 2) / 2))
+  "$top/scripts/inbuildroot.sh" "$top/build/buildroot-x86_64" --bind "$work" /img /bin/sh -ec '
+    export MTOOLS_SKIP_CHECK=1
+    m=/img/mtools/usr/bin
+    $m/mtype -i /img/root/boot/freedos.img ::/FREEDOS/BIN/MENU.BAT |
+      sed "s/\" \{$2\}\( *\)TinyHat - FreeDOS/\"\1TinyHat $1 - FreeDOS/" > /img/menu.bat
+    grep -q "TinyHat $1 - FreeDOS" /img/menu.bat
+    $m/mcopy -o -i /img/root/boot/freedos.img /img/menu.bat ::/FREEDOS/BIN/MENU.BAT' sh "$TINYHAT_VERSION" "$pad"
+  rm -f "$work/menu.bat"
+  touch -d "@$SOURCE_DATE_EPOCH" "$work/root/boot/freedos.img"
+fi
 "$top/scripts/inbuildroot.sh" "$top/build/buildroot-x86_64" --bind "$work" /img \
   /bin/sh -ec 'mkfs.fat --invariant -F 16 /img/esp.img >/dev/null; m=/img/mtools/usr/bin/mcopy; $m -s -i /img/esp.img /img/efi/EFI ::/EFI; $m -s -i /img/esp.img /img/efi/tinyhat ::/tinyhat; for f in /img/efi/*.cer; do [ ! -f "$f" ] || $m -i /img/esp.img "$f" ::/; done'
 rm -rf "$work/mtools"
