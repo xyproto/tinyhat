@@ -363,7 +363,7 @@ static NSString *tw_find_image(void)
 	img = tw_find_image();
 	if (!img) {
 		NSOpenPanel *op = [NSOpenPanel openPanel];
-		op.message = @"Choose a Tiny Hat image (tinyhat32-*.img.gz)";
+		op.message = @"Choose a Tiny Hat image (tinyhat-*.img.gz)";
 		if ([op runModal] != NSModalResponseOK || !op.URL)
 			return;
 		img = op.URL.path;

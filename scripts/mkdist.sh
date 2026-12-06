@@ -11,7 +11,6 @@ home=${DIST_HOME:-https://github.com/xyproto/tinyhat}
 base=${DIST_URL:-$home/releases/download}
 out=$top/build/dist
 system=$top/build/system
-stage=$out/src/tinyhat-write-macos
 tgz() {
   tar -C "$out/src" --sort=name --owner=0 --group=0 --numeric-owner --mtime="@$SOURCE_DATE_EPOCH" \
     -cf - "$1" | gzip -n -9 > "$out/$1.tar.gz"
@@ -19,18 +18,20 @@ tgz() {
 }
 mkdir -p "$out" "$system"
 rm -rf "$out/src"
+find "$out" -maxdepth 1 -type f \( -name 'tinyhat-*' -o -name 'SHA256SUMS*' -o -name 'img.gz' \) -delete
+stage=$out/src/tinyhat-write-macos-$ver
 mkdir -p "$stage"
 cp "$top/programs/tinyhat-write.c" "$top/programs/tinyhat-write-core.h" "$top/programs/tinyhat-write-mac.m" "$stage/"
-tgz tinyhat-write-macos
-sha=$(sha256sum "$out/tinyhat-write-macos.tar.gz" | awk '{ print $1 }')
-files="tinyhat-write-macos.tar.gz"
-lic=$out/src/tinyhat-licenses
+tgz "tinyhat-write-macos-$ver"
+sha=$(sha256sum "$out/tinyhat-write-macos-$ver.tar.gz" | awk '{ print $1 }')
+files="tinyhat-write-macos-$ver.tar.gz"
+lic=$out/src/tinyhat-licenses-$ver
 mkdir -p "$lic"
 for p in $(python3 "$top/scripts/distro.py" platforms); do
   [ ! -d "$top/build/licenses-$p" ] || cp -a "$top/build/licenses-$p" "$lic/tinyhat-$p"
 done
-tgz tinyhat-licenses
-files="$files tinyhat-licenses.tar.gz"
+tgz "tinyhat-licenses-$ver"
+files="$files tinyhat-licenses-$ver.tar.gz"
 cd "$out"
 
 for img in "$@"; do
@@ -39,8 +40,8 @@ for img in "$@"; do
   case $file in
     *.img) ;;
     *)
-      cp --reflink=auto --sparse=always "$img" "$file"
-      files="$files $file"
+      cp --reflink=auto --sparse=always "$img" "${file%.*}-$ver.${file##*.}"
+      files="$files ${file%.*}-$ver.${file##*.}"
       continue
       ;;
   esac
@@ -50,25 +51,26 @@ for img in "$@"; do
   formula=$name-writer
   class=$(printf '%s\n' "$name" | awk -F'[-_]' '{ for (i = 1; i <= NF; i++) printf "%s%s", toupper(substr($i, 1, 1)), substr($i, 2) } END { print "Writer" }')
   app="Tiny Hat $label Writer"
-  cp --reflink=auto --sparse=always "$img" "$file"
+  gz=$name-$ver.img.gz
   cmd=$prog-write
-  gzip -n -c -9 "$img" > "$out/img.gz"
+  gzip -n -c -9 "$img" > "$out/$gz"
+  ln -f "$out/$gz" "$out/img.gz"
   "$top/scripts/inbuildroot.sh" "$top/build/buildroot-x86_64" --bind "$out" /out --ro-bind "$top/programs" /src \
     --chdir /out /bin/sh -c 'exec cc -Os -s -static-libgcc -DEMBED_IMG -DTW_VERSION="\"$1\"" -o "$2" \
-    /src/tinyhat-write.c $(pkg-config --cflags --libs gtk4)' sh "$ver" "/out/$prog-linux-x86_64"
+    /src/tinyhat-write.c $(pkg-config --cflags --libs gtk4)' sh "$ver" "/out/$prog-$ver-linux-x86_64"
   rm -f "$out/img.gz"
-  imgsha=$(sha256sum "$file" | awk '{ print $1 }')
+  imgsha=$(sha256sum "$gz" | awk '{ print $1 }')
   cat > "$system/$formula.rb" << EOF
 class $class < Formula
   desc "Write Tiny Hat images to USB sticks"
   homepage "$home"
-  url "$base/v$ver/tinyhat-write-macos.tar.gz"
+  url "$base/v$ver/tinyhat-write-macos-$ver.tar.gz"
   sha256 "$sha"
 
   depends_on :macos
 
   resource "image" do
-    url "$base/v$ver/$file", using: :nounzip
+    url "$base/v$ver/$gz", using: :nounzip
     sha256 "$imgsha"
   end
 
@@ -78,8 +80,7 @@ class $class < Formula
            "-framework", "Cocoa", "-framework", "IOKit", "-framework", "DiskArbitration"
     (app/"MacOS").install "tinyhat-write"
     resource("image").stage do
-      system "gzip", "-n", "-9", "$file"
-      (app/"Resources").install "$file.gz" => "tinyhat.img.gz"
+      (app/"Resources").install "$gz" => "tinyhat.img.gz"
     end
     (app/"Info.plist").write <<~PLIST
       <?xml version="1.0" encoding="UTF-8"?>
@@ -113,7 +114,7 @@ class $class < Formula
   end
 end
 EOF
-  files="$files $file $prog-linux-x86_64"
+  files="$files $gz $prog-$ver-linux-x86_64"
 done
 
 rm -f SHA256SUMS.asc
