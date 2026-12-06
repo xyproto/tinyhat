@@ -1,6 +1,11 @@
 #!/bin/bash
 main() {
 top=$(cd "$(dirname "$0")/.." && pwd)
+stale=0
+if [ "${1-}" = --stale ]; then
+	stale=1
+	shift
+fi
 if [ $# -gt 0 ]; then
 	dirs=("$@")
 else
@@ -10,10 +15,22 @@ bad=0
 for d in "${dirs[@]}"; do
 	d=${d%/}
 	[ -f "$d/.SRCINFO" ] || continue
+	dirty=0
 	while IFS='|' read -r src sha256 sha512 b2; do
-		case $src in *://* | *::*) continue ;; esac
-		file=$d/$src
-		[ -f "$file" ] || continue
+		case $src in
+		git+* | *::git+*) continue ;;
+		*://*)
+			[ $stale = 1 ] || continue
+			name=${src%%::*}
+			[ "$name" != "$src" ] || name=${src##*/}
+			file=$top/vendor/src/$name
+			[ -f "$file" ] || continue
+			;;
+		*)
+			file=$d/$src
+			[ -f "$file" ] || continue
+			;;
+		esac
 		if [ -n "$sha256" ] && [ "$sha256" != SKIP ]; then
 			want=$sha256 got=$(sha256sum "$file")
 		elif [ -n "$sha512" ] && [ "$sha512" != SKIP ]; then
@@ -24,6 +41,8 @@ for d in "${dirs[@]}"; do
 			continue
 		fi
 		if [ "${got%% *}" != "$want" ]; then
+			dirty=1
+			[ $stale = 0 ] || continue
 			echo "sumcheck: $(realpath --relative-to="$top" "$file") does not match its checksum in $(realpath --relative-to="$top" "$d/TINYBUILD")" >&2
 			bad=1
 		fi
@@ -40,6 +59,7 @@ for d in "${dirs[@]}"; do
 				for (i = 1; i <= n["source" s]; i++)
 					printf "%s|%s|%s|%s\n", v["source" s, i], v["sha256sums" s, i], v["sha512sums" s, i], v["b2sums" s, i]
 		}' "$d/.SRCINFO")
+	[ $stale = 0 ] || [ $dirty = 0 ] || realpath --relative-to="$top" "$d"
 done
 exit $bad
 }

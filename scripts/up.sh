@@ -11,9 +11,17 @@ if [ -n "${PKG-}" ]; then
 		[ -f "packages/$p/TINYBUILD" ] || { echo "up.sh: no packages/$p/TINYBUILD" >&2; exit 1; }
 		dirs="$dirs packages/$p"
 	done
+elif [ -n "${ALL-}" ]; then
+	dirs=$(for t in packages/*/TINYBUILD; do dirname "$t"; done)
 else
-	dirs=$(git status --porcelain --untracked-files=all -- packages | cut -c4- | sed 's|^.* -> ||' |
-		cut -d/ -f1-2 | sort -u | while read -r d; do [ -f "$d/TINYBUILD" ] && echo "$d"; done)
+	since=$(cat build/.up-commit 2>/dev/null || git describe --tags --abbrev=0 --match 'v[0-9]*' 2>/dev/null || true)
+	git cat-file -e "$since^{commit}" 2>/dev/null || since=
+	dirs=$({
+		git status --porcelain --untracked-files=all -- packages | cut -c4- | sed 's|^.* -> ||'
+		[ -z "$since" ] || git diff --name-only "$since" HEAD -- packages
+		python3 scripts/srcinfo.py packages/*/ 2>&1 | sed -n 's|^srcinfo.py: \(packages/[^:]*\): failed.*|\1/x|p'
+		scripts/sumcheck.sh --stale | sed 's|$|/x|'
+	} | cut -d/ -f1-2 | sort -u | while read -r d; do [ ! -f "$d/TINYBUILD" ] || echo "$d"; done)
 fi
 
 field() {
@@ -61,6 +69,8 @@ fi
 
 REFRESH=1 ${MAKE:-make} lock lock-x86_64 lock-aarch64
 scripts/sumcheck.sh
+mkdir -p build
+git rev-parse HEAD > build/.up-commit
 git status --short -- packages distro.lock
 }
 main "$@"; exit

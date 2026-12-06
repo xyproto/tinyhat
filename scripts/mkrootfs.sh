@@ -57,6 +57,7 @@ done
 
 case $mode in
   base)
+    [ ! -e "$root" ] || chmod -R u+w "$root"
     rm -rf "$root"
     rm -f "$root.etc.list"
     mkdir -p "$root"
@@ -112,9 +113,9 @@ case $mode in
     python3 - "$root"/usr/lib/systemd/libsystemd-core-*.so << 'EOF'
 import sys
 d = open(sys.argv[1], "rb").read()
-old = b"\0\x1b[0;32m\0  OK  \0"
+old = b"\0\x1b[0;32m\0"
 assert d.count(old) == 1, "systemd OK colour not found"
-open(sys.argv[1], "wb").write(d.replace(old, b"\0\x1b[0;36m\0  OK  \0"))
+open(sys.argv[1], "wb").write(d.replace(old, b"\0\x1b[0;36m\0"))
 EOF
 
     case $arch in
@@ -260,7 +261,7 @@ systemctl set-default multi-user.target
     else
       comp="-comp xz -Xbcj $bcj"
     fi
-    scripts/x86_64-tool.sh mksquashfs "$root" "$sfs" $comp -b 128K -noappend -quiet -no-progress \
+    scripts/x86_64-tool.sh mksquashfs "$root" "$sfs" $comp -b 256K -noappend -quiet -no-progress \
       -xattrs-include '^security\.capability$' -pf "$sfs.caps" \
       -wildcards -e 'dev/*' 'proc/*' 'sys/*' 'run/*' 'tmp/*'
     rm -f "$sfs.caps"

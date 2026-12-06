@@ -27,7 +27,8 @@ pkgfile() {
 x() {
   p=$1
   shift
-  bsdtar -xf "$(pkgfile "$libs" "$p")" -C "$work" "$@"
+  f=$(pkgfile "$repo" "$p" 2>/dev/null) || f=$(pkgfile "$libs" "$p")
+  bsdtar -xf "$f" -C "$work" "$@"
 }
 # /init is tinyhat-mountroot; the splash and the guru meditation screen are in /bin
 bsdtar -xf "$(pkgfile "$repo" tinyhat-mountroot)" -C "$work" usr/bin/tinyhat-mountroot
