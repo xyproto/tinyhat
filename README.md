@@ -53,7 +53,7 @@ The goals for this distro are:
   * Programming in Assembly with nasm.
   * Programming for SNES with cc65.
   * Game programming with Fennel and LÖVE.
-  * Using a simple browser (TinyFox) + packet sniffer (jomon) + ssh client / server / scp (dropbear).
+  * Using a simple browser (TinySurf) + packet sniffer (jomon) + ssh client / server / scp (dropbear).
   * Running old Windows games and programs (Wine, on 32-bit x86).
 * Be straightforward to use for old DOS and Arch Linux users alike.
 * Be not impossible to use for brand new users.
