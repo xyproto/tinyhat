@@ -1,7 +1,7 @@
 set pkgname dwl
 set pkgver 0.9
-set pkgrel 45
-set pkgdesc 'dwm for Wayland, with the Tiny Hat patches'
+set pkgrel 47
+set pkgdesc 'dwm for Wayland, with the Tiny Hat changes'
 set arch i486 i686 x32
 set url https://codeberg.org/dwl/dwl
 set license GPL-3.0-only MIT CC0-1.0
@@ -10,21 +10,25 @@ set makedepends_build elfkickers
 # Built without XWayland (config.mk leaves XWAYLAND and XLIBS empty), so libxcb and xcb-util-wm are dropped
 set depends wlroots0.20 fcft libpng libinput libxkbcommon pixman wayland
 set makedepends wayland-protocols tllist tomlc17
-set -g _patches tinyhat
 set source "dwl-$pkgver.tar.gz::https://codeberg.org/dwl/dwl/archive/v$pkgver.tar.gz" \
-    $_patches.patch \
+    dwl.c \
+    drwl.h \
+    ime.h \
+    Makefile \
     config.h
-# After changing a local patch or config.h, run: makep -C packages/dwl --updsums
+# After changing dwl.c, drwl.h, ime.h, Makefile or config.h, run: makep -C packages/dwl --updsums
 set sha256sums 635c1c352c32f2e69d7acf95053ed6178e8614b51485f221bae78255b0bf3e3d \
-    4b3a148d9a11503295cc7b90bdbf8e5358d55bac904439618ff8aec38950c4d9 \
-    4394f6d574dde676570f921618a2df3e8a34a5b5c76c3cc5a489f61ff9c06081
+    91d296d16a44bf58e1d5d8de32c02dd1cb1a847c381dbfb9b272d21fcf1278db \
+    c6ab943bb300b39e4d26845e8cf575fee59b401f3a2c2d1273a9dee3ba4362db \
+    d2a55dbacd367be6a0f76d2334fd9850f77da6e59a8765bcb70a7d7325ab7680 \
+    f0c7a21779bd42d3ba827af608641aee626a1dea28aaf124610ac1696ade4d33 \
+    49c1a88e5377d633961d2c0d94a2a5e7f4f9aad70a4354d4195f30127f2f3a44
 
 function prepare
     cd dwl; or return
-    for p in $_patches
-        patch -Np1 -i "../$p.patch"; or return
+    for f in dwl.c drwl.h ime.h Makefile config.h
+        cp ../$f $f; or return
     end
-    cp ../config.h config.h; or return
 end
 
 function build
