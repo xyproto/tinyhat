@@ -547,7 +547,8 @@ static int run_cmd(char *const argv[], char *const envp[], const char *input, ch
 }
 
 // make_data makes the THDATA partition for persistence on a Tiny Hat stick: partition 3, on the rest of the drive,
-// only when the boot partition is partition 2 and partition 1 is the EFI or FAT partition of a Tiny Hat image
+// only when the boot partition is partition 2 and partition 1 is the EFI or FAT partition of a Tiny Hat image.
+// When there is room, the last 32 MiB become partition 4, a FAT16 drive (FREEDOS) that FreeDOS sees as C:
 static const char *make_data(void)
 {
 	char part[PATH_MAX], d[PATH_MAX];
@@ -557,7 +558,7 @@ static const char *make_data(void)
 	int t = part_type(1);
 	if (t != 0xef && t != 0x0c)
 		return "not a Tiny Hat drive";
-	int count = partition_count();
+	int count = partition_count(), dosdrive = 0;
 	tell("Tiny Hat: creating persistent storage on the rest of the drive (one time only)");
 	say("msg Creating persistent storage (one time only)");
 	say("progress 5");
@@ -574,8 +575,13 @@ static const char *make_data(void)
 			return "no free space";
 		if (sectors / 2048 < 64)
 			return "less than 64 MiB free";
+		char layout[64] = ",,L\n";
+		if (exists("/usr/bin/mkfs.fat") && sectors / 2048 >= 64 + 32) {
+			dosdrive = 1;
+			snprintf(layout, sizeof layout, "size=%lld,type=L\ntype=e\n", sectors - 32 * 2048);
+		}
 		char *append[] = { "/usr/bin/sfdisk", "--append", "--no-reread", "-q", d, NULL };
-		if (run_cmd(append, NULL, ",,L\n", NULL, 0, 0) != 0)
+		if (run_cmd(append, NULL, layout, NULL, 0, 0) != 0)
 			return "sfdisk failed";
 		char *add[] = { "/usr/bin/partx", "-a", d, NULL }, *upd[] = { "/usr/bin/partx", "-u", d, NULL };
 		if (run_cmd(add, NULL, NULL, NULL, 0, 0) != 0)
@@ -608,6 +614,25 @@ static const char *make_data(void)
 		return strerror(errno);
 	write_file("/run/tinyhat/data/.tinyhat-seed", "");
 	umount("/run/tinyhat/data");
+	say("progress 90");
+	if (dosdrive) {
+		part[0] = 0;
+		for (int i = 0; i < 50; i++) {
+			part_num(4, part, sizeof part);
+			if (part[0] && is_block(part))
+				break;
+			msleep(100);
+		}
+		if (part[0] && is_block(part) && part_type(4) == 0x0e) {
+			char *fat[] = { "/usr/bin/mkfs.fat", "-F", "16", "-n", "FREEDOS", part, NULL };
+			mkdir("/run/tinyhat/dos", 0755);
+			if (run_cmd(fat, env, NULL, NULL, 0, 0) == 0 && do_mount(part, "/run/tinyhat/dos", "vfat", "noatime") == 0) {
+				write_file("/run/tinyhat/dos/TINYHAT.TAG", "This drive is C: in FreeDOS and ~/freedos in Tiny Hat.\r\n");
+				umount("/run/tinyhat/dos");
+			}
+			rmdir("/run/tinyhat/dos");
+		}
+	}
 	say("progress 100");
 	return NULL;
 }

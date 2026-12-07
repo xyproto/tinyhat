@@ -1,4 +1,4 @@
-[ -n "$BROWSER" ] || export BROWSER=/usr/bin/tinyfox
+[ -n "$BROWSER" ] || export BROWSER=/usr/bin/tinysurf
 if command -v o > /dev/null; then
   tinyhat_editor=/usr/bin/o
 else

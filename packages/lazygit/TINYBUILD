@@ -1,6 +1,6 @@
 set pkgname lazygit
 set pkgver 0.66.2
-set pkgrel 1
+set pkgrel 2
 set pkgdesc 'Simple terminal UI for git commands'
 set arch i486 i686
 set url https://github.com/jesseduffield/lazygit
@@ -37,5 +37,6 @@ end
 
 function package
     install -Dm755 lazygit-$pkgver/lazygit "$pkgdir/usr/bin/lazygit"; or return
+    ln -s lazygit "$pkgdir/usr/bin/lg"; or return
     install -Dm644 lazygit-$pkgver/LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"; or return
 end

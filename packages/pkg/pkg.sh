@@ -435,6 +435,40 @@ unavailable() {
 	echo "  Windows programs (32-bit) run with Wine." >&2
 	exit 1
 }
+python_minor() {
+	sed -n 's/^\([0-9]*:\)\{0,1\}\([0-9]*\.[0-9]*\).*/\2/p' | head -n 1
+}
+
+python_swap() {
+	[ $# -gt 0 ] || return 0
+	have=$($pm -Q python 2>/dev/null | cut -d' ' -f2 | python_minor)
+	want=$(LANG=C $pm -Si python 2>/dev/null | sed -n 's/^Version *: *//p' | python_minor)
+	[ -n "$have" ] && [ -n "$want" ] && [ "$have" != "$want" ] || return 0
+	users=$($pm -Sp --print-format '%n' "$@" 2>/dev/null | grep -vx python) || return 0
+	[ -n "$users" ] || return 0
+	needs=$(LANG=C $pm -Si $users 2>/dev/null | awk '
+		/^Name/ { n = $3; d = 0; next }
+		/^Depends On/ { d = 1 }
+		/^[A-Z]/ && !/^Depends On/ { d = 0 }
+		n != "" && (n ~ /^python-/ || d && $0 ~ /(^|[ :])python3?([<>=][^ ]*)?( |$)/) { print n; n = "" }' | sort -u | tr '\n' ' ')
+	[ -n "$needs" ] || return 0
+	extra=
+	for o in $($pm -Qoq "/usr/lib/python$have/site-packages" 2>/dev/null | sort -u); do
+		case $o in
+		python) ;;
+		python-*) $pm -Si "$o" >/dev/null 2>&1 && extra="$extra $o" ;;
+		esac
+	done
+	echo ":: ${needs% } need Python $want, and Python $have is installed."
+	[ -z "$extra" ] || echo ":: These Python packages will be replaced too:$extra"
+	if [ -z "$noconfirm" ] && [ -t 0 ]; then
+		printf ':: Replace Python %s with Python %s? [Y/n] ' "$have" "$want"
+		read -r a
+		case $a in [nN]*) return 0 ;; esac
+	fi
+	$pm -S --noconfirm --ask 1 python $extra
+}
+
 case $1 in
 -S* | -U* | --sync | --upgrade) ;;
 *) exec $pm "$@" ;;
@@ -537,6 +571,7 @@ case $1 in
 	fi
 	;;
 esac
+[ "$op" = -S ] && [ -n "$rest" ] && { python_swap $rest || exit 1; }
 before=$($pm -Qq 2>/dev/null)
 if [ "$op" = -S ] && [ -n "$rest" ] && i686; then
 	"$ps" install $noconfirm $needed $asdeps $rest

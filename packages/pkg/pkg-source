@@ -7,6 +7,7 @@ cache=${cache:-/var/cache/pacman/pkg/}
 dbpath=$(pacman-conf DBPath 2>/dev/null | head -n 1)
 dbpath=${dbpath:-/var/lib/pacman/}
 builddir=/var/tmp/tinyhat-build
+export GIT_TERMINAL_PROMPT=0
 loopmount=/run/tinyhat-build
 loopimage=
 noconfirm=
@@ -60,14 +61,53 @@ uses_gorust() {
 	return 1
 }
 
+pywant=
+python_version() {
+	[ -n "$pywant" ] || pywant=$(LANG=C $pm -Si python 2>/dev/null | sed -n 's/^Version *: *//p' | head -n 1 | sed 's/^[0-9]*://' | cut -d. -f1-2)
+	echo "$pywant"
+}
+
+other_python() {
+	local d v want
+	want=$(python_version)
+	[ -n "$want" ] || return 1
+	grep -qE '^(pkgname = python-|depend = python(3|-|$|[<>=]))' "$1/.PKGINFO" 2>/dev/null || return 1
+	for d in "$1"/usr/lib/python3.*; do
+		[ -d "$d" ] || continue
+		v=${d##*/python}
+		[ "$v" = "$want" ] || { echo "$v"; return 0; }
+	done
+	return 1
+}
+
+translibs=" "
+missing_lib() {
+	local so
+	while read -r so; do
+		case $so in *.so.*) ;; *) continue ;; esac
+		[ -e "/usr/lib/$so" ] && continue
+		case $translibs in *" $so "*) continue ;; esac
+		[ -n "$(find "$1" -name "$so" -print -quit)" ] && continue
+		ldconfig -p 2>/dev/null | grep -qF " $so " && continue
+		compgen -G "/usr/lib/${so%%.so.*}.so.*" >/dev/null || continue
+		echo "$so"
+		return 0
+	done < <(find "$1" -type f \( -perm /111 -o -name '*.so*' \) -exec readelf -d {} + 2>/dev/null | sed -n 's/.*(NEEDED).*\[\(.*\)\]/\1/p' | sort -u)
+	return 1
+}
+
 unfit() {
-	local t r=
+	local t r= x
 	t=$(mktemp -d /var/tmp/pkg-source.XXXXXX) || return 1
 	if bsdtar -xf "$1" -C "$t" 2>/dev/null; then
 		if nocx8 && uses_gorust "$t"; then
 			r=gorust
 		elif nosse2 && uses_sse2 "$t"; then
 			r=sse2
+		elif x=$(other_python "$t"); then
+			r="python $x"
+		elif x=$(missing_lib "$t"); then
+			r="lib $x"
 		fi
 	fi
 	rm -rf -- "$t"
@@ -125,7 +165,7 @@ provider() {
 }
 
 plan() {
-	local n=$1 force=$2 out name url bad=() b
+	local n=$1 force=$2 out name url bad=() b r
 	[ -n "${kind[$n]}" ] && return 0
 	if [ -z "$force" ] && $pm -T "$n" >/dev/null 2>&1; then
 		kind[$n]=installed
@@ -133,29 +173,32 @@ plan() {
 	fi
 	kind[$n]=pending
 	if [ -z "$force" ] && out=$($pm -Sp --print-format '%n %l' "$n" 2>/dev/null) && [ -n "$out" ]; then
-		if nosse2 || nocx8; then
-			if ! $pm -Sw --noconfirm "$n" >/dev/null 2>&1; then
-				why[$n]="could not be downloaded"
-				srcplan "$n"
-				return
-			fi
-			while read -r name url; do
-				case $(unfit "$cache/${url##*/}") in
-				sse2) bad+=("$name") ;;
-				gorust)
-					gorust_message "$name"
-					return 1
-					;;
-				esac
-			done <<<"$out"
-			for b in "${bad[@]}"; do
-				why[$b]="uses SSE2"
-				[ "$b" = "$n" ] && continue
-				kind[$b]=
-				plan "$b" force || return 1
-			done
-			case " ${bad[*]} " in *" $n "*) srcplan "$n"; return ;; esac
+		if ! $pm -Sw --noconfirm "$n" >/dev/null 2>&1; then
+			why[$n]="could not be downloaded"
+			srcplan "$n"
+			return
 		fi
+		translibs=" $(while read -r name url; do bsdtar -tf "$cache/${url##*/}" 2>/dev/null; done <<<"$out" | sed -n 's|^usr/lib/\(lib[^/]*\.so[^/]*\)$|\1|p' | tr '\n' ' ') "
+		while read -r name url; do
+			r=$(unfit "$cache/${url##*/}")
+			case $r in
+			sse2) why[$name]="uses SSE2" ;;
+			python\ *) why[$name]="is built for Python ${r#python }" ;;
+			lib\ *) why[$name]="needs ${r#lib }, which is missing here" ;;
+			gorust)
+				gorust_message "$name"
+				return 1
+				;;
+			*) continue ;;
+			esac
+			bad+=("$name")
+		done <<<"$out"
+		for b in "${bad[@]}"; do
+			[ "$b" = "$n" ] && continue
+			kind[$b]=
+			plan "$b" force || return 1
+		done
+		case " ${bad[*]} " in *" $n "*) srcplan "$n"; return ;; esac
 		kind[$n]=binary
 		order+=("$n")
 		return 0
@@ -399,9 +442,17 @@ estimate) estimate=1 ;;
 *) usage ;;
 esac
 
-if [ "$cmd" = install ] && ! nosse2 && ! nocx8 && $pm -Sp "${requested[@]}" >/dev/null 2>&1; then
-	exec $pm -S $([ -n "$noconfirm" ] && echo --noconfirm) $([ -n "$needed" ] && echo --needed) $([ -n "$asdeps" ] && echo --asdeps) "${requested[@]}"
-fi
+expanded=()
+for n in "${requested[@]}"; do
+	members=$($pm -Sgq "$n" 2>/dev/null)
+	if [ -n "$members" ]; then
+		mapfile -t -O "${#expanded[@]}" expanded <<<"$members"
+	else
+		expanded+=("$n")
+	fi
+done
+requested=("${expanded[@]}")
+[ "$cmd" != build ] || for a in "${requested[@]}"; do forced="$forced$a "; done
 
 workroot=$(mktemp -d /var/tmp/pkg-source.XXXXXX) || exit 1
 trap cleanup EXIT

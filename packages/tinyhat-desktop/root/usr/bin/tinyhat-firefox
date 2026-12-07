@@ -6,7 +6,7 @@ case $(uname -m) in
 i?86)
     grep -qw sse2 /proc/cpuinfo ||
         fail "Firefox needs a CPU with SSE2, and this CPU has none, so Firefox can not run on this PC.
-TinyFox is the web browser for this PC."
+TinySurf is the web browser for this PC."
     command -v wine >/dev/null || fail "Firefox for this PC is the Windows version, which needs Wine, and Wine is missing."
     export WINEDEBUG=-all WINEPREFIX=${WINEPREFIX:-$HOME/.wine}
     exe=$WINEPREFIX/drive_c/Program\ Files/Mozilla\ Firefox/firefox.exe
