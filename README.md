@@ -8,7 +8,7 @@ There are images for 32-bit x86 (486 and newer, and SSE2), 64-bit x86, the Raspb
 
 | Tiny Hat on a Pentium II                                                                           | Tiny Hat on x86_64                                                                             | Tiny Hat on ARM64 (will be out when 1.0.9 is released)                                                                                 |
 |----------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------|
-| <img width="1280" height="800" alt="Tiny Hat 1.0.9 on a Pentium II" src="img/tinyhat-1.0.9.png" /> | <img width="1280" height="800" alt="Tiny Hat 1.0.9 on x86_64" src="img/tinyhat64-1.0.9.png" /> | <img width="1280" height="800" alt="Tiny Hat 1.0.9 on ARM" src="img/tinyhat-aarch64-1.0.9.png" /> |
+| <img width="1280" height="800" alt="Tiny Hat 1.0.9 on i686" src="img/tinyhat-i686-1.0.9.png" /> | <img width="1280" height="800" alt="Tiny Hat 1.0.9 on x86_64" src="img/tinyhat-x86_64-1.0.9.png" /> | <img width="1280" height="800" alt="Tiny Hat 1.0.9 on ARM" src="img/tinyhat-aarch64-1.0.9.png" /> |
 
 Please [recommend Tiny Hat on DistroWatch](https://distrowatch.com/dwres.php?resource=links#new) if you find it fun. :)
 
