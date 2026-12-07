@@ -14,7 +14,9 @@
       the versioned provides above are in place), and there is a menu entry for installing and starting Lutris.
       The same goes for Wine.
 - [ ] Add the resolution chooser to the hat right-click menu.
+- [ ] If the machine has a slow GPU, change the desktop description for Bonzomatic. Otherwise, let it be just "Bonzomatic".
 - [ ] If a file is edited after booting FreeDOS, make sure that can be persistent too.
+      Also, it should show up in ~/freedos when booting Tiny Hat, if possible.
 
 ### Performance
 
