@@ -4,13 +4,17 @@
 
 This is a Linux distro based on Arch Linux, archlinux32 and Arch Linux ARM, with a few custom packages on top.
 
-Tiny Hat uses only around 100MB of RAM after booting, and can be booted from a >= 1GB memory stick. It comes with a few small games, an easy way to install and run more games and several example programs for getting into retro game development. It also uses a modern stack of libraries, with dwl / Wayland, SDL3 and GTK4. It also comes with FreeDOS that can be selected from the GRUB menu at boot.
+Tiny Hat uses only around 100MB of RAM after booting, and can be booted from a >= 1GB USB stick.
+
+It comes with a few small games, an easy way to install and run more games and several example programs for getting into retro game development.
+
+It also uses a modern stack of libraries, with dwl / Wayland, SDL3 and GTK4.
 
 One possible use is to buy a cheap x86 machine for younger members of a family, to ~completely brain wash~ inspire them into getting into graphics programming and appreciating retro games, perhaps as a Christmas present.
 
-At least a few people have found it fun so far.
-
 Please [recommend Tiny Hat on DistroWatch](https://distrowatch.com/dwres.php?resource=links#new) if you find it fun. :)
+
+At least a few people have found it fun so far.
 
 There's also an article about Tiny Hat here: [The Register - Tiny Hat puts old PCs back in the game](https://www.theregister.com/os-platforms/2026/12/03/tiny-hat-puts-old-pcs-back-in-the-game/5313940)
 
@@ -36,8 +40,8 @@ The supported platforms right now are:
 
 The goals for this distro are:
 
-* Use less than 100M of memory after booting.
-* Use around 600M of disk space (currently uses a bit more, but still usable on a 1GB USB stick).
+* Use less than 100M of memory after booting (at least for the 32-bit edition).
+* Use around 700M of disk space (currently uses a bit more, but still usable on a 1GB USB stick).
 * Use modern libraries, frameworks and protocols (SDL3, Wayland).
 * To be possible to use on a 32-bit or 64-bit x86 machine with little ram and disk space, for:
   * Retro gaming (ScummVM, DosBox-X and ZSNES).
@@ -55,15 +59,15 @@ The goals for this distro are:
 * Be not impossible to use for brand new users.
 * Have reproducible builds.
 
-Its boot menu also has MemTest86+ and a FreeDOS 1.4 live floppy with a couple of games.
+Its boot menu also has MemTest86+ and a FreeDOS live image with a couple of games.
 
 ### Reproducible builds
 
 * Each release has a `SHA256SUMS` file with the SHA256 hash sum, as well as a detached GPG signature for the hash sum named `SHA256SUMS.asc`.
 * One can verify the image hash sum file with `gpg --verify SHA256SUMS.asc SHA256SUMS` and then `sha256sum -c SHA256SUMS`.
-* Each build of an image (like `build/tinyhat-i686.img`) is reproducible and bit-identical.
+* Each build of an image (like `build/tinyhat-1.0.9-i686.img`) is reproducible and bit-identical.
 
-### Dependencies
+### Dependencies for building the images from scratch
 
 Building needs an Arch Linux host with `base` and `base-devel`. The other build tools come from the build environment
 that the build sets up from prebuilt Arch Linux packages. `make` checks for the packages below and names any that are
