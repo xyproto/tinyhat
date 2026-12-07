@@ -26,6 +26,7 @@
       that uses graphical mode and asks for timezone + keyboard layout + audio settings + partitions.
       Also include generating a configuration code for the timezone + keyboard layout + audio settings,
       and also reading such a code. The GRUB installation MUST warn before overwriting anything.
+- [ ] Make it easy to find a set of chiptune-like samples from the included music trackers.
 
 ### Performance
 
