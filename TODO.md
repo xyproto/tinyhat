@@ -1,5 +1,6 @@
 ## Plans
 
+- [ ] Fix a typo in the background image help text so that it says "Left click a window title" instead of right.
 - [ ] The C64 example program does not appear to run properly in the `x86_64_v3` edition. This needs a fix.
 - [ ] Add `lg` as default alias for `lazygit` and/or a symlink.
 - [ ] Upgrade FreeDOS 1.4 to T2610 or later.
