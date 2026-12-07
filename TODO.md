@@ -1,55 +1,44 @@
 ## Plans
 
+- [ ] The C64 example program does not appear to run properly in the `x86_64_v3` edition. This needs a fix.
 - [ ] Add `lg` as default alias for `lazygit` and/or a symlink.
 - [ ] Upgrade FreeDOS 1.4 to T2610 or later.
 - [ ] Add Tiled, or a similar application written in C+GTK4.
 - [ ] When closing LibreSprite with alt-shift-w and it asks if the user wants to save,
       don't close the window after N seconds. LibreSprite is an exception.
-- [ ] Improve the TinyFox browser so that the Go Tutorial works well in it.
-- [ ] Fix the performance issues in sasteroids.
-- [ ] Fix the FPS timing and also sound effects in koules.
-- [ ] Provide `x32_v3` as an additional platform (x86_64 v3 instructions, 32-bit pointers).
+- [ ] Fix the desktop shortcut to "Interactive Way To Go" in TinyFox, and to "Algernon documentation".
+      `xdg-open` related?
+- [ ] Ape Toss when launched under `DOSBox-X` misses a row of pixels at the top? This needs a fix.
+- [ ] `sudo pacman -S kitty`, `sudo pacman -S firefox` and `sudo pacman -S lutris` work after booting tinyfoxhat32 (once
+      the versioned provides above are in place), and there is a menu entry for installing and starting Lutris.
+      The same goes for Wine.
+
+### Performance
+
+- [ ] Check if sasteroids still have performance issues on the sempron test machine.
+- [ ] Check if koules still have timing/sound issues on the sempron test machine.
+
+### Virtualization
+
+- [ ] Enable 3D acceleration by default for the OVA, and check that kitty, GLFW and similar programs still work.
+
+### Refactoring
+
+- [ ] Split out all custom Tiny Hat programs into one or more separate repos.
+- [ ] Evaluate possible solutions for vendoring. Is the `vendor` tag still needed?
+
+### Buildpath
+
+- [ ] LLVM: libLTO.so and libRemarks.so still contain /startdir/ (the build path), so llvm has "options leakpath" for now.
+      libclc has it too: its libclc.a bitcode archives contain the build path.
+      Find where it comes from (readelf -d, strings) and remove it, then drop "options leakpath".
+
+### External
+
 - [ ] Report all the issues found in Arch Linux packages as part of creating Tiny Hat to the Arch Linux GitLab page.
 - [ ] Make it possible to install a `tinyfoxhat-desktop` package on Arch Linux and get a similar experience on Arch.
-- [ ] Split out all custom Tiny Hat programs into one or more separate repos.
-- [ ] Consider using gosh instead of bash.
-- [ ] Move vendored files into build/ and download them as needed when building instead of including them
-      into this git repository. They take up too much space, unfortunately. Or! Split up this repo into
-      several git repositories.
-- [ ] Reduce archlinux32 to a one-time bootstrap, then remove it and the `build_planner.py` heuristics it needs.
-- [ ] Let Arch and archlinux32 packages install on top of Tiny Hat without replacing its packages.
-      makep now writes versioned library provides (like `libcrypt.so=2-32`), but they only take effect when the
-      library packages are rebuilt, so rebuild them. Then let cairo-wayland satisfy `cairo`, and use the same
-      technique for other packages that Tiny Hat builds differently, so that prebuilt packages like Firefox install.
-- [ ] Stop `pacman -S python-*` from installing modules built for an older Python than 3.14.
 - [ ] python-pyxel with thin LTO on i586 without SSE fails in LLVM (Rust 1.99.1) with "Do not know how to split this
       operator's operand!"; the TINYBUILD sets CARGO_PROFILE_RELEASE_LTO=false. Reduce it to a small test case and
       report it to Rust/LLVM.
 - [ ] Ask fish upstream to update chacha20 to 0.10.2 in Cargo.lock: 0.10.0 uses SSE4.1 in its SSE2 code, so fish
       crashed with SIGILL on CPUs with SSE2 but without SSE4.1. The fish TINYBUILD updates it for now.
-- [ ] Make `import turtle` work in Python, with a custom turtle module that uses SDL3 instead of Tcl/Tk.
-- [ ] Enable 3D acceleration by default for the OVA, and check that kitty, GLFW and similar programs still work.
-- [ ] `pacman -S nethack` installs archlinux32's 5.0.0-1, which has Arch's packaging bug (binary wants
-      /var/games/nethack/sysconf, the launcher has HACKDIR=/usr/lib/nethack; Arch fixed both in 5.0.0-2), and it is
-      built for Lua 5.4.8 while Tiny Hat has 5.4.9, so it stops with "sandbox doesn't know this Lua version". Ask
-      archlinux32 to rebuild 5.0.0-2, and decide whether Tiny Hat should ship its own nethack built for its Lua.
-
-### Maybe
-
-- [ ] LLVM: libLTO.so and libRemarks.so still contain /startdir/ (the build path), so llvm has "options leakpath" for now.
-      libclc has it too: its libclc.a bitcode archives contain the build path.
-      Find where it comes from (readelf -d, strings) and remove it, then drop "options leakpath".
-- [ ] Verify the source checksums of all PKGBUILDs and TINYBUILDs before a build starts.
-- [ ] Cross-build fuzzel and SDL3 for i686 against our own sysroot, and compare with today's builds.
-- [ ] Build everything in the images from source, then the sysroot libraries.
-- [ ] Set the keyboard layout first in QEMU tests, and check the window title width, Space in TinyFox and the menu installers.
-- [ ] Start XWayland on demand for X11-only programs, without having it in the images.
-- [ ] Let `pacman -S` of poppler-glib (evince) work without downgrading Tiny Hat's newer poppler, and make `sonamecheck.py` report only sonames that something depends on.
-- [ ] Game Library (tinyfoxhat-games): CD/ISO installs (mount an image as a Wine CD drive), and cnc-ddraw for games started from the app menu.
-
-### To test
-
-- [ ] `sudo pacman -S kitty`, `sudo pacman -S firefox` and `sudo pacman -S lutris` work after booting tinyfoxhat32 (once
-      the versioned provides above are in place), and there is a menu entry for installing and starting Lutris.
-      The same goes for Wine.
-- [ ] On real hardware: the desktop doodles (flames and the faster shapes), and the GRUB "start fresh" submenu borders.
