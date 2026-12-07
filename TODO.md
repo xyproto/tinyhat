@@ -1,5 +1,6 @@
 ## Plans
 
+- [ ] Add `lg` as default alias for `lazygit` and/or a symlink.
 - [ ] Upgrade FreeDOS 1.4 to T2610 or later.
 - [ ] Add Tiled, or a similar application written in C+GTK4.
 - [ ] When closing LibreSprite with alt-shift-w and it asks if the user wants to save,
