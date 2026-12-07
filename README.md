@@ -14,12 +14,6 @@ Please [recommend Tiny Hat on DistroWatch](https://distrowatch.com/dwres.php?res
 
 There's also an article about Tiny Hat here: [The Register - Tiny Hat puts old PCs back in the game](https://www.theregister.com/os-platforms/2026/12/03/tiny-hat-puts-old-pcs-back-in-the-game/5313940)
 
-### Screenshots
-
-| Tiny Hat i686                                                                           | Tiny Hat x86_64                                                                             | Tiny Hat aarch64                                                                                 |
-|----------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------|
-| <img width="1280" height="800" alt="Tiny Hat 1.0.9 on i686" src="img/tinyhat-i686-1.0.9.png" /> | <img width="1280" height="800" alt="Tiny Hat 1.0.9 on x86_64" src="img/tinyhat-x86_64-1.0.9.png" /> | <img width="1280" height="800" alt="Tiny Hat 1.0.9 on ARM" src="img/tinyhat-aarch64-1.0.9.png" /> |
-
 ### Editions
 
 The supported platforms right now are:
@@ -30,6 +24,13 @@ The supported platforms right now are:
 * x86_64_v3 (64-bit x86 with AVX2)
 * aarch64 (64-bit ARM)
 * rpi4 (Raspberry Pi 4, also 64-bit ARM)
+
+### Screenshots
+
+| Tiny Hat i686                                                                           | Tiny Hat x86_64                                                                             | Tiny Hat aarch64                                                                                 |
+|----------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------|
+| <img width="1280" height="800" alt="Tiny Hat 1.0.9 on i686" src="img/tinyhat-i686-1.0.9.png" /> | <img width="1280" height="800" alt="Tiny Hat 1.0.9 on x86_64" src="img/tinyhat-x86_64-1.0.9.png" /> | <img width="1280" height="800" alt="Tiny Hat 1.0.9 on ARM" src="img/tinyhat-aarch64-1.0.9.png" /> |
+
 
 ### Goals
 
