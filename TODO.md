@@ -1,5 +1,7 @@
 ## Plans
 
+- [ ] Add a GRUB program called "Boot Options", where users can select which GRUB option should be default,
+      how long the boot menu timeout should be and also if the system should be attempted loaded to RAM or not.
 - [ ] Fix a typo in the background image help text so that it says "Left click a window title" instead of right.
 - [ ] The C64 example program does not appear to run properly in the `x86_64_v3` edition. This needs a fix.
 - [ ] Add `lg` as default alias for `lazygit` and/or a symlink.
@@ -19,6 +21,11 @@
       Also, it should show up in ~/freedos when booting Tiny Hat, if possible.
 - [ ] Skip the "Install audio packages" menu option.
 - [ ] Don't let `sudo pacman -S pro-audio` on i686 try to ask for the username for gitlab.archlinux.org.
+- [ ] Add an installer program to the live image, for installing Tiny Hat to a harddrive.
+      This could be launchable from the GRUB menu and be a unique installation experience,
+      that uses graphical mode and asks for timezone + keyboard layout + audio settings + partitions.
+      Also include generating a configuration code for the timezone + keyboard layout + audio settings,
+      and also reading such a code. The GRUB installation MUST warn before overwriting anything.
 
 ### Performance
 
