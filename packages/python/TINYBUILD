@@ -1,6 +1,6 @@
 set pkgname python
 set pkgver 3.14.10
-set pkgrel 3
+set pkgrel 4
 set -g _pybasever (string replace -r '\.[^.]*$' '' -- $pkgver)
 set pkgdesc 'The Python programming language'
 set arch i486 i686 x32
@@ -13,8 +13,8 @@ set provides "python3=$pkgver"
 set source "https://www.python.org/ftp/python/$pkgver/Python-$pkgver.tar.xz" python-openssl4.patch python-abi.hook python-abi
 set sha512sums 730ea64f7e8815a5e1a4280b1205d77719875de630e6807b3140987b44e7b91215918cf75ed77250cf6feb5de98ff4175555cbba96eaf32564d2f421e723994a \
     a21bd0012f52c4308cbe4ba025054174512d5f8179e995501c29906f0bfad0eb7b53a15467dfd058fe335fcb4400cd694b3b346134eddc58b7470c389a429d2e \
-    b2ce2885d82d09fe3264e1a95bb7cf0be4ac953d547cc900bc90efd9feaba68afd814b3fbdcbf44664081c6cc7587491bbff9c88ca95cc9dfe9a7797c241f889 \
-    1d000c550a6ebc382b002c971b9905084b02608ba6bf97168754075be42b847127ce3e557c25273577390957a71facc4398ed4f7a8cea3c131fe78950ab7b06b
+    7d3d8765a5f779e5de7a82d9982f064b523db0b78752ead1e84279b703c542792841795b503e25f51a02bbd560384f5e2cb23f1cd4a4db606a9a66adcacdf2ce \
+    4d8b78f85561954b9b2b5ae5b4065a4942a8a8e799479c7bccc65fcc4723bee685d0d0b4344ecb98db01e8baeb766a54e5a92eaed4479a8008edb2b2e133ef54
 
 function prepare
     cd Python-$pkgver; or return
