@@ -10,9 +10,7 @@ One possible use is to buy a cheap x86 machine for younger members of a family, 
 
 At least a few people have found it fun so far.
 
-Tiny Hat in the news:
-
-* The Register: https://www.theregister.com/os-platforms/2026/12/03/tiny-hat-puts-old-pcs-back-in-the-game/5313940
+Tiny Hat in the news: [The Register - Tiny Hat puts old PCs back in the game](https://www.theregister.com/os-platforms/2026/12/03/tiny-hat-puts-old-pcs-back-in-the-game/5313940)
 
 Please [recommend Tiny Hat on DistroWatch](https://distrowatch.com/dwres.php?resource=links#new) if you find it fun. :)
 
