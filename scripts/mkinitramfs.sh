@@ -43,6 +43,7 @@ rm -rf "$work/usr"
 x util-linux usr/bin/sfdisk usr/bin/partx usr/bin/wipefs
 x util-linux-libs 'usr/lib/libblkid.so.1*' 'usr/lib/libfdisk.so.1*' 'usr/lib/libsmartcols.so.1*' 'usr/lib/libuuid.so.1*'
 x xfsprogs usr/bin/mkfs.xfs
+x dosfstools usr/bin/mkfs.fat
 x glibc usr/lib/libc.so.6 "$ld"
 x liburcu 'usr/lib/liburcu.so.8*' 'usr/lib/liburcu-common.so.8*'
 ln -s usr/lib "$work/lib"
