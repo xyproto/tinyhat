@@ -59,7 +59,7 @@ The goals for this distro are:
 * Be not impossible to use for brand new users.
 * Have reproducible builds.
 
-Its boot menu also has MemTest86+ and a FreeDOS live image with a couple of games.
+Its boot menu also has MemTest86+ and a FreeDOS live image with a couple of games. Note that the FreeDOS image is not persistent (yet)!
 
 ### Reproducible builds
 
