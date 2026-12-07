@@ -17,6 +17,8 @@
 - [ ] If the machine has a slow GPU, change the desktop description for Bonzomatic. Otherwise, let it be just "Bonzomatic".
 - [ ] If a file is edited after booting FreeDOS, make sure that can be persistent too.
       Also, it should show up in ~/freedos when booting Tiny Hat, if possible.
+- [ ] Skip the "Install audio packages" menu option.
+- [ ] Don't let `sudo pacman -S pro-audio` on i686 try to ask for the username for gitlab.archlinux.org.
 
 ### Performance
 
