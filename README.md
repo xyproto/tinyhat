@@ -2,17 +2,27 @@
 
 # Tiny Hat
 
-This is a Linux distro based on Arch Linux, archlinux32 and Arch Linux ARM, with a few custom packages on top. The 32-bit x86 versions are built from source: one runs on old CPUs without SSE, like the Pentium II and all the way down to the 486, and one is for CPUs with SSE2.
+This is a Linux distro based on Arch Linux, archlinux32 and Arch Linux ARM, with a few custom packages on top.
 
-There are images for 32-bit x86 (486 and newer, and SSE2), 64-bit x86, the Raspberry Pi 4 and other 64-bit ARM computers (rpi4 and aarch64 will be supported when 1.0.9 is released).
+Tiny Hat uses only around 100MB of RAM after booting, and can be booted from a >= 1GB memory stick. It comes with a few small games, an easy way to install and run more games and several example programs for getting into retro game development. It also uses a modern stack of libraries, with dwl / Wayland, SDL3 and GTK4. It also comes with FreeDOS that can be selected from the GRUB menu at boot.
 
-Tiny Hat in the news! https://www.theregister.com/os-platforms/2026/12/03/tiny-hat-puts-old-pcs-back-in-the-game/5313940
+One possible use is to buy a cheap x86 machine for younger members of a family, to ~completely brain wash~ inspire them into getting into graphics programming and appreciating retro games, perhaps as a Christmas present.
 
-| Tiny Hat on a Pentium II                                                                           | Tiny Hat on x86_64                                                                             | Tiny Hat on ARM64 (will be out when 1.0.9 is released)                                                                                 |
-|----------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------|
-| <img width="1280" height="800" alt="Tiny Hat 1.0.9 on i686" src="img/tinyhat-i686-1.0.9.png" /> | <img width="1280" height="800" alt="Tiny Hat 1.0.9 on x86_64" src="img/tinyhat-x86_64-1.0.9.png" /> | <img width="1280" height="800" alt="Tiny Hat 1.0.9 on ARM" src="img/tinyhat-aarch64-1.0.9.png" /> |
+At least a few people have found it fun so far.
+
+The supported platforms are: i486 (32-bit x86 without SSE2), i686 (32-bit x86 with SSE2), x86_64 (64-bit x86 without AVX2) and x86_64_v3 (64-bit x86 with AVX2), aarch64 (64-bit ARM) and rpi4 (also 64-bit ARM).
+
+Tiny Hat in the news:
+
+* The Register: https://www.theregister.com/os-platforms/2026/12/03/tiny-hat-puts-old-pcs-back-in-the-game/5313940
 
 Please [recommend Tiny Hat on DistroWatch](https://distrowatch.com/dwres.php?resource=links#new) if you find it fun. :)
+
+### Screenshots
+
+| Tiny Hat i686                                                                           | Tiny Hat x86_64                                                                             | Tiny Hat aarch64                                                                                 |
+|----------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------|
+| <img width="1280" height="800" alt="Tiny Hat 1.0.9 on i686" src="img/tinyhat-i686-1.0.9.png" /> | <img width="1280" height="800" alt="Tiny Hat 1.0.9 on x86_64" src="img/tinyhat-x86_64-1.0.9.png" /> | <img width="1280" height="800" alt="Tiny Hat 1.0.9 on ARM" src="img/tinyhat-aarch64-1.0.9.png" /> |
 
 ### Goals
 
