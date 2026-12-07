@@ -245,36 +245,39 @@ static void rect(int x, int y, int w, int h, int c)
 			pset(i, j, c);
 }
 
-static void gotoxy(int col, int row)
+static unsigned char far *font;
+
+static void loadfont(void)
 {
-	union REGS r;
-	r.h.ah = 2;
-	r.h.bh = 0;
-	r.h.dh = row;
-	r.h.dl = col;
-	int86(0x10, &r, &r);
+	font = (unsigned char far *)_dos_getvect(0x43);
 }
 
-static void putch13(char ch, int color)
+static int textx(int col, int len)
 {
-	union REGS r;
-	r.h.ah = 0x0e;
-	r.h.al = ch;
-	r.h.bh = 0;
-	r.h.bl = color;
-	int86(0x10, &r, &r);
+	int x = col * 8 + 2;
+	return x + len * 8 > W - 2 ? W - 2 - len * 8 : x;
+}
+
+static int texty(int row)
+{
+	int y = row * 8 + 2;
+	return y + 8 > H - 2 ? H - 10 : y;
 }
 
 static void text(int col, int row, const char *s, int color)
 {
-	gotoxy(col, row);
-	while (*s)
-		putch13(*s++, color);
+	int x = textx(col, (int)strlen(s)), y = texty(row), i, j;
+	for (; *s; s++, x += 8)
+		for (j = 0; j < 8; j++) {
+			unsigned char bits = font[(unsigned char)(*s & 0x7f) * 8 + j];
+			for (i = 0; i < 8; i++)
+				pset(x + i, y + j, bits & (0x80 >> i) ? color : SKY);
+		}
 }
 
 static void cleartext(int col, int row, int len)
 {
-	rect(col * 8, row * 8, len * 8, 8, SKY);
+	rect(textx(col, len), texty(row), len * 8, 8, SKY);
 }
 
 static void adlibw(int reg, int val)
@@ -1013,6 +1016,7 @@ int main(int argc, char **argv)
 		adlibinit();
 	timerstart();
 	mode(0x13);
+	loadfont();
 	palette();
 	while ((mode_ = title()) != 0) {
 		cpu = mode_ == 1;
