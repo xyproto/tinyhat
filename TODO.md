@@ -12,6 +12,8 @@
 - [ ] `sudo pacman -S kitty`, `sudo pacman -S firefox` and `sudo pacman -S lutris` work after booting tinyfoxhat32 (once
       the versioned provides above are in place), and there is a menu entry for installing and starting Lutris.
       The same goes for Wine.
+- [ ] Add the resolution chooser to the hat right-click menu.
+- [ ] If a file is edited after booting FreeDOS, make sure that can be persistent too.
 
 ### Performance
 
