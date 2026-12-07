@@ -15,6 +15,54 @@ static void put32(unsigned char* p, uint32_t v)
     p[3] = (v >> 24) & 0xff;
 }
 
+static int wav(const char* dir, const char* file, const signed char* data, uint32_t len, int loop, uint32_t speed)
+{
+    unsigned char h[44], s[68];
+    char path[512];
+    uint32_t i, extra = loop ? sizeof s : 0;
+    FILE* f;
+    memcpy(h, "RIFF", 4);
+    put32(h + 4, 36 + len + (len & 1) + extra);
+    memcpy(h + 8, "WAVEfmt ", 8);
+    put32(h + 16, 16);
+    h[20] = 1;
+    h[21] = 0;
+    h[22] = 1;
+    h[23] = 0;
+    put32(h + 24, speed);
+    put32(h + 28, speed);
+    h[32] = 1;
+    h[33] = 0;
+    h[34] = 8;
+    h[35] = 0;
+    memcpy(h + 36, "data", 4);
+    put32(h + 40, len);
+    memset(s, 0, sizeof s);
+    memcpy(s, "smpl", 4);
+    put32(s + 4, sizeof s - 8);
+    put32(s + 16, 1000000000u / speed);
+    put32(s + 20, 60);
+    put32(s + 36, 1);
+    put32(s + 52, 0);
+    put32(s + 56, len - 1);
+    snprintf(path, sizeof path, "%s/%.*s.WAV", dir, (int)(strchr(file, '.') - file), file);
+    if (!(f = fopen(path, "wb")))
+        return 1;
+    if (fwrite(h, 1, sizeof h, f) != sizeof h)
+        goto fail;
+    for (i = 0; i < len; i++)
+        if (fputc((unsigned char)(data[i] + 128), f) == EOF)
+            goto fail;
+    if ((len & 1) && fputc(0, f) == EOF)
+        goto fail;
+    if (loop && fwrite(s, 1, sizeof s, f) != sizeof s)
+        goto fail;
+    return fclose(f) != 0;
+fail:
+    fclose(f);
+    return 1;
+}
+
 static int save(const char* dir, const char* file, const char* name, const signed char* data, uint32_t len, int loop, uint32_t speed, int vol)
 {
     unsigned char h[0x50];
@@ -41,7 +89,9 @@ static int save(const char* dir, const char* file, const char* name, const signe
         fclose(f);
         return 1;
     }
-    return fclose(f) != 0;
+    if (fclose(f) != 0)
+        return 1;
+    return wav(dir, file, data, len, loop, speed);
 }
 
 static signed char clip(double v)
@@ -118,7 +168,7 @@ int main(int argc, char** argv)
     }
     err |= save(dir, "HIHAT.ITS", "Hi-hat", buf, n, 0, DRUMRATE, 40);
     if (err) {
-        fprintf(stderr, "itsamples: could not write the samples to %s\n", dir);
+        fprintf(stderr, "samples: could not write the samples to %s\n", dir);
         return 1;
     }
     return 0;

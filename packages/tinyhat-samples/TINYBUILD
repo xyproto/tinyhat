@@ -1,0 +1,20 @@
+set pkgname tinyhat-samples
+set pkgver 1
+set pkgrel 1
+set pkgdesc 'Chiptune samples (pulse, square, triangle, sawtooth, noise and drums) as WAV and ITS files, for the music trackers'
+set arch any
+set url https://github.com/xyproto/tinyhat
+set license BSD-3-Clause
+set source samples.c
+set sha256sums 6ba1f54586036a4b6b1d5be986cf62a097a79432e06a754c142cb1c6ddf345d3
+
+function build
+    set -l cc cc
+    set -q CC_FOR_BUILD; and set cc $CC_FOR_BUILD
+    $cc -std=c99 -D_DEFAULT_SOURCE -O2 -o samples samples.c -lm; or return
+end
+
+function package
+    install -d "$pkgdir/usr/share/tinyhat/samples/chiptune"; or return
+    ./samples "$pkgdir/usr/share/tinyhat/samples/chiptune"; or return
+end
