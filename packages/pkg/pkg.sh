@@ -435,6 +435,21 @@ unavailable() {
 	echo "  Windows programs (32-bit) run with Wine." >&2
 	exit 1
 }
+pm_prepare() {
+	ask=1
+	n=0
+	while :; do
+		out=$(LANG=C $pm "$@" --noconfirm --ask 1 --print --print-format '%n' </dev/null 2>&1)
+		for r in $(printf '%s\n' "$out" | sed -n 's/.* are in conflict.*Remove \([^ ?]*\)?.*/\1/p'); do
+			$pm -Qgq tinyhat-replaceable 2>/dev/null | grep -qx "$r" && ask=5
+		done
+		deps=$(printf '%s\n' "$out" | sed -n "s/^:: unable to satisfy dependency '\(.*\)' required by .*/\1/p" | sort -u)
+		[ -n "$deps" ] && [ $n -lt 4 ] || return 0
+		/usr/lib/tinyhat/pacman-compat $deps || return 0
+		n=$((n + 1))
+	done
+}
+
 python_minor() {
 	sed -n 's/^\([0-9]*:\)\{0,1\}\([0-9]*\.[0-9]*\).*/\2/p' | head -n 1
 }
@@ -466,7 +481,7 @@ python_swap() {
 		read -r a
 		case $a in [nN]*) return 0 ;; esac
 	fi
-	$pm -S --noconfirm --ask 1 python $extra
+	$pm -S --noconfirm python $extra
 }
 
 case $1 in
@@ -571,12 +586,14 @@ case $1 in
 	fi
 	;;
 esac
+pm_prepare "$@"
 [ "$op" = -S ] && [ -n "$rest" ] && { python_swap $rest || exit 1; }
+export PKG_ASK=$ask
 before=$($pm -Qq 2>/dev/null)
 if [ "$op" = -S ] && [ -n "$rest" ] && i686; then
 	"$ps" install $noconfirm $needed $asdeps $rest
 else
-	$pm "$@"
+	$pm --ask "$ask" "$@"
 fi
 rc=$?
 new=$($pm -Qq 2>/dev/null | grep -vxF "$before")

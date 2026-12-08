@@ -301,7 +301,7 @@ typedef struct {
 } FirePart;
 
 static struct {
-	int active, count, shape, teal, lastw, lasth, lastx, lasty;
+	int active, count, shape, huecycle, lastw, lasth, lastx, lasty;
 	double x0, y0, px, py;
 	Monitor *m;
 	struct wlr_scene_buffer *node;
@@ -438,7 +438,6 @@ static void handlesig(int signo);
 static int reloadkeymap(int signo, void *data);
 static void destroymemberkb(struct wl_listener *listener, void *data);
 static void nextbackground(const Arg *arg);
-static void rootmiddle(const Arg *arg);
 static void rootright(const Arg *arg);
 static void setfilter(struct wlr_scene_buffer *buffer, int sx, int sy, void *data);
 static void unblocksignals(void);
@@ -1246,20 +1245,6 @@ bgapply(void)
 }
 
 static void
-rootmiddle(const Arg *arg)
-{
-	if (doodle.count >= 6) {
-		if (doodle.node)
-			doodlestop();
-		doodle.count = 0;
-		doodle.teal = 0;
-	} else {
-		doodle.count = 6;
-		doodle.teal = 1;
-	}
-}
-
-static void
 rootright(const Arg *arg)
 {
 	if (doodle.active || doodle.count || doodle.node) {
@@ -1269,7 +1254,7 @@ rootright(const Arg *arg)
 			wl_event_source_timer_update(doodle.shapetimer, 0);
 		doodle.shapepending = 0;
 		doodle.count = 0;
-		doodle.teal = 0;
+		doodle.huecycle = 0;
 		return;
 	}
 	nextbackground(arg);
@@ -1281,7 +1266,7 @@ nextbackground(const Arg *arg)
 	char path[PATH_MAX], dir[PATH_MAX];
 	FILE *f;
 	doodle.count = 0;
-	doodle.teal = 0;
+	doodle.huecycle = 0;
 	if (!conf.nbgs)
 		return;
 	bgindex++;
@@ -3846,7 +3831,7 @@ doodlenoinput(struct wlr_scene_buffer *buffer, double *sx, double *sy)
 	return false;
 }
 
-enum { ShapeNone, ShapePentagram, ShapeHeart };
+enum { ShapeNone, ShapePentagram, ShapeHeart, ShapeCircle };
 
 static int
 doodleclassify(void)
@@ -3924,7 +3909,19 @@ doodleclassify(void)
 			dips++;
 		tipok |= t > 1.0 && center && ry[i] > miny + 0.7f * h;
 	}
-	return !dips && dipok && tipok ? ShapeHeart : ShapeNone;
+	if (!dips && dipok && tipok)
+		return ShapeHeart;
+	if (!dips && !dipok && !corners) {
+		float cx = minx + w / 2, cy = miny + h / 2, mean = 0;
+		for (int i = 0; i < k; i++)
+			mean += hypotf(rx[i] - cx, ry[i] - cy);
+		mean /= (float)k;
+		for (int i = 0; i < k; i++)
+			if (fabsf(hypotf(rx[i] - cx, ry[i] - cy) - mean) > 0.22f * mean)
+				return ShapeNone;
+		return ShapeCircle;
+	}
+	return ShapeNone;
 }
 
 enum { GlitchFrames = 48, GlitchMs = 38, GlitchMaxMs = 6660 };
@@ -4212,10 +4209,20 @@ doodlespawn(void)
 		p->xi = (doodlefrand() * 20 - 10) * 0.2f;
 		p->yi = (doodlefrand() * 20 - 15) * 0.2f;
 		v = doodlefrand() / 1.7f;
-		if (doodle.teal) {
-			p->r = 0.1f - v * 0.1f;
-			p->g = 0.85f - v * 0.85f;
-			p->b = 0.8f - v * 0.8f;
+		if (doodle.huecycle) {
+			struct timespec ts;
+			float h, f, c[3];
+			int sector;
+			clock_gettime(CLOCK_MONOTONIC, &ts);
+			h = (float)((ts.tv_sec % 6) * 1000 + ts.tv_nsec / 1000000) / 1000.0f;
+			sector = (int)h;
+			f = h - (float)sector;
+			c[0] = sector == 0 || sector == 5 ? 1 : sector == 1 ? 1 - f : sector == 4 ? f : 0;
+			c[1] = sector == 1 || sector == 2 ? 1 : sector == 0 ? f : sector == 3 ? 1 - f : 0;
+			c[2] = sector == 3 || sector == 4 ? 1 : sector == 2 ? f : sector == 5 ? 1 - f : 0;
+			p->r = (0.15f + 0.85f * c[0]) * (1 - v);
+			p->g = (0.15f + 0.85f * c[1]) * (1 - v);
+			p->b = (0.15f + 0.85f * c[2]) * (1 - v);
 		} else {
 			p->r = 1 - v;
 			p->g = 0.5f - v * 0.5f;
@@ -4471,6 +4478,9 @@ doodleend(void)
 			heartlogo = !heartlogo;
 			drawbars();
 			heartstart(doodle.m ? doodle.m : selmon);
+			break;
+		case ShapeCircle:
+			doodle.huecycle = !doodle.huecycle;
 			break;
 		}
 		return;
@@ -5471,7 +5481,12 @@ void
 fullscreennotify(struct wl_listener *listener, void *data)
 {
 	Client *c = wl_container_of(listener, c, fullscreen);
-	setfullscreen(c, client_wants_fullscreen(c));
+	int fullscreen = client_wants_fullscreen(c);
+	if (fullscreen == c->isfullscreen) {
+		client_set_fullscreen(c, fullscreen);
+		return;
+	}
+	setfullscreen(c, fullscreen);
 }
 
 void

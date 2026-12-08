@@ -1,5 +1,5 @@
 #!/bin/bash
-pm=/usr/lib/pacman/pacman
+pm="/usr/lib/pacman/pacman --ask ${PKG_ASK:-1}"
 user=${DOAS_USER:-${SUDO_USER:-nobody}}
 ignorefile=/etc/pacman.d/source-built.conf
 cache=$(pacman-conf CacheDir 2>/dev/null | head -n 1)
@@ -80,22 +80,6 @@ other_python() {
 	return 1
 }
 
-translibs=" "
-missing_lib() {
-	local so
-	while read -r so; do
-		case $so in *.so.*) ;; *) continue ;; esac
-		[ -e "/usr/lib/$so" ] && continue
-		case $translibs in *" $so "*) continue ;; esac
-		[ -n "$(find "$1" -name "$so" -print -quit)" ] && continue
-		ldconfig -p 2>/dev/null | grep -qF " $so " && continue
-		compgen -G "/usr/lib/${so%%.so.*}.so.*" >/dev/null || continue
-		echo "$so"
-		return 0
-	done < <(find "$1" -type f \( -perm /111 -o -name '*.so*' \) -exec readelf -d {} + 2>/dev/null | sed -n 's/.*(NEEDED).*\[\(.*\)\]/\1/p' | sort -u)
-	return 1
-}
-
 unfit() {
 	local t r= x
 	t=$(mktemp -d /var/tmp/pkg-source.XXXXXX) || return 1
@@ -106,8 +90,6 @@ unfit() {
 			r=sse2
 		elif x=$(other_python "$t"); then
 			r="python $x"
-		elif x=$(missing_lib "$t"); then
-			r="lib $x"
 		fi
 	fi
 	rm -rf -- "$t"
@@ -178,13 +160,11 @@ plan() {
 			srcplan "$n"
 			return
 		fi
-		translibs=" $(while read -r name url; do bsdtar -tf "$cache/${url##*/}" 2>/dev/null; done <<<"$out" | sed -n 's|^usr/lib/\(lib[^/]*\.so[^/]*\)$|\1|p' | tr '\n' ' ') "
 		while read -r name url; do
 			r=$(unfit "$cache/${url##*/}")
 			case $r in
 			sse2) why[$name]="uses SSE2" ;;
 			python\ *) why[$name]="is built for Python ${r#python }" ;;
-			lib\ *) why[$name]="needs ${r#lib }, which is missing here" ;;
 			gorust)
 				gorust_message "$name"
 				return 1

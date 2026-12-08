@@ -271,7 +271,6 @@ static const Button buttons[] = {
     { ClkTitle,    0,      BTN_MIDDLE, taskclose,      {0} },
     { ClkTitle,    0,      BTN_RIGHT,  taskclick,      {0} },
     { ClkStatus,   0,      BTN_LEFT,   spawn,          {.v = menucmd} },
-    { ClkRoot,     0,      BTN_MIDDLE, rootmiddle,     {0} },
     { ClkRoot,     0,      BTN_RIGHT,  rootright,      {0} },
     { ClkMenu,     0,      BTN_LEFT,   spawn,          {.v = barmenucmd} },
     { ClkMenu,     0,      BTN_RIGHT,  spawn,          {.v = resolutioncmd} },
