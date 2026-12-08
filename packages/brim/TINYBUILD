@@ -1,6 +1,6 @@
 set pkgname brim
-set pkgver 1.0.0
-set pkgrel 2
+set pkgver 1.0.1
+set pkgrel 1
 set pkgdesc 'Tiny compiler for Brim, a dialect of C with slices, defer, or and run-time bounds checks, forked from TCC'
 set arch i486 i686
 set url https://github.com/xyproto/brim
@@ -8,14 +8,9 @@ set nvchecker source=github github=xyproto/brim prefix=v use_max_tag=true
 set license LGPL-2.1-or-later
 set depends glibc
 set options docs staticlibs
-set source "$pkgname-$pkgver.tar.gz::https://github.com/xyproto/brim/archive/refs/tags/v$pkgver.tar.gz" stack-align.patch
-set sha256sums 59a677d5ba386325d911940e47410b6d80295b349bc46e166139d61ba812f229 \
-    862be5133285c53b52ad725b85feaf8cc80bef6410e1e4d119840379415075da
+set source "$pkgname-$pkgver.tar.gz::https://github.com/xyproto/brim/archive/refs/tags/v$pkgver.tar.gz"
+set sha256sums 3acc3e4da08748296a1b5f1120c090f1d2cd12ec8b1a45c836d964958fc78004
 set flags arch
-
-function prepare
-    patch -d brim-$pkgver -Np1 -i "$srcdir/stack-align.patch"; or return
-end
 
 function build
     cd brim-$pkgver; or return
