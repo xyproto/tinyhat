@@ -789,7 +789,9 @@ function strip_binaries
             case 'application/x-sharedlib*'
                 $STRIP --strip-unneeded -- $f
             case 'application/x-archive*'
-                $STRIP --strip-debug -- $f
+                if grep -qaF -- (printf '\x7fELF') $f
+                    $STRIP --strip-debug -- $f
+                end
             case 'application/vnd.microsoft.portable-executable*'
                 set -l pestrip
                 switch (file -b -- $f)

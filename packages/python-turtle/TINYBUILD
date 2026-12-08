@@ -1,6 +1,6 @@
 set pkgname python-turtle
 set pkgver 1.0.0
-set pkgrel 4
+set pkgrel 5
 set pkgdesc 'Turtle graphics for Python, drawn with SDL3 instead of Tk'
 set arch any
 set url https://github.com/xyproto/tinyhat
@@ -15,8 +15,7 @@ function package
     install -Dm644 turtle.py "$dir/turtle.py"; or return
     python -m compileall -q -s "$pkgdir" -p / "$dir/turtle.py"; or return
     python -O -m compileall -q -s "$pkgdir" -p / "$dir/turtle.py"; or return
-    for v in 3.11 3.14
-        echo "import sys; '/usr/lib/tinyhat/python' in sys.path or sys.path.insert(0, '/usr/lib/tinyhat/python')" \
-            | install -Dm644 /dev/stdin "$pkgdir/usr/lib/python$v/site-packages/tinyhat-turtle.pth"; or return
-    end
+    set -l purelib (python -c 'import sysconfig; print(sysconfig.get_path("purelib"))'); or return
+    echo "import sys; '/usr/lib/tinyhat/python' in sys.path or sys.path.insert(0, '/usr/lib/tinyhat/python')" \
+        | install -Dm644 /dev/stdin "$pkgdir$purelib/tinyhat-turtle.pth"; or return
 end

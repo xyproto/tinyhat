@@ -3,7 +3,7 @@ set -g _commit e090f001ccffdc0fb69f479a8c9703e30d07f6b1
 set -g _tcc cc076f049282b7f8ca46b15c437db97d9224e763
 set -g _wladx 6fa1f673f010e4fa4571c40929019cd7e67d1bbd
 set pkgver 0+e090f001
-set pkgrel 2
+set pkgrel 3
 set pkgdesc 'SNES game library with 816-tcc, wla-dx and graphics tools'
 set arch i486 i686 x32
 set url https://github.com/alekmaul/pvsneslib
@@ -22,6 +22,8 @@ function prepare
     cd pvsneslib-$_commit; or return
     mkdir -p compiler/tcc compiler/wla-dx; or return
     tar --no-same-owner -xf "$srcdir/tcc-$_tcc.tar.gz" -C compiler/tcc --strip-components=1; or return
+    sed -i '/^CFLAGS+=-mpreferred-stack-boundary=2$/d' compiler/tcc/Makefile; or return
+    not grep -q stack-boundary compiler/tcc/Makefile; or return
     tar --no-same-owner -xf "$srcdir/wla-dx-$_wladx.tar.gz" -C compiler/wla-dx --strip-components=1; or return
 end
 

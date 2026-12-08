@@ -1,6 +1,6 @@
 set pkgname python-pyxel
 set pkgver 3.0.1
-set pkgrel 5
+set pkgrel 6
 set pkgdesc 'Retro game engine for Python, built with SDL3'
 set arch i486 i686 x32
 set url https://github.com/kitao/pyxel
@@ -32,10 +32,9 @@ function package
     cd pyxel-$pkgver; or return
     set -l site "$pkgdir/usr/lib/tinyhat/python/pyxel"
     install -d "$site"; or return
-    for v in 3.11 3.14
-        echo "import sys; '/usr/lib/tinyhat/python' in sys.path or sys.path.insert(0, '/usr/lib/tinyhat/python')" \
-            | install -Dm644 /dev/stdin "$pkgdir/usr/lib/python$v/site-packages/tinyhat-pyxel.pth"; or return
-    end
+    set -l purelib (python -c 'import sysconfig; print(sysconfig.get_path("purelib"))'); or return
+    echo "import sys; '/usr/lib/tinyhat/python' in sys.path or sys.path.insert(0, '/usr/lib/tinyhat/python')" \
+        | install -Dm644 /dev/stdin "$pkgdir$purelib/tinyhat-pyxel.pth"; or return
     cp -r python/pyxel/. "$site/"; or return
     install -Dm755 crates/target/release/libpyxel_binding.so "$site/pyxel_binding.abi3.so"; or return
     printf '%s\n' '#!/usr/bin/python3' 'import sys' 'from pyxel.cli import cli' 'sys.exit(cli())' \

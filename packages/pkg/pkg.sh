@@ -481,7 +481,11 @@ python_swap() {
 		read -r a
 		case $a in [nN]*) return 0 ;; esac
 	fi
-	$pm -S --noconfirm python $extra
+	$pm -S --noconfirm python $extra || return
+	for f in /usr/lib/python$have/site-packages/tinyhat-*.pth; do
+		[ -f "$f" ] && [ -d "/usr/lib/python$want/site-packages" ] && cp -f "$f" "/usr/lib/python$want/site-packages/"
+	done
+	return 0
 }
 
 case $1 in

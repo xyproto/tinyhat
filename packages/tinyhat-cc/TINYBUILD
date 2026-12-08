@@ -1,17 +1,22 @@
 set pkgname tinyhat-cc
 set pkgver 1
-set pkgrel 1
-set pkgdesc 'cc, c++ and cpp as clang, until GCC is installed'
+set pkgrel 2
+set pkgdesc 'cc, c++ and cpp as clang until GCC is installed, and the clang bounds-safety profile'
 set arch any
 set url https://github.com/xyproto/tinyhat
 set license BSD-3-Clause
 set depends clang
 set conflicts gcc
 set groups tinyhat-replaceable
+set source bounds-safety.cfg ptrcheck.h
+set sha256sums f5c6b0cb3a408f20a67add4875ccb99ad3f56a61f737d3cec0c64da8aa82aa98 \
+    a4f8ea6a15106fbf7f1518a93d3857251727850a61768294379682d4e543170f
 
 function package
     install -dm755 $pkgdir/usr/bin; or return
     ln -s clang $pkgdir/usr/bin/cc; or return
     ln -s clang++ $pkgdir/usr/bin/c++; or return
     ln -s clang $pkgdir/usr/bin/cpp; or return
+    install -Dm644 $srcdir/bounds-safety.cfg $pkgdir/etc/clang/bounds-safety.cfg; or return
+    install -Dm644 $srcdir/ptrcheck.h $pkgdir/usr/include/ptrcheck.h; or return
 end
