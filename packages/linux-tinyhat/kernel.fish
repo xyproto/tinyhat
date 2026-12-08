@@ -1,5 +1,5 @@
-set pkgver 7.4rc5
-set -g _kver 7.4-rc5
+set pkgver 7.4rc6
+set -g _kver 7.4-rc6
 set -g _xpadneo 0.10.5
 set -q _variant[1]; or set -g _variant generic
 
