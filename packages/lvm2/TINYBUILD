@@ -1,8 +1,8 @@
 set pkgbase lvm2
 set pkgdesc 'Device mapper and Logical Volume Manager'
 set pkgname lvm2 device-mapper
-set pkgver 2.03.43
-set pkgrel 2
+set pkgver 2.03.44
+set pkgrel 1
 set arch i486 i686 x32
 set url https://sourceware.org/lvm2/
 set nvchecker source=git git=https://gitlab.com/lvmteam/lvm2.git use_latest_tag=true 'from_pattern=v(\d+)_(\d+)_(\d+)' 'to_pattern=\1.\2.\3'
@@ -10,7 +10,7 @@ set license GPL-2.0-only LGPL-2.1-only
 set makedepends git systemd libaio thin-provisioning-tools
 set flags arch
 set source "git+https://gitlab.com/lvmteam/lvm2.git?signed#tag=v"(string replace -a . _ -- $pkgver)
-set sha256sums 2167736de4920c7cabbcde864e3d2ea0c0bd3a9cda82bdc9e368a1346ace9928
+set sha256sums 4dd89400d5089ca6ee7b3f421736629f08da4edc5d7ac2d34fb1fe029f134758
 
 set -g _backports \
     0b1cb8bcb3bf8bd666521a63c0be1e9da51e2337 # pvscan: preserve preferred device name when importing DEVLINKS
