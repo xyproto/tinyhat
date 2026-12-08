@@ -17,17 +17,28 @@ type rgb struct {
 	r, g, b float32
 }
 
+const pkgRows = 6
+
+// A kernel row: the name shown, the package that builds the kernel and the architecture it is built for
+type kernelDef struct {
+	Name, Pkg, Arch string
+}
+
 var (
 	top, bdir string
-	arches    = []string{"i686", "x86_64", "aarch64"}
-	// The package build rows: the i686 cross builds (make cross, make orbiton) first, then the i686 builds in the i686
-	// build environment, and the other architectures
-	pkgArches   = []string{"cross", "i686", "x32", "x86_64", "aarch64"}
-	pkgNames    = []string{"i686 cross builds (make cross, make orbiton)", "i686 desktop (tinyhat32)", "x32", "x86_64", "aarch64"}
-	pkgColors   = []rgb{{0.95, 0.85, 0.35}, {0.95, 0.55, 0.2}, {0.85, 0.45, 0.85}, {0.3, 0.7, 1}, {0.5, 0.85, 0.4}}
-	kernelDirs  = []string{"chroot/cross-linux-tinyhat/pkg/linux-tinyhat/src", "chroot/x86_64-linux-tinyhat/pkg/linux-tinyhat/src", "chroot/aarch64-linux-tinyhat/pkg/linux-tinyhat/src"}
-	kernelOuts  = []string{"pkg/i686/linux-tinyhat", "pkg/x86_64/linux-tinyhat", "pkg/aarch64/linux-tinyhat"}
-	imageNames  = []string{"build/tinyhat32.img", "build/tinyhat64x32.img", "build/tinyhat64.img", "build/tinyhat-aarch64.img", "build/tinyhat-rpi4.img"}
+	// The package build rows: the cross builds on x86_64 first, then the build environment of each platform
+	pkgArches = [pkgRows]string{"cross", "i486", "i686", "x86_64", "x86_64_v3", "aarch64"}
+	pkgNames  = [pkgRows]string{"cross builds (on x86_64)", "i486", "i686", "x86_64", "x86_64_v3", "aarch64"}
+	pkgColors = [pkgRows]rgb{{0.95, 0.85, 0.35}, {0.85, 0.45, 0.85}, {0.95, 0.55, 0.2}, {0.3, 0.7, 1}, {0.35, 0.85, 0.85}, {0.5, 0.85, 0.4}}
+	kernels   = []kernelDef{
+		{"i486", "linux-tinyhat-486", "i486"},
+		{"i686", "linux-tinyhat", "i686"},
+		{"x86_64", "linux-tinyhat", "x86_64"},
+		{"x86_64_v3", "linux-tinyhat", "x86_64_v3"},
+		{"aarch64", "linux-tinyhat", "aarch64"},
+		{"rpi4", "linux-tinyhat-rpi4", "aarch64"},
+	}
+	imageNames  = []string{"build/tinyhat-i486.img", "build/tinyhat-i686.img", "build/tinyhat-x86_64.img", "build/tinyhat-x86_64_v3.img", "build/tinyhat-aarch64.img", "build/tinyhat-rpi4.img"}
 	rpi4Color   = rgb{0.85, 0.3, 0.4}
 	kernelColor = rgb{0.85, 0.45, 0.9}
 	feedColors  = map[string]rgb{
@@ -109,9 +120,10 @@ func main() {
 	r.SetDrawBlendMode(sdl.BLENDMODE_BLEND)
 	v := &viewer{r: r, win: win, fontPath: fontPath, k: 1, fonts: map[int]*ttf.Font{}, cache: map[string]*text{},
 		news: &news{summaries: map[string]string{}, inline: map[string]string{}}, seen: map[string]bool{}}
-	s := &sampler{stale: map[string]bool{}}
-	for i, a := range arches {
-		s.kmax[i], _ = strconv.Atoi(strings.TrimSpace(readFile(filepath.Join(bdir, ".tinyhat-build-viewer-kernel-"+a))))
+	s := &sampler{stale: map[string]bool{}, kmax: make([]int, len(kernels)), klast: make([]int, len(kernels)),
+		kstart: make([]float64, len(kernels))}
+	for i, kd := range kernels {
+		s.kmax[i], _ = strconv.Atoi(strings.TrimSpace(readFile(filepath.Join(bdir, ".tinyhat-build-viewer-kernel-"+kd.Name))))
 	}
 	s.sample()
 	v.snap.Store(s.sample())

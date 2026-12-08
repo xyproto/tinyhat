@@ -3,7 +3,6 @@ package main
 import (
 	"cmp"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"io/fs"
@@ -40,18 +39,17 @@ type imageRow struct {
 type snapshot struct {
 	Start            float64
 	Failed           bool
-	Done, Total, Run [5]int
-	Todo             [5][]string
+	Done, Total, Run [pkgRows]int
+	Todo             [pkgRows][]string
 	// Active: the rows that the running build works on (what the running ninja was asked for)
-	Active [5]bool
+	Active [pkgRows]bool
 	// Goals: what the running ninja was asked for, like build/pkg/group/cross
 	Goals []string
 	// Failures: package builds that failed in this run; Recent: the last ones built in this run, newest first
 	Failures, Recent []string
 	// Pace: how many builds this run has done, and about how long the rest of what it builds takes at that pace
 	Pace           string
-	X32Image       [2]int
-	Kernels        [3]kernelRow
+	Kernels        []kernelRow
 	Jobs           []job
 	CPU, Mem, Load []float64
 	Info           string
@@ -65,8 +63,8 @@ type snapshot struct {
 type sampler struct {
 	lastIdle, lastTotal uint64
 	cpu, mem, load      []float64
-	kmax, klast         [3]int
-	kstart              [3]float64
+	kmax, klast         []int
+	kstart              []float64
 	stale               map[string]bool
 	staleAt             time.Time
 	ccache              string
@@ -82,34 +80,21 @@ type sampler struct {
 func (s *sampler) checkImages() {
 	defer s.imgBusy.Store(false)
 	state := map[string]string{}
-	args := []string{"-n", "19", "make", "-q"}
-	for _, pat := range []string{"*.lock", "*.toml", "*.mk", "*.txt"} {
-		matches, _ := filepath.Glob(filepath.Join(bdir, pat))
-		for _, m := range matches {
-			args = append(args, "-o", rel(m))
-		}
-	}
 	for _, img := range imageNames {
 		if _, ok := mtime(filepath.Join(top, img)); !ok {
 			state[img] = "missing"
 			continue
 		}
-		cmd := exec.Command("nice", append(args, img)...)
+		cmd := exec.Command("nice", "-n", "19", "ninja", "-f", "build/pkgs.ninja", "-n", img)
 		cmd.Dir = top
-		for _, e := range os.Environ() {
-			if !strings.HasPrefix(e, "MAKEFLAGS=") && !strings.HasPrefix(e, "MFLAGS=") && !strings.HasPrefix(e, "MAKELEVEL=") {
-				cmd.Env = append(cmd.Env, e)
-			}
-		}
-		err := cmd.Run()
-		var exit *exec.ExitError
+		out, err := cmd.Output()
 		switch {
-		case err == nil:
-			state[img] = "up to date"
-		case errors.As(err, &exit) && exit.ExitCode() == 1:
-			state[img] = "outdated"
-		default:
+		case err != nil:
 			state[img] = "unknown"
+		case strings.Contains(string(out), "no work to do"):
+			state[img] = "up to date"
+		default:
+			state[img] = "outdated"
 		}
 	}
 	s.imgMu.Lock()
@@ -181,6 +166,14 @@ func stepFor(a []string) string {
 		return "writing the disk image " + rel(arg(1))
 	case script == "mkiso.sh":
 		return "making an ISO from " + rel(arg(1))
+	case script == "mkova.sh":
+		return "making a VirtualBox appliance"
+	case script == "mkdist.sh":
+		return "collecting the release files in build/dist"
+	case script == "kernelpkg.sh":
+		return "unpacking a kernel package"
+	case script == "symcheck.sh" || script == "libcheck.py":
+		return "checking libraries and symbols"
 	case script == "mklicenses.py":
 		return "collecting license files"
 	case script == "elfshrink.py":
@@ -225,19 +218,49 @@ func (s *sampler) procStart(pid string) float64 {
 	return s.btime + ticks/100
 }
 
+// kernelBuild tells which kernel row a scripts/buildpackage.sh process builds, from its package and --arch
 func kernelBuild(a []string) (int, bool) {
-	if len(a) < 3 || !strings.HasSuffix(a[1], "scripts/buildpackage.sh") || !slices.Contains(a, "packages/linux-tinyhat") {
+	if len(a) < 3 || !strings.HasSuffix(a[1], "scripts/buildpackage.sh") {
 		return 0, false
 	}
-	switch {
-	case slices.Contains(a, "--cross"):
-		return 0, true
-	case slices.Contains(a, "x86_64"):
-		return 1, true
-	case slices.Contains(a, "aarch64"):
-		return 2, true
+	arch := "i686"
+	for i, x := range a {
+		if x == "--arch" && i+1 < len(a) {
+			arch = a[i+1]
+		}
+	}
+	for i, kd := range kernels {
+		if kd.Arch == arch && slices.Contains(a, "packages/"+kd.Pkg) {
+			return i, true
+		}
 	}
 	return 0, false
+}
+
+// newest returns the most recently changed of the given paths below build/, and its time
+func newest(paths ...string) (string, float64) {
+	best, bestT := "", 0.0
+	for _, p := range paths {
+		if t, ok := mtime(filepath.Join(bdir, p)); ok && t > bestT {
+			best, bestT = p, t
+		}
+	}
+	return best, bestT
+}
+
+// kernelSource is where a kernel is being compiled: the work directory of its package build
+func kernelSource(kd kernelDef) string {
+	dir, _ := newest("chroot/"+kd.Arch+"-"+kd.Pkg, "chroot/cross-"+kd.Pkg, "chroot/cross-"+kd.Arch+"-"+kd.Pkg)
+	if dir == "" {
+		return ""
+	}
+	return filepath.Join(bdir, dir, "pkg", kd.Pkg, "src")
+}
+
+// kernelBuilt is when a kernel package was last built, from its ninja output
+func kernelBuilt(kd kernelDef) (float64, bool) {
+	_, t := newest("pkg/"+kd.Arch+"/"+kd.Pkg, "pkg/cross/"+kd.Pkg)
+	return t, t > 0
 }
 
 func countObjects(dir string) int {
@@ -312,8 +335,8 @@ func (s *sampler) sample() *snapshot {
 		}
 	}
 	start := 0.0
-	running := [3]bool{}
-	ksecs := [3]float64{}
+	running := make([]bool, len(kernels))
+	ksecs := make([]float64, len(kernels))
 	jobs := map[string]job{}
 	steps := map[string]float64{}
 	var logFiles []string
@@ -347,7 +370,7 @@ func (s *sampler) sample() *snapshot {
 		}
 		if filepath.Base(a[0]) == "ninja" && slices.Contains(a, "-f") && !slices.Contains(a, "-n") {
 			for _, x := range a[1:] {
-				if strings.HasPrefix(x, "build/pkg/") && !slices.Contains(snap.Goals, x) {
+				if (strings.HasPrefix(x, "build/pkg/") || strings.HasPrefix(x, "build/tinyhat-")) && !slices.Contains(snap.Goals, x) {
 					snap.Goals = append(snap.Goals, x)
 				}
 			}
@@ -403,10 +426,14 @@ func (s *sampler) sample() *snapshot {
 			}
 		}
 	}
-	for i := range arches {
+	snap.Kernels = make([]kernelRow, len(kernels))
+	for i, kd := range kernels {
 		row := &snap.Kernels[i]
 		if running[i] {
-			n := countObjects(filepath.Join(bdir, kernelDirs[i]))
+			n := 0
+			if dir := kernelSource(kd); dir != "" {
+				n = countObjects(dir)
+			}
 			if n > s.klast[i] {
 				s.klast[i] = n
 			}
@@ -414,13 +441,13 @@ func (s *sampler) sample() *snapshot {
 			continue
 		}
 		if s.kstart[i] != 0 {
-			if t, ok := mtime(filepath.Join(bdir, kernelOuts[i])); ok && t > s.kstart[i] && s.klast[i] > 0 {
+			if t, ok := kernelBuilt(kd); ok && t > s.kstart[i] && s.klast[i] > 0 {
 				s.kmax[i] = s.klast[i]
-				os.WriteFile(filepath.Join(bdir, ".tinyhat-build-viewer-kernel-"+arches[i]), []byte(strconv.Itoa(s.kmax[i])), 0o644)
+				os.WriteFile(filepath.Join(bdir, ".tinyhat-build-viewer-kernel-"+kd.Name), []byte(strconv.Itoa(s.kmax[i])), 0o644)
 			}
 			s.kstart[i], s.klast[i] = 0, 0
 		}
-		if t, ok := mtime(filepath.Join(bdir, kernelOuts[i])); ok {
+		if t, ok := kernelBuilt(kd); ok {
 			row.Built = time.Unix(int64(t), 0).Format("15:04")
 		}
 	}
@@ -442,10 +469,7 @@ func (s *sampler) sample() *snapshot {
 		for key, b := range plan.Builds {
 			byName[b.Name] = key
 		}
-		for _, g := range []string{"rootfs-i686", "rootfs-x32", "x86_64", "aarch64", "cross"} {
-			if _, ok := plan.Groups[g]; !ok {
-				continue
-			}
+		for g := range plan.Groups {
 			// ninja's targets are relative to the top directory
 			cmd := exec.Command("ninja", "-f", "build/pkgs.ninja", "-n", "build/pkg/group/"+g)
 			cmd.Dir = top
@@ -470,8 +494,8 @@ func (s *sampler) sample() *snapshot {
 		}
 	}
 	lists := plan.Groups
-	for _, g := range []string{"rootfs-i686", "rootfs-x32", "x32", "x86_64", "aarch64", "cross"} {
-		for _, key := range lists[g] {
+	for _, keys := range lists {
+		for _, key := range keys {
 			want(key)
 		}
 	}
@@ -489,6 +513,16 @@ func (s *sampler) sample() *snapshot {
 		}
 	}
 	for _, g := range snap.Goals {
+		if name, ok := strings.CutPrefix(g, "build/tinyhat-"); ok {
+			platform := strings.TrimSuffix(name, filepath.Ext(name))
+			for _, k := range lists["rootfs-"+platform] {
+				mark(k)
+			}
+			for _, k := range lists[platform] {
+				mark(k)
+			}
+			continue
+		}
 		key := strings.TrimPrefix(g, "build/pkg/")
 		if name, ok := strings.CutPrefix(key, "group/"); ok {
 			for _, k := range lists[name] {
@@ -507,13 +541,7 @@ func (s *sampler) sample() *snapshot {
 		}
 	}
 	for key := range wanted {
-		arch := plan.Builds[key].Kind
-		switch arch {
-		case "boot":
-			arch = "x32"
-		case "cross-boot":
-			arch = "cross"
-		}
+		arch := strings.TrimSuffix(plan.Builds[key].Kind, "-boot")
 		for i, a := range pkgArches {
 			if a != arch {
 				continue
@@ -530,13 +558,6 @@ func (s *sampler) sample() *snapshot {
 			if t, ok := mtime(filepath.Join(bdir, "pkg", key)); ok && start > 0 && t >= start {
 				snap.Run[i]++
 			}
-		}
-	}
-	for _, key := range lists["rootfs-x32"] {
-		if strings.HasPrefix(key, "x32/") || strings.HasPrefix(key, "boot/") {
-			snap.X32Image[0]++
-		} else {
-			snap.X32Image[1]++
 		}
 	}
 	for i := range pkgArches {

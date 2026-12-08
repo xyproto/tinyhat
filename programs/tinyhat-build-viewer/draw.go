@@ -465,7 +465,7 @@ func (v *viewer) draw(w, h float32, t, dt float64) {
 	} else if snap.Start > 0 {
 		status = "building"
 		if len(snap.Goals) > 0 {
-			status = "building " + strings.Join(snap.Goals, " ")
+			status = "building " + strings.Join(goalNames(snap.Goals), " ")
 		}
 	} else {
 		for _, st := range snap.Steps {
@@ -494,10 +494,6 @@ func (v *viewer) draw(w, h float32, t, dt float64) {
 	y += 16
 	for i, a := range pkgArches {
 		if snap.Total[i] == 0 {
-			if a == "x32" && snap.X32Image[1] > 0 {
-				y += 26
-				v.bar(20, y, w-40, 0, pkgColors[i], fmt.Sprintf("x32: no x32 packages built yet, the x32 image uses %d i686 packages", snap.X32Image[1]))
-			}
 			continue
 		}
 		y += 26
@@ -505,24 +501,19 @@ func (v *viewer) draw(w, h float32, t, dt float64) {
 		if len(snap.Goals) > 0 && !snap.Active[i] {
 			label += "  |  not part of this build"
 		}
-		if a == "x32" {
-			label += fmt.Sprintf("  |  x32 image: %d x32 + %d i686 packages", snap.X32Image[0], snap.X32Image[1])
-		}
 		v.bar(20, y, w-40, float64(snap.Done[i])/float64(snap.Total[i]), pkgColors[i], label)
 		if a == "aarch64" {
 			y += 26
 			v.bar(20, y, w-40, float64(snap.Done[i])/float64(snap.Total[i]), rpi4Color, rpi4Line(snap, i))
 		}
 	}
-	for i, a := range arches {
+	for i, kd := range kernels {
+		if i >= len(snap.Kernels) {
+			break
+		}
 		y += 26
 		kr := snap.Kernels[i]
-		switch a {
-		case "x86_64":
-			a = "x86_64 and x32"
-		case "aarch64":
-			a = "aarch64 and rpi4"
-		}
+		a := kd.Name
 		switch {
 		case kr.Running && kr.Total >= kr.Objects && kr.Objects > 0:
 			v.bar(20, y, w-40, float64(kr.Objects)/float64(kr.Total), kernelColor,
@@ -646,4 +637,18 @@ func (v *viewer) draw(w, h float32, t, dt float64) {
 	}
 	v.hat(w-280, h-280, 280, snap, t, dt)
 	v.r.Present()
+}
+
+// goalNames shortens the goals for the status line: the images of one platform become one name
+func goalNames(goals []string) []string {
+	var out []string
+	for _, g := range goals {
+		if name, ok := strings.CutPrefix(g, "build/tinyhat-"); ok {
+			g = strings.TrimSuffix(name, filepath.Ext(name))
+		}
+		if !slices.Contains(out, g) {
+			out = append(out, g)
+		}
+	}
+	return out
 }
