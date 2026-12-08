@@ -49,7 +49,9 @@ The goals for this distro are:
   * Creating graphics / pixel art (LibreSprite).
   * Creating music / tracking (Fast Tracker II / ft2-clone).
   * Programming in C with SDL3 and/or Raylib and/or fluidsynth, with tab completion in Orbiton.
+  * Programming in [Brim](https://github.com/xyproto/brim), a dialect of C with slices, `defer`, `or` and run-time bounds checks, with Robot Fight, a small SDL3 game with FluidSynth music, as the example in `~/bprojects`.
   * Debugging with gdb and Orbiton.
+  * Catching out-of-bounds bugs in C with `cc --config=bounds-safety.cfg`, which traps out-of-bounds array access and buffer overflows in the C library functions. `<ptrcheck.h>` lets code written for clang's `-fbounds-safety` build too.
   * Programming in Assembly with nasm.
   * Programming for SNES with cc65.
   * Game programming with Fennel and LÖVE.
