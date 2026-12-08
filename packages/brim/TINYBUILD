@@ -1,0 +1,41 @@
+set pkgname brim
+set pkgver 1.0.0
+set pkgrel 2
+set pkgdesc 'Tiny compiler for Brim, a dialect of C with slices, defer, or and run-time bounds checks, forked from TCC'
+set arch i486 i686
+set url https://github.com/xyproto/brim
+set nvchecker source=github github=xyproto/brim prefix=v use_max_tag=true
+set license LGPL-2.1-or-later
+set depends glibc
+set options docs staticlibs
+set source "$pkgname-$pkgver.tar.gz::https://github.com/xyproto/brim/archive/refs/tags/v$pkgver.tar.gz" stack-align.patch
+set sha256sums 59a677d5ba386325d911940e47410b6d80295b349bc46e166139d61ba812f229 \
+    862be5133285c53b52ad725b85feaf8cc80bef6410e1e4d119840379415075da
+set flags arch
+
+function prepare
+    patch -d brim-$pkgver -Np1 -i "$srcdir/stack-align.patch"; or return
+end
+
+function build
+    cd brim-$pkgver; or return
+    if string match -q -- '*-gcc' $CC
+        env AR=ar ./configure --prefix=/usr --disable-static \
+            --cross-prefix=(string replace -r -- 'gcc$' '' $CC) --cc=gcc --cpu=$CARCH; or return
+        sed -i /CONFIG_TRIPLET/d build/config.h; or return
+        not grep -q CONFIG_TRIPLET build/config.h; or return
+        sed -i 's/^#elif defined __aarch64__$/& \&\& defined __TINYC__/' lib/armflush.c; or return
+        grep -q '^#elif defined __aarch64__ && defined __TINYC__$' lib/armflush.c; or return
+        make CC=$CC_FOR_BUILD c2str.exe; or return
+        make $CARCH-libbrim1-usegcc=yes arm64-libbrim1-usegcc=yes; or return
+        return
+    end
+    ./configure --prefix=/usr --disable-static; or return
+    make; or return
+end
+
+function package
+    cd brim-$pkgver; or return
+    make DESTDIR="$pkgdir" install; or return
+    find "$pkgdir"/usr/lib/brim \( -name '*.o' -o -name '*.a' \) -exec (set -q OBJCOPY; and echo $OBJCOPY; or echo objcopy) -R .stab -R .stabstr -R .rel.stab -R .rela.stab '{}' \;; or return
+end
