@@ -1,0 +1,14 @@
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -385,8 +385,9 @@
+     if(o STREQUAL bcheck)
+       set(flags ${bflags})
+     endif()
+-    add_custom_command(OUTPUT ${obj} COMMAND ${cc} ${flags} -c ${src} -o ${obj}
+-      DEPENDS ${src} ${dep} VERBATIM)
++    file(RELATIVE_PATH rel ${S} ${src})
++    add_custom_command(OUTPUT ${obj} COMMAND ${cc} ${flags} -c ${rel} -o ${obj}
++      WORKING_DIRECTORY ${S} DEPENDS ${src} ${dep} VERBATIM)
+   endforeach()
+   set(lib ${B}/${x}libbrim1.a)
+   add_custom_command(OUTPUT ${lib}
