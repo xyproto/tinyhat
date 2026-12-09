@@ -178,7 +178,7 @@ packages = [
     "furnace",
     "schismtracker", "tinyhat-samples",
     "libretro-blastem", "libretro-fuse", "z88dk", "tinyhat-bench", "abcmidi", "testcontroller", "gnugo",
-    "monkeyjumpgo", "apetoss", "tiny-fight",
+    "monkeyjumpgo", "apetoss", "robotfight",
     "aquarium", "orbiton", "grafx2", "gdb", "cc65", "gba-dev", "rfxgen", "make", "llvm-libs", "clang", "lld", "elfkickers", "pvsneslib",
     "png2xpm", "tinyxxd", "qemacs", "nvi2",
 ]
@@ -587,7 +587,7 @@ exclude = ["boot"]
 remove = [
     "tinyhat-wine", "wine", "winetricks", "archlinux32-keyring", "virtualbox-guest-utils-nox",
     "libresprite",
-    "tiny-fight",
+    "robotfight",
     # PC hardware
     "linux-firmware-radeon", "linux-firmware-intel", "linux-firmware-amdgpu", "linux-firmware-cirrus",
     "linux-firmware-nvidia", "sof-firmware",
@@ -632,7 +632,7 @@ i486 = [
 host_tools = [
     "sh", "bash", "perl", "autoconf", "autoheader", "autom4te", "autoreconf", "autoscan", "autoupdate", "ifnames",
     "automake",
-    "aclocal", "help2man", "intltoolize", "intltool-extract", "intltool-merge", "intltool-prepare", "intltool-update",
+    "aclocal",
     "fish", "fish_indent", "git", "curl", "pacman", "sccache",
     "gperf", "re2c", "jq", "doxygen", "sassc", "xa", "bdftopcf", "xcursorgen", "gtk-update-icon-cache", "yasm",
     "sq", "xmlto", "bc", "cpio",
@@ -645,10 +645,10 @@ host_tools = [
 host_python_tools = ["sphinx-build"]
 # The build tools of host_tools that builds never get as a dependency (curl and pacman are not here: their packages
 # have the libraries that builds link with, libcurl and libalpm), and Rust, which scripts/rust-cross.sh gives the builds
-provided = ["sh", "bash", "git", "fish", "intltool", "rust", "cargo"]
+provided = ["sh", "bash", "git", "fish", "rust", "cargo"]
 host_dirs = [
     "usr/bin/core_perl", "usr/bin/vendor_perl", "usr/bin/site_perl", "usr/share/perl5", "usr/lib/perl5",
-    "usr/share/autoconf", "usr/share/automake-*", "usr/share/aclocal-*", "usr/share/intltool", "usr/share/fish",
+    "usr/share/autoconf", "usr/share/automake-*", "usr/share/aclocal-*", "usr/share/fish",
     "usr/lib/git-core", "usr/share/git-core", "etc/ssl", "etc/ca-certificates",
     "usr/share/xml/docbook", "usr/share/xmlto", "etc/xml",
     # The Go that go-tinyhat bootstraps from (no go in PATH: it would build x86_64 programs)
@@ -679,6 +679,7 @@ local = ["python", "cython", "python-markupsafe", "python-lxml", "fish"]
 prefer_built = ["gtk4"]
 exclude = ["usr/lib/python3.1[0-3]", "usr/bin/python3.1[0-3]*", "usr/lib/libpython3.1[0-3]*"]
 skip = [
+    "perl-error", "perl-mailtools", "perl-timedate", "perl-locale-gettext",
     "pandoc",
     "asciidoctor",
     "ruby",
@@ -869,7 +870,7 @@ heavy = true
 [brim]
 source = "sources"
 
-[tiny-fight]
+[robotfight]
 source = "sources"
 
 [bwbasic]
@@ -1106,8 +1107,6 @@ build_from_source = true
 
 [tinysurf]
 source = "sources"
-
-[nss]
 
 [nvi2]
 source = "sources"

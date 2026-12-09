@@ -1,5 +1,5 @@
 set pkgname brim
-set pkgver 1.1.0
+set pkgver 1.1.1
 set pkgrel 1
 set pkgdesc 'Tiny compiler for Brim, a dialect of C with slices, defer, or and run-time bounds checks, forked from TCC'
 set arch i486 i686
@@ -9,16 +9,13 @@ set license LGPL-2.1-or-later
 set depends glibc
 set makedepends cmake
 set options docs staticlibs
-set source "$pkgname-$pkgver.tar.gz::https://github.com/xyproto/brim/archive/refs/tags/v$pkgver.tar.gz" \
-    relative-paths.patch
-set sha256sums a2eb4ab381f61c9c64ee281b08499524aac25abaedd88841e1fd6ff12f615ff0 \
-    ad8fb6ac3909340b1824b8632f60131323eb84330dabd9fc4c5ed1d958cddc50
+set source "$pkgname-$pkgver.tar.gz::https://github.com/xyproto/brim/archive/refs/tags/v$pkgver.tar.gz"
+set sha256sums 88ce128b3f69a00e4dc070331d9c24774898fd2720273856fa674f2d6b277c6f
 set flags arch
 set style cmake
 set cmake_args -DBRIM_ARCH=$CARCH
 
 function prepare
-    patch -d brim-$pkgver -Np1 -i "$srcdir/relative-paths.patch"; or return
     test $cross -eq 1; or return 0
     sed -i 's/^#elif defined __aarch64__$/& \&\& defined __TINYC__/' brim-$pkgver/lib/armflush.c; or return
     grep -q '^#elif defined __aarch64__ && defined __TINYC__$' brim-$pkgver/lib/armflush.c; or return

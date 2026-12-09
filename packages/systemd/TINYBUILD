@@ -1,7 +1,7 @@
 set pkgbase systemd
 set pkgname systemd systemd-libs systemd-resolvconf systemd-sysvcompat
 set pkgver 262.2
-set pkgrel 1
+set pkgrel 2
 set arch i486 i686 x32
 set url https://www.github.com/systemd/systemd
 set nvchecker source=git git=https://github.com/systemd/systemd.git prefix=v 'exclude_regex=.*rc.*'
@@ -9,7 +9,7 @@ set license LGPL-2.1-or-later
 # Libraries (and pkg-config data) that systemd is built against, and programs that run during the build
 set makedepends_host acl audit gcc-libs kmod libelf libgcrypt libidn2 libseccomp libxcrypt libxkbcommon \
     linux-api-headers lz4 pam pcre2 util-linux xz
-set makedepends_build docbook-xsl git gperf intltool libxslt meson python-jinja python-lxml rsync shadow systemd
+set makedepends_build docbook-xsl git gperf libxslt meson python-jinja python-lxml rsync shadow systemd
 set conflicts 'mkinitcpio<38-1'
 set source "git+https://github.com/systemd/systemd#tag=v$pkgver?signed" \
     0001-Use-Arch-Linux-device-access-groups.patch \

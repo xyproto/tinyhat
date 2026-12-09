@@ -189,7 +189,7 @@ typedef struct {
 	unsigned int bw;
 	uint32_t tags;
 	int isfloating, isurgent, isfullscreen, isminimized, desktophidden, wasfullscreen;
-	int rulesize;
+	int rulesize, ownsize;
 	struct wlr_box presnap;
 	int issnapped, ismaximized, maxfloating, isrulefloat, nofocus;
 	long long flipt0;
@@ -450,6 +450,7 @@ static int keyrepeat(void *data);
 static void killclient(const Arg *arg);
 static void locksession(struct wl_listener *listener, void *data);
 static void mapnotify(struct wl_listener *listener, void *data);
+static int isgame(Client *c);
 static void maximizenotify(struct wl_listener *listener, void *data);
 static void motionabsolute(struct wl_listener *listener, void *data);
 static void motionnotify(uint32_t time, struct wlr_input_device *device, double sx,
@@ -671,6 +672,7 @@ typedef struct {
 	int isfloating;
 	int size;
 	int nofocus;
+	int ownsize;
 } ConfRule;
 
 typedef struct {
@@ -698,7 +700,7 @@ typedef struct {
 	int nlaunch;
 	ConfRule *rules;
 	int nrules;
-	int layout, nmaster, border, gap, sloppy, showbar, topbar, rate, delay;
+	int layout, nmaster, border, gap, sloppy, showbar, topbar, rate, delay, winsize;
 	int maccel, mnatural, lefthanded, tap, tnatural, dwt, numlock;
 	double mfact, mspeed, tspeed;
 	char *kblayout, *kbvariant, *kboptions;
@@ -754,7 +756,7 @@ static void
 confunset(Conf *c)
 {
 	memset(c, 0, sizeof(*c));
-	c->layout = c->nmaster = c->border = c->gap = c->sloppy = c->showbar = c->topbar = -1;
+	c->layout = c->nmaster = c->border = c->gap = c->sloppy = c->showbar = c->topbar = c->winsize = -1;
 	c->rate = c->delay = c->maccel = c->mnatural = c->lefthanded = c->tap = c->tnatural = c->dwt = c->numlock = -1;
 	c->mfact = c->mspeed = c->tspeed = NAN;
 }
@@ -1082,6 +1084,7 @@ confparse(Conf *c, const char *path, char *err, size_t errlen)
 	confint(&c->nmaster, r.toptab, "windows.master_count");
 	confint(&c->border, r.toptab, "windows.border");
 	confint(&c->gap, r.toptab, "windows.gap");
+	confint(&c->winsize, r.toptab, "windows.window_size");
 	confint(&c->sloppy, r.toptab, "windows.focus_follows_mouse");
 	confint(&c->showbar, r.toptab, "bar.show");
 	confreplace(&c->kblayout, r.toptab, "keyboard.layout");
@@ -1100,7 +1103,7 @@ confparse(Conf *c, const char *path, char *err, size_t errlen)
 	confint(&c->dwt, r.toptab, "touchpad.disable_while_typing");
 	list = toml_get(r.toptab, "rule");
 	for (int i = 0; list.type == TOML_ARRAY && i < list.u.arr.size; i++) {
-		toml_datum_t t = list.u.arr.elem[i], fl, dk, sz, fo;
+		toml_datum_t t = list.u.arr.elem[i], fl, dk, sz, fo, os;
 		ConfRule *nr;
 		if (t.type != TOML_TABLE)
 			continue;
@@ -1112,6 +1115,8 @@ confparse(Conf *c, const char *path, char *err, size_t errlen)
 		dk = toml_get(t, "desktop");
 		sz = toml_get(t, "size");
 		fo = toml_get(t, "focus");
+		os = toml_get(t, "own_size");
+		nr->ownsize = os.type == TOML_BOOLEAN && os.u.boolean;
 		nr->nofocus = fo.type == TOML_BOOLEAN && !fo.u.boolean;
 		nr->isfloating = fl.type == TOML_BOOLEAN ? fl.u.boolean : 0;
 		nr->tags = dk.type == TOML_INT64 && dk.u.int64 > 0 ? 1u << (dk.u.int64 - 1) : 0;
@@ -1607,6 +1612,7 @@ applyrules(Client *c)
 			newtags |= conf.rules[i].tags;
 			if (conf.rules[i].size)
 				c->rulesize = conf.rules[i].size;
+			c->ownsize |= conf.rules[i].ownsize;
 			nofocus |= conf.rules[i].nofocus;
 		}
 	}
@@ -1895,6 +1901,7 @@ axisnotify(struct wl_listener *listener, void *data)
 	unsigned int adir;
 	struct wlr_keyboard *keyboard;
 	uint32_t mods;
+	Monitor *m;
 
 	wlr_idle_notifier_v1_notify_activity(idle_notifier, seat);
 
@@ -1913,6 +1920,26 @@ axisnotify(struct wl_listener *listener, void *data)
 				int muted, pct = volumeinfo(&muted), step = acc < 0 ? 5 : -5;
 				acc = 0;
 				volumehint(MAX(0, MIN(100, pct + step)), muted);
+			}
+			return;
+		}
+	}
+	if (event->orientation == WL_POINTER_AXIS_VERTICAL_SCROLL && !locked &&
+			(m = xytomon(cursor->x, cursor->y)) &&
+			(node = wlr_scene_node_at(&layers[LyrBottom]->node, cursor->x, cursor->y, NULL, NULL)) &&
+			(buffer = wlr_scene_buffer_from_node(node)) && buffer == m->scene_buffer) {
+		static double acc;
+		double cx = (cursor->x - m->m.x) * m->wlr_output->scale;
+		int x = MENUW(m) + m->lrpad / 2;
+		size_t i;
+		for (i = 0; i < LENGTH(tags); i++)
+			x += TEXTW(m, tags[i]);
+		if (cx >= x && cx < x + m->b.height * 3 / 2) {
+			acc += event->delta;
+			if (fabs(acc) >= 10) {
+				acc = 0;
+				selmon = m;
+				togglelayout(NULL);
 			}
 			return;
 		}
@@ -5926,9 +5953,13 @@ mapnotify(struct wl_listener *listener, void *data)
 		if (c->rulesize && !client_is_float_type(c)) {
 			c->geom.width = c->mon->w.width * c->rulesize / 100;
 			c->geom.height = c->mon->w.height * c->rulesize / 100;
-		} else if (!client_is_float_type(c)) {
-			c->geom.width = MIN(c->geom.width, c->mon->w.width * 3 / 4);
-			c->geom.height = MIN(c->geom.height, c->mon->w.height * 3 / 4);
+		} else if (!client_is_float_type(c) && !c->ownsize && !isgame(c)) {
+			int pct = conf.winsize > 0 && conf.winsize <= 100 ? conf.winsize : 80;
+			c->geom.width = c->mon->w.width * pct / 100;
+			c->geom.height = c->mon->w.height * pct / 100;
+		} else {
+			c->geom.width = MIN(c->geom.width, c->mon->w.width);
+			c->geom.height = MIN(c->geom.height, c->mon->w.height);
 		}
 		c->geom.x = c->mon->w.x + MAX(0, (c->mon->w.width - c->geom.width) / 2);
 		c->geom.y = c->mon->w.y + MAX(0, (c->mon->w.height - c->geom.height) / 2);

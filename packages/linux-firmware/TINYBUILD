@@ -19,13 +19,13 @@ set pkgname linux-firmware linux-firmware-whence linux-firmware-other \
     linux-firmware-realtek \
     linux-firmware-ti
 set pkgver 20261124
-set pkgrel 1
+set pkgrel 2
 set pkgdesc 'Firmware files for Linux'
 set url https://gitlab.com/kernel-firmware/linux-firmware
 set nvchecker source=git git=https://gitlab.com/kernel-firmware/linux-firmware.git
 set license LicenseRef-WHENCE
 set arch any
-set makedepends git parallel python rdfind
+set makedepends git python rdfind
 set options '!debug' '!strip'
 set source "git+https://git.kernel.org/pub/scm/linux/kernel/git/firmware/linux-firmware.git?signed#tag=$pkgver"
 set b2sums f85a8fa3de8a5a8bca018c64d833804e9177cf7144eb3dbb1e122b9fcc47c8d1e627e6428f49b1045f0b36a9bd80f8eac2801d3853b4f42aee6f86d27fffb343
@@ -114,7 +114,7 @@ function package_linux-firmware-other
     set pkgdesc "$pkgdesc - Unsorted firmware for various devices"
 
     set -l fwdir "$pkgdir/usr/lib/firmware"
-    ZSTD_CLEVEL=19 make -C $pkgbase FIRMWAREDIR="$fwdir" install-zst; or return
+    ZSTD_CLEVEL=19 ZSTD_NBTHREADS=(nproc) make -C $pkgbase FIRMWAREDIR="$fwdir" install-zst; or return
 
     # split
     _pick amd-ucode "$fwdir"/amd-ucode; or return

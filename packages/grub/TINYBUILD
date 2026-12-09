@@ -1,6 +1,6 @@
 set pkgname grub
 set pkgver 2.16
-set pkgrel 3
+set pkgrel 4
 set epoch 2
 set pkgdesc 'GNU GRand Unified Bootloader (2)'
 set arch i486 i686 aarch64
@@ -13,7 +13,7 @@ set depends gettext sh xz
 # device-mapper (grub-probe on LVM and RAID), fuse3 (grub-mount), libusb (grub-emu USB) or freetype2 (grub-mkfont
 # and GRUB's own fonts): Tiny Hat uses none of them, and the image scripts take grub-mkfont from the build environment
 set makedepends_host gettext xz
-set makedepends_build autogen help2man python rsync texinfo
+set makedepends_build python rsync
 set optdepends 'dosfstools: For grub-mkrescue FAT FS and EFI support' 'efibootmgr: For grub-install EFI support' 'libisoburn: Provides xorriso for generating grub rescue iso using grub-mkrescue' 'lzop: For grub-mkrescue LZO support' 'mtools: For grub-mkrescue FAT FS support' 'os-prober: To detect other OSes when generating grub.cfg in BIOS systems' 'sdl: For grub-emu SDL support'
 switch $CARCH
     case x86_64

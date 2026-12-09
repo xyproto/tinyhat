@@ -1,0 +1,17 @@
+#!/bin/sh
+main() {
+	name=${DESKTOP_ENTRY_NAME_L:-${DESKTOP_ENTRY_NAME-}}
+	bar=${XDG_RUNTIME_DIR:-/tmp}/tinyhat-bar
+	stamp=${XDG_RUNTIME_DIR:-/tmp}/tinyhat-notice
+	if [ -n "$name" ] && [ -p "$bar" ]; then
+		case $name in
+		*" book") msg="Opening the $name..." ;;
+		*) msg="Starting $name..." ;;
+		esac
+		echo $$ >"$stamp"
+		(printf 'notice %s\n' "$msg" >"$bar") >/dev/null 2>&1 &
+		(sleep 20; [ "$(cat "$stamp" 2>/dev/null)" = $$ ] && printf 'notice \n' >"$bar") >/dev/null 2>&1 &
+	fi
+	exec "$@"
+}
+main "$@"; exit

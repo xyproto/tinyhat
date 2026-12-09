@@ -1,0 +1,32 @@
+set pkgname robotfight
+set pkgver 1.0.1
+set pkgrel 1
+set pkgdesc 'Robot Fight, a small fighting game written in Brim, also installed as the Brim example project'
+set arch i486 i686
+set url https://github.com/xyproto/robotfight
+set nvchecker source=github github=xyproto/robotfight prefix=v use_max_tag=true
+set license BSD-3-Clause
+set depends glibc sdl3 fluidsynth
+set optdepends 'soundfont-generaluser-gs: music and sound effects'
+set makedepends brim sdl3 fluidsynth
+set provides tiny-fight
+set conflicts tiny-fight
+set replaces tiny-fight
+set backup etc/skel/bprojects/robotfight/main.b etc/skel/bprojects/robotfight/Makefile
+set source "$pkgname-$pkgver.tar.gz::https://github.com/xyproto/robotfight/archive/refs/tags/v$pkgver.tar.gz" \
+    robotfight.desktop
+set sha256sums 9ad7d7dded2e1ac89159a1b470934f629f70559eacbc947b6dc8aced27d69d4b \
+    b34e058d53becc2d11991111bc7f021a5e588ce837c9168447a259bf628b1aae
+
+function build
+    cd $pkgname-$pkgver; or return
+    brim -o robotfight main.b; or return
+end
+
+function package
+    cd $pkgname-$pkgver; or return
+    install -Dm755 robotfight "$pkgdir/usr/bin/robotfight"; or return
+    install -Dm644 ../robotfight.desktop "$pkgdir/usr/share/applications/robotfight.desktop"; or return
+    install -Dm644 main.b Makefile -t "$pkgdir/etc/skel/bprojects/robotfight/"; or return
+    install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"; or return
+end

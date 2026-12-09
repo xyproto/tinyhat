@@ -8,10 +8,8 @@
 
 (fn love.load []
   (love.mouse.setVisible false)
-  ;; DejaVu Sans reads much better than the tiny LÖVE built-in font.
-  (let [(ok f) (pcall love.graphics.newFont
-                "/usr/share/fonts/TTF/DejaVuSans.ttf" 16)]
-    (set font (if (and ok f) f (love.graphics.newFont 16))))
+  ;; The built-in font (Noto Sans) at a larger size than the default 12
+  (set font (love.graphics.newFont 16))
   (love.graphics.setFont font)
   (for [_ 1 80]
     (table.insert stars {:x (love.math.random 0 (love.graphics.getWidth))
