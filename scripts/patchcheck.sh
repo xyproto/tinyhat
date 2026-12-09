@@ -22,6 +22,7 @@ check() {
     *" i686 "* | *" any "*) arch=i686 ;;
     *" x86_64 "*) arch=x86_64 ;;
     *" aarch64 "*) arch=aarch64 ;;
+    *" i486 "*) arch=i486 ;;
   esac
   log=$top/build/log/patchcheck-$base.log
   if "$top/scripts/buildpackage.sh" --nobuild --arch "$arch" "$dir" > "$log" 2>&1; then

@@ -2,7 +2,7 @@
 # Builds build/buildroot, the 32-bit build environment, from our own i486 packages: [buildroot] i486 in distro.toml and
 # what those need at run time, as "make cross" built them. Nothing in it comes from archlinux32.
 #
-# Perl is banned from Tiny Hat, so what only runs at build time (perl, autoconf, automake, help2man, intltool) and the
+# Perl is banned from Tiny Hat, so what only runs at build time (perl, autoconf, automake, help2man) and the
 # tools that fetch and install (git, curl, pacman, fish for makep) are the x86_64 build environment's: it is at
 # /host in every build (scripts/buildpackage.sh), [buildroot] host_tools are linked in /usr/bin and host_dirs at their
 # own paths. x86_64 programs run as on a multilib system: /lib64 has their loader, and ld.so.cache has /host/usr/lib
