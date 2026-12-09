@@ -1,10 +1,8 @@
-; main.asm - a plasma with palette cycling, for DOS and a VGA card
+; main.asm - plasma effect with palette cycling
 ;
-; Edit it:      edit main.asm
-; Compile it:   nasm -f bin -o main.com main.asm
-; Run it:       main
-;
-; Press any key to go back to DOS.
+; Edit:       edit main.asm
+; Compile:    nasm -f bin -o main.com main.asm
+; Run:        main
 ;
 ; How it works: the screen is switched to mode 13h (320x200 pixels, 256 colours).
 ; Every pixel gets a colour number from four sine waves added together. The picture
@@ -13,6 +11,7 @@
 ;
 ; Things to try: change the multipliers in the pixel loop, or the 85 and 170 in
 ; the palette loop, then compile and run it again.
+;
 
         org 100h
 
