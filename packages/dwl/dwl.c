@@ -193,7 +193,7 @@ typedef struct {
 	struct wlr_box presnap;
 	int issnapped, ismaximized, maxfloating, isrulefloat, nofocus;
 	long long flipt0;
-	int flips, nogamemode, usermoved, placew, placeh;
+	int flips, nogamemode, usermoved, placew, placeh, automax;
 } Client;
 
 typedef struct {
@@ -263,7 +263,7 @@ struct Monitor {
 	struct wlr_session_lock_surface_v1 *lock_surface;
 	struct wlr_box m; /* monitor area, layout-relative */
 	struct {
-		int width, height;
+		int width, height, top, zoom;
 		int real_width, real_height; /* non-scaled */
 		float scale;
 	} b; /* bar area */
@@ -438,6 +438,7 @@ static void handlesig(int signo);
 static int reloadkeymap(int signo, void *data);
 static void destroymemberkb(struct wl_listener *listener, void *data);
 static void nextbackground(const Arg *arg);
+static void rootmiddle(const Arg *arg);
 static void rootright(const Arg *arg);
 static void setfilter(struct wlr_scene_buffer *buffer, int sx, int sy, void *data);
 static void unblocksignals(void);
@@ -451,6 +452,8 @@ static void killclient(const Arg *arg);
 static void locksession(struct wl_listener *listener, void *data);
 static void mapnotify(struct wl_listener *listener, void *data);
 static int isgame(Client *c);
+static int toobig(Client *c, int w, int h);
+static int lowdpi(Monitor *m);
 static void maximizenotify(struct wl_listener *listener, void *data);
 static void motionabsolute(struct wl_listener *listener, void *data);
 static void motionnotify(uint32_t time, struct wlr_input_device *device, double sx,
@@ -1199,8 +1202,25 @@ confhelp(void)
 			b = realloc(b, cap *= 2); \
 		len += sprintf(b + len, __VA_ARGS__); \
 	} while (0)
-	if (conf.title)
-		APPEND("%s\n", conf.title);
+	if (conf.title) {
+		char ver[64] = "", line[128];
+		const char *v = strstr(conf.title, "%v");
+		FILE *f;
+		if (v && (f = fopen("/etc/os-release", "r"))) {
+			while (fgets(line, sizeof(line), f))
+				if (sscanf(line, "VERSION=\"%63[^\"]\"", ver) == 1 || sscanf(line, "VERSION=%63s", ver) == 1)
+					break;
+			fclose(f);
+		}
+		if (v) {
+			int pre = (int)(v - conf.title);
+			while (!ver[0] && pre > 0 && conf.title[pre - 1] == ' ')
+				pre--;
+			APPEND("%.*s%s%s\n", pre, conf.title, ver[0] ? ver : "", v + 2);
+		} else {
+			APPEND("%s\n", conf.title);
+		}
+	}
 	for (int i = 0; i < conf.n; i++) {
 		ConfKey *k = &conf.keys[i];
 		if (k->removed)
@@ -1249,19 +1269,32 @@ bgapply(void)
 	snprintf(helppath, sizeof(helppath), "%s", b->help ? "on" : "");
 }
 
+static int
+doodlereset(void)
+{
+	if (!doodle.active && !doodle.count && !doodle.node)
+		return 0;
+	doodle.active = 0;
+	doodlestop();
+	if (doodle.shapetimer)
+		wl_event_source_timer_update(doodle.shapetimer, 0);
+	doodle.shapepending = 0;
+	doodle.count = 0;
+	doodle.huecycle = 0;
+	return 1;
+}
+
+static void
+rootmiddle(const Arg *arg)
+{
+	doodlereset();
+}
+
 static void
 rootright(const Arg *arg)
 {
-	if (doodle.active || doodle.count || doodle.node) {
-		doodle.active = 0;
-		doodlestop();
-		if (doodle.shapetimer)
-			wl_event_source_timer_update(doodle.shapetimer, 0);
-		doodle.shapepending = 0;
-		doodle.count = 0;
-		doodle.huecycle = 0;
+	if (doodlereset())
 		return;
-	}
 	nextbackground(arg);
 }
 
@@ -1668,7 +1701,7 @@ arrange(Monitor *m)
 		unsigned int bw;
 		if (c->mon != m || !VISIBLEON(c, m) || client_is_unmanaged(c))
 			continue;
-		bw = c->isfullscreen ? 0 : borderpx;
+		bw = c->isfullscreen || c->ismaximized ? 0 : borderpx;
 		if (c->bw != bw) {
 			c->bw = bw;
 			if (c->isfloating || !m->lt[m->sellt]->arrange)
@@ -2009,9 +2042,9 @@ bufmon(Monitor *m)
 			break;
 		}
 
-		buf = ecalloc(1, sizeof(Buffer) + (m->b.width * 4 * m->b.height));
-		buf->image = drwl_image_create(NULL, m->b.width, m->b.height, buf->data);
-		wlr_buffer_init(&buf->base, &buffer_impl, m->b.width, m->b.height);
+		buf = ecalloc(1, sizeof(Buffer) + (m->b.width * 4 * (m->b.height + m->b.top)));
+		buf->image = drwl_image_create(NULL, m->b.width, m->b.height, buf->data + m->b.width * m->b.top);
+		wlr_buffer_init(&buf->base, &buffer_impl, m->b.width, m->b.height + m->b.top);
 		m->pool[i] = buf;
 		break;
 	}
@@ -2473,6 +2506,11 @@ commitlayersurfacenotify(struct wl_listener *listener, void *data)
 
 	if (layer_surface->current.committed == 0 && l->mapped == layer_surface->surface->mapped)
 		return;
+	if (!l->mapped && layer_surface->surface->mapped && notice[0]
+			&& layer_surface->current.keyboard_interactive != ZWLR_LAYER_SURFACE_V1_KEYBOARD_INTERACTIVITY_NONE) {
+		notice[0] = '\0';
+		drawbars();
+	}
 	l->mapped = layer_surface->surface->mapped;
 
 	if (scene_layer != l->scene->node.parent) {
@@ -2540,6 +2578,12 @@ commitnotify(struct wl_listener *listener, void *data)
 					|| g.height + 2 * (int)c->bw != c->geom.height)) {
 			c->geom.width = g.width + 2 * c->bw;
 			c->geom.height = g.height + 2 * c->bw;
+		}
+		if (c->mon && c->placew && !c->usermoved && !c->ismaximized && !c->issnapped && !c->automax
+				&& !client_is_float_type(c) && !isgame(c) && toobig(c, c->geom.width, c->geom.height)) {
+			c->automax = 1;
+			setmaximized(c, 1);
+			return;
 		}
 		if (c->mon && c->placew && !c->usermoved && !c->ismaximized && !c->issnapped
 				&& (c->geom.width != c->placew || c->geom.height != c->placeh)) {
@@ -3363,6 +3407,37 @@ iconpx(Monitor *m, int kind)
 		: kind == 'W' ? 1.15 : kind == 'K' ? 1.3 : kind == 'T' ? 0.95 : 1.08));
 }
 
+static void
+iconspan(Monitor *m, int kind, int *l, int *r)
+{
+	static struct { int s, l, r; } cache[128];
+	static const int args[] = { 0, 1, 2, 25, 50, 75, 100, 'c', 'm' };
+	int s = m->b.height * 5 / 8, w = iconpx(m, kind), k = kind & 127;
+	if (cache[k].s != s) {
+		cache[k].s = s;
+		cache[k].l = w;
+		cache[k].r = -1;
+		for (int px = 0; px < w; px++)
+			for (int py = 0; py < s && (px < cache[k].l || px > cache[k].r); py++)
+				for (int i = 0; i < 16; i++) {
+					double fx = (px + (i % 4 + 0.5) / 4) / s, fy = (py + (i / 4 + 0.5) / 4) / s;
+					size_t a;
+					for (a = 0; a < LENGTH(args) && !iconpixel(kind, args[a], fx, fy); a++);
+					if (a < LENGTH(args)) {
+						cache[k].l = MIN(cache[k].l, px);
+						cache[k].r = MAX(cache[k].r, px);
+						break;
+					}
+				}
+		if (cache[k].r < cache[k].l) {
+			cache[k].l = 0;
+			cache[k].r = w - 1;
+		}
+	}
+	*l = cache[k].l;
+	*r = cache[k].r;
+}
+
 /* Draw a status icon straight into the bar, antialiased with 4x4 samples per pixel */
 static void
 drawicon(Monitor *m, int x, int kind, int arg)
@@ -3370,9 +3445,12 @@ drawicon(Monitor *m, int x, int kind, int arg)
 	pixman_image_t *img = m->drw->image;
 	uint32_t *data = pixman_image_get_data(img), bg = colors[SchemeStatus][1];
 	int stride = pixman_image_get_stride(img) / 4, iw = pixman_image_get_width(img), ih = pixman_image_get_height(img);
-	int s = m->b.height * 5 / 8, oy = (m->b.height - s) / 2 + iconlift, w = iconpx(m, kind);
+	int s = m->b.height * 5 / 8, oy = (m->b.height - s) / 2 + iconlift, l, w;
+	iconspan(m, kind, &l, &w);
+	w++;
+	x -= l;
 	for (int py = 0; py < s; py++)
-		for (int px = 0; px < w; px++) {
+		for (int px = l; px < w; px++) {
 			unsigned int r = 0, g = 0, b = 0;
 			if (x + px < 0 || x + px >= iw || oy + py < 0 || oy + py >= ih)
 				continue;
@@ -3396,7 +3474,41 @@ statuskind(const char *item)
 static int
 iconw(Monitor *m, int kind)
 {
-	return iconpx(m, kind) + 2;
+	int l, r;
+	iconspan(m, kind, &l, &r);
+	return r - l + 1;
+}
+
+static void
+pngspan(Monitor *m, pixman_image_t *src, int *l, int *r)
+{
+	uint32_t *sp = pixman_image_get_data(src);
+	int sw = pixman_image_get_width(src), sh = pixman_image_get_height(src), sstride = pixman_image_get_stride(src) / 4;
+	int s = m->b.height * 5 / 8, minx = sw, maxx = -1;
+	double scale = (double)MAX(sw, sh) / s, ox = (s - sw / scale) / 2;
+	for (int y = 0; y < sh; y++)
+		for (int x = 0; x < sw; x++)
+			if ((sp[y * sstride + x] >> 24) > 16) {
+				minx = MIN(minx, x);
+				maxx = MAX(maxx, x);
+			}
+	if (maxx < minx) {
+		*l = 0;
+		*r = s - 1;
+		return;
+	}
+	*l = MAX(0, (int)floor(ox + minx / scale));
+	*r = MIN(s - 1, (int)ceil(ox + (maxx + 1) / scale) - 1);
+}
+
+static int
+launchiconw(Monitor *m, pixman_image_t *src)
+{
+	int l, r;
+	if (!src)
+		return iconw(m, 'G');
+	pngspan(m, src, &l, &r);
+	return r - l + 1;
 }
 
 static void
@@ -3406,10 +3518,13 @@ drawpng(Monitor *m, int x, pixman_image_t *src)
 	uint32_t *data = pixman_image_get_data(img), *sp = pixman_image_get_data(src), bg = colors[SchemeStatus][1];
 	int stride = pixman_image_get_stride(img) / 4, iw = pixman_image_get_width(img), ih = pixman_image_get_height(img);
 	int sw = pixman_image_get_width(src), sh = pixman_image_get_height(src), sstride = pixman_image_get_stride(src) / 4;
-	int s = m->b.height * 5 / 8, oy = (m->b.height - s) / 2 + iconlift;
+	int s = m->b.height * 5 / 8, oy = (m->b.height - s) / 2 + iconlift, l, w;
 	double scale = (double)MAX(sw, sh) / s, ox = (s - sw / scale) / 2, oy2 = (s - sh / scale) / 2;
+	pngspan(m, src, &l, &w);
+	w++;
+	x -= l;
 	for (int py = 0; py < s; py++)
-		for (int px = 0; px < s; px++) {
+		for (int px = l; px < w; px++) {
 			unsigned int r = 0, g = 0, b = 0;
 			if (x + px < 0 || x + px >= iw || oy + py < 0 || oy + py >= ih)
 				continue;
@@ -3480,17 +3595,45 @@ havepad(void)
 }
 
 static int
+sepw(Monitor *m)
+{
+	return MAX(1, m->b.height / 14);
+}
+
+static int
+icongap(Monitor *m)
+{
+	return MAX(1, (int)drwl_font_getwidth(m->drw, "  ") - (lowdpi(m) ? 3 : 0));
+}
+
+static int
+nlaunchers(Monitor *m)
+{
+	Client *c;
+	wl_list_for_each(c, &clients, link)
+		if (c->ismaximized && VISIBLEON(c, m))
+			return 0;
+	return conf.nlaunch;
+}
+
+static int
 launchw(Monitor *m)
 {
-	return conf.nlaunch ? conf.nlaunch * iconw(m, 'G') + drwl_font_getwidth(m->drw, " | ") : 0;
+	int w = 0, n = nlaunchers(m);
+	for (int i = 0; i < n; i++)
+		w += launchiconw(m, conf.launch[i].img) + icongap(m);
+	return n ? w + sepw(m) + icongap(m) : 0;
 }
 
 static int
 drawlaunchers(Monitor *m, int x)
 {
 	static const int hop[LaunchFrames + 1] = { 0, 2, 2, 0, -2, -3, -4, -4, -3, -2, 0, 1, 0 };
-	m->nlaunch = conf.nlaunch;
-	for (int i = 0; i < conf.nlaunch; i++) {
+	m->nlaunch = nlaunchers(m);
+	for (int i = 0; i < m->nlaunch; i++) {
+		int lw = launchiconw(m, conf.launch[i].img);
+		if (i)
+			x += icongap(m);
 		m->launchx[i] = x;
 		iconwhite = launchframe && launchpressed == i;
 		iconlift = iconwhite ? hop[launchframe] * MAX(1, m->b.height * 5 / 8 / 12) / 2 : 0;
@@ -3502,15 +3645,21 @@ drawlaunchers(Monitor *m, int x)
 		if (conf.launch[i].tooltip && m->ntips < (int)LENGTH(m->tips)) {
 			snprintf(m->tips[m->ntips], sizeof(m->tips[0]), "%s", conf.launch[i].tooltip);
 			m->tipx[m->ntips][0] = x;
-			m->tipx[m->ntips][1] = x + iconw(m, 'G');
+			m->tipx[m->ntips][1] = x + lw;
 			m->ntips++;
 		}
-		x += iconw(m, 'G');
+		x += lw;
 	}
-	m->launchx[conf.nlaunch] = x;
+	m->launchx[m->nlaunch] = x;
 	drwl_setscheme(m->drw, colors[SchemeStatus]);
-	if (conf.nlaunch)
-		x = drwl_text(m->drw, x, 0, drwl_font_getwidth(m->drw, " | "), m->b.height, 0, " | ", 0);
+	if (m->nlaunch) {
+		pixman_color_t clr = convert_color(colors[SchemeStatus][0]);
+		int sh = m->drw->font->height * 3 / 4;
+		x += icongap(m);
+		pixman_image_fill_rectangles(PIXMAN_OP_SRC, m->drw->image, &clr, 1,
+			&(pixman_rectangle16_t){ x, (m->b.height - sh) / 2, sepw(m), sh });
+		x += sepw(m) + icongap(m);
+	}
 	return x;
 }
 
@@ -3563,7 +3712,10 @@ trayline(char *s)
 static int
 trayw(Monitor *m)
 {
-	return ntrayicons ? ntrayicons * iconw(m, 'G') + (int)drwl_font_getwidth(m->drw, "  ") : 0;
+	int w = 0;
+	for (int i = 0; i < ntrayicons; i++)
+		w += launchiconw(m, trayicons[i].img) + icongap(m);
+	return w;
 }
 
 static int
@@ -3571,6 +3723,9 @@ drawtray(Monitor *m, int x)
 {
 	m->ntray = ntrayicons;
 	for (int i = 0; i < ntrayicons; i++) {
+		int tw = launchiconw(m, trayicons[i].img);
+		if (i)
+			x += icongap(m);
 		m->trayx[i] = x;
 		if (trayicons[i].img)
 			drawpng(m, x, trayicons[i].img);
@@ -3579,13 +3734,13 @@ drawtray(Monitor *m, int x)
 		if (trayicons[i].title[0] && m->ntips < (int)LENGTH(m->tips)) {
 			snprintf(m->tips[m->ntips], sizeof(m->tips[0]), "%s", trayicons[i].title);
 			m->tipx[m->ntips][0] = x;
-			m->tipx[m->ntips][1] = x + iconw(m, 'G');
+			m->tipx[m->ntips][1] = x + tw;
 			m->ntips++;
 		}
-		x += iconw(m, 'G');
+		x += tw;
 	}
 	m->trayx[ntrayicons] = x;
-	return ntrayicons ? x + (int)drwl_font_getwidth(m->drw, "  ") : x;
+	return ntrayicons ? x + icongap(m) : x;
 }
 
 static void
@@ -3635,8 +3790,8 @@ padtip(Monitor *m, int x)
 static int
 statusitems(Monitor *m, int x, char *s, int draw)
 {
-	int gap = drwl_font_getwidth(m->drw, "  "), space = drwl_font_getwidth(m->drw, " ");
-	int launched = !conf.nlaunch, sep = 0, pad = havepad();
+	int gap = icongap(m), space = drwl_font_getwidth(m->drw, " ");
+	int launched = !nlaunchers(m), sep = 0, pad = havepad();
 	char *item = s, *next;
 
 	for (int first = 1; item && *item; item = next, first = 0) {
@@ -4435,12 +4590,11 @@ doodleshape(void)
 				doodlespan(row, w, (int)(r - t), (int)ceil(r), line);
 			}
 		} else {
-			double rx = MAX(1, w / 2.0 - lw), ry = MAX(1, h / 2.0 - lw), mr = MIN(rx, ry), cx = w / 2.0;
-			double dy = (yc - h / 2.0) / ry, dout = 1 + lw / mr, din = 1 - lw / mr, xo, xi;
-			if (dy * dy >= dout * dout)
+			double ax = w / 2.0, ay = h / 2.0, ix = ax - lw, iy = ay - lw, cx = ax, dy = yc - ay, xo, xi;
+			if (fabs(dy) >= ay)
 				continue;
-			xo = rx * sqrt(dout * dout - dy * dy);
-			xi = din > 0 && dy * dy < din * din ? rx * sqrt(din * din - dy * dy) : 0;
+			xo = ax * sqrt(1 - dy * dy / (ay * ay));
+			xi = ix > 0 && iy > 0 && fabs(dy) < iy ? ix * sqrt(1 - dy * dy / (iy * iy)) : 0;
 			if (xi > 0) {
 				doodlespan(row, w, (int)(cx - xo), (int)ceil(cx - xi), line);
 				doodlespan(row, w, (int)ceil(cx - xi), (int)(cx + xi), fill);
@@ -4692,15 +4846,158 @@ wallmix(uint32_t a, uint32_t b, double t)
 	return out;
 }
 
+typedef struct {
+	double x, keyw;
+	int row;
+} HelpPos;
+
+static int
+lowdpi(Monitor *m)
+{
+	struct wlr_output *o = m->wlr_output;
+	if (o->phys_width > 0)
+		return o->width * 25.4 / o->phys_width < 72;
+	return o->width < 1024 || o->height < 768;
+}
+
+static int
+barzoom(Monitor *m)
+{
+	struct wlr_output *o = m->wlr_output;
+	if (o->phys_width > 0)
+		return o->width * 25.4 / o->phys_width / o->scale >= 144 ? 2 : 1;
+	return o->width / o->scale > 2560 ? 2 : 1;
+}
+
+static void
+helpmeasure(Drwl *d, char lines[][160], int from, int to, double *keyw, double *descw, double *headw)
+{
+	*keyw = *descw = *headw = 0;
+	for (int i = from; i < to; i++) {
+		char *tab = strchr(lines[i], '\t');
+		if (tab) {
+			*tab = '\0';
+			*keyw = MAX(*keyw, drwl_font_getwidth(d, lines[i]));
+			*descw = MAX(*descw, drwl_font_getwidth(d, tab + 1));
+			*tab = '\t';
+		} else {
+			*headw = MAX(*headw, drwl_font_getwidth(d, lines[i]));
+		}
+	}
+}
+
+static int
+helplayout(Drwl *d, char lines[][160], int n, int split, double gap, double maxw, HelpPos *pos, double *w)
+{
+	double keyw, descw, headw, k1, d1, h1, k2, d2, h2;
+	int row = 0;
+
+	helpmeasure(d, lines, 0, n, &keyw, &descw, &headw);
+	*w = split ? 0 : MAX(keyw + gap + descw, headw);
+	for (int i = 0; i < n;) {
+		int start = i, tabbed = 1, half;
+		if (!lines[i][0]) {
+			pos[i++] = (HelpPos){ 0, 0, row++ };
+			continue;
+		}
+		while (i < n && lines[i][0])
+			tabbed &= strchr(lines[i++], '\t') != NULL;
+		half = (i - start + 1) / 2;
+		if (split && tabbed && i - start > 1) {
+			helpmeasure(d, lines, start, start + half, &k1, &d1, &h1);
+			helpmeasure(d, lines, start + half, i, &k2, &d2, &h2);
+			if (k1 + gap + d1 + gap * 2 + k2 + gap + d2 <= maxw) {
+				for (int j = start; j < i; j++)
+					pos[j] = j < start + half ? (HelpPos){ 0, k1, row + j - start }
+						: (HelpPos){ k1 + gap + d1 + gap * 2, k2, row + j - start - half };
+				row += half;
+				*w = MAX(*w, k1 + gap + d1 + gap * 2 + k2 + gap + d2);
+				continue;
+			}
+		}
+		if (split) {
+			helpmeasure(d, lines, start, i, &k1, &d1, &h1);
+			*w = MAX(*w, MAX(k1 || d1 ? k1 + gap + d1 : 0, h1));
+		} else {
+			k1 = keyw;
+		}
+		for (int j = start; j < i; j++)
+			pos[j] = (HelpPos){ 0, k1, row++ };
+	}
+	return row;
+}
+
+static int
+helpwrap(Drwl *d, char text[][160], int ntext, char lines[][160], double maxw)
+{
+	char buf[160];
+	int n = 0;
+	for (int i = 0; i < ntext && n < 48; i++) {
+		const char *p = text[i];
+		if (strchr(p, '\t') || drwl_font_getwidth(d, text[i]) <= maxw) {
+			snprintf(lines[n++], sizeof(lines[0]), "%s", p);
+			continue;
+		}
+		while (*p && n < 48) {
+			int cut = (int)strlen(p);
+			for (;;) {
+				int sp = cut - 1;
+				snprintf(buf, sizeof(buf), "%.*s", cut, p);
+				if (drwl_font_getwidth(d, buf) <= maxw)
+					break;
+				while (sp > 0 && p[sp] != ' ')
+					sp--;
+				if (sp <= 0)
+					break;
+				cut = sp;
+			}
+			snprintf(lines[n++], sizeof(lines[0]), "%.*s", cut, p);
+			p += cut;
+			while (*p == ' ')
+				p++;
+		}
+	}
+	return n;
+}
+
+static int
+helpdrop(char lines[][160], int n, const HelpPos *pos)
+{
+	int best = -1, bestn = 1, end;
+	for (int i = 0; i < n;) {
+		int start = i, tabbed = 1;
+		if (!lines[i][0]) {
+			i++;
+			continue;
+		}
+		while (i < n && lines[i][0])
+			tabbed &= strchr(lines[i++], '\t') != NULL;
+		if (tabbed && i - start > bestn && pos[i - 1].x == pos[start].x) {
+			best = start;
+			bestn = i - start;
+		}
+	}
+	if (best < 0)
+		return n;
+	end = best + bestn;
+	if (end < n && !lines[end][0])
+		end++;
+	memmove(lines[best], lines[end], (size_t)(n - end) * sizeof(lines[0]));
+	return n - (end - best);
+}
+
 static void
 wallhelp(Monitor *m)
 {
-	char lines[48][160];
-	int n = 0;
+	char text[48][160], lines[48][160];
+	HelpPos pos[48];
+	int n = 0, ntext = 0, rows;
 	double s = m->wlr_output->scale, W = m->m.width * s, H = m->m.height * s;
 	double size = MAX(9, H / 72), pad = size, gap = size * 1.5, margin = size * 2, r = size * 0.8;
-	double keyw = 0, descw = 0, headw = 0, w, pw, ph, x, y;
-	const char *names[] = { "JetBrains Mono NL" };
+	double w, pw, ph, x, y;
+	static const int tersizes[] = { 16, 14, 12 };
+	int lowres = lowdpi(m), ti = 0;
+	const char *names[] = { lowres ? "Terminus" : "JetBrains Mono NL" };
 	char attrs[32];
 	uint32_t panel = wallmix(wallrgb, 0x16161e, 0xd0 / 255.0);
 	Drwl d = { 0 };
@@ -4711,38 +5008,40 @@ wallhelp(Monitor *m)
 	if (!strcmp(helppath, "on") ? !helptextbuf || !(f = fmemopen(helptextbuf, strlen(helptextbuf), "r"))
 			: !(f = fopen(helppath, "r")))
 		return;
-	while (n < 48 && fgets(lines[n], sizeof(lines[n]), f)) {
-		lines[n][strcspn(lines[n], "\n")] = '\0';
-		n++;
+	while (ntext < 48 && fgets(text[ntext], sizeof(text[ntext]), f)) {
+		text[ntext][strcspn(text[ntext], "\n")] = '\0';
+		ntext++;
 	}
 	fclose(f);
-	if (!n)
+	if (!ntext)
 		return;
+	if (lowres)
+		size = tersizes[0];
 	for (;;) {
 		pad = size, gap = size * 1.5, margin = size * 2, r = size * 0.8;
-		keyw = descw = headw = 0;
 		snprintf(attrs, sizeof(attrs), "pixelsize=%d", (int)(size + 0.5));
 		if (!(d.font = fcft_from_name(1, names, attrs)))
 			return;
 		lineh = d.font->height;
-		for (int i = 0; i < n; i++) {
-			char *tab = strchr(lines[i], '\t');
-			if (tab) {
-				*tab = '\0';
-				keyw = MAX(keyw, drwl_font_getwidth(&d, lines[i]));
-				descw = MAX(descw, drwl_font_getwidth(&d, tab + 1));
-				*tab = '\t';
-			} else {
-				headw = MAX(headw, drwl_font_getwidth(&d, lines[i]));
-			}
-		}
-		w = MAX(keyw + gap + descw, headw);
+		n = helpwrap(&d, text, ntext, lines, W - margin * 2 - pad * 2);
+		rows = helplayout(&d, lines, n, 0, gap, W - margin * 2 - pad * 2, pos, &w);
+		if (rows * lineh + 2 * pad > H - margin * 2.5 || w + 2 * pad > W - margin * 2)
+			rows = helplayout(&d, lines, n, 1, gap, W - margin * 2 - pad * 2, pos, &w);
 		pw = w + 2 * pad;
-		ph = n * lineh + 2 * pad;
-		if (size <= 9 || (ph <= H - margin * 2.5 && pw <= W - margin * 2))
+		ph = rows * lineh + 2 * pad;
+		if ((lowres ? ti == LENGTH(tersizes) - 1 : size <= 9) || (ph <= H - margin * 2.5 && pw <= W - margin * 2))
 			break;
 		fcft_destroy(d.font);
-		size -= 1;
+		size = lowres ? tersizes[++ti] : size - 1;
+	}
+	while (ph > H - margin * 2.5) {
+		int left = helpdrop(lines, n, pos);
+		if (left == n)
+			break;
+		n = left;
+		rows = helplayout(&d, lines, n, 1, gap, W - margin * 2 - pad * 2, pos, &w);
+		pw = w + 2 * pad;
+		ph = rows * lineh + 2 * pad;
 	}
 	x = MAX(margin, W - pw - margin);
 	y = margin * 1.5;
@@ -4761,19 +5060,19 @@ wallhelp(Monitor *m)
 	}
 	drwl_setimage(&d, b->image);
 	for (int i = 0; i < n; i++) {
-		int ty = 1 + (int)pad + i * lineh;
+		int tx = 1 + (int)(pad + pos[i].x), ty = 1 + (int)pad + pos[i].row * lineh;
 		char *tab = strchr(lines[i], '\t');
 		uint32_t key[3] = { 0x7dcfffff, panel << 8 | 0xff, 0 }, desc[3] = { 0xc0caf5ff, panel << 8 | 0xff, 0 };
 		uint32_t head[3] = { i == 0 ? 0x1a9e96ff : 0xa9b1d6ff, panel << 8 | 0xff, 0 };
 		if (tab) {
 			*tab = '\0';
 			drwl_setscheme(&d, key);
-			drwl_text(&d, 1 + (int)pad, ty, drwl_font_getwidth(&d, lines[i]) + 1, lineh, 0, lines[i], 0);
+			drwl_text(&d, tx, ty, drwl_font_getwidth(&d, lines[i]) + 1, lineh, 0, lines[i], 0);
 			drwl_setscheme(&d, desc);
-			drwl_text(&d, 1 + (int)(pad + keyw + gap), ty, drwl_font_getwidth(&d, tab + 1) + 1, lineh, 0, tab + 1, 0);
+			drwl_text(&d, tx + (int)(pos[i].keyw + gap), ty, drwl_font_getwidth(&d, tab + 1) + 1, lineh, 0, tab + 1, 0);
 		} else if (lines[i][0]) {
 			drwl_setscheme(&d, head);
-			drwl_text(&d, 1 + (int)pad, ty, drwl_font_getwidth(&d, lines[i]) + 1, lineh, 0, lines[i], 0);
+			drwl_text(&d, tx, ty, drwl_font_getwidth(&d, lines[i]) + 1, lineh, 0, lines[i], 0);
 		}
 	}
 	fcft_destroy(d.font);
@@ -4821,7 +5120,7 @@ wallupdate(void)
 static int
 statusw(Monitor *m)
 {
-	return stextw(m, stext) + 2;
+	return stextw(m, stext) + 2 + (lowdpi(m) ? 7 : 0);
 }
 
 static uint32_t blendcolor(uint32_t a, uint32_t b, int cov);
@@ -4833,9 +5132,13 @@ static uint32_t graysaved = 1;
 static void
 drawtagpill(Monitor *m, int x, int w)
 {
-	int h = m->b.height - 1, pad = MAX(2, m->b.height / 8), d = h - 2 * pad;
-	double r = MIN(d, w) / 2.0;
+	int shrink = lowdpi(m) ? 4 : 0, h = m->b.height - 1, pad = MAX(2, m->b.height / 8) + shrink, d = h - 2 * pad;
+	double r;
 	pixman_color_t clr;
+
+	x += shrink;
+	w -= 2 * shrink;
+	r = MIN(d, w) / 2.0;
 
 	for (int j = 0; j < d; j++)
 		for (int i = 0; i < w; i++) {
@@ -4940,6 +5243,8 @@ drawbar(Monitor *m)
 
 	drwl_setscheme(m->drw, colors[SchemeSel]);
 	drwl_rect(m->drw, 0, m->b.height - 1, m->b.width, 1, 1, 1);
+	if (m->b.top)
+		memcpy(buf->data, buf->data + m->b.width, (size_t)m->b.width * 4);
 
 	wlr_scene_buffer_set_dest_size(m->scene_buffer,
 		m->b.real_width, m->b.real_height);
@@ -4972,6 +5277,32 @@ drawlayout(Monitor *m, int x, int w)
 		drwl_rect(m->drw, win[i][0], win[i][1], win[i][2], win[i][3], 0, 0);
 		drwl_rect(m->drw, win[i][0], win[i][1], win[i][2], t, 1, 0);
 	}
+}
+
+static void
+fittext(Monitor *m, const char *text, int maxw, char *out, size_t size)
+{
+	size_t lo = 0, hi = strlen(text);
+	if (hi > size - 4)
+		hi = size - 4;
+	while (hi > 0 && (text[hi] & 0xc0) == 0x80)
+		hi--;
+	while (lo < hi) {
+		size_t mid = (lo + hi + 1) / 2;
+		while (mid > lo && (text[mid] & 0xc0) == 0x80)
+			mid--;
+		snprintf(out, size, "%.*s…", (int)mid, text);
+		if (mid > lo && (int)drwl_font_getwidth(m->drw, out) <= maxw) {
+			lo = mid;
+		} else {
+			hi = mid > lo ? mid - 1 : lo;
+			while (hi > lo && (text[hi] & 0xc0) == 0x80)
+				hi--;
+		}
+	}
+	while (lo > 0 && text[lo - 1] == ' ')
+		lo--;
+	snprintf(out, size, "%.*s…", (int)lo, text);
 }
 
 void
@@ -5016,9 +5347,15 @@ drawtasks(Monitor *m, int x, int w)
 	}
 	if (sel && x + w - m->taskx[n] > m->b.height * 3) {
 		const char *title = client_get_title(sel);
+		char shown[256];
 		int aw = x + w - m->taskx[n] - 2 * gap, tw = drwl_font_getwidth(m->drw, title);
-		int r = bh / 3, margin = MAX(r, m->lrpad);
-		int pw = MIN(tw + 2 * margin, MIN(aw, m->b.height * 20));
+		int r = bh / 3, margin = MAX(r, m->lrpad), pw;
+		if (tw > MIN(aw, m->b.height * 20) - 2 * margin) {
+			fittext(m, title, MIN(aw, m->b.height * 20) - 2 * margin, shown, sizeof(shown));
+			title = shown;
+			tw = drwl_font_getwidth(m->drw, title);
+		}
+		pw = MIN(tw + 2 * margin, MIN(aw, m->b.height * 20));
 		int px = m->taskx[n] + gap + (aw - pw) / 2;
 		drawpill(m, px, pad, pw, m->b.height - 1 - pad, r);
 		m->titlex0 = px;
@@ -5424,10 +5761,12 @@ client_set_maximized(Client *c, int maximized)
 #ifdef XWAYLAND
 	if (client_is_x11(c)) {
 		wlr_xwayland_surface_set_maximized(c->surface.xwayland, maximized, maximized);
+		drawbars();
 		return;
 	}
 #endif
 	wlr_xdg_toplevel_set_maximized(c->surface.xdg->toplevel, maximized);
+	drawbars();
 }
 
 void
@@ -5978,6 +6317,14 @@ mapnotify(struct wl_listener *listener, void *data)
 		resize(c, c->geom, 0);
 		c->placew = c->geom.width;
 		c->placeh = c->geom.height;
+		if (!client_is_float_type(c) && !isgame(c)) {
+			struct wlr_box min = {0}, max = {0};
+			client_get_size_hints(c, &max, &min);
+			if (toobig(c, min.width + 2 * (int)c->bw, min.height + 2 * (int)c->bw)) {
+				c->automax = 1;
+				setmaximized(c, 1);
+			}
+		}
 	}
 	notice[0] = '\0';
 	c->maptime = nowms();
@@ -6202,6 +6549,10 @@ moveresize(const Arg *arg)
 	grabc->usermoved = 1;
 	switch (cursor_mode = arg->ui) {
 	case CurMove:
+		if (grabc->ismaximized) {
+			grabc->ismaximized = 0;
+			client_set_maximized(grabc, 0);
+		}
 		if (grabc->issnapped && grabc->geom.width > 0 && grabc->geom.height > 0) {
 			resize(grabc, (struct wlr_box){
 				.x = (int)round(cursor->x - (cursor->x - grabc->geom.x) * grabc->presnap.width / grabc->geom.width),
@@ -6209,10 +6560,6 @@ moveresize(const Arg *arg)
 				.width = grabc->presnap.width, .height = grabc->presnap.height}, 1);
 		}
 		grabc->issnapped = 0;
-		if (grabc->ismaximized) {
-			grabc->ismaximized = 0;
-			client_set_maximized(grabc, 0);
-		}
 		grabcx = (int)round(cursor->x) - grabc->geom.x;
 		grabcy = (int)round(cursor->y) - grabc->geom.y;
 		wlr_cursor_set_xcursor(cursor, cursor_mgr, "all-scroll");
@@ -6271,8 +6618,14 @@ outputmgrapplyortest(struct wlr_output_configuration_v1 *config, int test)
 	for (i = 0; i < states_len; i++) {
 		struct wlr_swapchain *swapchain = wlr_output_swapchain_manager_get_swapchain(
 				&swapchain_manager, states[i].output);
-		if (swapchain && !states[i].output->enabled)
+		Monitor *m = states[i].output->data;
+		if (m && m->scene_output) {
+			struct wlr_scene_output_state_options opts = { .swapchain = swapchain };
+			if (!(ok = wlr_scene_output_build_state(m->scene_output, &states[i].base, &opts)))
+				goto out;
+		} else if (swapchain && !states[i].output->enabled) {
 			wlr_output_state_set_buffer(&states[i].base, wlr_swapchain_acquire(swapchain));
+		}
 	}
 
 	if (!(ok = wlr_backend_commit(backend, states, states_len)))
@@ -6438,6 +6791,7 @@ resize(Client *c, struct wlr_box geo, int interact)
 		return;
 
 	bbox = interact ? &sgeom : &c->mon->w;
+	c->bw = c->isfullscreen || c->ismaximized ? 0 : borderpx;
 
 	client_set_bounds(c, geo.width, geo.height);
 	c->geom = geo;
@@ -6567,6 +6921,12 @@ setfloating(Client *c, int floating)
 }
 
 static int
+toobig(Client *c, int w, int h)
+{
+	return c->mon && (w > c->mon->w.width * 19 / 20 || h > c->mon->w.height * 19 / 20);
+}
+
+int
 isgame(Client *c)
 {
 	char path[64], buf[8192];
@@ -7610,7 +7970,7 @@ updatebar(Monitor *m)
 {
 	size_t i;
 	int rw, rh;
-	char fontattrs[12];
+	char fontattrs[16];
 
 	wlr_output_transformed_resolution(m->wlr_output, &rw, &rh);
 	m->b.width = rw;
@@ -7624,18 +7984,22 @@ updatebar(Monitor *m)
 			m->pool[i] = NULL;
 		}
 
-	if (m->b.scale == m->wlr_output->scale && m->drw)
+	m->b.top = lowdpi(m);
+	if (m->b.scale == m->wlr_output->scale && m->b.zoom == barzoom(m) && m->drw) {
+		m->b.real_height = (int)((float)(m->b.height + m->b.top) / m->wlr_output->scale);
 		return;
+	}
 
 	drwl_font_destroy(m->drw->font);
-	snprintf(fontattrs, sizeof(fontattrs), "dpi=%.2f", 96. * m->wlr_output->scale);
+	m->b.zoom = barzoom(m);
+	snprintf(fontattrs, sizeof(fontattrs), "dpi=%.2f", 96. * m->wlr_output->scale * m->b.zoom);
 	if (!(drwl_font_create(m->drw, LENGTH(fonts), fonts, fontattrs)))
 		die("Could not load font");
 
 	m->b.scale = m->wlr_output->scale;
 	m->lrpad = m->drw->font->height;
 	m->b.height = m->drw->font->height + 2 + 2 * barvpad;
-	m->b.real_height = (int)((float)m->b.height / m->wlr_output->scale);
+	m->b.real_height = (int)((float)(m->b.height + m->b.top) / m->wlr_output->scale);
 }
 
 void

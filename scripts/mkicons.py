@@ -507,6 +507,23 @@ ICONS = {
 "................",
 "................",
 "................"],
+"monitor": [
+"................",
+".kkkkkkkkkkkkkk.",
+".kwwwwwwwwwwwwk.",
+".kwttttttttttwk.",
+".kwttttttttttwk.",
+".kwttttttttttwk.",
+".kwttttttttttwk.",
+".kwttttttttttwk.",
+".kwttttttttttwk.",
+".kwwwwwwwwwwwwk.",
+".kkkkkkkkkkkkkk.",
+"......kwwk......",
+"......kwwk......",
+"....kkkkkkkk....",
+"....kwwwwwwk....",
+"....kkkkkkkk...."],
 }
 
 NAMES = {
@@ -543,6 +560,7 @@ NAMES = {
     "dialog-password": "key",
     "bluetooth": "bluetooth",
     "appointment-soon": "clock",
+    "video-display": "monitor",
 }
 
 INDEX = """[Icon Theme]

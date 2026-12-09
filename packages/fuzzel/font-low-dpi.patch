@@ -1,0 +1,132 @@
+diff -ru fuzzel/config.c a/config.c
+--- a/config.c	2026-09-02 09:24:05.000000000 +0200
++++ b/config.c	2026-12-09 12:55:34.721988577 +0100
+@@ -767,6 +767,9 @@
+     else if (strcmp(key, "font") == 0)
+         return value_to_str(ctx, &conf->font);
+ 
++    else if (strcmp(key, "font-low-dpi") == 0)
++        return value_to_str(ctx, &conf->font_low_dpi);
++
+     else if (strcmp(key, "use-bold") == 0)
+         return value_to_bool(ctx, &conf->use_bold);
+ 
+@@ -1798,6 +1801,7 @@
+     free(conf->terminal);
+     free(conf->launch_prefix);
+     free(conf->font);
++    free(conf->font_low_dpi);
+     free(conf->icon_theme);
+     free(conf->cache_path);
+     free(conf->dmenu.with_nth_format);
+diff -ru fuzzel/config.h a/config.h
+--- a/config.h	2026-09-02 09:24:05.000000000 +0200
++++ b/config.h	2026-12-09 12:55:34.721182027 +0100
+@@ -136,6 +136,7 @@
+     char *launch_prefix;
+ 
+     char *font;
++    char *font_low_dpi;
+     bool use_bold;
+     enum dpi_aware dpi_aware;
+     bool gamma_correct;
+diff -ru fuzzel/doc/fuzzel.ini.5.scd a/doc/fuzzel.ini.5.scd
+--- a/doc/fuzzel.ini.5.scd	2026-09-02 09:24:05.000000000 +0200
++++ b/doc/fuzzel.ini.5.scd	2026-12-09 12:55:46.841491614 +0100
+@@ -68,6 +68,16 @@
+ 
+ 	Default: _monospace_.
+ 
++*font-low-dpi*
++	Fonts to use instead of *font* when the monitor has fewer than 72
++	DPI, in the same format as *font*. A bitmap font with a
++	*:pixelsize=n* option stays crisp on such monitors.
++
++	Example:
++		- Terminus:pixelsize=16
++
++	Default: _unset_.
++
+ *use-bold*
+ 	Boolean. When set, fuzzel may use bold fonts. For example, for the
+ 	currently selected item. Default: _no_
+diff -ru fuzzel/wayland.c a/wayland.c
+--- a/wayland.c	2026-12-09 12:55:34.700710502 +0100
++++ b/wayland.c	2026-12-09 12:55:34.723546093 +0100
+@@ -134,6 +134,9 @@
+ 
+     struct font_spec *fonts;
+     size_t font_count;
++    struct font_spec *fonts_low_dpi;
++    size_t font_low_dpi_count;
++    bool font_is_low_dpi;
+     struct {
+         font_reloaded_t cb;
+         void *data;
+@@ -1948,8 +1951,13 @@
+ 
+     bool was_sized_using_dpi = wayl->font_is_sized_by_dpi;
+     bool will_size_using_dpi = size_font_using_dpi(wayl);
++    bool was_low_dpi = wayl->font_is_low_dpi;
++    bool will_low_dpi = wayl->font_low_dpi_count > 0 && new_dpi > 0. && new_dpi < 72.;
++    const struct font_spec *specs = will_low_dpi ? wayl->fonts_low_dpi : wayl->fonts;
++    size_t spec_count = will_low_dpi ? wayl->font_low_dpi_count : wayl->font_count;
+ 
+     bool need_font_reload =
++        was_low_dpi != will_low_dpi ||
+         was_sized_using_dpi != will_size_using_dpi ||
+         (will_size_using_dpi
+          ? wayl->dpi != new_dpi
+@@ -1962,13 +1970,14 @@
+         will_size_using_dpi ? "DPI" : "scaling factor");
+ 
+     wayl->font_is_sized_by_dpi = will_size_using_dpi;
++    wayl->font_is_low_dpi = will_low_dpi;
+ 
+     if (need_font_reload) {
+-        char **names = xmalloc(wayl->font_count * sizeof(names[0]));
++        char **names = xmalloc(spec_count * sizeof(names[0]));
+ 
+         /* Apply font size, possibly scaled using the scaling factor */
+-        for (size_t i = 0; i < wayl->font_count; i++) {
+-            const struct font_spec *spec = &wayl->fonts[i];
++        for (size_t i = 0; i < spec_count; i++) {
++            const struct font_spec *spec = &specs[i];
+             const bool use_px_size = spec->px_size > 0;
+             const float scale = wayl->font_is_sized_by_dpi ? 1. : new_scale;
+             if (use_px_size) {
+@@ -1997,12 +2006,12 @@
+         opts->color_glyphs.format = opts->color_glyphs.srgb_decode
+             ? PIXMAN_a16b16g16r16 : PIXMAN_a8r8g8b8;
+ 
+-        font = fcft_from_name2(wayl->font_count, (const char **)names, attrs, opts);
+-        font_bold = fcft_from_name2(wayl->font_count, (const char **)names, bold_attrs, opts);
++        font = fcft_from_name2(spec_count, (const char **)names, attrs, opts);
++        font_bold = fcft_from_name2(spec_count, (const char **)names, bold_attrs, opts);
+ 
+         fcft_font_options_destroy(opts);
+ 
+-        for (size_t i = 0; i < wayl->font_count; i++)
++        for (size_t i = 0; i < spec_count; i++)
+             free(names[i]);
+         free(names);
+ 
+@@ -3220,6 +3229,8 @@
+     };
+ 
+     parse_font_spec(conf->font, &wayl->font_count, &wayl->fonts);
++    if (conf->font_low_dpi != NULL)
++        parse_font_spec(conf->font_low_dpi, &wayl->font_low_dpi_count, &wayl->fonts_low_dpi);
+ 
+     wayl->display = wl_display_connect(NULL);
+     if (wayl->display == NULL) {
+@@ -3469,6 +3480,9 @@
+     for (size_t i = 0; i < wayl->font_count; i++)
+         free(wayl->fonts[i].pattern);
+     free(wayl->fonts);
++    for (size_t i = 0; i < wayl->font_low_dpi_count; i++)
++        free(wayl->fonts_low_dpi[i].pattern);
++    free(wayl->fonts_low_dpi);
+ 
+     free(wayl);
+ }

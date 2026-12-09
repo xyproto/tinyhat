@@ -169,7 +169,7 @@ static const char *sharecmd[] = { "tinyhat-share", NULL };
 static const char *lockcmd[] = { "swaylock", "-f", NULL };
 static const char *menucmd[] = { "tinyhat-menu", NULL };
 static const char *barmenucmd[] = { "tinyhat-menu", "--from-bar", NULL };
-static const char *resolutioncmd[] = { "tinyhat-resolution", NULL };
+static const char *resolutioncmd[] = { "tinyhat-resolution", "--from-bar", NULL };
 static const char *poweroffcmd[] = { "poweroff", NULL };
 static const char *rebootcmd[] = { "reboot", "--no-wall", NULL };
 static const char *brightup[] = { "tinyhat-brightness", "up", NULL };
@@ -272,6 +272,7 @@ static const Button buttons[] = {
     { ClkTitle,    0,      BTN_RIGHT,  taskclick,      {0} },
     { ClkStatus,   0,      BTN_LEFT,   spawn,          {.v = menucmd} },
     { ClkRoot,     0,      BTN_RIGHT,  rootright,      {0} },
+    { ClkRoot,     0,      BTN_MIDDLE, rootmiddle,     {0} },
     { ClkMenu,     0,      BTN_LEFT,   spawn,          {.v = barmenucmd} },
     { ClkMenu,     0,      BTN_RIGHT,  spawn,          {.v = resolutioncmd} },
     { ClkStatus,   0,      BTN_MIDDLE, spawn,          {.v = termcmd} },
