@@ -418,6 +418,7 @@ static void showdesktop(const Arg *arg);
 static void taskclick(const Arg *arg);
 static void taskclose(const Arg *arg);
 static void taskmaximize(const Arg *arg);
+static void togglemaximize(const Arg *arg);
 static void setmaximized(Client *c, int maximized);
 static void client_set_maximized(Client *c, int maximized);
 static void taskhover(void);
@@ -732,6 +733,7 @@ static const struct {
 	{ "close", killclient, 0 },
 	{ "fullscreen", togglefullscreen, 0 },
 	{ "float", togglefloating, 0 },
+	{ "maximize", togglemaximize, 0 },
 	{ "zoom", zoom, 0 },
 	{ "minimize", minimize, 0 },
 	{ "showdesktop", showdesktop, 0 },
@@ -7727,6 +7729,14 @@ togglefloating(const Arg *arg)
 	/* return if fullscreen */
 	if (sel && !sel->isfullscreen)
 		setfloating(sel, !sel->isfloating);
+}
+
+void
+togglemaximize(const Arg *arg)
+{
+	Client *sel = focustop(selmon);
+	if (sel)
+		taskmaximize(&(Arg){.v = sel});
 }
 
 void

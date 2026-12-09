@@ -242,7 +242,7 @@ static const Key keys[] = {
     { WLR_MODIFIER_CTRL|WLR_MODIFIER_ALT, XKB_KEY_Delete, spawn,        {.v = rebootcmd} },
     { MODKEY|WLR_MODIFIER_CTRL,  XKB_KEY_space,       setlayout,        {0} },
     { MODKEY|WLR_MODIFIER_SHIFT, XKB_KEY_space,       togglefloating,   {0} },
-    { MODKEY,                    XKB_KEY_f,           togglefullscreen, {0} },
+    { MODKEY,                    XKB_KEY_f,           togglemaximize,   {0} },
     { MODKEY,                    XKB_KEY_0,           view,             {.ui = ~0} },
     { MODKEY|WLR_MODIFIER_SHIFT, XKB_KEY_0,           tag,              {.ui = ~0} },
     { MODKEY,                    XKB_KEY_comma,       focusmon,         {.i = WLR_DIRECTION_LEFT} },

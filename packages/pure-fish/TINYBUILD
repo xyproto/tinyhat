@@ -1,18 +1,21 @@
 set pkgname pure-fish
 set pkgver 4.19.4
-set pkgrel 1
+set pkgrel 2
 set pkgdesc 'Pretty, minimal and fast fish prompt'
 set arch any
 set url https://github.com/pure-fish/pure
 set nvchecker source=github github=pure-fish/pure prefix=v use_latest_release=true
 set license MIT
 set depends fish
-set source "pure-fish-$pkgver.tar.gz::https://github.com/pure-fish/pure/archive/refs/tags/v$pkgver.tar.gz"
-set sha256sums fce40e8fef9fc90dfd1cb8e9195453e8c2b4d66cf75e180791946f6b7e9f4711
+set source "pure-fish-$pkgver.tar.gz::https://github.com/pure-fish/pure/archive/refs/tags/v$pkgver.tar.gz" \
+    fish_title.fish
+set sha256sums fce40e8fef9fc90dfd1cb8e9195453e8c2b4d66cf75e180791946f6b7e9f4711 \
+    b07db1e8dcb3602d09c8f2fc84d21b7a67a9e90d16e5ea62fd703ed5592224eb
 
 function package
     install -d "$pkgdir/etc/fish/conf.d" "$pkgdir/etc/fish/functions" "$pkgdir/usr/share/licenses/$pkgname"; or return
     install -m644 pure-$pkgver/conf.d/*.fish "$pkgdir/etc/fish/conf.d/"; or return
     install -m644 pure-$pkgver/functions/*.fish "$pkgdir/etc/fish/functions/"; or return
+    install -m644 fish_title.fish "$pkgdir/etc/fish/functions/fish_title.fish"; or return
     install -m644 pure-$pkgver/LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"; or return
 end
