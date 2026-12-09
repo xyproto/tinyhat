@@ -55,6 +55,11 @@ alias grep='grep --color=auto'
 alias mv='mv -i'
 alias neofetch='fastfetch'
 alias update='doas /usr/lib/tinyhat/pacman -Syu'
+alias p='LC_ALL=POSIX sudo tinyionice pacman -Syu'
+alias psearch='LC_ALL=POSIX sudo pacman -Ss'
+alias pinfo='LC_ALL=POSIX pacman -Qi'
+alias plist='LC_ALL=POSIX pacman -Ql'
+alias pclean='LC_ALL=POSIX sudo pacman -Scc --noconfirm'
 
 cleanup() {
   local orphans

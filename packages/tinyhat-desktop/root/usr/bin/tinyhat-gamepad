@@ -6,7 +6,7 @@ pair="Pair a Bluetooth gamepad"
 reset="Forget my gamepad setups"
 place=
 [ "${1-}" != --from-bar ] || place="--anchor top-right --x-margin 8 --y-margin 5"
-choice=$(printf '%s\n%s\n%s\n' "$test" "$pair" "$reset" | fuzzel --dmenu $place --prompt "Gamepads ❯ ") || exit 0
+choice=$(printf '%s\n%s\n%s\n' "$test" "$pair" "$reset" | fuzzel --dmenu --minimal-lines $place --prompt "Gamepads ❯ ") || exit 0
 case $choice in
 "$test")
     mkdir -p "$dir"

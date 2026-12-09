@@ -60,7 +60,7 @@ for f in "$@"; do
 		continue
 		;;
 	zip | 7z | rar | tgz | tar | gz | bz2 | xz)
-		choice=$(printf 'ScummVM game\nDOS game\n' | fuzzel --dmenu --prompt "Import $base as ❯ ") || continue
+		choice=$(printf 'ScummVM game\nDOS game\n' | fuzzel --dmenu --minimal-lines --prompt "Import $base as ❯ ") || continue
 		case $choice in
 		"ScummVM game") dest=$HOME/Games/$name ;;
 		*) dest=$HOME/roms/DOS/$name ;;

@@ -1,5 +1,5 @@
 #!/bin/sh
-tz=$(timedatectl list-timezones | fuzzel --dmenu --prompt "Timezone ❯ ") || exit 0
+tz=$(timedatectl list-timezones | fuzzel --dmenu --minimal-lines --prompt "Timezone ❯ ") || exit 0
 [ -n "$tz" ] || exit 0
 keep=
 if [ "$(timedatectl show -p LocalRTC --value)" = yes ] && [ "$(timedatectl show -p NTPSynchronized --value)" != yes ]; then

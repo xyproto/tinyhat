@@ -4,7 +4,7 @@ usage() {
 	exit 2
 }
 if [ $# -eq 0 ]; then
-	cmd=$(printf '' | fuzzel --dmenu --prompt "Run ❯ ") || exit 0
+	cmd=$(printf '' | fuzzel --dmenu --minimal-lines --prompt "Run ❯ ") || exit 0
 	[ -n "$cmd" ] || exit 0
 	name=${cmd%% *}
 	exec setsid -f "$0" -n "${name##*/}" sh -c "$cmd"

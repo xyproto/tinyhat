@@ -1,5 +1,12 @@
 #!/bin/sh
-pkill -x -u "$(id -u)" fuzzel && exit 0
+if [ "${1-}" = --from-bar ]; then
+	pkill -x -u "$(id -u)" fuzzel && exit 0
+else
+	for i in 1 2 3 4 5 6 7 8 9 10; do
+		pgrep -x -u "$(id -u)" fuzzel >/dev/null || break
+		sleep 0.1
+	done
+fi
 info=$(wlr-randr) || exit 1
 out=$(printf '%s\n' "$info" | awk '/^[^ ]/ { o = $1 } /^  Enabled: yes/ { print o; exit }')
 [ -n "$out" ] || exit 1
@@ -23,7 +30,9 @@ list=$(printf '%s\n' "$info" | awk -v o="$out" '
 		}
 	}')
 [ -n "$list" ] || exit 1
-choice=$(printf '%s\n' "$list" | cut -f1 | fuzzel --dmenu --anchor top-left --x-margin 8 --y-margin 5 --prompt "Resolution ❯ ") || exit 0
+place=
+[ "${1-}" = --from-bar ] && place="--anchor top-left --x-margin 8 --y-margin 5"
+choice=$(printf '%s\n' "$list" | cut -f1 | fuzzel --dmenu --minimal-lines $place --prompt "Resolution ❯ ") || exit 0
 mode=$(printf '%s\n' "$list" | awk -F'\t' -v c="$choice" '$1 == c { print $2; exit }')
 [ -n "$mode" ] || exit 0
 exec wlr-randr --output "$out" --mode "$mode"
