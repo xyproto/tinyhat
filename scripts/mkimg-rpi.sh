@@ -17,6 +17,11 @@ mkdir -p "$work/root/tinyhat"
 bsdtar -xf "$(pkg raspberrypi-bootloader)" -C "$work" boot
 cp "$kernel" "$work/boot/kernel8.img"
 cp "$kernel".dtbs/*.dtb "$work/boot/"
+for pair in bcm2837-rpi-3-b:bcm2710-rpi-3-b bcm2837-rpi-3-b-plus:bcm2710-rpi-3-b-plus \
+  bcm2837-rpi-3-a-plus:bcm2710-rpi-3-a-plus bcm2837-rpi-zero-2-w:bcm2710-rpi-zero-2-w \
+  bcm2837-rpi-cm3-io3:bcm2710-rpi-cm3 bcm2712-d-rpi-5-b:bcm2712d0-rpi-5-b; do
+  [ ! -f "$work/boot/${pair%%:*}.dtb" ] || cp "$work/boot/${pair%%:*}.dtb" "$work/boot/${pair#*:}.dtb"
+done
 cp "$top/config/rpi/config.txt" "$top/config/rpi/cmdline.txt" "$work/boot/"
 cp "$initrd" "$work/boot/initramfs.img"
 cp "$sfs" "$work/root/tinyhat/root.sfs"

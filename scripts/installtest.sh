@@ -67,7 +67,7 @@ i?86)
 	else
 		check firefox-sse2-message sh -c 'printf "\n" | su tinyhat -c "/usr/bin/tinyhat-firefox --run" 2>&1 | grep -q "needs a CPU with SSE2"'
 	fi
-	check cgoban3-message sh -c 'printf "\n" | su tinyhat -c "/usr/bin/tinyhat-java --run" 2>&1 | grep -q "not available for 32-bit x86"'
+	check no-cgoban3-installer sh -c '! test -e /usr/bin/tinyhat-java && ! test -e /usr/share/applications/tinyhat-java.desktop'
 	;;
 *)
 	check pacman-sync pacman -Sy --noconfirm

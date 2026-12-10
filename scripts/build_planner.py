@@ -604,8 +604,7 @@ def images_ninja(groups):
           "build/sources.list.new build/sources.list && rm -f build/sources.list.new || mv -f build/sources.list.new "
           "build/sources.list; }", "package sources", "always")
     rust = sorted(n for n in distro.sources() if re.match(r"rust-[0-9.]+-i686-unknown-linux-gnu\.|rust-src-[0-9.]+\.tar", n))
-    shim = sorted(n for n in distro.sources() if n.startswith("shim-"))
-    for n in rust + shim:
+    for n in rust:
         build(f"vendor/src/{n}", "run", "", f"python3 scripts/pkg.py source vendor/src {n}")
     build("$sb_keys/tinyhat.cer", "run", "", "scripts/mksbkey.sh $sb_keys", "Secure Boot key")
     for v in ("theme", "image"):
@@ -676,7 +675,7 @@ def images_ninja(groups):
                   f"python3 scripts/pkg.py local image {lock} build/repo {arch} && python3 scripts/pkg.py addpkg {lock} "
                   f"build/repo {arch} {kpkg}")
         else:
-            variant = {"efi-aa64": " uefi", "rpi": " rpi4"}.get(p["boot"][0], "")
+            variant = {"efi-aa64": " uefi", "rpi": " rpi"}.get(p["boot"][0], "")
             deps = f"build/pkg/group/{arch}" + (" build/pkg/group/x86_64" if fam == "arm" else "") + " distro.lock"
             build(lock, "check", deps, f"python3 scripts/pkg.py archrepo {arch} build/repo-{arch} {lock}{variant} && "
                   f"python3 scripts/pkg.py addpkg {lock} build/repo-{arch} {arch} {kpkg}")
@@ -698,8 +697,7 @@ def images_ninja(groups):
                     f"scripts/mkimg.sh scripts/mkgrubtheme.py scripts/mbr.py scripts/xfsnormalize.py {boot} "
                     "build/.buildroot-x86_64 build/pkg/x86_64/mtools build/version")
             if efi64:
-                deps += " build/pkg/i486/grub-efi64 build/pkg/i486/sbsigntools " + " ".join(
-                    f"vendor/src/{n}" for n in shim) + " $sb_keys/tinyhat.cer"
+                deps += " build/pkg/i486/grub-efi64 build/pkg/i486/sbsigntools vendor/shim/shim-x64-16.1-10.x86_64.rpm $sb_keys/tinyhat.cer"
             cmd = (f"TINYHAT_VERSION=\"$version\" TINYHAT_ARCH={arch} scripts/mkimg.sh {img}.img {kernel} build/initramfs.img {sfs}"
                    + (" efi64 $sb_keys" if efi64 else ""))
         elif "rpi" in p["boot"]:

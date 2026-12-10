@@ -78,7 +78,7 @@ if [ -n "$efi64" ]; then
     /img/grub64/opt/grub-efi64/usr/bin/grub-mkimage -d /img/grub64/opt/grub-efi64/usr/lib/grub/x86_64-efi -O x86_64-efi --sbat /img/sbat.csv -o /img/grubx64.efi -c /img/early.cfg -p /boot/grub $efi_modules
   shim=usr/lib/efi/shim/16.1-10/EFI
   mkdir -p "$work/shim" "$work/sbs"
-  bsdtar -xf "$top/vendor/src/shim-x64-16.1-10.x86_64.rpm" -C "$work/shim" "./$shim"
+  bsdtar -xf "$top/vendor/shim/shim-x64-16.1-10.x86_64.rpm" -C "$work/shim" "./$shim"
   sha256sum -c --quiet << EOF
 351e131d3c4a636704e9cae7d1296baf8a05beca9922cfebbfa48933c9bf1ad3  $work/shim/$shim/BOOT/BOOTX64.EFI
 eb84ac15b99ebbabf9b7dd187c6a20b05fd3aca512ccf49b08922780d6cd42d8  $work/shim/$shim/fedora/mmx64.efi

@@ -167,15 +167,15 @@ serve_script() {
 #!/bin/sh
 cd "$(dirname "$0")"
 if [ -z "${TINYHAT_SCOPED-}" ] && command -v systemd-run > /dev/null; then
-	TINYHAT_SCOPED=1 exec systemd-run --user --scope --quiet -p CPUQuota=$(($(nproc) * 50))% -p MemoryHigh=45% \
-		-p MemoryMax=50% "$PWD/serve.sh"
+	TINYHAT_SCOPED=1 exec systemd-run --user --scope --quiet -p CPUQuota=$(($(nproc) * 50))% -p CPUWeight=1 \
+		-p IOWeight=1 -p MemoryHigh=24G -p MemoryMax=32G "$PWD/serve.sh"
 fi
 n=$(($(nproc) / 2))
 for e in x86_64 i486 aarch64; do
 	case $e in x86_64) p=3632 ;; i486) p=3633 ;; aarch64) p=3634 ;; esac
 	host=
 	[ "$e" != i486 ] || host="--ro-bind $PWD/x86_64 /host"
-	nice -n 10 bwrap --ro-bind "$PWD/$e" / $host --dev /dev --proc /proc --tmpfs /tmp \
+	nice -n 19 bwrap --ro-bind "$PWD/$e" / $host --dev /dev --proc /proc --tmpfs /tmp \
 		--unshare-all --share-net --die-with-parent --clearenv --setenv PATH /usr/bin --setenv TMPDIR /tmp \
 		/usr/bin/distccd --daemon --no-detach --log-stderr --log-level warning --listen 127.0.0.1 --port "$p" \
 		--allow 127.0.0.1 --enable-tcp-insecure --jobs "$n" 2>> "log-$e" &

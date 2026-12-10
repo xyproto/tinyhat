@@ -551,7 +551,7 @@ def pkgbase(path, name):
 SEEDS = {"aarch64": "buildroot-aarch64", "x86_64": "buildroot-x86_64", "x86_64_v3": "buildroot-x86_64"}
 LIKE = {"x86_64_v3": "x86_64"}
 NOT_LIKE = {"x86_64_v3": ("i486-cross", "aarch64-cross")}
-VARIANTS = ("uefi", "rpi4")
+VARIANTS = ("uefi", "rpi")
 
 
 def seed_versions(arch):
@@ -912,7 +912,7 @@ def extract_lib32(path, root, libs_only, excludes):
 def main():
     if len(sys.argv) < 2:
         die("usage: pkg.py local SECTION LOCK REPODIR [ARCH] | repofiles REPODIR ARCH NAME... | keyfiles REPODIR ARCH NAME... | repofile REPODIR ARCH NAME | "
-            "fetch LOCK DIR ARCH | archrepo ARCH REPODIR LOCK [uefi|rpi4] | addpkg LOCK REPODIR ARCH NAME | keep LOCK DIR ROOT SECTION | extract LOCK DIR ROOT [SECTION] | source DIR [NAME...] | prunable PKGDIR | release-files")
+            "fetch LOCK DIR ARCH | archrepo ARCH REPODIR LOCK [uefi|rpi] | addpkg LOCK REPODIR ARCH NAME | keep LOCK DIR ROOT SECTION | extract LOCK DIR ROOT [SECTION] | source DIR [NAME...] | prunable PKGDIR | release-files")
     cmd, args = sys.argv[1], sys.argv[2:]
     if cmd == "local":
         cmd_local(*args)
