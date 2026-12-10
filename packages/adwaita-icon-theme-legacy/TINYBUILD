@@ -1,6 +1,6 @@
 set pkgname adwaita-icon-theme-legacy
 set pkgver 46.2
-set pkgrel 3
+set pkgrel 4
 set pkgdesc 'GNOME fallback icons for legacy apps'
 set url https://gitlab.gnome.org/GNOME/adwaita-icon-theme-legacy
 set nvchecker source=git git=https://gitlab.gnome.org/GNOME/adwaita-icon-theme-legacy.git 'include_regex=\d+(\.\d+)*'
@@ -16,10 +16,6 @@ set b2sums 0b36191ec591db2cd6d2d1943a0139cc95e7ac7ba2ad1828a8d104544d264d58eaac9
 
 function prepare
     cd $pkgname; or return
-
-    # Add missing icons needed by GNOME Flashback
-    # https://gitlab.gnome.org/GNOME/adwaita-icon-theme-legacy/-/merge_requests/2
-    git cherry-pick -n 2b2eb1bbf215e73f3e6f1be79ee679b17dc43eb3; or return
 
     # Use a unique licenses directory
     # https://gitlab.gnome.org/GNOME/adwaita-icon-theme-legacy/-/merge_requests/1

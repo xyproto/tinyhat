@@ -286,8 +286,8 @@ struct Monitor {
 	int fanx0, fanx1;
 	int launchx[9], nlaunch;
 	int trayx[17], ntray;
-	int tipx[8][2], ntips;
-	char tips[8][128];
+	int tipx[16][2], ntips;
+	char tips[16][128];
 	int asleep;
 	Drwl *drw;
 	Buffer *pool[2];
@@ -453,6 +453,9 @@ static void killclient(const Arg *arg);
 static void locksession(struct wl_listener *listener, void *data);
 static void mapnotify(struct wl_listener *listener, void *data);
 static int isgame(Client *c);
+static int gamelocked(Client *c);
+static pid_t clientpid(Client *c);
+static int soletiled(Client *c);
 static int toobig(Client *c, int w, int h);
 static int lowdpi(Monitor *m);
 static void maximizenotify(struct wl_listener *listener, void *data);
@@ -495,6 +498,10 @@ static void tagmon(const Arg *arg);
 static void tile(Monitor *m);
 static void togglebar(const Arg *arg);
 static void togglefloating(const Arg *arg);
+static void togglelaunchers(const Arg *arg);
+static int launchhidden;
+static int stickgone;
+static struct wl_event_source *sticktimer;
 static void togglefullscreen(const Arg *arg);
 static void toggletag(const Arg *arg);
 static void toggleview(const Arg *arg);
@@ -1703,7 +1710,7 @@ arrange(Monitor *m)
 		unsigned int bw;
 		if (c->mon != m || !VISIBLEON(c, m) || client_is_unmanaged(c))
 			continue;
-		bw = c->isfullscreen || c->ismaximized ? 0 : borderpx;
+		bw = c->isfullscreen || c->ismaximized || soletiled(c) ? 0 : borderpx;
 		if (c->bw != bw) {
 			c->bw = bw;
 			if (c->isfloating || !m->lt[m->sellt]->arrange)
@@ -2143,6 +2150,12 @@ buttonpress(struct wl_listener *listener, void *data)
 				x += TEXTW(selmon, tags[i]);
 			while (cx >= x && ++i < LENGTH(tags));
 			if (cx < MENUW(selmon) + selmon->lrpad / 2) {
+				if (stickgone) {
+					int fd;
+					if (event->button == BTN_LEFT && (fd = open("/run/tinyhat/stick/poweroff", O_WRONLY | O_CREAT | O_CLOEXEC, 0644)) >= 0)
+						close(fd);
+					return;
+				}
 				click = ClkMenu;
 				hatframe = 1;
 				if (!hattimer)
@@ -2163,8 +2176,10 @@ buttonpress(struct wl_listener *listener, void *data)
 						return;
 					}
 				if (selmon->padx1 > selmon->padx0 && cx >= selmon->padx0 && cx < selmon->padx1) {
-					if (event->button == BTN_RIGHT)
-						spawn(&(Arg){.v = (const char *[]){ "tinyhat-gamepad", "--from-bar", NULL }});
+					if (event->button == BTN_LEFT)
+						spawn(&(Arg){.v = (const char *[]){ "tinyhat-gamepad", NULL }});
+					else if (event->button == BTN_RIGHT)
+						spawn(&(Arg){.v = (const char *[]){ "tinyhat-gamepad", "--reset", NULL }});
 					return;
 				}
 				for (i = 0; (event->button == BTN_LEFT || event->button == BTN_RIGHT) && i < (unsigned int)selmon->nlaunch; i++)
@@ -3182,6 +3197,20 @@ inkrect(Monitor *m, uint32_t color, int x0, int y0, int x1, int y1)
 	drwl_rect(m->drw, x0, y0, x1 - x0, y1 - y0, 1, 0);
 }
 
+static int
+sticktick(void *data)
+{
+	char target[PATH_MAX];
+	if (readlink("/run/tinyhat/bootdisk", target, sizeof(target)) > 0 && access("/run/tinyhat/bootdisk", F_OK)) {
+		stickgone = 1;
+		drawbars();
+		tipupdate();
+		return 0;
+	}
+	wl_event_source_timer_update(sticktimer, 1000);
+	return 0;
+}
+
 static void
 drawlogo(Monitor *m)
 {
@@ -3195,6 +3224,15 @@ drawlogo(Monitor *m)
 		oy += hop[hatframe] * u / 2;
 		if (hatframe <= 2)
 			ox += u / 2;
+	}
+	if (stickgone) {
+		static const char *power[] = { "....X....", ".X..X..X.", "X...X...X", "X...X...X", "X.......X", "X.......X", ".X.....X.", "..XXXXX.." };
+		int px = MAX(1, s / 8), hx = (MENUW(m) - 9 * px) / 2, hy = (h - 8 * px) / 2;
+		for (int r = 0; r < 8; r++)
+			for (int c = 0; c < 9; c++)
+				if (power[r][c] == 'X')
+					inkrect(m, hatframe ? 0xffffffff : 0xf7768eff, hx + c * px, hy + r * px, hx + (c + 1) * px, hy + (r + 1) * px);
+		return;
 	}
 	if (heartlogo) {
 		static const char *heart[] = { ".XX...XX.", "XXXX.XXXX", "XXXXXXXXX", "XXXXXXXXX", ".XXXXXXX.", "..XXXXX..", "...XXX...", "....X...." };
@@ -3612,6 +3650,8 @@ static int
 nlaunchers(Monitor *m)
 {
 	Client *c;
+	if (launchhidden)
+		return 0;
 	wl_list_for_each(c, &clients, link)
 		if (c->ismaximized && VISIBLEON(c, m))
 			return 0;
@@ -3653,8 +3693,10 @@ drawlaunchers(Monitor *m, int x)
 		x += lw;
 	}
 	m->launchx[m->nlaunch] = x;
+	if (!m->nlaunch)
+		return x;
 	drwl_setscheme(m->drw, colors[SchemeStatus]);
-	if (m->nlaunch) {
+	{
 		pixman_color_t clr = convert_color(colors[SchemeStatus][0]);
 		int sh = m->drw->font->height * 3 / 4;
 		x += icongap(m);
@@ -3761,29 +3803,9 @@ trayclick(int i, uint32_t button)
 static void
 padtip(Monitor *m, int x)
 {
-	char *t, name[96];
-	glob_t g;
-	int n = 0;
-	FILE *f;
 	if (m->ntips >= (int)LENGTH(m->tips))
 		return;
-	t = m->tips[m->ntips];
-	t[0] = '\0';
-	if (!glob("/sys/class/input/js*/device/name", 0, NULL, &g)) {
-		for (size_t i = 0; i < g.gl_pathc; i++) {
-			if (!padbuttons(g.gl_pathv[i]) || !(f = fopen(g.gl_pathv[i], "r")))
-				continue;
-			if (fgets(name, sizeof(name), f)) {
-				name[strcspn(name, "\n")] = '\0';
-				snprintf(t + strlen(t), sizeof(m->tips[0]) - strlen(t), "%s%s", n++ ? ", " : "", name);
-			}
-			fclose(f);
-		}
-		globfree(&g);
-	}
-	if (!n)
-		snprintf(t, sizeof(m->tips[0]), "A gamepad is connected");
-	snprintf(t + strlen(t), sizeof(m->tips[0]) - strlen(t), " (right click for setup)");
+	snprintf(m->tips[m->ntips], sizeof(m->tips[0]), "Test or set up a gamepad/joystick (right click to reset)");
 	m->tipx[m->ntips][0] = x;
 	m->tipx[m->ntips][1] = x + iconw(m, 'J');
 	m->ntips++;
@@ -3919,6 +3941,12 @@ static int
 drawstext(Monitor *m, int x, char *s)
 {
 	m->ntips = 0;
+	if (stickgone) {
+		snprintf(m->tips[0], sizeof(m->tips[0]), "The USB stick was removed: click to power off");
+		m->tipx[0][0] = 0;
+		m->tipx[0][1] = MENUW(m);
+		m->ntips = 1;
+	}
 	x = drawtray(m, x);
 	return statusitems(m, x, s, 1);
 }
@@ -4742,6 +4770,189 @@ tipupdate(void)
 	}
 }
 
+static struct {
+	struct wlr_scene_buffer *node;
+	struct wl_event_source *timer;
+	Monitor *mon;
+	Fnt *font;
+	long long shown;
+	int w, h;
+} hk;
+
+static void
+hotkeyhide(void)
+{
+	if (hk.node)
+		wlr_scene_node_destroy(&hk.node->node);
+	hk.node = NULL;
+	hk.mon = NULL;
+	if (hk.timer)
+		wl_event_source_timer_update(hk.timer, 0);
+}
+
+static void
+hotkeyplace(void)
+{
+	Monitor *m;
+	int found = 0, f, fw, fh;
+	wl_list_for_each(m, &mons, link)
+		found |= m == hk.mon;
+	if (!hk.node || !found || !hk.mon->wlr_output->enabled) {
+		hotkeyhide();
+		return;
+	}
+	m = hk.mon;
+	fw = m->m.width * 9 / 10 / hk.w;
+	fh = m->m.height * 4 / 5 / hk.h;
+	f = MAX(1, MIN(MIN(fw, fh), 3));
+	wlr_scene_buffer_set_dest_size(hk.node, hk.w * f, hk.h * f);
+	wlr_scene_node_set_position(&hk.node->node, m->m.x + (m->m.width - hk.w * f) / 2,
+		m->m.y + (m->m.height - hk.h * f) / 2);
+}
+
+static int
+hotkeytick(void *data)
+{
+	if (nowms() >= hk.shown + 12000) {
+		hotkeyhide();
+		return 0;
+	}
+	hotkeyplace();
+	wl_event_source_timer_update(hk.timer, 300);
+	return 0;
+}
+
+static int
+hotkeyseen(const char *name)
+{
+	char dir[PATH_MAX], path[PATH_MAX];
+	const char *state = getenv("XDG_STATE_HOME"), *home = getenv("HOME"), *config = getenv("XDG_CONFIG_HOME");
+	int fd;
+	if (config && *config == '/')
+		snprintf(path, sizeof(path), "%s/tinyhat/no-first-help", config);
+	else if (home && *home)
+		snprintf(path, sizeof(path), "%s/.config/tinyhat/no-first-help", home);
+	else
+		return 1;
+	if (!access(path, F_OK))
+		return 1;
+	if (state && *state == '/')
+		snprintf(dir, sizeof(dir), "%s/tinyhat/hotkeys", state);
+	else if (home && *home)
+		snprintf(dir, sizeof(dir), "%s/.local/state/tinyhat/hotkeys", home);
+	else
+		return 1;
+	if (snprintf(path, sizeof(path), "%s/%s", dir, name) >= (int)sizeof(path) || !access(path, F_OK))
+		return 1;
+	for (char *p = dir + 1; *p; p++)
+		if (*p == '/') {
+			*p = '\0';
+			mkdir(dir, 0755);
+			*p = '/';
+		}
+	mkdir(dir, 0755);
+	if ((fd = open(path, O_WRONLY | O_CREAT | O_CLOEXEC, 0644)) < 0)
+		return 1;
+	close(fd);
+	return 0;
+}
+
+static void
+hotkeyshow(Client *c)
+{
+	static const char *hkfonts[] = { "Terminus:pixelsize=12:weight=bold", "monospace:pixelsize=12" };
+	char exe[PATH_MAX], path[PATH_MAX], real[PATH_MAX], line[256];
+	char hkeys[12][32], acts[12][96], title[96] = "";
+	uint32_t ink = 0x1a1b26ff, paper = 0xfdf6e3ff, head = colors[SchemeSel][ColBg], cap = 0xffffffff;
+	pid_t pid = clientpid(c);
+	int n = 0, kw = 0, aw = 0, rh, pad = 6, gap = 8, tw, fw, y;
+	const char *foot = "Shown once - press a key to hide";
+	const char *base;
+	ssize_t len;
+	FILE *fp;
+	WallBuffer *b;
+	Drwl d = { 0 };
+
+	if (pid <= 0 || !c->mon)
+		return;
+	snprintf(path, sizeof(path), "/proc/%d/exe", (int)pid);
+	if ((len = readlink(path, exe, sizeof(exe) - 1)) <= 0)
+		return;
+	exe[len] = '\0';
+	base = strrchr(exe, '/') ? strrchr(exe, '/') + 1 : exe;
+	snprintf(path, sizeof(path), "/usr/share/tinyhat/hotkeys/%s", base);
+	if ((len = readlink(path, real, sizeof(real) - 1)) > 0) {
+		real[len] = '\0';
+		base = strrchr(real, '/') ? strrchr(real, '/') + 1 : real;
+	}
+	if (hotkeyseen(base))
+		return;
+	if (!(fp = fopen(path, "r")))
+		return;
+	while (fgets(line, sizeof(line), fp)) {
+		char *tab;
+		line[strcspn(line, "\n")] = '\0';
+		if (!title[0]) {
+			snprintf(title, sizeof(title), "%s", line);
+		} else if ((tab = strchr(line, '\t')) && n < (int)LENGTH(hkeys)) {
+			*tab = '\0';
+			snprintf(hkeys[n], sizeof(hkeys[0]), "%s", line);
+			snprintf(acts[n], sizeof(acts[0]), "%s", tab + 1 + strspn(tab + 1, "\t"));
+			n++;
+		}
+	}
+	fclose(fp);
+	if (!n)
+		return;
+	if (!hk.font && !(hk.font = fcft_from_name(LENGTH(hkfonts), hkfonts, NULL)))
+		return;
+	d.font = hk.font;
+	for (int i = 0; i < n; i++) {
+		kw = MAX(kw, (int)drwl_font_getwidth(&d, hkeys[i]));
+		aw = MAX(aw, (int)drwl_font_getwidth(&d, acts[i]));
+	}
+	tw = drwl_font_getwidth(&d, title);
+	fw = drwl_font_getwidth(&d, foot);
+	rh = hk.font->height + 6;
+	hk.w = MAX(MAX(2 * pad + kw + 8 + gap + aw, tw + 2 * pad), fw + 2 * pad) + 4;
+	hk.h = rh + 4 + pad + n * (rh + 2) + rh + pad;
+	hotkeyhide();
+	b = wallbuffer(hk.w, hk.h, 0);
+	drwl_setimage(&d, b->image);
+	drwl_setscheme(&d, (uint32_t[3]){ ink, ink, 0 });
+	drwl_rect(&d, 0, 0, hk.w, hk.h, 1, 0);
+	drwl_setscheme(&d, (uint32_t[3]){ paper, paper, 0 });
+	drwl_rect(&d, 2, 2, hk.w - 4, hk.h - 4, 1, 0);
+	drwl_setscheme(&d, (uint32_t[3]){ 0xffffffff, head, 0 });
+	drwl_text(&d, 2, 2, hk.w - 4, rh, (hk.w - 4 - tw) / 2, title, 0);
+	drwl_setscheme(&d, (uint32_t[3]){ ink, ink, 0 });
+	drwl_rect(&d, 2, 2 + rh, hk.w - 4, 2, 1, 0);
+	y = 4 + rh + pad;
+	for (int i = 0; i < n; i++, y += rh + 2) {
+		int x = 2 + pad, w = (int)drwl_font_getwidth(&d, hkeys[i]) + 8;
+		drwl_setscheme(&d, (uint32_t[3]){ ink, ink, 0 });
+		drwl_rect(&d, x + 1, y, w - 2, rh - 1, 1, 0);
+		drwl_rect(&d, x, y + 1, w, rh - 3, 1, 0);
+		drwl_setscheme(&d, (uint32_t[3]){ ink, cap, 0 });
+		drwl_text(&d, x + 1, y + 1, w - 2, rh - 4, 3, hkeys[i], 0);
+		drwl_setscheme(&d, (uint32_t[3]){ ink, paper, 0 });
+		drwl_text(&d, x + kw + 8 + gap, y, aw, rh - 1, 0, acts[i], 0);
+	}
+	drwl_setscheme(&d, (uint32_t[3]){ 0x8a8f98ff, paper, 0 });
+	drwl_text(&d, 2, y, hk.w - 4, rh, (hk.w - 4 - fw) / 2, foot, 0);
+	hk.node = wlr_scene_buffer_create(layers[LyrOverlay], &b->base);
+	wlr_buffer_drop(&b->base);
+	if (!hk.node)
+		return;
+	wlr_scene_buffer_set_filter_mode(hk.node, WLR_SCALE_FILTER_NEAREST);
+	hk.mon = c->mon;
+	hk.shown = nowms();
+	hotkeyplace();
+	if (!hk.timer)
+		hk.timer = wl_event_loop_add_timer(event_loop, hotkeytick, NULL);
+	wl_event_source_timer_update(hk.timer, 300);
+}
+
 static pixman_color_t
 wallcolor(uint32_t rgb)
 {
@@ -5229,6 +5440,12 @@ drawbar(Monitor *m)
 	}
 	w = m->b.height * 3 / 2;
 	drawlayout(m, x, w);
+	if (m == selmon && m->ntips < (int)LENGTH(m->tips)) {
+		snprintf(m->tips[m->ntips], sizeof(m->tips[0]), "%s", m->lt[m->sellt]->arrange ? "Tiled" : "Floating");
+		m->tipx[m->ntips][0] = x;
+		m->tipx[m->ntips][1] = x + w;
+		m->ntips++;
+	}
 	x += w;
 
 	if ((w = m->b.width - tw - x) > m->b.height) {
@@ -5850,8 +6067,8 @@ fullscreennotify(struct wl_listener *listener, void *data)
 {
 	Client *c = wl_container_of(listener, c, fullscreen);
 	int fullscreen = client_wants_fullscreen(c);
-	if (fullscreen == c->isfullscreen) {
-		client_set_fullscreen(c, fullscreen);
+	if (fullscreen == c->isfullscreen || gamelocked(c)) {
+		client_set_fullscreen(c, c->isfullscreen);
 		return;
 	}
 	setfullscreen(c, fullscreen);
@@ -6066,6 +6283,8 @@ keypress(struct wl_listener *listener, void *data)
 				break;
 			}
 		}
+		if (hk.node && nowms() > hk.shown + 2500)
+			hotkeyhide();
 		if (!handled)
 			keysound(group->keysyms[0]);
 	}
@@ -6330,6 +6549,8 @@ mapnotify(struct wl_listener *listener, void *data)
 	}
 	notice[0] = '\0';
 	c->maptime = nowms();
+	if (!p)
+		hotkeyshow(c);
 	if (c->mon == selmon && !c->isfullscreen && client_wants_focus(c) && c->isfloating)
 		wlr_scene_node_raise_to_top(&c->scene->node);
 	drawbars();
@@ -6793,7 +7014,7 @@ resize(Client *c, struct wlr_box geo, int interact)
 		return;
 
 	bbox = interact ? &sgeom : &c->mon->w;
-	c->bw = c->isfullscreen || c->ismaximized ? 0 : borderpx;
+	c->bw = c->isfullscreen || c->ismaximized || soletiled(c) ? 0 : borderpx;
 
 	client_set_bounds(c, geo.width, geo.height);
 	c->geom = geo;
@@ -7031,7 +7252,7 @@ gamemodefor(Monitor *m, struct wlr_output_mode *cur)
 	return best == cur ? NULL : best;
 }
 
-enum { GameDelayMs = 1000, GameGapMs = 2000, GameFlipMs = 6000, GameFlipMax = 6 };
+enum { GameEnterMs = 1, GameLeaveMs = 3000, GameGapMs = 2000, GameLockMs = 1000, GameFlipMs = 6000, GameFlipMax = 6 };
 
 static int
 gamemodeset(Monitor *m, struct wlr_output_mode *mode)
@@ -7096,19 +7317,25 @@ gametick(void *data)
 		if (!mode || mode == m->wlr_output->current_mode || !gamemodeset(m, mode))
 			return 0;
 	}
-	m->gamelast = now;
+	m->gamelast = nowms();
 	return 0;
 }
 
 static void
-gameschedule(Monitor *m)
+gameschedule(Monitor *m, int ms)
 {
 	if (!m)
 		return;
 	if (!m->gametimer)
 		m->gametimer = wl_event_loop_add_timer(event_loop, gametick, m);
 	if (m->gametimer)
-		wl_event_source_timer_update(m->gametimer, GameDelayMs);
+		wl_event_source_timer_update(m->gametimer, ms);
+}
+
+static int
+gamelocked(Client *c)
+{
+	return c->mon && c->mon->gamelast && nowms() < c->mon->gamelast + GameLockMs && isgame(c);
 }
 
 static void
@@ -7139,6 +7366,8 @@ setfullscreen(Client *c, int fullscreen)
 	gameflip(c);
 	if (fullscreen) {
 		c->prev = c->geom;
+		gameschedule(c->mon, GameEnterMs);
+		gametick(c->mon);
 		resize(c, c->mon->m, 0);
 	} else {
 		/* restore previous size instead of arrange for floating windows since
@@ -7147,7 +7376,8 @@ setfullscreen(Client *c, int fullscreen)
 	}
 	arrange(c->mon);
 	drawbars();
-	gameschedule(c->mon);
+	if (!fullscreen)
+		gameschedule(c->mon, GameLeaveMs);
 }
 
 void
@@ -7547,6 +7777,8 @@ setup(void)
 
 	status_event_source = wl_event_loop_add_fd(wl_display_get_event_loop(dpy),
 		STDIN_FILENO, WL_EVENT_READABLE, statusin, NULL);
+	if ((sticktimer = wl_event_loop_add_timer(wl_display_get_event_loop(dpy), sticktick, NULL)))
+		wl_event_source_timer_update(sticktimer, 1000);
 
 	/* Make sure XWayland clients don't connect to the parent X server,
 	 * e.g when running in the x11 backend or the wayland backend and the
@@ -7674,6 +7906,19 @@ tagmon(const Arg *arg)
 		setmon(sel, dirtomon(arg->i), 0);
 }
 
+static int
+soletiled(Client *c)
+{
+	Client *o;
+	int n = 0;
+	if (!c->mon || c->isfloating || c->isfullscreen || !c->mon->lt[c->mon->sellt]->arrange)
+		return 0;
+	wl_list_for_each(o, &clients, link)
+		if (VISIBLEON(o, c->mon) && !o->isfloating && !o->isfullscreen)
+			n++;
+	return n == 1;
+}
+
 void
 tile(Monitor *m)
 {
@@ -7697,7 +7942,7 @@ tile(Monitor *m)
 	wl_list_for_each(c, &clients, link) {
 		if (!VISIBLEON(c, m) || c->isfloating || c->isfullscreen)
 			continue;
-		c->bw = n == 1 ? 0 : borderpx;
+		c->bw = soletiled(c) ? 0 : borderpx;
 		if (i < m->nmaster) {
 			r = MIN(n, m->nmaster) - i;
 			resize(c, (struct wlr_box){.x = m->w.x + g, .y = m->w.y + my, .width = mw,
@@ -7723,6 +7968,14 @@ togglebar(const Arg *arg)
 }
 
 void
+togglelaunchers(const Arg *arg)
+{
+	launchhidden = !launchhidden;
+	drawbars();
+	tipupdate();
+}
+
+void
 togglefloating(const Arg *arg)
 {
 	Client *sel = focustop(selmon);
@@ -7743,7 +7996,7 @@ void
 togglefullscreen(const Arg *arg)
 {
 	Client *sel = focustop(selmon);
-	if (sel)
+	if (sel && !gamelocked(sel))
 		setfullscreen(sel, !sel->isfullscreen);
 }
 
@@ -7824,7 +8077,7 @@ unmapnotify(struct wl_listener *listener, void *data)
 		focused_client = NULL;
 	if (c->mon && c->mon->gameclient == c) {
 		c->mon->gameclient = NULL;
-		gameschedule(c->mon);
+		gameschedule(c->mon, GameEnterMs);
 	}
 
 	if (client_is_unmanaged(c)) {

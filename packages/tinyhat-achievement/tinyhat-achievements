@@ -1,0 +1,47 @@
+#!/bin/sh
+usage() {
+	echo "usage: ${0##*/} on|off|toggle|status|list" >&2
+	exit 2
+}
+main() {
+	[ -n "${HOME-}" ] || exit 1
+	cfg=${XDG_CONFIG_HOME:-$HOME/.config}/tinyhat
+	off=$cfg/no-achievements
+	state=${XDG_STATE_HOME:-$HOME/.local/state}/tinyhat/achievements
+	case ${1-} in
+	on)
+		rm -f "$off"
+		tinyhat-achievement -c "Tiny Hat" -t 4 "Achievements are on" "Try new things to unlock them"
+		;;
+	off)
+		mkdir -p "$cfg" || exit 1
+		: >"$off"
+		tinyhat-notice "Achievements are off" 3
+		;;
+	toggle)
+		if [ -e "$off" ]; then
+			main on
+		else
+			main off
+		fi
+		;;
+	status)
+		if [ -e "$off" ]; then
+			echo off
+		else
+			echo on
+		fi
+		;;
+	list)
+		for f in /usr/share/tinyhat/achievements/*; do
+			[ -f "$f" ] || continue
+			id=${f##*/}
+			mark=" "
+			[ ! -e "$state/$id" ] || mark="x"
+			printf '[%s] %s - %s\n' "$mark" "$(sed -n 1p "$f")" "$(sed -n 2p "$f")"
+		done
+		;;
+	*) usage ;;
+	esac
+}
+main "$@"; exit

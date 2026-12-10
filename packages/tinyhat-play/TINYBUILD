@@ -1,7 +1,7 @@
 set pkgname tinyhat-play
 set -g _commit ce1d361c7d908ac77d8609d71befc945733b29fd
 set pkgver 1.3.8.r9.gce1d361
-set pkgrel 1
+set pkgrel 2
 set pkgdesc 'Search for, download and launch homebrew games for classic gaming platforms'
 set arch i486 i686 x32
 set url https://github.com/xyproto/tinyhat-play
@@ -12,12 +12,14 @@ set makedepends fontconfig
 set provides tinyhat-retro
 set conflicts tinyhat-retro
 set replaces tinyhat-retro
-set source "tinyhat-play-$_commit.tar.gz::https://github.com/xyproto/tinyhat-play/archive/$_commit.tar.gz" windows.patch
+set source "tinyhat-play-$_commit.tar.gz::https://github.com/xyproto/tinyhat-play/archive/$_commit.tar.gz" windows.patch achievement.patch
 set sha256sums 0f30454c247c73c5d346f223e81c2272bf6ad78c39a72c40cc0808270f660287 \
-    fe675833c7a74936552a699f879bf44728e1488abc91c354d5e13e95c5e196e8
+    fe675833c7a74936552a699f879bf44728e1488abc91c354d5e13e95c5e196e8 \
+    e280e669c08b886df148b5e22d43ed5e34ed594e357d2baa29debd2fc1f8439d
 
 function prepare
     patch -d tinyhat-play-$_commit -Np1 -i "$srcdir"/windows.patch; or return
+    patch -d tinyhat-play-$_commit -Np1 -i "$srcdir"/achievement.patch; or return
 end
 
 function build

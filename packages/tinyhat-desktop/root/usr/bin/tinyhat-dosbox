@@ -77,11 +77,12 @@ ae "cls" "c:" "echo Tiny Hat DOS" "echo." "echo C:  $drivec"
 [ -z "$drived" ] || ae "echo D:  $drived"
 [ -z "$drivee" ] || ae "echo E:  $drivee"
 [ ! -f "$tp/TURBO.EXE" ] || ae "echo T:  Turbo Pascal 5.5 (type TURBO to start it)"
-ae "echo." \
-	"echo DIR lists files, CD NAME enters a folder, CD .. goes back." \
-	"echo K lists the programs here. Type a program name to run it." \
-	"echo Alt+Enter: fullscreen   Ctrl+F10: grab or release the mouse   EXIT: quit" \
-	"echo." "@echo on"
+[ -e "${XDG_CONFIG_HOME:-$HOME/.config}/tinyhat/no-first-help" ] ||
+	ae "echo." \
+		"echo DIR lists files, CD NAME enters a folder, CD .. goes back." \
+		"echo K lists the programs here. Type a program name to run it." \
+		"echo Alt+Enter: fullscreen   Ctrl+F10: grab or release the mouse   EXIT: quit"
+ae "echo." "@echo on"
 if [ -n "$prog" ]; then
 	gdir=${prog%/*}
 	[ "$gdir" != "$prog" ] || gdir=

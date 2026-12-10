@@ -1,0 +1,9 @@
+[Unit]
+Description=Power off after the boot USB stick was pulled out
+DefaultDependencies=no
+ConditionPathIsSymbolicLink=/run/tinyhat/bootdisk
+ConditionPathExists=!/run/tinyhat/bootdisk
+SuccessAction=poweroff-immediate
+
+[Service]
+Type=oneshot

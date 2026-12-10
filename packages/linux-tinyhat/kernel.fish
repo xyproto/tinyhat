@@ -20,8 +20,12 @@ function _kcflags
     switch $a-$_variant
         case x86_64_v3-generic
             echo -march=x86-64-v3
+        case aarch64-rpi3
+            echo -mcpu=cortex-a53
         case aarch64-rpi4
             echo -mcpu=cortex-a72
+        case aarch64-rpi5
+            echo -mcpu=cortex-a76
     end
 end
 
@@ -52,8 +56,14 @@ function _hostenv
 end
 
 function _dtbs
-    test $_variant = rpi4; or return 0
-    echo broadcom/bcm2711-rpi-4-b.dtb broadcom/bcm2711-rpi-400.dtb broadcom/bcm2711-rpi-cm4-io.dtb | string split ' '
+    switch $_variant
+        case rpi3
+            printf 'broadcom/%s.dtb\n' bcm2837-rpi-3-b bcm2837-rpi-3-b-plus bcm2837-rpi-3-a-plus bcm2837-rpi-zero-2-w bcm2837-rpi-cm3-io3
+        case rpi4
+            printf 'broadcom/%s.dtb\n' bcm2711-rpi-4-b bcm2711-rpi-400 bcm2711-rpi-cm4-io
+        case rpi5
+            printf 'broadcom/%s.dtb\n' bcm2712-rpi-5-b bcm2712-d-rpi-5-b
+    end
 end
 
 function prepare
@@ -75,7 +85,7 @@ function build
             set -a frags ../x86.fragment ../x86_64.fragment
         case aarch64
             set -a frags ../arm64.fragment
-            test $_variant = rpi4; and set -a frags ../rpi4.fragment
+            string match -q 'rpi*' $_variant; and set -a frags ../rpi.fragment ../$_variant.fragment
             set targets Image modules (_dtbs)
     end
     _kmake -s tinyconfig; or return

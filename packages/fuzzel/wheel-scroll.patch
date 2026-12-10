@@ -1,0 +1,20 @@
+--- a/wayland.c
++++ b/wayland.c
+@@ -1305,7 +1305,7 @@
+     }
+ 
+     if (refresh)
+-        select_hovered_match(seat, true);
++        wayl_refresh(wayl);
+ }
+ 
+ static void
+@@ -1345,7 +1345,7 @@
+     }
+ 
+     if (refresh)
+-        select_hovered_match(seat, true);
++        wayl_refresh(wayl);
+ }
+ 
+ static const struct wl_pointer_listener pointer_listener = {

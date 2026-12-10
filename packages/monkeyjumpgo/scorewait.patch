@@ -1,0 +1,15 @@
+--- a/keybindings.go	2026-12-10 22:33:22.751256725 +0100
++++ b/keybindings.go	2026-12-10 22:33:22.752256723 +0100
+@@ -362,6 +362,12 @@
+ 	case "gtp":
+ 		if len(b.Args) > 0 {
+ 			cmd := strings.Join(b.Args, " ")
++			if b.Args[0] == "final_score" || b.Args[0] == "estimate_score" {
++				status("Calculating the score...")
++				if drawFn != nil {
++					drawFn()
++				}
++			}
+ 			result := a.board.gtp.SendExtract(cmd)
+ 			switch b.Args[0] {
+ 			case "final_score":

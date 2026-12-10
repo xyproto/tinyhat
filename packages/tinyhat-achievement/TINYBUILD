@@ -1,0 +1,36 @@
+set pkgname tinyhat-achievement
+set pkgver 1
+set pkgrel 3
+set pkgdesc 'Tiny Hat achievements, and a toast for showing one with an image and text'
+set arch i486 i686 x32
+set url https://github.com/xyproto/tinyhat
+set license BSD-3-Clause MIT
+set options sstrip
+set makedepends_build elfkickers
+set depends fcft libpng pixman wayland terminus-font
+set makedepends wayland-protocols tllist
+set source tinyhat-achievement.c Makefile wlr-layer-shell-unstable-v1.xml tinyhat-achieve tinyhat-achievements \
+    go-black-ahead typewriter homebrew go-tutorial cavestory tinyhat-achievements-on.desktop tinyhat-achievements-off.desktop
+set sha256sums 65d5a029f64e1d640d11605877083301ee19334a5159881c78d336e1372c8533 \
+    9d41570051c7da582cbd1fcdcf2d72834dbb25f1e3ac9a97e15f99ea93860843 \
+    996b8c66e1c2276c443336d4cb174634e8e5948823779042f244930525b79cc2 \
+    095f42714ae798ee578414d02d16b3ba58d971ed413a75f2466e93eb5f74fb87 \
+    fb9ee1127256413b05f71cdd1a2b6f815dd3a40ba1b19be9e85d35b1fb092548 \
+    b85718dfe3f88133f0631bd26cfa247c33f650e3d915724c0b66e8c70a86829c \
+    bc08ae69f288aaa9a2c4595d50dbb0a22e348cca2fdd74bcc9f467c3887d6d2d \
+    1f1edcc02450a746806fa8146809af1749a790b1061a301ed06d708666655a24 \
+    5636dd67e89e101f5df92eee69655feca267ddc4dab9bc54bf559abaf253ce00 \
+    944b35589736226aa43143b9703b805b8beffd90e4147a86241587dc8fdd4ab0 \
+    b17985931ea9b00a465110d4d77844e1301b54ee91719eab213903b49c4c1d11 \
+    825db9d327703391d3988acbef061159b18c5cb41e96825ecfdf041dbd881d90
+
+function build
+    make CC="$CC" CFLAGS="$CFLAGS -std=gnu11" LDFLAGS="$LDFLAGS"; or return
+end
+
+function package
+    make DESTDIR="$pkgdir" install; or return
+    install -Dm755 -t "$pkgdir/usr/bin" tinyhat-achieve tinyhat-achievements; or return
+    install -Dm644 -t "$pkgdir/usr/share/applications" tinyhat-achievements-on.desktop tinyhat-achievements-off.desktop; or return
+    install -Dm644 -t "$pkgdir/usr/share/tinyhat/achievements" go-black-ahead typewriter homebrew go-tutorial cavestory; or return
+end

@@ -1,0 +1,28 @@
+--- a/main.c
++++ b/main.c
+@@ -626,7 +626,7 @@
+     gtk_window_destroy(w);
+ }
+ 
+-static gboolean spawn_game(const char* rom, gboolean run_setup, GError** err)
++static gboolean spawn_game_run(const char* rom, gboolean run_setup, GError** err)
+ {
+     char* argv[6];
+     if (!rom)
+@@ -715,6 +715,16 @@
+     return g_spawn_async(NULL, argv, NULL, G_SPAWN_SEARCH_PATH, NULL, NULL, NULL, err);
+ }
+ 
++static gboolean spawn_game(const char* rom, gboolean run_setup, GError** err)
++{
++    gboolean ok = spawn_game_run(rom, run_setup, err);
++    if (ok) {
++        char* av[] = { "tinyhat-achieve", "homebrew", NULL };
++        g_spawn_async(NULL, av, NULL, G_SPAWN_SEARCH_PATH | G_SPAWN_STDOUT_TO_DEV_NULL | G_SPAWN_STDERR_TO_DEV_NULL, NULL, NULL, NULL, NULL);
++    }
++    return ok;
++}
++
+ static void notify(const char* summary, const char* body)
+ {
+     GDBusConnection* bus = g_bus_get_sync(G_BUS_TYPE_SESSION, NULL, NULL);

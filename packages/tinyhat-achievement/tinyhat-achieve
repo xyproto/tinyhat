@@ -1,0 +1,27 @@
+#!/bin/sh
+main() {
+	if [ $# -ne 1 ]; then
+		echo "usage: ${0##*/} ID" >&2
+		exit 2
+	fi
+	case $1 in
+	*/* | .* | '') exit 2 ;;
+	esac
+	[ -n "${HOME-}" ] || exit 1
+	off=${XDG_CONFIG_HOME:-$HOME/.config}/tinyhat/no-achievements
+	state=${XDG_STATE_HOME:-$HOME/.local/state}/tinyhat/achievements
+	data=/usr/share/tinyhat/achievements/$1
+	[ ! -e "$off" ] || exit 0
+	[ -r "$data" ] || exit 1
+	[ ! -e "$state/$1" ] || exit 0
+	mkdir -p "$state" || exit 1
+	: >"$state/$1"
+	title=$(sed -n 1p "$data")
+	desc=$(sed -n 2p "$data")
+	icon=$(sed -n 3p "$data")
+	if [ -n "$icon" ] && [ -r "$icon" ]; then
+		exec tinyhat-achievement -i "$icon" "$title" "$desc"
+	fi
+	exec tinyhat-achievement "$title" "$desc"
+}
+main "$@"; exit

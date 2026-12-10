@@ -1,0 +1,42 @@
+#!/bin/sh
+usage() {
+	echo "usage: ${0##*/} on|off|toggle|status" >&2
+	exit 2
+}
+main() {
+	[ -n "${HOME-}" ] || exit 1
+	cfg=${XDG_CONFIG_HOME:-$HOME/.config}
+	cache=${XDG_CACHE_HOME:-$HOME/.cache}
+	state=${XDG_STATE_HOME:-$HOME/.local/state}
+	flag=$cfg/tinyhat/no-first-help
+	case ${1-} in
+	off)
+		mkdir -p "$cfg/tinyhat" "$cache/o" "$cfg/monkeyjump" || exit 1
+		: >"$flag"
+		[ -e "$cache/o/quickhelp.txt" ] || printf '0\n' >"$cache/o/quickhelp.txt"
+		: >"$cfg/monkeyjump/help-seen"
+		tinyhat-notice "First launch help is off" 4
+		;;
+	on)
+		rm -f "$flag" "$cache/o/quickhelp.txt" "$cfg/monkeyjump/help-seen"
+		rm -rf "$state/tinyhat/hotkeys"
+		tinyhat-notice "First launch help is on: it shows again the next time each program starts" 5
+		;;
+	toggle)
+		if [ -e "$flag" ]; then
+			main on
+		else
+			main off
+		fi
+		;;
+	status)
+		if [ -e "$flag" ]; then
+			echo off
+		else
+			echo on
+		fi
+		;;
+	*) usage ;;
+	esac
+}
+main "$@"; exit

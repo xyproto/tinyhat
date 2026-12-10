@@ -234,7 +234,8 @@ function help --description 'DOS commands and their Linux names'
 end
 
 if type -q o; and type -q fastfetch
-    if mkdir /tmp/.tinyhat-fastfetch 2>/dev/null
+    set -l nohelp (set -q XDG_CONFIG_HOME; and echo $XDG_CONFIG_HOME; or echo ~/.config)/tinyhat/no-first-help
+    if not test -e $nohelp; and mkdir /tmp/.tinyhat-fastfetch 2>/dev/null
         fastfetch
     else
         o --upsie

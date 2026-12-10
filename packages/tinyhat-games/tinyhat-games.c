@@ -2128,6 +2128,16 @@ static void play_done(GObject *src, GAsyncResult *res, gpointer user)
 	}
 }
 
+static void achieve_launch(game *g)
+{
+	char *name = g_utf8_strdown(g->name ? g->name : "", -1);
+	if (strstr(name, "cave story")) {
+		char *argv[] = { "tinyhat-achieve", "cavestory", NULL };
+		g_spawn_async(NULL, argv, NULL, G_SPAWN_SEARCH_PATH | G_SPAWN_STDOUT_TO_DEV_NULL | G_SPAWN_STDERR_TO_DEV_NULL, NULL, NULL, NULL, NULL);
+	}
+	g_free(name);
+}
+
 static void play_now(game *g)
 {
 	GPtrArray *a = g_ptr_array_new_with_free_func(g_free);
@@ -2167,6 +2177,7 @@ static void play_now(game *g)
 		save_game(g);
 		g->proc = g_object_ref(p);
 		g_subprocess_wait_async(p, NULL, play_done, g_strdup(g->id));
+		achieve_launch(g);
 	} else {
 		alert("Could not start the game", err->message);
 		g_error_free(err);
@@ -3024,6 +3035,7 @@ static int play_game(const char *id)
 		g_error_free(err);
 		return 1;
 	}
+	achieve_launch(g);
 	GMainLoop *loop = g_main_loop_new(NULL, FALSE);
 	g_subprocess_wait_async(p, NULL, cli_play_done, loop);
 	g_main_loop_run(loop);

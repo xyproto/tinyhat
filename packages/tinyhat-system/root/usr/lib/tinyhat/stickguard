@@ -1,0 +1,13 @@
+#!/bin/sh
+main() {
+	dev=$(blkid -L TINYHAT) || exit 0
+	part=$(readlink -f "/sys/class/block/${dev##*/}") || exit 0
+	disk=$part
+	[ ! -e "$part/partition" ] || disk=${part%/*}
+	disk=${disk##*/}
+	[ -e "/sys/block/$disk" ] || exit 0
+	mkdir -p /run/tinyhat/stick || exit 1
+	chmod 1777 /run/tinyhat/stick || exit 1
+	ln -sfn "/sys/block/$disk" /run/tinyhat/bootdisk
+}
+main "$@"; exit

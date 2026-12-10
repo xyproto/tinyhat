@@ -1,6 +1,6 @@
 set pkgname monkeyjumpgo
 set pkgver 1.0.4
-set pkgrel 3
+set pkgrel 6
 set pkgdesc 'Minimalistic GUI for playing Go against GNU Go (the Go port of Monkeyjump)'
 set arch i486 i686
 set url https://github.com/xyproto/monkeyjumpgo
@@ -11,16 +11,22 @@ set makedepends_build go-tinyhat
 set options '!buildflags'
 set source "$pkgname-$pkgver.tar.gz::https://github.com/xyproto/monkeyjumpgo/archive/refs/tags/v$pkgver.tar.gz" \
     hotkeys.patch \
-    bigboard.patch
+    bigboard.patch \
+    achievement.patch \
+    scorewait.patch
 set sha256sums 74d263e593bdc442a631d7211f552bcf05c7cba4ca0a3ca4afb883c8efd5cb7c \
     f3052f172c7a5cac167d861b9012a7da5d986826a9c9c8279b51c9b9e5e12a12 \
-    c45705b38a49f82acda890277faf5aacca6455b30f735921d3feb1a2e44459ed
+    c45705b38a49f82acda890277faf5aacca6455b30f735921d3feb1a2e44459ed \
+    71e8585333a9a8bb26b878ece39032ec6f66c95a32650ddc0eec9e1f4856326f \
+    4c69ffa73a15a90f4507ae202d82e6423ad040e26496dd7ee0653cff2a445486
 # network: go build downloads its Go modules (builds have no network access otherwise)
 set -a options network
 
 function prepare
     patch -d $pkgname-$pkgver -Np1 -i "$srcdir/hotkeys.patch"; or return
     patch -d $pkgname-$pkgver -Np1 -i "$srcdir/bigboard.patch"; or return
+    patch -d $pkgname-$pkgver -Np1 -i "$srcdir/achievement.patch"; or return
+    patch -d $pkgname-$pkgver -Np1 -i "$srcdir/scorewait.patch"; or return
 end
 
 function build

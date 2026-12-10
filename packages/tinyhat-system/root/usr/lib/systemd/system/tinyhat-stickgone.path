@@ -1,0 +1,11 @@
+[Unit]
+Description=Wait for the power button that the bar shows when the boot USB stick is gone
+Requires=tinyhat-stickguard.service
+After=tinyhat-stickguard.service
+
+[Path]
+PathExists=/run/tinyhat/stick/poweroff
+Unit=tinyhat-stickgone.service
+
+[Install]
+WantedBy=multi-user.target

@@ -57,6 +57,17 @@ formats = ["img"]
 pacman_arch = ["aarch64"]
 tests = ["emulated"]
 
+[platform.rpi3]
+label = "Raspberry Pi 3"
+arch = "aarch64"
+kernel = "linux-tinyhat-rpi3"
+build_env = "aarch64"
+packages = "image-aarch64"
+boot = ["rpi"]
+formats = ["img"]
+pacman_arch = ["aarch64"]
+tests = []
+
 [platform.rpi4]
 label = "Raspberry Pi 4"
 arch = "aarch64"
@@ -67,6 +78,17 @@ boot = ["rpi"]
 formats = ["img"]
 pacman_arch = ["aarch64"]
 tests = ["emulated"]
+
+[platform.rpi5]
+label = "Raspberry Pi 5"
+arch = "aarch64"
+kernel = "linux-tinyhat-rpi5"
+build_env = "aarch64"
+packages = "image-aarch64"
+boot = ["rpi"]
+formats = ["img"]
+pacman_arch = ["aarch64"]
+tests = []
 
 [deny]
 # image: never in an image (checked when the package lists are worked out, when updates are
@@ -144,7 +166,7 @@ packages = [
     "systemd", "shadow",
     "xfsprogs", "dosfstools", "exfatprogs", "mtools",
     "alsa-utils", "pipewire", "pipewire-alsa", "pipewire-jack", "wireplumber", "tinyhat-pipewire-wait",
-    "bluez", "bluez-utils", "tiny-tooth",
+    "bluez", "bluez-utils", "tiny-tooth", "tinyhat-autobluetooth",
     "iwd", "wireless-regdb", "impala",
     "wayland", "libxkbcommon", "compose-tables", "libinput", "pixman", "libdrm", "seatd", "hwdata", "fcft", "foot",
     "foot-terminfo", "ttf-dejavu", "terminus-font", "mesa", "libglvnd-wayland", "xcursor-vanilla-dmz",
@@ -173,7 +195,7 @@ packages = [
     "sdl3", "sdl3_image", "sdl3_ttf", "raylib", "fluidsynth", "fontconfig", "libxml2",
     "libdisplay-info", "wlroots0.20", "dwl", "fuzzel", "swaylock", "wallutils", "tinyhat-gui", "tinyhat-system",
     "tinyhat-sudo", "tinyhat-tinybuilds", "tinyhat-alpine", "tinyhat-cowsay", "tinyhat-xdg-open", "pkg", "tinyhat-desktop", "tinyhat-gtk-theme",
-    "tinyhat-notify", "tinyhat-skel", "tinyhat-wine", "wine", "winetricks", "tinyhat-games", "tinyhat-watcom", "tinyhat-play",
+    "tinyhat-notify", "tinyhat-skel", "tinyhat-wine", "wine", "winetricks", "tinyhat-games", "tinyhat-achievement", "tinyhat-watcom", "tinyhat-play",
     "zsnes", "dosbox-x", "tinyhat-dosgames", "sasteroids", "koules", "scummvm", "mgba", "vice", "tic-80", "octo",
     "furnace",
     "schismtracker", "tinyhat-samples",
@@ -573,13 +595,13 @@ add = ["tinyhat-steam"]
 
 [image-aarch64]
 # The 64-bit ARM images: [image] packages with these changes, plus the uefi packages for the UEFI
-# image (tinyhat-aarch64.img) or the rpi4 packages for the Raspberry Pi 4 image (tinyhat-rpi4.img).
+# image (tinyhat-aarch64.img) or the rpi packages for the Raspberry Pi images (tinyhat-rpi3/4/5.img).
 # Everything is built from our TINYBUILDs; only the build environment comes prebuilt from Arch Linux ARM
-add = ["archlinuxarm-keyring"]
+add = ["archlinuxarm-keyring", "tinyhat-cgoban"]
 uefi = []
-rpi4 = ["raspberrypi-bootloader", "firmware-raspberrypi"]
+rpi = ["raspberrypi-bootloader", "firmware-raspberrypi"]
 # Built for the boot partition and the initramfs, not installed in the root file system
-boot = ["linux-tinyhat", "linux-tinyhat-rpi4", "grub", "tinyhat-mountroot", "tinyhat-splash", "tinyhat-boot-animations"]
+boot = ["linux-tinyhat", "linux-tinyhat-rpi3", "linux-tinyhat-rpi4", "linux-tinyhat-rpi5", "grub", "tinyhat-mountroot", "tinyhat-splash", "tinyhat-boot-animations"]
 # Added to the build environment, which otherwise has what the built PKGBUILDs and TINYBUILDs need
 buildroot = ["go", "distcc"]
 # The firmware, kernel and device trees go on the FAT boot partition instead
@@ -604,7 +626,7 @@ exclude = []
 # The 64-bit x86 image (tinyhat64.img): [image] packages with these changes. It boots the 64-bit kernel and the
 # initramfs of tinyhat64x32.img. Everything is built from our TINYBUILDs; only the build environment comes prebuilt
 # from Arch Linux
-add = ["archlinux-keyring"]
+add = ["archlinux-keyring", "tinyhat-cgoban"]
 remove = ["archlinux32-keyring"]
 # Built for the boot partition, not installed in the root file system
 boot = ["linux-tinyhat"]
@@ -828,7 +850,6 @@ xdg-desktop-portal-impl = "xdg-desktop-portal-gtk"
 "rust-1.99.1-x86_64-unknown-linux-gnu.tar.xz" = { url = "https://static.rust-lang.org/dist/2026-10-15/rust-1.99.1-x86_64-unknown-linux-gnu.tar.xz", sha256 = "231fcae47ee950621374725b5fc3b5441d2fbda2955ac45dd7dc816d8876cfe7" }
 "rust-src-1.99.1.tar.xz" = { url = "https://static.rust-lang.org/dist/2026-10-15/rust-src-1.99.1.tar.xz", sha256 = "e485a88c45db546b73571df7bebfcb4454ba4fb552c492e25fc5b00eeb5bf22d" }
 "rust-std-1.99.1-aarch64-unknown-linux-gnu.tar.xz" = { url = "https://static.rust-lang.org/dist/2026-10-15/rust-std-1.99.1-aarch64-unknown-linux-gnu.tar.xz", sha256 = "e25668477083d6a9ddb87b9beb9c00742225f38233ccb4bfba3afa7a07427f52" }
-"shim-x64-16.1-10.x86_64.rpm" = { url = "https://kojipkgs.fedoraproject.org/packages/shim/16.1/10/x86_64/shim-x64-16.1-10.x86_64.rpm", sha256 = "50ca8ad0f0893a9b69d257b232cc38fe572d7f2c814bc9aec4df5e492800cdc7" }
 
 # Packages: [name] tables. Every package directory has a TINYBUILD. source = "arch" (the default)
 # means the TINYBUILD was ported from Arch's PKGBUILD at the version recorded in distro.lock, and
@@ -1339,6 +1360,9 @@ source = "sources"
 [tinyhat-wine]
 source = "sources"
 
+[tinyhat-cgoban]
+source = "sources"
+
 [tinyxxd]
 source = "sources"
 
@@ -1392,8 +1416,14 @@ source = "sources"
 [zsnes]
 source = "sources"
 
+[tinyhat-achievement]
+source = "sources"
+
 [tinyhat-games]
 source = "sources"
 
 [tiny-tooth]
+source = "sources"
+
+[tinyhat-autobluetooth]
 source = "sources"

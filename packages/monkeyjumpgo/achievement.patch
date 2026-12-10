@@ -1,0 +1,52 @@
+diff -Nru a/achieve.go b/achieve.go
+--- a/achieve.go	1970-01-01 01:00:00.000000000 +0100
++++ b/achieve.go	2026-12-10 12:54:28.238968055 +0100
+@@ -0,0 +1,15 @@
++package main
++
++import (
++	"os/exec"
++	"strings"
++)
++
++func blackAhead(b *Board, score string) {
++	if !b.gnuWhite || !strings.HasPrefix(strings.TrimSpace(score), "B+") {
++		return
++	}
++	if cmd := exec.Command("tinyhat-achieve", "go-black-ahead"); cmd.Start() == nil {
++		go cmd.Wait()
++	}
++}
+diff -Nru a/board.go b/board.go
+--- a/board.go	2026-12-10 12:54:20.838824404 +0100
++++ b/board.go	2026-12-10 12:54:28.235824338 +0100
+@@ -25,6 +25,7 @@
+ 
+ // Board manages the Go board state and communicates with GnuGo.
+ type Board struct {
++	gnuWhite   bool
+ 	Size       int
+ 	Stones     map[[2]int]StoneColor
+ 	CursorX    int
+@@ -275,6 +276,7 @@
+ }
+ 
+ func (b *Board) GnuGoWhite() {
++	b.gnuWhite = true
+ 	move := b.gtp.SendExtract("genmove white")
+ 	move = strings.TrimSpace(move)
+ 	if move == "PASS" || move == "resign" {
+diff -Nru a/keybindings.go b/keybindings.go
+--- a/keybindings.go	2026-12-10 12:54:20.838824404 +0100
++++ b/keybindings.go	2026-12-10 12:54:28.236923604 +0100
+@@ -366,8 +366,10 @@
+ 			switch b.Args[0] {
+ 			case "final_score":
+ 				status("%s", describeScore(result, true))
++				blackAhead(a.board, result)
+ 			case "estimate_score":
+ 				status("%s", describeScore(result, false))
++				blackAhead(a.board, result)
+ 			default:
+ 				status("%s", result)
+ 			}
