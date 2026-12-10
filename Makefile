@@ -198,7 +198,7 @@ lock:
 	python3 scripts/srcinfo.py
 	python3 scripts/build_planner.py toolpkgs
 
-# Lock the prebuilt Arch Linux ARM packages for the aarch64 and rpi4 images
+# Lock the prebuilt Arch Linux ARM packages for the aarch64 and Raspberry Pi images
 lock-aarch64:
 	python3 scripts/srcinfo.py
 	python3 scripts/build_planner.py lock-arch aarch64
@@ -331,7 +331,7 @@ run:
 boottest: $(addprefix boottest-,$(PLATFORMS))
 
 qemutest:
-	$(MAKE) -j1 $(addprefix boottest-,$(filter-out rpi4,$(PLATFORMS)))
+	$(MAKE) -j1 $(addprefix boottest-,$(filter-out rpi3 rpi4 rpi5,$(PLATFORMS)))
 
 cleantest:
 	rm -rf $(B)/qmt $(B)/test-usb.img

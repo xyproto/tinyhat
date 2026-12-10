@@ -22,13 +22,13 @@ else
     arm64) EDITION=aarch64 ;;
   esac
   case $EDITION in
-    i486 | i686 | x86_64 | x86_64_v3 | aarch64 | rpi4) NAME=tinyhat-$EDITION ;;
-    *) fail "unknown platform $EDITION (use i486, i686, x86_64, x86_64_v3, aarch64, rpi4 or the path of an .img or .img.gz file)" ;;
+    i486 | i686 | x86_64 | x86_64_v3 | aarch64 | rpi3 | rpi4 | rpi5) NAME=tinyhat-$EDITION ;;
+    *) fail "unknown platform $EDITION (use i486, i686, x86_64, x86_64_v3, aarch64, rpi3, rpi4, rpi5 or the path of an .img or .img.gz file)" ;;
   esac
   IMG=build/$NAME.img
   [ -f "$IMG" ] || IMG=$(ls build/dist/$NAME-[0-9]*.img.gz 2>/dev/null | sort -V | tail -n 1)
   [ -f "$IMG" ] || fail "neither build/$NAME.img nor build/dist/$NAME-VERSION.img.gz was found"
-  if [ "$DRIVE" = sdN ] && [ "$EDITION" = rpi4 ] && [ -b /dev/mmcblk0 ]; then
+  if [ "$DRIVE" = sdN ] && [ "${EDITION#rpi}" != "$EDITION" ] && [ -b /dev/mmcblk0 ]; then
     DRIVE=mmcblk0
   fi
 fi

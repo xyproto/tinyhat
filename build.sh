@@ -10,13 +10,13 @@ Build Tiny Hat images, test them and prepare a release.
   ./build.sh [options] [platform...]
 
 Platforms: the [platform.*] tables in distro.toml: i486 (486 and newer), i686 (SSE2), x86_64, x86_64_v3,
-aarch64 and rpi4 (also 486, 686, 64, 64v3 and arm64). Default: all of them. The images are build/tinyhat-PLATFORM.img.
+aarch64, rpi3, rpi4 and rpi5 (also 486, 686, 64, 64v3 and arm64). Default: all of them. The images are build/tinyhat-PLATFORM.img.
 
   (no option)  release build: the files each platform lists in distro.toml (formats), then build/dist
                with SHA256SUMS, ready for "make sign" (all platforms, or just the x86 ones)
   --images     only the .img files of the chosen platforms, for testing and ./burn.sh
   --test       after building, boot the images in QEMU and check them (486: KVM and an emulated 486,
-               686 and 64: KVM, rpi4 and aarch64: emulated)
+               686 and 64: KVM, rpi4 and aarch64: emulated, rpi3 and rpi5: not tested)
   --install-test  with --test: also install packages and run the menu installers in the x86 images
                (needs the network, and takes much longer)
   --local      build on this machine (the default)
