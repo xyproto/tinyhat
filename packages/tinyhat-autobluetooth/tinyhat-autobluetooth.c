@@ -74,6 +74,24 @@ static gboolean have_mouse(void)
 	return have_input(FALSE);
 }
 
+static gboolean have_adapter(void)
+{
+	for (int i = 0; i < 10; i++) {
+		GDir *dir = g_dir_open("/sys/class/bluetooth", 0, NULL);
+		gboolean found = FALSE;
+		const char *name;
+		if (dir) {
+			while (!found && (name = g_dir_read_name(dir)))
+				found = g_str_has_prefix(name, "hci") && !strchr(name, ':');
+			g_dir_close(dir);
+		}
+		if (found)
+			return TRUE;
+		g_usleep(500000);
+	}
+	return FALSE;
+}
+
 static gboolean have_mouse_or_keyboard(void)
 {
 	return have_input(TRUE);
@@ -722,7 +740,7 @@ int main(int argc, char **argv)
 			return 2;
 		}
 	}
-	if (!preview && !always && (have_mouse_or_keyboard() || reconnect_known_input()))
+	if (!preview && !always && (have_mouse_or_keyboard() || !have_adapter() || reconnect_known_input()))
 		return 0;
 	seen = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, NULL);
 	GtkApplication *app = gtk_application_new("org.tinyhat.AutoBluetooth", G_APPLICATION_NON_UNIQUE);
