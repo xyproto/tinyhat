@@ -9,6 +9,14 @@ envs="x86_64 i486 aarch64"
 ver=3.4
 sum=2b99edda9dad9dbf283933a02eace6de7423fe5650daa4a728c950e5cd37bd7d
 
+cpu() {
+	local p=${TINYHAT_DISTCC_CPU-}
+	[ -n "$p" ] || p=$(cat "$d/cpu" 2> /dev/null) || p=50
+	case $p in '' | *[!0-9]*) p=50 ;; esac
+	[ "$p" -ge 1 ] && [ "$p" -le 80 ] || p=50
+	echo "$p"
+}
+
 port() {
 	case $1 in x86_64) echo 3632 ;; i486) echo 3633 ;; aarch64) echo 3634 ;; esac
 }
@@ -166,11 +174,14 @@ serve_script() {
 	cat << 'EOF'
 #!/bin/sh
 cd "$(dirname "$0")"
+pct=${1:-50}
+case $pct in '' | *[!0-9]*) pct=50 ;; esac
+[ "$pct" -ge 1 ] && [ "$pct" -le 80 ] || pct=50
 if [ -z "${TINYHAT_SCOPED-}" ] && command -v systemd-run > /dev/null; then
-	TINYHAT_SCOPED=1 exec systemd-run --user --scope --quiet -p CPUQuota=$(($(nproc) * 50))% -p CPUWeight=1 \
-		-p IOWeight=1 -p MemoryHigh=24G -p MemoryMax=32G "$PWD/serve.sh"
+	TINYHAT_SCOPED=1 exec systemd-run --user --scope --quiet -p CPUQuota=$(($(nproc) * pct))% -p CPUWeight=1 \
+		-p IOWeight=1 -p MemoryHigh=24G -p MemoryMax=32G "$PWD/serve.sh" "$pct"
 fi
-n=$(($(nproc) / 2))
+n=$(($(nproc) * pct / 100))
 for e in x86_64 i486 aarch64; do
 	case $e in x86_64) p=3632 ;; i486) p=3633 ;; aarch64) p=3634 ;; esac
 	host=
@@ -208,7 +219,7 @@ start() {
 	done
 	setsid bash -c 'for f in /proc/$$/fd/*; do f=${f##*/}; [ "$f" -le 2 ] || eval "exec $f>&-"; done
 		sleep infinity | exec ssh -o ExitOnForwardFailure=yes -o ServerAliveInterval=30 -o ServerAliveCountMax=4 "$@"' \
-		sh "${fwd[@]}" "$server" "exec $rdir/serve.sh" >> "$d/tunnel.log" 2>&1 < /dev/null &
+		sh "${fwd[@]}" "$server" "exec $rdir/serve.sh $(cpu)" >> "$d/tunnel.log" 2>&1 < /dev/null &
 	echo $! > "$d/tunnel.pid"
 	for _ in $(seq 50); do
 		[ ! -S "$d/sock/aarch64.sock" ] || break
@@ -220,7 +231,7 @@ start() {
 		stop
 		return 1
 	fi
-	echo "distcc.sh: compiling on $server ($(ssh "$server" nproc) cores, $gb GB there)"
+	echo "distcc.sh: compiling on $server ($(ssh "$server" nproc) cores at most $(cpu)%, $gb GB there)"
 }
 
 stop() {
