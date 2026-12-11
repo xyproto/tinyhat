@@ -54,6 +54,104 @@ ours() {
 	return 1
 }
 
+wifi_hint() {
+	if [ -n "$(ls /sys/class/ieee80211 2>/dev/null)" ]; then
+		echo "  Click the Wi-Fi icon in the top bar (or press Ctrl+Alt+W) to connect, or plug in a network cable." >&2
+	else
+		echo "  Plug in a network cable, or connect to a network." >&2
+	fi
+}
+
+mirror_hosts() {
+	sed -n 's|^Server *= *[a-z]*://\([^/:]*\).*|\1|p' /etc/pacman.d/mirrorlist 2>/dev/null | head -n 3
+}
+
+online() {
+	ip -4 route show default 2>/dev/null | grep -q . || ip -6 route show default 2>/dev/null | grep -q . || return 1
+	hosts=$(mirror_hosts)
+	[ -n "$hosts" ] || return 0
+	for h in $hosts; do
+		getent hosts "$h" >/dev/null 2>&1 && return 0
+	done
+	return 1
+}
+
+need_online() {
+	online && return 0
+	echo "${withalpine:+pkg}${withalpine:-pacman}: there is no network connection, so packages can not be downloaded." >&2
+	wifi_hint
+	exit 1
+}
+
+mirror_candidates() {
+	file=$1
+	tz=$(readlink /etc/localtime 2>/dev/null | sed 's|.*/zoneinfo/||')
+	code=
+	[ -z "$tz" ] || code=$(awk -F '\t' -v tz="$tz" '$1 !~ /^#/ && $3 == tz { print $1; exit }' /usr/share/zoneinfo/zone.tab 2>/dev/null)
+	country=
+	[ -z "$code" ] || country=$(awk -F '\t' -v c="$code" '$1 == c { print $2; exit }' /usr/share/zoneinfo/iso3166.tab 2>/dev/null)
+	total=$(grep -c '^#* *Server *=' "$file")
+	awk -v country="$country" -v all="$([ "$total" -le 30 ] && echo 1)" '
+	/^#+ *[^ #S]/ {
+		h = $0
+		match(h, /^#+/)
+		level = RLENGTH
+		name = h
+		sub(/^#+ */, "", name)
+		if (inside && level == clevel) inside = 0
+		if (name == country || name == "Worldwide") { inside = 1; clevel = level }
+		next
+	}
+	/^Server *=/ { sub(/^Server *= */, ""); print; next }
+	/^# *Server *=/ && (inside || all) { sub(/^# *Server *= */, ""); print }
+	' "$file" | grep -v -E '^[a-z]+://[^/]*\.ru(/|:|$)' | awk '!seen[$0]++' | awk '
+	{ u[NR] = $0; h = $0; sub(/^[a-z]+:\/\//, "", h); sub(/\/.*/, "", h); if ($0 ~ /^https:/) secure[h] = 1; host[NR] = h }
+	END { for (i = 1; i <= NR; i++) if (u[i] !~ /^http:/ || !secure[host[i]]) print u[i] }'
+}
+
+pkg_mirrors() {
+	[ "$(id -u)" = 0 ] || exec doas /usr/bin/pkg mirrors "$@"
+	need_online
+	list=/etc/pacman.d/mirrorlist
+	orig=/etc/pacman.d/mirrorlist.orig
+	[ -f "$orig" ] || cp -p "$list" "$orig" || exit 1
+	arch=$(pacman-conf Architecture 2>/dev/null | head -n 1)
+	[ -n "$arch" ] && [ "$arch" != auto ] || arch=$(uname -m)
+	echo ":: Timing the package mirrors..."
+	ranked=$(mirror_candidates "$orig" | while read -r url; do
+		printf '%s\n' "$url"
+	done | xargs -r -d '\n' -P 8 -I {} sh -c '
+		u=$(printf "%s" "$1" | sed -e "s|\$repo|core|g" -e "s|\$arch|$2|g")
+		set -- "$1" $(curl -s -o /dev/null --connect-timeout 3 --max-time 6 -w "%{http_code} %{speed_download}" "$u/core.db" 2>/dev/null)
+		[ "$2" = 200 ] && printf "%s %s\n" "${3%.*}" "$1"
+	' sh {} "$arch" | sort -rn | head -n 5 | cut -d' ' -f2-)
+	if [ -z "$ranked" ]; then
+		echo "pkg mirrors: no mirror answered; the mirror list is unchanged" >&2
+		return 1
+	fi
+	{
+		echo "# The fastest mirrors from here, found by \"pkg mirrors\" on $(date -u +%Y-%m-%d)"
+		printf '%s\n' "$ranked" | sed 's/^/Server = /'
+		echo
+		cat "$orig"
+	} > "$list.new" && mv -f "$list.new" "$list" || return 1
+	printf '%s\n' "$ranked" | sed 's/^/   /'
+	mkdir -p /var/lib/tinyhat && touch /var/lib/tinyhat/mirrors-ranked
+}
+
+mirrors_ranked_recently() {
+	[ -n "$(find /var/lib/tinyhat/mirrors-ranked -mtime -7 2>/dev/null)" ]
+}
+
+wait_lock() {
+	waited=0
+	while [ -e /var/lib/pacman/db.lck ] && [ "$waited" -lt 600 ]; do
+		[ "$waited" = 0 ] && echo ":: Waiting for another package operation to finish..." >&2
+		sleep 1
+		waited=$((waited + 1))
+	done
+}
+
 asroot() {
 	if [ "$(id -u)" = 0 ]; then
 		"$@"
@@ -68,6 +166,8 @@ pkg install PACKAGE...   install packages, or package files
                          (alpine/PACKAGE installs from Alpine Linux, arch/PACKAGE from Arch Linux)
 pkg remove PACKAGE...    remove packages and the dependencies nothing else needs
 pkg update               download the latest package lists
+pkg mirrors              choose the fastest package mirrors (done once a week by itself)
+pkg online               tell if the package servers can be reached
 pkg upgrade              upgrade the installed packages
 pkg sourceupgrade        rebuild the installed TINYBUILD packages that have a newer version
 pkg build PACKAGE...     build packages from source and install them (32-bit x86)
@@ -318,6 +418,13 @@ pkg_main() {
 		exit $rc
 		;;
 	sync-with-alpine) withalpine=1 ;;
+	mirrors) pkg_mirrors "$@"; exit ;;
+	online)
+		online && exit 0
+		echo "pkg: there is no network connection" >&2
+		wifi_hint
+		exit 1
+		;;
 	upgrade)
 		asroot /usr/bin/pacman -Syu --noconfirm "$@" || exit 1
 		alpine && { asroot "$al" --apk upgrade --update-cache || exit 1; }
@@ -440,9 +547,17 @@ pm_prepare() {
 	n=0
 	while :; do
 		out=$(LANG=C $pm "$@" --noconfirm --ask 1 --print --print-format '%n' </dev/null 2>&1)
-		for r in $(printf '%s\n' "$out" | sed -n 's/.* are in conflict.*Remove \([^ ?]*\)?.*/\1/p'); do
-			$pm -Qgq tinyhat-replaceable 2>/dev/null | grep -qx "$r" && ask=5
-		done
+		planned=$(printf '%s\n' "$out" | grep -v -e '^:: ' -e '^error:' -e '^warning:' -e ' ')
+		replaceable=$($pm -Qgq tinyhat-replaceable 2>/dev/null)
+		if [ -n "$planned" ] && [ -n "$replaceable" ]; then
+			theirs=$({
+				LANG=C $pm -Qi $replaceable 2>/dev/null | sed -n 's/^Conflicts With *: *//p' | tr ' ' '\n' | sed 's/[<>=].*//'
+			} | grep -v -e '^None$' -e '^$')
+			ours=$(LANG=C $pm -Si $planned 2>/dev/null | sed -n 's/^Conflicts With *: *//p' | tr ' ' '\n' | sed 's/[<>=].*//' | grep -v -e '^None$' -e '^$')
+			if printf '%s\n' "$theirs" | grep -qxF "$planned" || printf '%s\n' "$ours" | grep -qxF "$replaceable"; then
+				ask=5
+			fi
+		fi
 		deps=$(printf '%s\n' "$out" | sed -n "s/^:: unable to satisfy dependency '\(.*\)' required by .*/\1/p" | sort -u)
 		[ -n "$deps" ] && [ $n -lt 4 ] || return 0
 		/usr/lib/tinyhat/pacman-compat $deps || return 0
@@ -515,7 +630,12 @@ case $1 in
 	*) [ -n "$norepos" ] || ls "$(pacman-conf DBPath 2>/dev/null || echo /var/lib/pacman/)sync"/*.db >/dev/null 2>&1 || refresh=-Sy ;;
 	esac
 	if [ -n "$refresh" ]; then
-		[ -n "$norepos" ] || $pm $refresh || exit 1
+		if [ -z "$norepos" ]; then
+			need_online
+			mirrors_ranked_recently || pkg_mirrors || :
+			wait_lock
+			$pm $refresh || exit 1
+		fi
 		[ -n "$withalpine" ] && alpine && "$al" --apk update >/dev/null
 		op=$(echo "$op" | tr -d y)
 		[ "$op" = - ] && op=-S
@@ -590,6 +710,8 @@ case $1 in
 	fi
 	;;
 esac
+[ -z "$rest" ] || [ -n "$norepos" ] || need_online
+wait_lock
 pm_prepare "$@"
 [ "$op" = -S ] && [ -n "$rest" ] && { python_swap $rest || exit 1; }
 export PKG_ASK=$ask

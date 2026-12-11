@@ -11,6 +11,7 @@ TinySurf is the web browser for this PC."
     export WINEDEBUG=-all WINEPREFIX=${WINEPREFIX:-$HOME/.wine}
     exe=$WINEPREFIX/drive_c/Program\ Files/Mozilla\ Firefox/firefox.exe
     if [ ! -f "$exe" ]; then
+        th_network
         have=$(free_bytes "$HOME")
         [ -z "$have" ] || [ "$have" -ge $((700 * 1048576)) ] ||
             fail "This needs about 700 MiB of free space, but only $(mib "$have") MiB are free."

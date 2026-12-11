@@ -14,12 +14,34 @@ free_bytes() {
 	df -B1 --output=avail "$1" 2>/dev/null | tail -n 1 | tr -d ' '
 }
 
-# th_prepare starts pacman, refreshes the package databases and the keyrings
+# th_network waits for a network connection, and opens the Wi-Fi menu when there is none
+th_network() {
+	pkg online 2>/dev/null && return 0
+	if [ -n "$(ls /sys/class/ieee80211 2>/dev/null)" ] && command -v tinyhat-wifi >/dev/null; then
+		printf '\nThere is no network connection. Choose a Wi-Fi network in the menu that opens now.\n'
+		tinyhat-wifi >/dev/null 2>&1 &
+	else
+		printf '\nThere is no network connection. Plug in a network cable.\n'
+	fi
+	printf 'Waiting for the network'
+	for _ in $(seq 120); do
+		sleep 1
+		printf '.'
+		if pkg online 2>/dev/null; then
+			printf ' connected.\n'
+			return 0
+		fi
+	done
+	fail "There is still no network connection. Connect to a network and try again."
+}
+
+# th_prepare checks the network, starts pacman, and refreshes the package lists and the keyrings
 th_prepare() {
+	th_network
 	doas systemctl start tinyhat-pacman-init.service
-	doas /usr/lib/tinyhat/pacman -Sy --noconfirm || fail "Could not update the package database. Is the network connected?"
-	doas /usr/lib/tinyhat/pacman -S --needed --noconfirm $(pacman -Qq archlinux-keyring archlinuxarm-keyring 2>/dev/null) ||
-		fail "Could not update the pacman keyrings."
+	pkg update || fail "Could not update the package lists. Try again later; the package mirrors may be updating."
+	keyrings=$(pacman -Qq archlinux-keyring archlinuxarm-keyring 2>/dev/null)
+	[ -z "$keyrings" ] || pkg install $keyrings || fail "Could not update the package keyrings."
 }
 
 # th_space EXTRA_BYTES PACKAGE... fails early, with a clear message, if the packages and EXTRA_BYTES will not fit
@@ -46,7 +68,7 @@ Remove programs you do not use (pkg remove NAME), or use a larger USB stick."
 th_install() {
 	log=$(mktemp) || fail "Could not make a temporary file."
 	{
-		doas /usr/lib/tinyhat/pacman -S --needed --noconfirm "$@" 2>&1
+		pkg install "$@" 2>&1
 		echo $? >"$log.rc"
 	} | tee "$log"
 	rc=$(cat "$log.rc")
