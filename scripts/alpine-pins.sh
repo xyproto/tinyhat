@@ -7,7 +7,8 @@ mirror=https://dl-cdn.alpinelinux.org/alpine/edge
 roots="alpine-baselayout alpine-release apk-tools alpine-keys ca-certificates-bundle"
 skip=" busybox busybox-binsh bash bash-binsh "
 
-work=$(mktemp -d)
+mkdir -p "$top/build/qmt"
+work=$(mktemp -d "$top/build/qmt/alpine-pins.XXXXXX")
 trap 'rm -rf -- "$work"' EXIT
 
 resolve() {

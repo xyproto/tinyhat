@@ -41,7 +41,7 @@ def main():
     if not entries:
         print("latest: no TINYBUILDs with nvchecker settings", file=sys.stderr)
         return 1
-    with tempfile.TemporaryDirectory() as tmp:
+    with tempfile.TemporaryDirectory(dir=autoupdate.scratch()) as tmp:
         for base, conf in entries.items():
             d = os.path.join(tmp, base)
             os.makedirs(d)

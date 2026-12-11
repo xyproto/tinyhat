@@ -76,7 +76,7 @@ class Snapshot:
 
     def __init__(self, base):
         self.dir = os.path.join(TOP, "packages", base)
-        self.tmp = tempfile.mkdtemp(prefix="autoupdate-")
+        self.tmp = tempfile.mkdtemp(prefix="autoupdate-", dir=scratch())
         shutil.copytree(self.dir, os.path.join(self.tmp, "pkg"), symlinks=True)
         self.texts = {p: open(p).read() for p in (distro.DISTRO, distro.LOCK)}
 
@@ -199,8 +199,15 @@ def usable_sources(entries, report):
     return {b: c for b, c in entries.items() if ok[c["source"]]}
 
 
+def scratch():
+    """build/qmt, for temporary files that should not take RAM in /tmp."""
+    d = os.path.join(TOP, "build", "qmt")
+    os.makedirs(d, exist_ok=True)
+    return d
+
+
 def run_nvchecker(entries):
-    with tempfile.TemporaryDirectory() as tmp:
+    with tempfile.TemporaryDirectory(dir=scratch()) as tmp:
         lines = ["[__config__]", f"max_concurrency = {NVCHECKER_CONCURRENCY}"]
         token = os.environ.get("GITHUB_TOKEN")
         if token:

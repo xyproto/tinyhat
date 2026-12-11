@@ -2,7 +2,8 @@
 main() {
 set -eu
 top=$(dirname "$(dirname "$(readlink -f "$0")")")
-ver=1.99.1
+ver=$(python3 "$top/scripts/distro.py" sources | sed -n 's/^rust-std-\([0-9.]*\)-aarch64-unknown-linux-gnu\.tar\.xz .*/\1/p' | sort -V | tail -n 1)
+[ -n "$ver" ] || { echo "rust-cross.sh: no rust-std-VERSION-aarch64-unknown-linux-gnu.tar.xz in distro.toml [sources]" >&2; exit 1; }
 dest=$top/build/rust-cross
 [ "$(cat "$dest/.version" 2> /dev/null)" = "$ver" ] && exit 0
 mkdir -p "$top/build"

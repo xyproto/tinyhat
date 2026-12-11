@@ -8,7 +8,6 @@ import shutil
 import subprocess
 import sys
 import tarfile
-import tempfile
 import tomllib
 import urllib.parse
 from concurrent.futures import ThreadPoolExecutor
@@ -229,9 +228,10 @@ def bump_tinybuild(base, pkgver, pkgrel="1"):
             raise ValueError(f"{base}: no top-level {k} = line in the TINYBUILD")
     with open(path, "w") as f:
         f.write(text)
-    with tempfile.TemporaryDirectory() as tmp:
-        subprocess.run([TINYSHELL, MAKEP, "-C", d, "-s", tmp, "--updsums"], check=True,
-                       env=dict(os.environ, MAKEP_CONF=MAKEP_CONF))
+    srcdest = os.path.join(TOP, "vendor", "src")
+    os.makedirs(srcdest, exist_ok=True)
+    subprocess.run([TINYSHELL, MAKEP, "-C", d, "-s", srcdest, "--updsums"], check=True,
+                   env=dict(os.environ, MAKEP_CONF=MAKEP_CONF))
     return srcinfo(d)
 
 

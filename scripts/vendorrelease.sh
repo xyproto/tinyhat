@@ -3,7 +3,8 @@ main() {
 set -eu
 top=$(dirname "$(dirname "$(readlink -f "$0")")")
 tag=vendor
-stage=$(mktemp -d)
+mkdir -p "$top/build/qmt"
+stage=$(mktemp -d "$top/build/qmt/vendorrelease.XXXXXX")
 trap 'rm -rf "$stage"' EXIT
 command -v gh >/dev/null || { echo "vendorrelease.sh: gh is not installed" >&2; exit 1; }
 python3 "$top/scripts/pkg.py" release-files | while read -r sha path; do
