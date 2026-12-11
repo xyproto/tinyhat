@@ -178,8 +178,9 @@ pct=${1:-50}
 case $pct in '' | *[!0-9]*) pct=50 ;; esac
 [ "$pct" -ge 1 ] && [ "$pct" -le 80 ] || pct=50
 if [ -z "${TINYHAT_SCOPED-}" ] && command -v systemd-run > /dev/null; then
+	mem=$(awk '/^MemTotal:/ { print $2 }' /proc/meminfo)
 	TINYHAT_SCOPED=1 exec systemd-run --user --scope --quiet -p CPUQuota=$(($(nproc) * pct))% -p CPUWeight=1 \
-		-p IOWeight=1 -p MemoryHigh=24G -p MemoryMax=32G "$PWD/serve.sh" "$pct"
+		-p IOWeight=1 -p MemoryHigh=$((mem * pct * 9 / 1000))K -p MemoryMax=$((mem * pct / 100))K "$PWD/serve.sh" "$pct"
 fi
 n=$(($(nproc) * pct / 100))
 for e in x86_64 i486 aarch64; do

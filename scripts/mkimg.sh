@@ -68,17 +68,23 @@ mkdir -p "$work/efi/EFI/BOOT" "$work/efi/tinyhat"
 "$top/scripts/inbuildroot.sh" "$br" --bind "$work" /img \
   /img/grub/usr/bin/grub-mkimage -d /img/grub/usr/lib/grub/i386-efi -O i386-efi -o /img/efi/EFI/BOOT/BOOTIA32.EFI -c /img/early.cfg -p /boot/grub $efi_modules
 if [ -n "$efi64" ]; then
+  grubver=$(bsdtar -xOf "$(pkg grub-efi64)" .PKGINFO | sed -n 's/^pkgver = //p' | sed -E 's/^[0-9]+://; s/-[^-]+$//')
+  [ -n "$grubver" ] || { echo "mkimg.sh: no pkgver in the grub-efi64 package" >&2; exit 1; }
   printf '%s\n' \
     "sbat,1,SBAT Version,sbat,1,https://github.com/rhboot/shim/blob/main/SBAT.md" \
-    "grub,5,Free Software Foundation,grub,2.14,https://www.gnu.org/software/grub/" \
-    "grub.tinyhat,1,Tiny Hat,grub,2.14,https://github.com/xyproto/tinyhat" > "$work/sbat.csv"
+    "grub,5,Free Software Foundation,grub,$grubver,https://www.gnu.org/software/grub/" \
+    "grub.tinyhat,1,Tiny Hat,grub,$grubver,https://github.com/xyproto/tinyhat" > "$work/sbat.csv"
   mkdir -p "$work/grub64"
   bsdtar -xf "$(pkg grub-efi64)" -C "$work/grub64" opt/grub-efi64/usr/bin/grub-mkimage opt/grub-efi64/usr/lib/grub/x86_64-efi
   "$top/scripts/inbuildroot.sh" "$br" --bind "$work" /img \
     /img/grub64/opt/grub-efi64/usr/bin/grub-mkimage -d /img/grub64/opt/grub-efi64/usr/lib/grub/x86_64-efi -O x86_64-efi --sbat /img/sbat.csv -o /img/grubx64.efi -c /img/early.cfg -p /boot/grub $efi_modules
-  shim=usr/lib/efi/shim/16.1-10/EFI
+  set -- "$top"/vendor/shim/shim-x64-*.x86_64.rpm
+  [ $# -eq 1 ] && [ -f "$1" ] || { echo "mkimg.sh: expected one shim-x64-*.x86_64.rpm in vendor/shim" >&2; exit 1; }
+  shimrpm=$1
+  shimver=${shimrpm##*/shim-x64-}
+  shim=usr/lib/efi/shim/${shimver%.x86_64.rpm}/EFI
   mkdir -p "$work/shim" "$work/sbs"
-  bsdtar -xf "$top/vendor/shim/shim-x64-16.1-10.x86_64.rpm" -C "$work/shim" "./$shim"
+  bsdtar -xf "$shimrpm" -C "$work/shim" "./$shim"
   sha256sum -c --quiet << EOF
 351e131d3c4a636704e9cae7d1296baf8a05beca9922cfebbfa48933c9bf1ad3  $work/shim/$shim/BOOT/BOOTX64.EFI
 eb84ac15b99ebbabf9b7dd187c6a20b05fd3aca512ccf49b08922780d6cd42d8  $work/shim/$shim/fedora/mmx64.efi
