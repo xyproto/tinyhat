@@ -255,7 +255,7 @@ inputs=$({
   printf '%s\n' "$themeenv"
   (cd "$dir" && find -L . -type f ! -name .SRCINFO | LC_ALL=C sort | while IFS= read -r f; do
     if [ "$f" = ./TINYBUILD ]; then
-      printf '%s  %s\n' "$(grep -Ev '^(nvchecker|makedepends_optional) = ' "$f" | { [ "$arch" = i486 ] && cat || sed -E '/^arch = /s/ i486( |$)/\1/'; } | sha256sum | cut -d' ' -f1)" "$f"
+      printf '%s  %s\n' "$(grep -Ev '^(nvchecker|makedepends_optional|abi_missing) = ' "$f" | { [ "$arch" = i486 ] && cat || sed -E '/^arch = /s/ i486( |$)/\1/'; } | sha256sum | cut -d' ' -f1)" "$f"
     else
       sha256sum "$f"
     fi

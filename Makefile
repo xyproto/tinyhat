@@ -2,13 +2,13 @@ VERSION := 1.0.10
 
 UNAME := $(shell uname -s)
 
-.PHONY: help all img iso ova up sumcheck $(PLATFORMS) $(addsuffix _iso,$(PLATFORMS)) 486 686 64 64v3 arm64 dist dist_nosign dist86 dist86_nosign dist_full dist_full_nosign sign packages cross orbiton aarch64packages x86_64packages fetch sources licenses lock lock-aarch64 lock-x86_64 lock-check vendor-release autoupdate latest import srcinfo icons alpine-pins test compilers patchcheck sourcecheck fuzzelcheck tinyshellcheck run boottest qemutest $(addprefix boottest-,$(PLATFORMS)) status cleantest cleanchroot clean distclean FORCE
+.PHONY: help all img iso ova up sumcheck $(PLATFORMS) $(addsuffix _iso,$(PLATFORMS)) 486 686 64 64v3 arm64 dist dist_nosign dist86 dist86_nosign dist_full dist_full_nosign sign packages cross orbiton aarch64packages x86_64packages fetch sources licenses lock lock-aarch64 lock-x86_64 lock-check vendor-release autoupdate latest import srcinfo icons alpine-pins abicheck test compilers patchcheck sourcecheck fuzzelcheck tinyshellcheck run boottest qemutest $(addprefix boottest-,$(PLATFORMS)) status cleantest cleanchroot clean distclean FORCE
 
 ifeq ($(UNAME),Darwin)
 include mac/mac.mk
 else
 ifeq ($(MAKELEVEL),0)
-TOOL_GOALS := autoupdate latest import srcinfo icons alpine-pins lock lock-aarch64 lock-x86_64 lock-check sumcheck tinyshellcheck sourcecheck
+TOOL_GOALS := autoupdate latest import srcinfo icons alpine-pins abicheck lock lock-aarch64 lock-x86_64 lock-check sumcheck tinyshellcheck sourcecheck
 CHECK_GOALS := $(filter-out help status clean distclean cleantest cleanchroot,$(or $(MAKECMDGOALS),help))
 ifneq ($(CHECK_GOALS),)
 HOST_DEPS := bash git python rust
@@ -109,6 +109,7 @@ help:
 	$(call target,sumcheck,"check the checksums of the files in the package directories")
 	$(call target,icons,"draw the Tiny Hat icon theme of tinyhat-desktop (scripts/mkicons.py)")
 	$(call target,alpine-pins,"update the pinned Alpine packages of tinyhat-alpine")
+	$(call target,abicheck,"check that our libraries export what Arch's do (ARCH=x86_64 or aarch64)")
 	$(call target,lock,"update distro.lock")
 	$(call target,lock-check,"check that distro.lock is up to date")
 	$(call target,lock-x86_64,"lock the prebuilt Arch Linux packages for the x86_64 image")
@@ -245,6 +246,9 @@ icons:
 
 alpine-pins:
 	scripts/alpine-pins.sh
+
+abicheck:
+	scripts/abicheck.sh $(or $(ARCH),x86_64)
 
 compilers: $(NINJA_DEPS)
 	$(NINJA) $(B)/.buildroot $(B)/.buildroot-x86_64 $(B)/.buildroot-aarch64 $(B)/pkg/x86_64/i486-cross $(B)/pkg/x86_64/aarch64-cross

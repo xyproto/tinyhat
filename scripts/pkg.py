@@ -732,6 +732,25 @@ def srcdest_names(srcinfo):
     return {source_name(v) for k, vals in base.items() if re.fullmatch(r"source(_\w+)?", k) for v in vals if "://" in v}
 
 
+def cmd_ourfiles(arch):
+    """Print NAME FILE for each package that our TINYBUILDs build for ARCH and that is built in build/repo."""
+    planned = planned_versions()
+    for name, path in sorted(arch_files(os.path.join(TOP, "build", "repo"), arch).items()):
+        if name in planned:
+            print(name, path)
+
+
+def cmd_archfile(arch, name, pkgdir):
+    """Download the package NAME from Arch Linux (ARM) for ARCH into pkgdir and print its path, or fail when that
+    distribution has no package of that name."""
+    p = arch_db(arch).pkgs.get(name)
+    if p is None or p["name"] != name:
+        sys.exit(1)
+    os.makedirs(pkgdir, exist_ok=True)
+    fetch_pkg(p, pkgdir, arch)
+    print(os.path.join(pkgdir, p["filename"]))
+
+
 def cmd_sums(srcinfo):
     """Print KIND|NAME|SHA256|SHA512|B2 for each source of a .SRCINFO: KIND is vcs, remote (NAME is in SRCDEST) or
     local (NAME is in the package directory)."""
@@ -965,6 +984,10 @@ def main():
         cmd_repofile(*args)
     elif cmd == "sums":
         cmd_sums(*args)
+    elif cmd == "ourfiles":
+        cmd_ourfiles(*args)
+    elif cmd == "archfile":
+        cmd_archfile(*args)
     elif cmd == "fetch":
         cmd_fetch(*args)
     elif cmd == "archrepo":
