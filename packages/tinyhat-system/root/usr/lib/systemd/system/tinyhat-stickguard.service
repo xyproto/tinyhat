@@ -1,6 +1,9 @@
 [Unit]
 Description=Note which disk Tiny Hat booted from
-After=systemd-udev-trigger.service
+DefaultDependencies=no
+After=local-fs.target systemd-udev-trigger.service
+Before=sysinit.target shutdown.target
+Conflicts=shutdown.target
 
 [Service]
 Type=oneshot
