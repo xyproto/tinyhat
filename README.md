@@ -147,5 +147,5 @@ The licenses are generated during the build (`make licenses` writes them to `bui
 
 ### General
 
-* Version: 1.0.10
+* Version: 1.0.11
 * License: BSD-3
