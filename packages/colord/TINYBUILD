@@ -1,75 +1,79 @@
-set pkgbase colord
-set pkgname colord libcolord colord-sane
-set pkgver 1.4.8
-set pkgrel 2
-set pkgdesc 'System daemon for managing color devices'
-set arch i486 i686 x32
-set url https://www.freedesktop.org/software/colord/
-set nvchecker source=git git=https://github.com/hughsie/colord.git
-set license GPL-2.0-or-later
-set depends dbus dconf glib2 glibc lcms2 libgcc libgudev libgusb polkit shared-mime-info sqlite systemd-libs
+pkgbase = colord
+pkgname = colord libcolord colord-sane
+pkgver = 1.4.8
+pkgrel = 2
+pkgdesc = 'System daemon for managing color devices'
+arch = i486 i686 x32
+url = https://www.freedesktop.org/software/colord/
+nvchecker = source=git git=https://github.com/hughsie/colord.git
+license = GPL-2.0-or-later
+depends = dbus dconf glib2 glibc lcms2 libgcc libgudev libgusb polkit shared-mime-info sqlite systemd-libs
 # No documentation (gtk-doc) and no man pages (docbook-xsl)
-set makedepends argyllcms bash-completion git meson sane systemd
-set options '!emptydirs'
-set source "git+https://github.com/hughsie/colord?signed#tag=$pkgver" \
+makedepends = argyllcms bash-completion git meson sane systemd
+options = '!emptydirs'
+source = (
+    "git+https://github.com/hughsie/colord?signed#tag=$pkgver"
     0001-Lock-user-account.patch
-set sha256sums 238ff26f4315ecf13ff1c03355e6cb8b1f75be8c158f1862f17c21a3699d6dfa \
+)
+sha256sums = (
+    238ff26f4315ecf13ff1c03355e6cb8b1f75be8c158f1862f17c21a3699d6dfa
     2c036b1ad9831b8be9077454ef3ef800ebaf67402e4d3d61c31d7b9f7ff3e9cb
-set flags arch
-set -g _f package_libcolord
+)
+flags = arch
+_f = package_libcolord
 
-function prepare
-    cd colord; or return
-    git apply -3 ../0001-Lock-user-account.patch; or return
+prepare {
+    cd colord
+    git apply -3 ../0001-Lock-user-account.patch
     sed -i ' 
       s/\(g_assert_cmpfloat\s*\)(\([^,]\+\),\s*==\s*,\([^,()]\+\))/\1(fabs((\2)-(\3)),<=,1e-15)/ 
-    ' lib/colord/cd-test-private.c; or return
-end
+    ' lib/colord/cd-test-private.c
+}
 
-function build
-    set -l meson_options -D daemon_user=colord -D docs=false -D man=false -D libcolordcompat=true -D print_profiles=true -D sane=true
-    arch-meson -D introspection=false -D vapi=false colord build $meson_options; or return
-    meson compile -C build; or return
-end
+build {
+    local meson_options = -D daemon_user=colord -D docs=false -D man=false -D libcolordcompat=true -D print_profiles=true -D sane=true
+    arch-meson -D introspection=false -D vapi=false colord build $meson_options
+    meson compile -C build
+}
 
-function _pick
-    set -l p "$argv[1]"
-    set -l f
-    set -l d
-    set -e argv[1]
-    for f in $argv
-        set d "$srcdir/$p/$(string replace -r -- '^'(string escape --style=regex -- "$pkgdir")'/' '' "$f")"
-        mkdir -p "$(dirname "$d")"; or return
-        mv "$f" "$d"; or return
-        rmdir -p --ignore-fail-on-non-empty "$(dirname "$f")"; or return
-    end
-end
+_pick {
+    local p = "$args[1]"
+    local f = ()
+    local d = ()
+    args = $args[2..]
+    for f in $args {
+        d = "$srcdir/$p/$(string replace -r -- '^'$(string escape --style=regex -- "$pkgdir")'/' '' "$f")"
+        mkdir -p "$(dirname "$d")"
+        mv "$f" "$d"
+        rmdir -p --ignore-fail-on-non-empty "$(dirname "$f")"
+    }
+}
 
-function package_colord
-    set -a depends "libcolord=$pkgver-$pkgrel"
-    set optdepends 'argyllcms: color profiling' 'colord-sane: SANE support'
-    set provides libcolorhug.so
-    set replaces shared-color-profiles
-    meson install -C build --destdir "$pkgdir"; or return
-    cd "$pkgdir"; or return
-    _pick lib usr/include/colord-1/colord{,.h}; or return
-    _pick lib usr/lib/libcolord{,compat}.so*; or return
+package_colord {
+    depends += "libcolord=$pkgver-$pkgrel"
+    optdepends = 'argyllcms: color profiling' 'colord-sane: SANE support'
+    provides = libcolorhug.so
+    replaces = shared-color-profiles
+    meson install -C build --destdir "$pkgdir"
+    cd "$pkgdir"
+    _pick lib usr/include/colord-1/colord{,.h}
+    _pick lib usr/lib/libcolord{,compat}.so*
     true
-    _pick lib usr/lib/pkgconfig/colord.pc; or return
+    _pick lib usr/lib/pkgconfig/colord.pc
     true
-    _pick sane usr/lib/colord-sane; or return
-    _pick sane usr/lib/colord-plugins/libcolord_sensor_sane.so; or return
-end
+    _pick sane usr/lib/colord-sane
+    _pick sane usr/lib/colord-plugins/libcolord_sensor_sane.so
+}
 
-function package_colord-sane
-    set pkgdesc "$pkgdesc (SANE support)"
-    set depends "colord=$pkgver" "libcolord=$pkgver" dbus glib2 glibc libgcc libgudev sane
-    mv sane/* "$pkgdir"; or return
-end
+package_colord-sane {
+    pkgdesc = "$pkgdesc (SANE support)"
+    depends = "colord=$pkgver" "libcolord=$pkgver" dbus glib2 glibc libgcc libgudev sane
+    mv sane/* "$pkgdir"
+}
 
-function package_libcolord
-    set pkgdesc "$pkgdesc (client library)"
-    set depends glib2 glibc lcms2 libgcc systemd-libs
-    set provides libcolord.so
-    mv lib/* "$pkgdir"; or return
-end
+package_libcolord {
+    pkgdesc = "$pkgdesc (client library)"
+    depends = glib2 glibc lcms2 libgcc systemd-libs
+    provides = libcolord.so
+    mv lib/* "$pkgdir"
+}

@@ -1,68 +1,81 @@
-set pkgname virtualbox-guest-utils-nox
-set pkgver 7.2.22
-set pkgrel 1
-set pkgdesc 'VirtualBox Guest userspace utilities without X support'
-set arch i486 i686 x86_64
-set url https://www.virtualbox.org/
-set license 'GPL-3.0-only AND (GPL-3.0-only OR CDDL-1.0)'
-set depends glibc zlib VIRTUALBOX-GUEST-MODULES
-set makedepends zlib
-set makedepends_build libxslt yasm
-set conflicts virtualbox-guest-utils
-set flags arch
-set source "https://download.virtualbox.org/virtualbox/$pkgver/VirtualBox-$pkgver.tar.bz2" \
-    LocalConfig.kmk vboxservice.service virtualbox-guest-utils-nox.preset 60-vboxguest.rules virtualbox-guest-utils.sysusers \
-    0012-vbglR3GuestCtrlDetectPeekGetCancelSupport.patch guest-cflags.patch
-set sha256sums 440a2b3eeb46e7e992961b70ef24f43e95b3c99fa2ab30aac20b963ef9e91ad7 \
-    9bfa386305081f1863b2a54ebc4c770ce418d154c408f30ed57e5baeddaa1a98 \
-    01dbb921bd57a852919cc78be5b73580a564f28ebab2fe8d6c9b8301265cbfce \
-    a7da10ed038772f6ead3f2d9198e20081c120f8a5c1ec41f56ec87ac9d0826b4 \
-    033c597e0f5285d2ddb0490868e5b6f945f45c7b1b1152a02a9e6fea438b2c95 \
-    da4c49f6ca94e047e196cdbcba2c321199f4760056ea66e0fbc659353e128c9e \
-    8c64b3617e597390dd25cf85c9afac0ebbe369d620349d7f5c8056d834acb6c6 \
+pkgname = virtualbox-guest-utils-nox
+pkgver = 7.2.22
+pkgrel = 1
+pkgdesc = 'VirtualBox Guest userspace utilities without X support'
+arch = i486 i686 x86_64
+url = https://www.virtualbox.org/
+license = 'GPL-3.0-only AND (GPL-3.0-only OR CDDL-1.0)'
+depends = glibc zlib VIRTUALBOX-GUEST-MODULES
+makedepends = zlib
+makedepends_build = libxslt yasm
+conflicts = virtualbox-guest-utils
+flags = arch
+source = (
+    "https://download.virtualbox.org/virtualbox/$pkgver/VirtualBox-$pkgver.tar.bz2"
+    LocalConfig.kmk
+    vboxservice.service
+    virtualbox-guest-utils-nox.preset
+    60-vboxguest.rules
+    virtualbox-guest-utils.sysusers
+    0012-vbglR3GuestCtrlDetectPeekGetCancelSupport.patch
+    guest-cflags.patch
+)
+sha256sums = (
+    440a2b3eeb46e7e992961b70ef24f43e95b3c99fa2ab30aac20b963ef9e91ad7
+    9bfa386305081f1863b2a54ebc4c770ce418d154c408f30ed57e5baeddaa1a98
+    01dbb921bd57a852919cc78be5b73580a564f28ebab2fe8d6c9b8301265cbfce
+    a7da10ed038772f6ead3f2d9198e20081c120f8a5c1ec41f56ec87ac9d0826b4
+    033c597e0f5285d2ddb0490868e5b6f945f45c7b1b1152a02a9e6fea438b2c95
+    da4c49f6ca94e047e196cdbcba2c321199f4760056ea66e0fbc659353e128c9e
+    8c64b3617e597390dd25cf85c9afac0ebbe369d620349d7f5c8056d834acb6c6
     156a61adb82d28e47bae4eebcd3372550ec67edb1788456fbefa4e80e9bc195d
+)
 
-function _karch -a machine
-    switch $machine
-        case i486 i686
+_karch {
+    local machine = $args[1]
+    match $machine {
+        i486 i686 {
             echo x86
-        case x86_64
+        }
+        x86_64 {
             echo amd64
-        case '*'
+        }
+        * {
             return 1
-    end
-end
+        }
+    }
+}
 
-function prepare
-    cd VirtualBox-$pkgver; or return
-    for p in 0012-vbglR3GuestCtrlDetectPeekGetCancelSupport guest-cflags
-        patch -Np1 -i ../$p.patch; or return
-    end
-    cp ../LocalConfig.kmk .; or return
-end
+prepare {
+    cd VirtualBox-$pkgver
+    for p in 0012-vbglR3GuestCtrlDetectPeekGetCancelSupport guest-cflags {
+        patch -Np1 -i ../$p.patch
+    }
+    cp ../LocalConfig.kmk .
+}
 
-function build
-    set -l host (_karch (uname -m)); or return
-    set -gx KBUILD_HOST linux
-    set -gx KBUILD_HOST_ARCH $host
-    set -gx KBUILD_TARGET linux
-    set -gx KBUILD_TARGET_ARCH (_karch $CARCH); or return
-    set -gx KBUILD_TARGET_CPU blend
-    set -gx KBUILD_TYPE release
-    set -gx KBUILD_PATH $srcdir/VirtualBox-$pkgver/kBuild
-    set -gx KBUILD_DEVTOOLS $srcdir/VirtualBox-$pkgver/tools
-    set -gx VBOX_ONLY_ADDITIONS 1
-    cd VirtualBox-$pkgver; or return
-    $KBUILD_PATH/bin/linux.$host/kmk VBOX_GCC_OPT="$CXXFLAGS"; or return
-end
+build {
+    local host = $(_karch $(uname -m))
+    global export KBUILD_HOST = linux
+    global export KBUILD_HOST_ARCH = $host
+    global export KBUILD_TARGET = linux
+    global export KBUILD_TARGET_ARCH = $(_karch $CARCH)
+    global export KBUILD_TARGET_CPU = blend
+    global export KBUILD_TYPE = release
+    global export KBUILD_PATH = $srcdir/VirtualBox-$pkgver/kBuild
+    global export KBUILD_DEVTOOLS = $srcdir/VirtualBox-$pkgver/tools
+    global export VBOX_ONLY_ADDITIONS = 1
+    cd VirtualBox-$pkgver
+    $KBUILD_PATH/bin/linux.$host/kmk VBOX_GCC_OPT="$CXXFLAGS"
+}
 
-function package
-    set -l bin VirtualBox-$pkgver/out/linux.(_karch $CARCH)/release/bin/additions
-    install -Dm755 $bin/VBoxService $bin/VBoxControl $bin/mount.vboxsf -t $pkgdir/usr/bin/; or return
-    install -Dm644 60-vboxguest.rules -t $pkgdir/usr/lib/udev/rules.d/; or return
-    install -Dm644 vboxservice.service -t $pkgdir/usr/lib/systemd/system/; or return
-    install -Dm644 virtualbox-guest-utils-nox.preset $pkgdir/usr/lib/systemd/system-preset/80-virtualbox-guest-utils-nox.preset; or return
-    install -Dm644 virtualbox-guest-utils.sysusers $pkgdir/usr/lib/sysusers.d/virtualbox-guest-utils.conf; or return
-    install -Dm644 VirtualBox-$pkgver/COPYING $pkgdir/usr/share/licenses/$pkgname/LICENSE; or return
-    install -Dm644 VirtualBox-$pkgver/COPYING.CDDL $pkgdir/usr/share/licenses/$pkgname/LICENSE.CDDL; or return
-end
+package {
+    local bin = VirtualBox-$pkgver/out/linux.$(_karch $CARCH)/release/bin/additions
+    install -Dm755 $bin/VBoxService $bin/VBoxControl $bin/mount.vboxsf -t $pkgdir/usr/bin/
+    install -Dm644 60-vboxguest.rules -t $pkgdir/usr/lib/udev/rules.d/
+    install -Dm644 vboxservice.service -t $pkgdir/usr/lib/systemd/system/
+    install -Dm644 virtualbox-guest-utils-nox.preset $pkgdir/usr/lib/systemd/system-preset/80-virtualbox-guest-utils-nox.preset
+    install -Dm644 virtualbox-guest-utils.sysusers $pkgdir/usr/lib/sysusers.d/virtualbox-guest-utils.conf
+    install -Dm644 VirtualBox-$pkgver/COPYING $pkgdir/usr/share/licenses/$pkgname/LICENSE
+    install -Dm644 VirtualBox-$pkgver/COPYING.CDDL $pkgdir/usr/share/licenses/$pkgname/LICENSE.CDDL
+}

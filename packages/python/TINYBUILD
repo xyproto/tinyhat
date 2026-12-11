@@ -1,31 +1,38 @@
-set pkgname python
-set pkgver 3.14.10
-set pkgrel 4
-set -g _pybasever (string replace -r '\.[^.]*$' '' -- $pkgver)
-set pkgdesc 'The Python programming language'
-set arch i486 i686 x32
-set url https://www.python.org/
-set nvchecker source=git git=https://github.com/python/cpython.git prefix=v 'include_regex=v?3\.14\.[0-9]+'
-set license PSF-2.0
-set depends bzip2 expat gdbm libffi libnsl libxcrypt openssl zlib tzdata mpdecimal zstd sqlite
-set makedepends expat
-set provides "python3=$pkgver"
-set source "https://www.python.org/ftp/python/$pkgver/Python-$pkgver.tar.xz" python-openssl4.patch python-abi.hook python-abi
-set sha512sums 730ea64f7e8815a5e1a4280b1205d77719875de630e6807b3140987b44e7b91215918cf75ed77250cf6feb5de98ff4175555cbba96eaf32564d2f421e723994a \
-    a21bd0012f52c4308cbe4ba025054174512d5f8179e995501c29906f0bfad0eb7b53a15467dfd058fe335fcb4400cd694b3b346134eddc58b7470c389a429d2e \
-    7d3d8765a5f779e5de7a82d9982f064b523db0b78752ead1e84279b703c542792841795b503e25f51a02bbd560384f5e2cb23f1cd4a4db606a9a66adcacdf2ce \
+pkgname = python
+pkgver = 3.14.10
+pkgrel = 4
+_pybasever = $(string replace -r '\.[^.]*$' '' -- $pkgver)
+pkgdesc = 'The Python programming language'
+arch = i486 i686 x32
+url = https://www.python.org/
+nvchecker = source=git git=https://github.com/python/cpython.git prefix=v 'include_regex=v?3\.14\.[0-9]+'
+license = PSF-2.0
+depends = bzip2 expat gdbm libffi libnsl libxcrypt openssl zlib tzdata mpdecimal zstd sqlite
+makedepends = expat
+provides = "python3=$pkgver"
+source = (
+    "https://www.python.org/ftp/python/$pkgver/Python-$pkgver.tar.xz"
+    python-openssl4.patch
+    python-abi.hook
+    python-abi
+)
+sha512sums = (
+    730ea64f7e8815a5e1a4280b1205d77719875de630e6807b3140987b44e7b91215918cf75ed77250cf6feb5de98ff4175555cbba96eaf32564d2f421e723994a
+    a21bd0012f52c4308cbe4ba025054174512d5f8179e995501c29906f0bfad0eb7b53a15467dfd058fe335fcb4400cd694b3b346134eddc58b7470c389a429d2e
+    7d3d8765a5f779e5de7a82d9982f064b523db0b78752ead1e84279b703c542792841795b503e25f51a02bbd560384f5e2cb23f1cd4a4db606a9a66adcacdf2ce
     4d8b78f85561954b9b2b5ae5b4065a4942a8a8e799479c7bccc65fcc4723bee685d0d0b4344ecb98db01e8baeb766a54e5a92eaed4479a8008edb2b2e133ef54
+)
 
-function prepare
-    cd Python-$pkgver; or return
-    rm -r Modules/expat Modules/_decimal/libmpdec; or return
-    patch -Np1 -i ../python-openssl4.patch; or return
-end
+prepare {
+    cd Python-$pkgver
+    rm -r Modules/expat Modules/_decimal/libmpdec
+    patch -Np1 -i ../python-openssl4.patch
+}
 
-function build
-    cd Python-$pkgver; or return
-    set -l cross
-    string match -q -- '*-gcc' $CC; and set cross --with-build-python=python3.14 ac_cv_file__dev_ptmx=yes ac_cv_file__dev_ptc=no
+build {
+    cd Python-$pkgver
+    local cross = ()
+    string match -q -- '*-gcc' $CC && cross = --with-build-python=python3.14 ac_cv_file__dev_ptmx=yes ac_cv_file__dev_ptc=no
     py_cv_module__tkinter=n/a ./configure --prefix=/usr $cross \
         --enable-shared \
         --without-static-libpython \
@@ -36,31 +43,31 @@ function build
         --with-system-libmpdec \
         --enable-loadable-sqlite-extensions \
         --without-ensurepip \
-        --with-tzpath=/usr/share/zoneinfo; or return
-    make; or return
-end
+        --with-tzpath=/usr/share/zoneinfo
+    make
+}
 
-function package
-    cd Python-$pkgver; or return
-    make DESTDIR="$pkgdir" install; or return
-    ln -s python3 "$pkgdir/usr/bin/python"; or return
-    ln -s python3-config "$pkgdir/usr/bin/python-config"; or return
-    ln -s pydoc3 "$pkgdir/usr/bin/pydoc"; or return
-    ln -s python$_pybasever.1 "$pkgdir/usr/share/man/man1/python.1"; or return
-    rm -rf "$pkgdir/usr/lib/python$_pybasever"/{test,idlelib,tkinter,turtledemo,turtle.py}; or return
-    set -l lib "$pkgdir/usr/lib/python$_pybasever"
-    for f in $lib/_sysconfigdata_*.py $lib/_sysconfig_vars_*.json $lib/config-$_pybasever-*/Makefile
-        sed -i "s|$srcdir/Python-$pkgver|.|g" -- $f; or return
-    end
-    rm -f $lib/__pycache__/_sysconfigdata_*.pyc; or return
-    rm -f "$pkgdir"/usr/bin/{idle,idle3,"idle$_pybasever"}; or return
+package {
+    cd Python-$pkgver
+    make DESTDIR="$pkgdir" install
+    ln -s python3 "$pkgdir/usr/bin/python"
+    ln -s python3-config "$pkgdir/usr/bin/python-config"
+    ln -s pydoc3 "$pkgdir/usr/bin/pydoc"
+    ln -s python$_pybasever.1 "$pkgdir/usr/share/man/man1/python.1"
+    rm -rf "$pkgdir/usr/lib/python$_pybasever"/{test,idlelib,tkinter,turtledemo,turtle.py}
+    local lib = "$pkgdir/usr/lib/python$_pybasever"
+    for f in $lib/_sysconfigdata_*.py $lib/_sysconfig_vars_*.json $lib/config-$_pybasever-*/Makefile {
+        sed -i "s|$srcdir/Python-$pkgver|.|g" -- $f
+    }
+    rm -f $lib/__pycache__/_sysconfigdata_*.pyc
+    rm -f "$pkgdir"/usr/bin/{idle,idle3,"idle$_pybasever"}
     printf '%s\n' \
         '[externally-managed]' \
         "Error=To install Python packages, create a virtual environment" \
         " with 'python -m venv ~/venv'. Then use ~/venv/bin/python and" \
         ' ~/venv/bin/pip.' \
-        '' >"$pkgdir/usr/lib/python$_pybasever/EXTERNALLY-MANAGED"; or return
-    install -Dm644 ../python-abi.hook "$pkgdir/usr/share/libalpm/hooks/python-abi.hook"; or return
-    install -Dm755 ../python-abi "$pkgdir/usr/share/libalpm/scripts/python-abi"; or return
-    install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"; or return
-end
+        '' > "$pkgdir/usr/lib/python$_pybasever/EXTERNALLY-MANAGED"
+    install -Dm644 ../python-abi.hook "$pkgdir/usr/share/libalpm/hooks/python-abi.hook"
+    install -Dm755 ../python-abi "$pkgdir/usr/share/libalpm/scripts/python-abi"
+    install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

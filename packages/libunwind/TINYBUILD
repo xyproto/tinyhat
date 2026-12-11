@@ -1,53 +1,58 @@
-set pkgname libunwind
-set pkgver 1.8.3
-set pkgrel 2
-set pkgdesc 'Determine and manipulate the call-chain of a program'
-set url https://www.nongnu.org/libunwind/
-set nvchecker source=git git=https://github.com/libunwind/libunwind.git prefix=v 'include_regex=v[\d\.]+'
-set arch i486 i686
-set license MIT
-set depends glibc xz zlib
-switch $CARCH
-    case i486 i686
-        set provides libunwind-{coredump,ptrace,setjmp,x86}.so libunwind.so
-    case '*'
-        set provides libunwind-{coredump,ptrace,setjmp,$CARCH}.so libunwind.so
-end
-set source "https://github.com/libunwind/libunwind/releases/download/v$pkgver/libunwind-$pkgver.tar.gz" \
+pkgname = libunwind
+pkgver = 1.8.3
+pkgrel = 2
+pkgdesc = 'Determine and manipulate the call-chain of a program'
+url = https://www.nongnu.org/libunwind/
+nvchecker = source=git git=https://github.com/libunwind/libunwind.git prefix=v 'include_regex=v[\d\.]+'
+arch = i486 i686
+license = MIT
+depends = glibc xz zlib
+match $CARCH {
+    i486 i686 {
+        provides = libunwind-{coredump,ptrace,setjmp,x86}.so libunwind.so
+    }
+    * {
+        provides = libunwind-{coredump,ptrace,setjmp,$CARCH}.so libunwind.so
+    }
+}
+source = (
+    "https://github.com/libunwind/libunwind/releases/download/v$pkgver/libunwind-$pkgver.tar.gz"
     'b67d508a.patch'
-set b2sums 13ac888e72c080b9e2588024578740971f721497864c5f2eb930227cbc5bb040551db6280048b0b6f2dde193d5d1719f546088618ebd2e19f96524c2b767fda1 \
+)
+b2sums = (
+    13ac888e72c080b9e2588024578740971f721497864c5f2eb930227cbc5bb040551db6280048b0b6f2dde193d5d1719f546088618ebd2e19f96524c2b767fda1
     3cfbdbcd477db42d3dcdb2a91f9c7144514bd5f2acbba3fc7744e35980e8109e9d8c2fbc68f0b3dd0404a5a261ac48e2924bc9ee061785d4ed6c9f038a699080
-set flags arch
+)
+flags = arch
 # No documentation (--disable-documentation), so texlive-binextra (latex2man) is not needed
 
-function prepare
-    cd libunwind-$pkgver; or return
-    patch -p1 -i ../b67d508a.patch; or return # Fix build with GCC 15
-    autoreconf -fvi; or return
-end
+prepare {
+    cd libunwind-$pkgver
+    patch -p1 -i ../b67d508a.patch  # Fix build with GCC 15
+    autoreconf -fvi
+}
 
-function build
-    set -l configure_options \
-        --prefix=/usr \
-        --sysconfdir=/etc \
-        --localstatedir=/var \
+build {
+    local configure_options = (
+        --prefix=/usr --sysconfdir=/etc --localstatedir=/var
         --disable-documentation
+    )
 
-    cd libunwind-$pkgver; or return
-    ./configure $configure_options; or return
-    sed -i -e 's/ -shared / -Wl,-O1,--as-needed\0/g' libtool; or return
-    make; or return
-end
+    cd libunwind-$pkgver
+    ./configure $configure_options
+    sed -i -e 's/ -shared / -Wl,-O1,--as-needed\0/g' libtool
+    make
+}
 
-function check
-    cd libunwind-$pkgver; or return
+check {
+    cd libunwind-$pkgver
     # ignore failing tests for now
-    make check; or true
-end
+    make check || true
+}
 
-function package
-    cd libunwind-$pkgver; or return
-    make DESTDIR="$pkgdir" install; or return
-    install -Dm 644 COPYING -t "$pkgdir"/usr/share/licenses/$pkgname; or return
-    rm -r "$pkgdir"/usr/libexec; or return
-end
+package {
+    cd libunwind-$pkgver
+    make DESTDIR="$pkgdir" install
+    install -Dm 644 COPYING -t "$pkgdir"/usr/share/licenses/$pkgname
+    rm -r "$pkgdir"/usr/libexec
+}

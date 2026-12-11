@@ -1,24 +1,24 @@
-set pkgname argon2
-set pkgver 20190702
-set pkgrel 7
-set pkgdesc 'A password-hashing function (reference C implementation)'
-set arch i486 i686 x32
-set url https://github.com/P-H-C/phc-winner-argon2
-set nvchecker source=git git=https://github.com/P-H-C/phc-winner-argon2.git
-set license Apache custom:CC0
-set depends glibc
-set provides libargon2.so
-set source "https://github.com/P-H-C/phc-winner-argon2/archive/$pkgver/argon2-$pkgver.tar.gz"
-set sha256sums daf972a89577f8772602bf2eb38b6a3dd3d922bf5724d45e7f9589b5e830442c
-set flags arch
+pkgname = argon2
+pkgver = 20190702
+pkgrel = 7
+pkgdesc = 'A password-hashing function (reference C implementation)'
+arch = i486 i686 x32
+url = https://github.com/P-H-C/phc-winner-argon2
+nvchecker = source=git git=https://github.com/P-H-C/phc-winner-argon2.git
+license = Apache custom:CC0
+depends = glibc
+provides = libargon2.so
+source = "https://github.com/P-H-C/phc-winner-argon2/archive/$pkgver/argon2-$pkgver.tar.gz"
+sha256sums = daf972a89577f8772602bf2eb38b6a3dd3d922bf5724d45e7f9589b5e830442c
+flags = arch
 
-function build
-    cd "$srcdir/phc-winner-$pkgname-$pkgver"; or return
-    make ARGON2_VERSION="$pkgver" OPTTARGET='none' LIBRARY_REL='lib'; or return
-end
+build {
+    cd "$srcdir/phc-winner-$pkgname-$pkgver"
+    make ARGON2_VERSION="$pkgver" OPTTARGET='none' LIBRARY_REL='lib'
+}
 
-function package
-    cd "$srcdir/phc-winner-$pkgname-$pkgver"; or return
-    make ARGON2_VERSION="$pkgver" OPTTARGET='none' LIBRARY_REL='lib' DESTDIR="$pkgdir" install; or return
-    install -D -m0644 LICENSE "$pkgdir/usr/share/licenses/argon2/LICENSE"; or return
-end
+package {
+    cd "$srcdir/phc-winner-$pkgname-$pkgver"
+    make ARGON2_VERSION="$pkgver" OPTTARGET='none' LIBRARY_REL='lib' DESTDIR="$pkgdir" install
+    install -D -m0644 LICENSE "$pkgdir/usr/share/licenses/argon2/LICENSE"
+}

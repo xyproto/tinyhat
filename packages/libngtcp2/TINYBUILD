@@ -1,55 +1,62 @@
-set pkgname libngtcp2
-set pkgver 1.26.0
-set pkgrel 2
-set pkgdesc 'Implementation of IETF QUIC protocol'
-set url https://github.com/ngtcp2/ngtcp2
-set nvchecker source=github github=ngtcp2/ngtcp2 prefix=v use_latest_release=true
-set arch i486 i686 x32
-set license MIT
-set depends \
-    glibc \
-    openssl libssl.so \
+pkgname = libngtcp2
+pkgver = 1.26.0
+pkgrel = 2
+pkgdesc = 'Implementation of IETF QUIC protocol'
+url = https://github.com/ngtcp2/ngtcp2
+nvchecker = source=github github=ngtcp2/ngtcp2 prefix=v use_latest_release=true
+arch = i486 i686 x32
+license = MIT
+depends = (
+    glibc openssl
+    libssl.so
     gnutls
-set makedepends \
-    git \
-    brotli
-set provides \
-    libngtcp2.so \
-    libngtcp2_crypto_gnutls.so \
+)
+makedepends = (
+    git brotli
+)
+provides = (
+    libngtcp2.so libngtcp2_crypto_gnutls.so
     libngtcp2_crypto_ossl.so
-set source "git+https://github.com/ngtcp2/ngtcp2.git?signed#tag=v$pkgver" \
-    git+https://github.com/ngtcp2/munit.git#commit=11e8e3466b2d6a8bdfd4b05a3d1ee7805c5d3442 \
+)
+source = (
+    "git+https://github.com/ngtcp2/ngtcp2.git?signed#tag=v$pkgver"
+    git+https://github.com/ngtcp2/munit.git#commit=11e8e3466b2d6a8bdfd4b05a3d1ee7805c5d3442
     git+https://github.com/ngtcp2/urlparse.git#commit=c8168839c89fc5c5917c375e1bd6ffeddf3f7f88
-set sha256sums 3d832aaffcce0d8204b811c2ae8be4d3428b75136f04a61ac92d5f874d4b3747 \
-    368aef912d78fce711c761532aaa5dd211fea0a3856b0d52e428e9af395abff8 \
+)
+sha256sums = (
+    3d832aaffcce0d8204b811c2ae8be4d3428b75136f04a61ac92d5f874d4b3747
+    368aef912d78fce711c761532aaa5dd211fea0a3856b0d52e428e9af395abff8
     3cd7b03bd06c81a6d43d4c80df8b96b0a4f4bab5b5ee7bdc8adf9c6a1ea19eea
-set b2sums 8e3a12f1f8cb2d7f29dfd443b007f353c41038e0d527c95f9d5c1d07ef793321a2da0ffd003d94c6369fc69e40910e024cc757b11bd9101ec77d6f062b2ff634 \
-    7e063c56fc97432845fd686b870123ff645e392fc0bca22a3d7323d9d61d589a408e345109a2b5a3747a32fde7cd16057432449393213491f44c7fa8ca5c3586 \
+)
+b2sums = (
+    8e3a12f1f8cb2d7f29dfd443b007f353c41038e0d527c95f9d5c1d07ef793321a2da0ffd003d94c6369fc69e40910e024cc757b11bd9101ec77d6f062b2ff634
+    7e063c56fc97432845fd686b870123ff645e392fc0bca22a3d7323d9d61d589a408e345109a2b5a3747a32fde7cd16057432449393213491f44c7fa8ca5c3586
     fa5a9a7fca6cfa2646cda92f550a282f8fe48910d08df4e92d7cceab17a456750c4472f56b8ba7cba04ad0281a1c9e2f68a4b7e2d60588c501abfb68c314b6b0
-set flags arch
+)
+flags = arch
 
-function prepare
-    cd ngtcp2/; or return
-    git config --file=.gitmodules submodule.tests/munit.url ../munit/; or return
-    git config --file=.gitmodules submodule.third-party/urlparse.url ../urlparse/; or return
-    git submodule init; or return
-    git -c protocol.file.allow=always submodule update; or return
-    autoreconf -i; or return
-end
+prepare {
+    cd ngtcp2/
+    git config --file=.gitmodules submodule.tests/munit.url ../munit/
+    git config --file=.gitmodules submodule.third-party/urlparse.url ../urlparse/
+    git submodule init
+    git -c protocol.file.allow=always submodule update
+    autoreconf -i
+}
 
-function build
-    cd ngtcp2/; or return
+build {
+    cd ngtcp2/
     ./configure \
         --prefix=/usr \
         --with-libbrotlienc \
         --with-libbrotlidec \
         --with-gnutls \
-        --enable-lib-only; or return
-    make; or return
-end
+        --enable-lib-only
+    make
+}
 
-function package
-    cd ngtcp2/; or return
-    make DESTDIR="$pkgdir" install; or return
-    install -D -m0644 COPYING -t "$pkgdir/usr/share/licenses/$pkgname"; or return
-end
+package {
+    cd ngtcp2/
+    make DESTDIR="$pkgdir" install
+    install -D -m0644 COPYING -t "$pkgdir/usr/share/licenses/$pkgname"
+}

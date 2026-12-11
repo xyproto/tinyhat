@@ -1,41 +1,45 @@
-set pkgname lua51
-set pkgver 5.1.5
-set pkgrel 1
-set pkgdesc 'Powerful lightweight programming language designed for extending applications'
-set arch i486
-set url https://www.lua.org/
-set nvchecker source=regex url=https://www.lua.org/versions.html 'regex=ftp/lua-(5\.1\.\d+)\.tar\.gz'
-set depends readline
-set license MIT
-set options '!makeflags' '!emptydirs'
-set source "https://www.lua.org/ftp/lua-$pkgver.tar.gz" \
-    cve-2014-5461.patch \
-    lua-arch.patch \
+pkgname = lua51
+pkgver = 5.1.5
+pkgrel = 1
+pkgdesc = 'Powerful lightweight programming language designed for extending applications'
+arch = i486
+url = https://www.lua.org/
+nvchecker = source=regex url=https://www.lua.org/versions.html 'regex=ftp/lua-(5\.1\.\d+)\.tar\.gz'
+depends = readline
+license = MIT
+options = '!makeflags' '!emptydirs'
+source = (
+    "https://www.lua.org/ftp/lua-$pkgver.tar.gz"
+    cve-2014-5461.patch
+    lua-arch.patch
     lua-5.1-cflags.diff
-set sha512sums 0142fefcbd13afcd9b201403592aa60620011cc8e8559d4d2db2f92739d18186860989f48caa45830ff4f99bfc7483287fd3ff3a16d4dec928e2767ce4d542a9 \
-    5b1eeb99e1392dd33bf3c116096b4e6f43578a37761854a22b9f904aa67f59eaafc295d0a9037cf8a77616865e5e44c64e6715cc1493869d756b57998d8d281b \
-    7678986a9c5310a81c260cde0124d14f5c2dffebf0bc61a257ec1e39f63b5ec0bc2a6adf5c39cdbc45ba4594487f46bfafd20cb334ae965f3379c244b338fa00 \
+)
+sha512sums = (
+    0142fefcbd13afcd9b201403592aa60620011cc8e8559d4d2db2f92739d18186860989f48caa45830ff4f99bfc7483287fd3ff3a16d4dec928e2767ce4d542a9
+    5b1eeb99e1392dd33bf3c116096b4e6f43578a37761854a22b9f904aa67f59eaafc295d0a9037cf8a77616865e5e44c64e6715cc1493869d756b57998d8d281b
+    7678986a9c5310a81c260cde0124d14f5c2dffebf0bc61a257ec1e39f63b5ec0bc2a6adf5c39cdbc45ba4594487f46bfafd20cb334ae965f3379c244b338fa00
     cd135a2e6583ec0b059133b4383ccecb4d8c7ac668fc22be0ef37dc7ac55e82e9afe52bc7c0aa39f40fdbf30a1657d7426fce0418d0a26d22f1058c2647d1a67
-set flags arch
+)
+flags = arch
 
-function prepare
-    cd lua-$pkgver; or return
-    patch -p1 -i ../cve-2014-5461.patch; or return
-    patch -p1 -i ../lua-arch.patch; or return
-    patch -p1 -i ../lua-5.1-cflags.diff; or return
-    sed -e 's:llua:llua5.1:' -e 's:/include:/include/lua5.1:' -i etc/lua.pc; or return
-    sed -r -e '/^LUA_(SO|A|T)=/ s/lua/lua5.1/' -e '/^LUAC_T=/ s/luac/luac5.1/' -i src/Makefile; or return
-end
+prepare {
+    cd lua-$pkgver
+    patch -p1 -i ../cve-2014-5461.patch
+    patch -p1 -i ../lua-arch.patch
+    patch -p1 -i ../lua-5.1-cflags.diff
+    sed -e 's:llua:llua5.1:' -e 's:/include:/include/lua5.1:' -i etc/lua.pc
+    sed -r -e '/^LUA_(SO|A|T)=/ s/lua/lua5.1/' -e '/^LUAC_T=/ s/luac/luac5.1/' -i src/Makefile
+}
 
-function build
-    cd lua-$pkgver; or return
-    set -l tools CC=$CC
-    set -q AR; and set -a tools "AR=$AR rcu" RANLIB=$RANLIB
-    make $tools MYCFLAGS="$CFLAGS -fPIC" MYLDFLAGS="$LDFLAGS" linux; or return
-end
+build {
+    cd lua-$pkgver
+    local tools = CC=$CC
+    defined AR && tools += "AR=$AR rcu" RANLIB=$RANLIB
+    make $tools MYCFLAGS="$CFLAGS -fPIC" MYLDFLAGS="$LDFLAGS" linux
+}
 
-function package
-    cd lua-$pkgver; or return
+package {
+    cd lua-$pkgver
     make \
         TO_BIN='lua5.1 luac5.1' \
         TO_LIB="liblua5.1.so liblua5.1.so.5.1 liblua5.1.so.$pkgver" \
@@ -43,14 +47,14 @@ function package
         INSTALL_TOP="$pkgdir"/usr \
         INSTALL_INC="$pkgdir"/usr/include/lua5.1 \
         INSTALL_MAN="$pkgdir"/usr/share/man/man1 \
-        install; or return
-    install -Dm644 etc/lua.pc "$pkgdir"/usr/lib/pkgconfig/lua51.pc; or return
-    ln -sf lua51.pc "$pkgdir"/usr/lib/pkgconfig/lua5.1.pc; or return
-    ln -sf lua51.pc "$pkgdir"/usr/lib/pkgconfig/lua-5.1.pc; or return
-    install -Dm644 COPYRIGHT "$pkgdir/usr/share/licenses/$pkgname/COPYRIGHT"; or return
-    ln -s liblua5.1.so "$pkgdir"/usr/lib/liblua.so.5.1; or return
-    ln -s liblua5.1.so "$pkgdir"/usr/lib/liblua.so.$pkgver; or return
-    cd "$pkgdir"/usr/share/man/man1; or return
-    mv lua.1 lua5.1.1; or return
-    mv luac.1 luac5.1.1; or return
-end
+        install
+    install -Dm644 etc/lua.pc "$pkgdir"/usr/lib/pkgconfig/lua51.pc
+    ln -sf lua51.pc "$pkgdir"/usr/lib/pkgconfig/lua5.1.pc
+    ln -sf lua51.pc "$pkgdir"/usr/lib/pkgconfig/lua-5.1.pc
+    install -Dm644 COPYRIGHT "$pkgdir/usr/share/licenses/$pkgname/COPYRIGHT"
+    ln -s liblua5.1.so "$pkgdir"/usr/lib/liblua.so.5.1
+    ln -s liblua5.1.so "$pkgdir"/usr/lib/liblua.so.$pkgver
+    cd "$pkgdir"/usr/share/man/man1
+    mv lua.1 lua5.1.1
+    mv luac.1 luac5.1.1
+}

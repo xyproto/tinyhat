@@ -1,29 +1,29 @@
-set pkgname mpg123
-set pkgver 1.33.7
-set pkgrel 1
-set pkgdesc 'Console based real time MPEG Audio Player for Layer 1, 2 and 3'
-set url https://mpg123.de/
-set nvchecker source=httpheader url=https://sourceforge.net/projects/mpg123/files/latest/download 'regex=mpg123-(.*)\.tar.bz2'
-set arch i486 i686 x32
-set license LGPL-2.1-only
-set depends alsa-lib glibc
-set provides lib{mpg,out,syn}123.so
-set flags arch
-set source https://downloads.sourceforge.net/sourceforge/mpg123/mpg123-$pkgver.tar.bz2
-set sha512sums 694743802bb7be0f4a39bf62e681ae0bfed769cb87dc6c5b6fb5f9245966631efb5c5b9bd58588f7af55ced5d020f97c8a54993e71b5295bc45ebd152473f40e
+pkgname = mpg123
+pkgver = 1.33.7
+pkgrel = 1
+pkgdesc = 'Console based real time MPEG Audio Player for Layer 1, 2 and 3'
+url = https://mpg123.de/
+nvchecker = source=httpheader url=https://sourceforge.net/projects/mpg123/files/latest/download 'regex=mpg123-(.*)\.tar.bz2'
+arch = i486 i686 x32
+license = LGPL-2.1-only
+depends = alsa-lib glibc
+provides = lib{mpg,out,syn}123.so
+flags = arch
+source = https://downloads.sourceforge.net/sourceforge/mpg123/mpg123-$pkgver.tar.bz2
+sha512sums = 694743802bb7be0f4a39bf62e681ae0bfed769cb87dc6c5b6fb5f9245966631efb5c5b9bd58588f7af55ced5d020f97c8a54993e71b5295bc45ebd152473f40e
 
-function build
-    cd mpg123-$pkgver; or return
+build {
+    cd mpg123-$pkgver
     ./configure \
         --prefix=/usr \
         --enable-int-quality \
-        --with-audio="alsa oss"; or return
+        --with-audio="alsa oss"
     # https://bugzilla.gnome.org/show_bug.cgi?id=655517
-    sed -i -e 's/ -shared / -Wl,-O1,--as-needed\0/g' libtool; or return
-    make; or return
-end
+    sed -i -e 's/ -shared / -Wl,-O1,--as-needed\0/g' libtool
+    make
+}
 
-function package
-    cd mpg123-$pkgver; or return
-    make DESTDIR="$pkgdir" install; or return
-end
+package {
+    cd mpg123-$pkgver
+    make DESTDIR="$pkgdir" install
+}

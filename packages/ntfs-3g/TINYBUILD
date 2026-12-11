@@ -1,28 +1,28 @@
-set pkgbase ntfs-3g
-set pkgname ntfs-3g ntfsprogs libntfs-3g
-set pkgver 2026.9.28
-set pkgrel 1
-set pkgdesc 'NTFS filesystem driver and utilities'
-set url https://www.tuxera.com/community/open-source-ntfs-3g/
-set nvchecker source=git git=https://github.com/tuxera/ntfs-3g.git prefix=v
-set arch i486 i686 x32
-set license GPL-2.0-or-later
-set depends glibc
-set makedepends fuse2 git
-set source "git+https://github.com/tuxera/ntfs-3g.git#tag=$pkgver"
-set sha256sums 20101fda5df9c3e9883dcaa42cc386ec656ba05ea74ec62f31281f471607a991
-set options '!emptydirs'
-set flags arch
+pkgbase = ntfs-3g
+pkgname = ntfs-3g ntfsprogs libntfs-3g
+pkgver = 2026.9.28
+pkgrel = 1
+pkgdesc = 'NTFS filesystem driver and utilities'
+url = https://www.tuxera.com/community/open-source-ntfs-3g/
+nvchecker = source=git git=https://github.com/tuxera/ntfs-3g.git prefix=v
+arch = i486 i686 x32
+license = GPL-2.0-or-later
+depends = glibc
+makedepends = fuse2 git
+source = "git+https://github.com/tuxera/ntfs-3g.git#tag=$pkgver"
+sha256sums = 20101fda5df9c3e9883dcaa42cc386ec656ba05ea74ec62f31281f471607a991
+options = '!emptydirs'
+flags = arch
 
-function prepare
-    cd $pkgbase; or return
+prepare {
+    cd $pkgbase
 
-    autoreconf -fiv; or return
-    sed 's|$(DESTDIR)/sbin|$(DESTDIR)/usr/bin|' -i {ntfsprogs,src}/Makefile.in; or return
-end
+    autoreconf -fiv
+    sed 's|$(DESTDIR)/sbin|$(DESTDIR)/usr/bin|' -i {ntfsprogs,src}/Makefile.in
+}
 
-function build
-    cd $pkgbase; or return
+build {
+    cd $pkgbase
 
     ./configure \
         --prefix=/usr \
@@ -34,47 +34,47 @@ function build
         --enable-xattr-mappings \
         --enable-posix-acls \
         --enable-extras \
-        --enable-crypto; or return
-    make; or return
-end
+        --enable-crypto
+    make
+}
 
-function _install
+_install {
     make \
         DESTDIR="$pkgdir" \
         rootbindir=/usr/bin \
         rootsbindir=/usr/bin \
         rootlibdir=/usr/lib \
-        $argv \
+        $args \
         install
-end
+}
 
-function package_ntfs-3g
-    set pkgdesc 'NTFS FUSE driver'
-    set -a depends fuse2 libntfs-3g
-    set -a optdepends 'ntfsprogs: userspace utilities'
-    set install ntfs-3g.install
+package_ntfs-3g {
+    pkgdesc = 'NTFS FUSE driver'
+    depends += fuse2 libntfs-3g
+    optdepends += 'ntfsprogs: userspace utilities'
+    install = ntfs-3g.install
 
-    cd $pkgbase; or return
+    cd $pkgbase
 
-    _install -C src; or return
-    ln -s /usr/bin/ntfs-3g "$pkgdir/usr/bin/mount.ntfs"; or return
-end
+    _install -C src
+    ln -s /usr/bin/ntfs-3g "$pkgdir/usr/bin/mount.ntfs"
+}
 
-function package_ntfsprogs
-    set pkgdesc 'NTFS userspace utilities'
-    set -a depends gnutls libgcrypt libntfs-3g util-linux-libs
+package_ntfsprogs {
+    pkgdesc = 'NTFS userspace utilities'
+    depends += gnutls libgcrypt libntfs-3g util-linux-libs
 
-    cd $pkgbase; or return
+    cd $pkgbase
 
-    _install -C ntfsprogs; or return
-    rm "$pkgdir"/usr/share/man/man8/ntfsfallocate.8; or return # uninstalled binary
-end
+    _install -C ntfsprogs
+    rm "$pkgdir"/usr/share/man/man8/ntfsfallocate.8  # uninstalled binary
+}
 
-function package_libntfs-3g
-    set pkgdesc 'NTFS-3G core library'
+package_libntfs-3g {
+    pkgdesc = 'NTFS-3G core library'
 
-    cd $pkgbase; or return
+    cd $pkgbase
 
-    _install -C include; or return
-    _install -C libntfs-3g; or return
-end
+    _install -C include
+    _install -C libntfs-3g
+}

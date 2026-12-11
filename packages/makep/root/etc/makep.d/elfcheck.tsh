@@ -1,0 +1,85 @@
+makep_check_elf {
+    local name = $args[1]
+    local dir = $args[2]
+    local class = ()
+    local machine = ()
+    local cpu = ()
+    local f = ()
+    local rel = ()
+    local target = ()
+    local header = ()
+    local got_class = ()
+    local got_machine = ()
+    if makep_has '!elfcheck' $options {
+        return 0
+    }
+    if test "$pkgarch" = any {
+        return 0
+    }
+    match $CARCH {
+        i486 i686 {
+            class = ELF32
+            machine = 'Intel 80386'
+            cpu = $CARCH
+        }
+        x32 {
+            class = ELF32
+            machine = 'Advanced Micro Devices X86-64'
+            cpu = x86_64
+        }
+        x86_64 {
+            class = ELF64
+            machine = 'Advanced Micro Devices X86-64'
+            cpu = x86_64
+        }
+        aarch64 {
+            class = ELF64
+            machine = AArch64
+            cpu = aarch64
+        }
+        * {
+            return 0
+        }
+    }
+    for f in $(find $dir -type f) {
+        rel = "$(string replace -- "$dir/" '' $f)"
+        target = $(string match -r -g -- '^usr/(lib/gcc/)?([^/]+-[^/]+)/' $rel)
+        if test $#target -gt 0 && ! string match -q -- "$cpu-*" $target[-1] {
+            continue
+        }
+        header = $(readelf -h -- $f 2> /dev/null) || continue
+        got_class = $(string match -r -g -- '^[[:space:]]*Class:[[:space:]]+([^[:space:]]+)' $header)
+        got_machine = $(string match -r -g -- '^[[:space:]]*Machine:[[:space:]]+(.+)$' $header)
+        if test $#got_class -eq 0 {
+            continue
+        }
+        if test "$got_class[1]" != $class -o "$got_machine[1]" != $machine {
+            makep_problems += "$name: $rel is $got_class[1] $got_machine[1], not $class $machine for $CARCH (use options !elfcheck if intended)"
+        }
+    }
+}
+
+makep_check_exports {
+    local name = $args[1]
+    local dir = $args[2]
+    local f = ()
+    local counts = ()
+    if makep_has '!elfcheck' $options {
+        return 0
+    }
+    for f in $dir/usr/lib/lib*.so.* {
+        if ! test -f $f || test -L $f {
+            continue
+        }
+        if ! readelf -h -- $f 2> /dev/null | grep -qE 'Type:[[:space:]]+DYN' {
+            continue
+        }
+        counts = $(readelf --dyn-syms -W -- $f 2> /dev/null | awk '
+            $7 == "ABS" && $8 !~ /_PRIVATE$/ { nodes++ }
+            ($5 == "GLOBAL" || $5 == "WEAK") && $7 != "UND" && $7 != "ABS" && ($4 == "FUNC" || $4 == "OBJECT" || $4 == "IFUNC") { syms++ }
+            END { print nodes + 0; print syms + 0 }')
+        if test $counts[1] -gt 0 -a $counts[2] -eq 0 {
+            makep_problems += "$name: $(string replace -- "$dir/" '' $f) defines symbol versions but exports no functions or data (broken symbol versioning?)"
+        }
+    }
+}

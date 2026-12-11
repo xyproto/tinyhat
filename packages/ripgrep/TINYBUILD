@@ -1,60 +1,60 @@
-set pkgname ripgrep
-set pkgver 16.0.0
-set pkgrel 1
-set pkgdesc 'A search tool that combines the usability of ag with the raw speed of grep'
-set arch i486 i686
-set url https://github.com/BurntSushi/ripgrep
-set nvchecker source=git git=https://github.com/BurntSushi/ripgrep.git
-set license 'MIT OR Unlicense'
-set depends glibc libgcc pcre2
-set makedepends rust
-set source "$url/archive/$pkgver/$pkgname-$pkgver.tar.gz"
-set sha512sums 306cac6b692f276518cc8a33fa897596a4d340d4c687f20ee06d47cbb978da90e6465f3158534522b14cef14279e7df1f8d7e06d58c6439ce463a7575c3cbcff
-set flags arch
+pkgname = ripgrep
+pkgver = 16.0.0
+pkgrel = 1
+pkgdesc = 'A search tool that combines the usability of ag with the raw speed of grep'
+arch = i486 i686
+url = https://github.com/BurntSushi/ripgrep
+nvchecker = source=git git=https://github.com/BurntSushi/ripgrep.git
+license = 'MIT OR Unlicense'
+depends = glibc libgcc pcre2
+makedepends = rust
+source = "$url/archive/$pkgver/$pkgname-$pkgver.tar.gz"
+sha512sums = 306cac6b692f276518cc8a33fa897596a4d340d4c687f20ee06d47cbb978da90e6465f3158534522b14cef14279e7df1f8d7e06d58c6439ce463a7575c3cbcff
+flags = arch
 
 # Use debug
-set -gx CARGO_PROFILE_RELEASE_DEBUG 2
-set -gx CARGO_PROFILE_RELEASE_STRIP false
+export CARGO_PROFILE_RELEASE_DEBUG = 2
+export CARGO_PROFILE_RELEASE_STRIP = false
 
 # Use LTO
-set -gx CARGO_PROFILE_RELEASE_LTO true
-set -gx CARGO_PROFILE_RELEASE_CODEGEN_UNITS 1
+export CARGO_PROFILE_RELEASE_LTO = true
+export CARGO_PROFILE_RELEASE_CODEGEN_UNITS = 1
 # network: cargo fetch downloads its crates in prepare (builds have no network access otherwise)
-set -a options network
+options += network
 
-function prepare
-    cd $pkgname-$pkgver; or return
-    cargo fetch --locked --target host-tuple; or return
-end
+prepare {
+    cd $pkgname-$pkgver
+    cargo fetch --locked --target host-tuple
+}
 
-function build
-    cd $pkgname-$pkgver; or return
-    cargo build --release --frozen --features pcre2; or return
-    if string match -q -- '*-gcc' $CC
-        env CARGO_HOST_BUILD=1 cargo build --release --frozen --target-dir target-host; or return
-    end
-end
+build {
+    cd $pkgname-$pkgver
+    cargo build --release --frozen --features pcre2
+    if string match -q -- '*-gcc' $CC {
+        env CARGO_HOST_BUILD=1 cargo build --release --frozen --target-dir target-host
+    }
+}
 
-function check
-    cd $pkgname-$pkgver; or return
-    cargo test --frozen --features pcre2; or return
-end
+check {
+    cd $pkgname-$pkgver
+    cargo test --frozen --features pcre2
+}
 
-function package
-    cd $pkgname-$pkgver; or return
-    install -vDm755 -t "$pkgdir/usr/bin" target/release/rg; or return
-    set -l rg target/release/rg
-    test -x target-host/release/rg; and set rg target-host/release/rg
-    mkdir -vp "$pkgdir/usr/share/zsh/site-functions"; or return
-    $rg --generate complete-zsh >"$pkgdir/usr/share/zsh/site-functions/_rg"; or return
-    mkdir -vp "$pkgdir/usr/share/bash-completion/completions"; or return
-    $rg --generate complete-bash >"$pkgdir/usr/share/bash-completion/completions/rg"; or return
-    mkdir -vp "$pkgdir/usr/share/fish/vendor_completions.d"; or return
-    $rg --generate complete-fish >"$pkgdir/usr/share/fish/vendor_completions.d/rg.fish"; or return
-    mkdir -vp "$pkgdir/usr/share/man/man1"; or return
-    $rg --generate man >"$pkgdir/usr/share/man/man1/rg.1"; or return
-    install -vDm644 -t "$pkgdir/usr/share/doc/$pkgname" README.md; or return
-    install -vDm644 -t "$pkgdir/usr/share/licenses/$pkgname" COPYING; or return
-    install -vDm644 -t "$pkgdir/usr/share/licenses/$pkgname" LICENSE-MIT; or return
-    install -vDm644 -t "$pkgdir/usr/share/licenses/$pkgname" UNLICENSE; or return
-end
+package {
+    cd $pkgname-$pkgver
+    install -vDm755 -t "$pkgdir/usr/bin" target/release/rg
+    local rg = target/release/rg
+    test -x target-host/release/rg && rg = target-host/release/rg
+    mkdir -vp "$pkgdir/usr/share/zsh/site-functions"
+    $rg --generate complete-zsh > "$pkgdir/usr/share/zsh/site-functions/_rg"
+    mkdir -vp "$pkgdir/usr/share/bash-completion/completions"
+    $rg --generate complete-bash > "$pkgdir/usr/share/bash-completion/completions/rg"
+    mkdir -vp "$pkgdir/usr/share/fish/vendor_completions.d"
+    $rg --generate complete-fish > "$pkgdir/usr/share/fish/vendor_completions.d/rg.fish"
+    mkdir -vp "$pkgdir/usr/share/man/man1"
+    $rg --generate man > "$pkgdir/usr/share/man/man1/rg.1"
+    install -vDm644 -t "$pkgdir/usr/share/doc/$pkgname" README.md
+    install -vDm644 -t "$pkgdir/usr/share/licenses/$pkgname" COPYING
+    install -vDm644 -t "$pkgdir/usr/share/licenses/$pkgname" LICENSE-MIT
+    install -vDm644 -t "$pkgdir/usr/share/licenses/$pkgname" UNLICENSE
+}

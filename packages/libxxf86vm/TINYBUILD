@@ -1,24 +1,24 @@
-set pkgname libxxf86vm
-set pkgver 1.1.7
-set pkgrel 1
-set pkgdesc 'X11 XFree86 video mode extension library'
-set arch i486 i686 x32
-set url https://xorg.freedesktop.org/
-set nvchecker source=gitlab gitlab=xorg/lib/libXxf86vm host=gitlab.freedesktop.org 'include_regex=.*libXxf86vm-.*' use_max_tag=true prefix=libXxf86vm-
-set license X11-distribute-modifications-variant
-set depends libxext libx11 glibc xorgproto
-set source "https://xorg.freedesktop.org//releases/individual/lib/libXxf86vm-$pkgver.tar.xz"
-set sha256sums ae50c0f669e0af5a67cc4cd0f54f21d64a64d2660af883e80e95d3fe51b945d8
-set flags arch
+pkgname = libxxf86vm
+pkgver = 1.1.7
+pkgrel = 1
+pkgdesc = 'X11 XFree86 video mode extension library'
+arch = i486 i686 x32
+url = https://xorg.freedesktop.org/
+nvchecker = source=gitlab gitlab=xorg/lib/libXxf86vm host=gitlab.freedesktop.org 'include_regex=.*libXxf86vm-.*' use_max_tag=true prefix=libXxf86vm-
+license = X11-distribute-modifications-variant
+depends = libxext libx11 glibc xorgproto
+source = "https://xorg.freedesktop.org//releases/individual/lib/libXxf86vm-$pkgver.tar.xz"
+sha256sums = ae50c0f669e0af5a67cc4cd0f54f21d64a64d2660af883e80e95d3fe51b945d8
+flags = arch
 
-function build
-    cd libXxf86vm-$pkgver; or return
-    ./configure --prefix=/usr --disable-static; or return
-    make; or return
-end
+build {
+    cd libXxf86vm-$pkgver
+    ./configure --prefix=/usr --disable-static
+    make
+}
 
-function package
-    cd libXxf86vm-$pkgver; or return
-    make DESTDIR="$pkgdir" install; or return
-    install -Dm644 COPYING "$pkgdir/usr/share/licenses/$pkgname/COPYING"; or return
-end
+package {
+    cd libXxf86vm-$pkgver
+    make DESTDIR="$pkgdir" install
+    install -Dm644 COPYING "$pkgdir/usr/share/licenses/$pkgname/COPYING"
+}

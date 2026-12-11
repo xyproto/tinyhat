@@ -1,24 +1,24 @@
-set pkgname python-hatch-vcs
-set pkgver 0.5.0
-set pkgrel 1
-set pkgdesc 'Hatch plugin for versioning with your preferred VCS'
-set arch any
-set url https://github.com/ofek/hatch-vcs
-set nvchecker source=git git=https://github.com/ofek/hatch-vcs.git prefix=v
-set license MIT
-set depends python python-hatchling python-setuptools-scm
-set makedepends git python-build python-hatchling python-installer
-set source "git+$url.git#tag=v$pkgver"
-set sha256sums fb36884cededee69acaf3eab9129e38dfa5551aee97ae7414e45a33e283974f8
-set flags arch
+pkgname = python-hatch-vcs
+pkgver = 0.5.0
+pkgrel = 1
+pkgdesc = 'Hatch plugin for versioning with your preferred VCS'
+arch = any
+url = https://github.com/ofek/hatch-vcs
+nvchecker = source=git git=https://github.com/ofek/hatch-vcs.git prefix=v
+license = MIT
+depends = python python-hatchling python-setuptools-scm
+makedepends = git python-build python-hatchling python-installer
+source = "git+$url.git#tag=v$pkgver"
+sha256sums = fb36884cededee69acaf3eab9129e38dfa5551aee97ae7414e45a33e283974f8
+flags = arch
 
-function build
-    cd hatch-vcs; or return
-    python -m build --wheel --no-isolation; or return
-end
+build {
+    cd hatch-vcs
+    python -m build --wheel --no-isolation
+}
 
-function package
-    cd hatch-vcs; or return
-    python -m installer --destdir="$pkgdir" dist/*.whl; or return
-    install -Dm644 LICENSE.txt -t "$pkgdir/usr/share/licenses/$pkgname/"; or return
-end
+package {
+    cd hatch-vcs
+    python -m installer --destdir="$pkgdir" dist/*.whl
+    install -Dm644 LICENSE.txt -t "$pkgdir/usr/share/licenses/$pkgname/"
+}

@@ -1,37 +1,37 @@
-set pkgname openexr
-set pkgver 3.5.2
-set pkgrel 1
-set pkgdesc 'A high dynamic-range image file format library'
-set url https://www.openexr.com/
-set nvchecker source=github github=AcademySoftwareFoundation/openexr use_latest_release=true prefix=v
-set arch i486 i686 x32
-set license BSD-3-Clause
-set depends glibc imath libdeflate libgcc libstdc++ openjph zstd
-set makedepends cmake git pybind11
-set optdepends 'python: for python bindings'
-set source "git+https://github.com/openexr/openexr#tag=v$pkgver"
-set sha256sums 9b74b006e2751d179593923ed1aad2601fee296562ec4c3f6e029261b6ead548
-set flags arch
+pkgname = openexr
+pkgver = 3.5.2
+pkgrel = 1
+pkgdesc = 'A high dynamic-range image file format library'
+url = https://www.openexr.com/
+nvchecker = source=github github=AcademySoftwareFoundation/openexr use_latest_release=true prefix=v
+arch = i486 i686 x32
+license = BSD-3-Clause
+depends = glibc imath libdeflate libgcc libstdc++ openjph zstd
+makedepends = cmake git pybind11
+optdepends = 'python: for python bindings'
+source = "git+https://github.com/openexr/openexr#tag=v$pkgver"
+sha256sums = 9b74b006e2751d179593923ed1aad2601fee296562ec4c3f6e029261b6ead548
+flags = arch
 
-function prepare
+prepare {
     # unpin scikit-build-core version
-    sed 's|scikit-build-core[^"]*|scikit-build-core|' -i openexr/pyproject.toml; or return
+    sed 's|scikit-build-core[^"]*|scikit-build-core|' -i openexr/pyproject.toml
     # Fix python module install dir
-    git -C $pkgname cherry-pick -n 30345db72944b38926f13b5114b9a01b4b553890; or return
-end
+    git -C $pkgname cherry-pick -n 30345db72944b38926f13b5114b9a01b4b553890
+}
 
-function build
+build {
     cmake -B build -S $pkgname \
         -DCMAKE_INSTALL_PREFIX=/usr \
         -DCMAKE_BUILD_TYPE=None \
-        -DOPENEXR_BUILD_PYTHON=ON; or return
-    cmake --build build; or return
-end
+        -DOPENEXR_BUILD_PYTHON=ON
+    cmake --build build
+}
 
-function package
-    DESTDIR="$pkgdir" cmake --install build; or return
-    install -Dm644 $pkgname/LICENSE.md -t "$pkgdir"/usr/share/licenses/$pkgname; or return
+package {
+    DESTDIR="$pkgdir" cmake --install build
+    install -Dm644 $pkgname/LICENSE.md -t "$pkgdir"/usr/share/licenses/$pkgname
 
-    python -m compileall -s "$pkgdir" -p / "$pkgdir"/usr/lib/python*; or return
-    python -Om compileall -s "$pkgdir" -p / "$pkgdir"/usr/lib/python*; or return
-end
+    python -m compileall -s "$pkgdir" -p / "$pkgdir"/usr/lib/python*
+    python -Om compileall -s "$pkgdir" -p / "$pkgdir"/usr/lib/python*
+}

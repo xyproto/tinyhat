@@ -1,24 +1,24 @@
-set -g _target arm-none-eabi
-set pkgname $_target-binutils
-set pkgver 2.47
-set pkgrel 2
-set pkgdesc 'A set of programs to assemble and manipulate binary and object files for the ARM EABI (bare-metal) target'
-set arch i486 i686 x32
-set url https://www.gnu.org/software/binutils/
-set nvchecker source=git git=https://sourceware.org/git/binutils-gdb.git prefix=binutils- 'include_regex=binutils-.*' from_pattern=_ to_pattern=.
-set license GPL
-set depends zlib libelf
-set flags arch
-set source "https://ftp.gnu.org/gnu/binutils/binutils-$pkgver.tar.bz2"
-set sha256sums 3068128c75cda9f898ccb4211d360246e8e195ffcc9dfb655b23ae23a54800e8
+_target = arm-none-eabi
+pkgname = $_target-binutils
+pkgver = 2.47
+pkgrel = 2
+pkgdesc = 'A set of programs to assemble and manipulate binary and object files for the ARM EABI (bare-metal) target'
+arch = i486 i686 x32
+url = https://www.gnu.org/software/binutils/
+nvchecker = source=git git=https://sourceware.org/git/binutils-gdb.git prefix=binutils- 'include_regex=binutils-.*' from_pattern=_ to_pattern=.
+license = GPL
+depends = zlib libelf
+flags = arch
+source = "https://ftp.gnu.org/gnu/binutils/binutils-$pkgver.tar.bz2"
+sha256sums = 3068128c75cda9f898ccb4211d360246e8e195ffcc9dfb655b23ae23a54800e8
 
-function prepare
-    cd binutils-$pkgver; or return
-    sed -i '/ac_cpp=/s/$CPPFLAGS/$CPPFLAGS -O2/' libiberty/configure; or return
-end
+prepare {
+    cd binutils-$pkgver
+    sed -i '/ac_cpp=/s/$CPPFLAGS/$CPPFLAGS -O2/' libiberty/configure
+}
 
-function build
-    cd binutils-$pkgver; or return
+build {
+    cd binutils-$pkgver
 
     ./configure --target=$_target \
         --with-sysroot=/usr/$_target \
@@ -33,28 +33,28 @@ function build
         --enable-gold \
         --enable-plugins \
         --enable-deterministic-archives \
-        --without-debuginfod; or return
+        --without-debuginfod
 
-    make; or return
-end
+    make
+}
 
-function check
-    cd binutils-$pkgver; or return
+check {
+    cd binutils-$pkgver
 
     # unset LDFLAGS as testsuite makes assumptions about which ones are active
     # do not abort on errors - manually check log files
-    make LDFLAGS="" -k check; or true
-end
+    make LDFLAGS="" -k check || true
+}
 
-function package
-    cd binutils-$pkgver; or return
+package {
+    cd binutils-$pkgver
 
-    make DESTDIR="$pkgdir" install; or return
+    make DESTDIR="$pkgdir" install
 
     # Remove file conflicting with host binutils and manpages for MS Windows tools
-    rm "$pkgdir"/usr/share/man/man1/arm-none-eabi-{dlltool,windres,windmc}*; or return
-    rm "$pkgdir"/usr/lib/bfd-plugins/libdep.so; or return
+    rm "$pkgdir"/usr/share/man/man1/arm-none-eabi-{dlltool,windres,windmc}*
+    rm "$pkgdir"/usr/lib/bfd-plugins/libdep.so
 
     # Remove info documents that conflict with host version
-    rm -r "$pkgdir"/usr/share/info; or return
-end
+    rm -r "$pkgdir"/usr/share/info
+}

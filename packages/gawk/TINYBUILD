@@ -1,25 +1,25 @@
-set pkgname gawk
-set pkgver 5.4.1
-set pkgrel 2
-set pkgdesc 'GNU version of awk'
-set arch i486 i686 x32
-set url https://www.gnu.org/software/gawk/
-set nvchecker source=git git=https://git.savannah.gnu.org/git/gawk.git prefix=gawk-
-set license GPL-3.0-or-later
-set depends sh glibc mpfr
-set source "https://ftp.gnu.org/pub/gnu/gawk/gawk-$pkgver.tar.gz"
-set sha256sums 8b3b0ea83930311a3f30905d3ce898d32c6103c2fe20d6a90b40341171b174de
-set flags arch
+pkgname = gawk
+pkgver = 5.4.1
+pkgrel = 2
+pkgdesc = 'GNU version of awk'
+arch = i486 i686 x32
+url = https://www.gnu.org/software/gawk/
+nvchecker = source=git git=https://git.savannah.gnu.org/git/gawk.git prefix=gawk-
+license = GPL-3.0-or-later
+depends = sh glibc mpfr
+source = "https://ftp.gnu.org/pub/gnu/gawk/gawk-$pkgver.tar.gz"
+sha256sums = 8b3b0ea83930311a3f30905d3ce898d32c6103c2fe20d6a90b40341171b174de
+flags = arch
 
-function build
-    cd $pkgname-$pkgver; or return
-    ./configure --prefix=/usr --libexecdir=/usr/lib --sysconfdir=/etc --without-libsigsegv; or return
-    make; or return
-end
+build {
+    cd $pkgname-$pkgver
+    ./configure --prefix=/usr --libexecdir=/usr/lib --sysconfdir=/etc --without-libsigsegv
+    make
+}
 
-function package
-    cd $pkgname-$pkgver; or return
-    make DESTDIR="$pkgdir" install; or return
+package {
+    cd $pkgname-$pkgver
+    make DESTDIR="$pkgdir" install
     # /usr/bin/awk is nawk in Tiny Hat (packages/nawk), so that both can be installed
-    rm "$pkgdir/usr/bin/awk"; or return
-end
+    rm "$pkgdir/usr/bin/awk"
+}

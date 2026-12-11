@@ -1,29 +1,29 @@
-set pkgname pixman
-set pkgver 0.46.4
-set pkgrel 2
-set pkgdesc 'The pixel-manipulation library for X and cairo'
-set arch i486 i686 x32
-set url https://gitlab.freedesktop.org/pixman/pixman
-set nvchecker source=gitlab gitlab=pixman/pixman host=gitlab.freedesktop.org use_max_tag=true prefix=pixman-
-set license MIT
-set depends glibc
-set makedepends meson libpng
-set provides libpixman-1.so
-set source "https://www.x.org/releases/individual/lib/pixman-$pkgver.tar.xz"
-set sha256sums a098c33924754ad43f981b740f6d576c70f9ed1006e12221b1845431ebce1239
-set flags arch
+pkgname = pixman
+pkgver = 0.46.4
+pkgrel = 2
+pkgdesc = 'The pixel-manipulation library for X and cairo'
+arch = i486 i686 x32
+url = https://gitlab.freedesktop.org/pixman/pixman
+nvchecker = source=gitlab gitlab=pixman/pixman host=gitlab.freedesktop.org use_max_tag=true prefix=pixman-
+license = MIT
+depends = glibc
+makedepends = meson libpng
+provides = libpixman-1.so
+source = "https://www.x.org/releases/individual/lib/pixman-$pkgver.tar.xz"
+sha256sums = a098c33924754ad43f981b740f6d576c70f9ed1006e12221b1845431ebce1239
+flags = arch
 
-function build
-    set -l simd -D a64-neon=disabled
-    test $CARCH = aarch64; and set simd -D mmx=disabled -D sse2=disabled -D ssse3=disabled
-    if test $CARCH = i486; and string match -q -- '*clang' $CC
-        set -a simd -D mmx=disabled
-    end
-    arch-meson $pkgname-$pkgver build -D loongson-mmi=disabled -D vmx=disabled -D arm-simd=disabled -D neon=disabled $simd -D rvv=disabled -D mips-dspr2=disabled -D gtk=disabled -D openmp=disabled; or return
-    ninja -C build; or return
-end
+build {
+    local simd = -D a64-neon=disabled
+    test $CARCH = aarch64 && simd = -D mmx=disabled -D sse2=disabled -D ssse3=disabled
+    if test $CARCH = i486 && string match -q -- '*clang' $CC {
+        simd += -D mmx=disabled
+    }
+    arch-meson $pkgname-$pkgver build -D loongson-mmi=disabled -D vmx=disabled -D arm-simd=disabled -D neon=disabled $simd -D rvv=disabled -D mips-dspr2=disabled -D gtk=disabled -D openmp=disabled
+    ninja -C build
+}
 
-function package
-    DESTDIR="$pkgdir" meson install -C build; or return
-    install -Dt "$pkgdir/usr/share/licenses/$pkgname" -m644 $pkgname-$pkgver/COPYING; or return
-end
+package {
+    DESTDIR="$pkgdir" meson install -C build
+    install -Dt "$pkgdir/usr/share/licenses/$pkgname" -m644 $pkgname-$pkgver/COPYING
+}

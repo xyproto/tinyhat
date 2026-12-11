@@ -1,39 +1,39 @@
-set pkgname libthai
-set pkgver 0.1.30
-set pkgrel 1
-set pkgdesc 'Thai language support library'
-set arch i486 i686 x32
-set url https://linux.thai.net/projects/libthai
-set nvchecker source=git git=https://github.com/tlwg/libthai.git prefix=v
-set license LGPL-2.1-or-later
-set depends glibc libdatrie
+pkgname = libthai
+pkgver = 0.1.30
+pkgrel = 1
+pkgdesc = 'Thai language support library'
+arch = i486 i686 x32
+url = https://linux.thai.net/projects/libthai
+nvchecker = source=git git=https://github.com/tlwg/libthai.git prefix=v
+license = LGPL-2.1-or-later
+depends = glibc libdatrie
 # No documentation (doxygen)
-set makedepends autoconf-archive git
-set source "git+https://github.com/tlwg/libthai.git#tag=v$pkgver"
-set b2sums b098f6dfdfc23b77e9b56861cdb71897e7d77a9c5d2196119192ff80c592b78bf580006b56134641b5e3882a833f983ac471a19991fc94b6cb165377a828ff07
-set flags arch
+makedepends = autoconf-archive git
+source = "git+https://github.com/tlwg/libthai.git#tag=v$pkgver"
+b2sums = b098f6dfdfc23b77e9b56861cdb71897e7d77a9c5d2196119192ff80c592b78bf580006b56134641b5e3882a833f983ac471a19991fc94b6cb165377a828ff07
+flags = arch
 
-function prepare
-    cd $pkgname; or return
-    autoreconf -fi; or return
-end
+prepare {
+    cd $pkgname
+    autoreconf -fi
+}
 
-function build
-    cd $pkgname; or return
+build {
+    cd $pkgname
     ./configure \
         --prefix=/usr \
         --sysconfdir=/etc \
         --localstatedir=/var \
-        --disable-doxygen-doc; or return
-    make; or return
-end
+        --disable-doxygen-doc
+    make
+}
 
-function check
-    cd $pkgname; or return
-    make check; or return
-end
+check {
+    cd $pkgname
+    make check
+}
 
-function package
-    cd $pkgname; or return
-    make DESTDIR="$pkgdir" install; or return
-end
+package {
+    cd $pkgname
+    make DESTDIR="$pkgdir" install
+}

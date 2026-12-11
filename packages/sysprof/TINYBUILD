@@ -1,58 +1,58 @@
-set pkgbase sysprof
-set pkgname sysprof libsysprof-capture
-set pkgver 51.0
-set pkgrel 1
-set pkgdesc 'Kernel based performance profiler'
-set arch i486 i686 x32
-set url https://apps.gnome.org/Sysprof/
-set nvchecker source=git git=https://gitlab.gnome.org/GNOME/sysprof.git 'include_regex=\d+(\.\d+)*' 'from_pattern=\.([a-z])' 'to_pattern=\1'
-set license GPL-3.0-or-later
-set depends cairo glib2 glibc json-glib libdex libelf libgcc libstdc++ libunwind pango polkit systemd-libs
+pkgbase = sysprof
+pkgname = sysprof libsysprof-capture
+pkgver = 51.0
+pkgrel = 1
+pkgdesc = 'Kernel based performance profiler'
+arch = i486 i686 x32
+url = https://apps.gnome.org/Sysprof/
+nvchecker = source=git git=https://gitlab.gnome.org/GNOME/sysprof.git 'include_regex=\d+(\.\d+)*' 'from_pattern=\.([a-z])' 'to_pattern=\1'
+license = GPL-3.0-or-later
+depends = cairo glib2 glibc json-glib libdex libelf libgcc libstdc++ libunwind pango polkit systemd-libs
 # No help (yelp-tools)
-set makedepends git meson glib2-devel
-set source "git+https://gitlab.gnome.org/GNOME/sysprof.git#tag=$pkgver"
-set sha256sums 6ea270ef138061a87d193bdd1a908e6457cd20db4551408b329444b0a634f798
-set flags arch
+makedepends = git meson glib2-devel
+source = "git+https://gitlab.gnome.org/GNOME/sysprof.git#tag=$pkgver"
+sha256sums = 6ea270ef138061a87d193bdd1a908e6457cd20db4551408b329444b0a634f798
+flags = arch
 
-function prepare
-    cd sysprof; or return
-end
+prepare {
+    cd sysprof
+}
 
-function build
-    set -a CFLAGS -ffat-lto-objects
-    arch-meson sysprof build -Dgtk=false -Dhelp=false; or return
-    meson compile -C build; or return
-end
+build {
+    CFLAGS += -ffat-lto-objects
+    arch-meson sysprof build -Dgtk=false -Dhelp=false
+    meson compile -C build
+}
 
-function _pick
-    set -l p "$argv[1]"
-    set -l f
-    set -l d
-    set -e argv[1]
-    for f in $argv
-        set d "$srcdir/$p/$(string replace -r -- '^'(string escape --style=regex -- "$pkgdir")'/' '' "$f")"
-        mkdir -p "$(dirname "$d")"; or return
-        mv "$f" "$d"; or return
-        rmdir -p --ignore-fail-on-non-empty "$(dirname "$f")"; or return
-    end
-end
+_pick {
+    local p = "$args[1]"
+    local f = ()
+    local d = ()
+    args = $args[2..]
+    for f in $args {
+        d = "$srcdir/$p/$(string replace -r -- '^'$(string escape --style=regex -- "$pkgdir")'/' '' "$f")"
+        mkdir -p "$(dirname "$d")"
+        mv "$f" "$d"
+        rmdir -p --ignore-fail-on-non-empty "$(dirname "$f")"
+    }
+}
 
-function package_libsysprof-capture
-    set pkgdesc "$pkgdesc - capture library"
-    set depends
-    set license BSD-2-Clause-Patent
-    mv capture/* "$pkgdir"; or return
-    install -Dt "$pkgdir/usr/share/licenses/$pkgname" -m644 sysprof/src/libsysprof-capture/COPYING; or return
-end
+package_libsysprof-capture {
+    pkgdesc = "$pkgdesc - capture library"
+    depends = ()
+    license = BSD-2-Clause-Patent
+    mv capture/* "$pkgdir"
+    install -Dt "$pkgdir/usr/share/licenses/$pkgname" -m644 sysprof/src/libsysprof-capture/COPYING
+}
 
-function package_sysprof
-    set -a depends libsysprof-capture
-    set groups gnome-extra
-    meson install -C build --no-rebuild --destdir "$pkgdir"; or return
-    cd "$pkgdir"; or return
-    _pick capture usr/lib/libsysprof-capture-*; or return
-    _pick capture usr/lib/pkgconfig/sysprof-capture-*; or return
-    _pick capture usr/include/sysprof-*/sysprof-{address,capture,clock,collector,macros}.h; or return
-    _pick capture usr/include/sysprof-*/sysprof-{platform,version,version-macros}.h; or return
-    _pick capture usr/include/sysprof-*/sysprof-capture-{condition,cursor,reader,types,writer}.h; or return
-end
+package_sysprof {
+    depends += libsysprof-capture
+    groups = gnome-extra
+    meson install -C build --no-rebuild --destdir "$pkgdir"
+    cd "$pkgdir"
+    _pick capture usr/lib/libsysprof-capture-*
+    _pick capture usr/lib/pkgconfig/sysprof-capture-*
+    _pick capture usr/include/sysprof-*/sysprof-{address,capture,clock,collector,macros}.h
+    _pick capture usr/include/sysprof-*/sysprof-{platform,version,version-macros}.h
+    _pick capture usr/include/sysprof-*/sysprof-capture-{condition,cursor,reader,types,writer}.h
+}

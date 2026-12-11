@@ -1,46 +1,47 @@
 # The boot splash, its animations and the tools to write new ones. The Boot Animations gallery (a GTK 4 program) is
 # packaged on its own, by packages/tinyhat-boot-animations, so that the splash needs nothing from GTK
-set pkgname tinyhat-splash
-set pkgver 1.0.3
-set pkgrel 1
-set pkgdesc 'Tiny Hat boot splash, and the boot and shutdown animations in C'
-set arch i486 i686 x32
-set url https://github.com/xyproto/tinyhat-bootsplash
-set license BSD-3-Clause
-set depends glibc sh
-set makedepends_build kbd python
-set optdepends 'tcc: building animations' 'make: building animations' 'orbiton: editing animations' \
-    'tinyhat-boot-animations: choosing and previewing animations'
-set provides tinyhat-bootsplash
-set source "tinyhat-bootsplash-$pkgver.tar.gz::https://github.com/xyproto/tinyhat-bootsplash/archive/refs/tags/v$pkgver.tar.gz"
-set sha256sums f843dd71a32c1ed06c76e06daafe67dee61ce5c8c69b038a22146d0d55d9c485
+pkgname = tinyhat-splash
+pkgver = 1.0.3
+pkgrel = 1
+pkgdesc = 'Tiny Hat boot splash, and the boot and shutdown animations in C'
+arch = i486 i686 x32
+url = https://github.com/xyproto/tinyhat-bootsplash
+license = BSD-3-Clause
+depends = glibc sh
+makedepends_build = kbd python
+optdepends = (
+    'tcc: building animations' 'make: building animations' 'orbiton: editing animations' 'tinyhat-boot-animations: choosing and previewing animations'
+)
+provides = tinyhat-bootsplash
+source = "tinyhat-bootsplash-$pkgver.tar.gz::https://github.com/xyproto/tinyhat-bootsplash/archive/refs/tags/v$pkgver.tar.gz"
+sha256sums = f843dd71a32c1ed06c76e06daafe67dee61ce5c8c69b038a22146d0d55d9c485
 
-set -g _animations tinyhat orbits
+_animations = tinyhat orbits
 
-function build
-    cd tinyhat-bootsplash-$pkgver; or return
+build {
+    cd tinyhat-bootsplash-$pkgver
     # The theme colours come from the environment, as #rrggbb
-    set -l hat (string replace -r '^#' '' -- "$TINYHAT_THEME_HAT_COLOR")
-    set -l highlight (string replace -r '^#' '' -- "$TINYHAT_THEME_HAT_HIGHLIGHT_COLOR")
+    local hat = $(string replace -r '^#' '' -- "$TINYHAT_THEME_HAT_COLOR")
+    local highlight = $(string replace -r '^#' '' -- "$TINYHAT_THEME_HAT_HIGHLIGHT_COLOR")
     # Not "make all", which also builds the gallery
     make PREFIX=/usr COLORS="-DHAT_COLOR=0x$hat -DHAT_HIGHLIGHT_COLOR=0x$highlight" SPLASH_LDFLAGS=-static \
-        tinyhat-splash animations; or return
-end
+        tinyhat-splash animations
+}
 
-function package
-    cd tinyhat-bootsplash-$pkgver; or return
+package {
+    cd tinyhat-bootsplash-$pkgver
     # The install target of the Makefile, without the gallery
-    set -l data "$pkgdir"/usr/share/tinyhat-bootsplash
-    set -l lib "$pkgdir"/usr/lib/tinyhat-bootsplash
-    install -Dm755 tinyhat-splash "$pkgdir"/usr/bin/tinyhat-splash; or return
-    $STRIP --strip-all "$pkgdir"/usr/bin/tinyhat-splash; or return
-    install -Dm755 scripts/tinyhat-bootsplash-activate "$pkgdir"/usr/bin/tinyhat-bootsplash-activate; or return
-    install -Dm644 -t $data/runtime runtime/anim.h runtime/draw.c runtime/main.c; or return
-    install -Dm644 -t $data/templates/basic templates/basic/anim.c templates/basic/Makefile templates/basic/compile_flags.txt; or return
-    for a in $_animations
-        install -Dm644 -t $data/animations/$a animations/$a/anim.c animations/$a/Makefile animations/$a/compile_flags.txt; or return
-        install -Dm755 animations/$a/anim $lib/animations/$a; or return
-    end
-    install -dm755 $lib/activate.d; or return
-    install -Dm644 LICENSE "$pkgdir"/usr/share/licenses/tinyhat-bootsplash/LICENSE; or return
-end
+    local data = "$pkgdir"/usr/share/tinyhat-bootsplash
+    local lib = "$pkgdir"/usr/lib/tinyhat-bootsplash
+    install -Dm755 tinyhat-splash "$pkgdir"/usr/bin/tinyhat-splash
+    $STRIP --strip-all "$pkgdir"/usr/bin/tinyhat-splash
+    install -Dm755 scripts/tinyhat-bootsplash-activate "$pkgdir"/usr/bin/tinyhat-bootsplash-activate
+    install -Dm644 -t $data/runtime runtime/anim.h runtime/draw.c runtime/main.c
+    install -Dm644 -t $data/templates/basic templates/basic/anim.c templates/basic/Makefile templates/basic/compile_flags.txt
+    for a in $_animations {
+        install -Dm644 -t $data/animations/$a animations/$a/anim.c animations/$a/Makefile animations/$a/compile_flags.txt
+        install -Dm755 animations/$a/anim $lib/animations/$a
+    }
+    install -dm755 $lib/activate.d
+    install -Dm644 LICENSE "$pkgdir"/usr/share/licenses/tinyhat-bootsplash/LICENSE
+}

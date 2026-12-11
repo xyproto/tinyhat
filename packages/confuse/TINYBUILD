@@ -1,38 +1,38 @@
-set pkgname confuse
-set pkgver 3.4
-set pkgrel 1
-set pkgdesc 'Small configuration file parser library for C'
-set arch i486 i686 x32
-set url https://github.com/libconfuse/libconfuse
-set nvchecker source=git git=https://github.com/libconfuse/libconfuse.git prefix=v
-set license ISC
-set depends glibc
-set makedepends git
-set options '!emptydirs'
-set source "$pkgname::git+$url#tag=v$pkgver"
-set sha512sums 358f13f742fc3bf3beb20783159dd2d8d7f8f996866c8d809d23424a830b666a0c3150e9d4d2e40dbeda54fd7be16da08be85af3a17b72941a2e7431501415a4
-set b2sums 737568810f2897ffb573b600a82b5acc336b6560ce3fcb953d9b281964706afef85229a919bb9fbdcf512ec99221d7ef0b499f8e731725a5a13295550b55334f
-set flags arch
+pkgname = confuse
+pkgver = 3.4
+pkgrel = 1
+pkgdesc = 'Small configuration file parser library for C'
+arch = i486 i686 x32
+url = https://github.com/libconfuse/libconfuse
+nvchecker = source=git git=https://github.com/libconfuse/libconfuse.git prefix=v
+license = ISC
+depends = glibc
+makedepends = git
+options = '!emptydirs'
+source = "$pkgname::git+$url#tag=v$pkgver"
+sha512sums = 358f13f742fc3bf3beb20783159dd2d8d7f8f996866c8d809d23424a830b666a0c3150e9d4d2e40dbeda54fd7be16da08be85af3a17b72941a2e7431501415a4
+b2sums = 737568810f2897ffb573b600a82b5acc336b6560ce3fcb953d9b281964706afef85229a919bb9fbdcf512ec99221d7ef0b499f8e731725a5a13295550b55334f
+flags = arch
 
-function prepare
-    cd $pkgname; or return
-    autoreconf -vfi; or return
-end
+prepare {
+    cd $pkgname
+    autoreconf -vfi
+}
 
-function build
-    cd $pkgname; or return
-    ./configure --prefix=/usr --enable-shared; or return
-    make; or return
-end
+build {
+    cd $pkgname
+    ./configure --prefix=/usr --enable-shared
+    make
+}
 
-function check
-    cd $pkgname; or return
-    make check; or return
-end
+check {
+    cd $pkgname
+    make check
+}
 
-function package
-    cd $pkgname; or return
-    make DESTDIR="$pkgdir" install; or return
+package {
+    cd $pkgname
+    make DESTDIR="$pkgdir" install
     # license
-    install -vDm644 -t "$pkgdir/usr/share/licenses/$pkgname" LICENSE; or return
-end
+    install -vDm644 -t "$pkgdir/usr/share/licenses/$pkgname" LICENSE
+}

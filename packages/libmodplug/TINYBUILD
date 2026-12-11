@@ -1,35 +1,39 @@
-set pkgname libmodplug
-set pkgver 0.8.9.2
-set pkgrel 1
-set pkgdesc 'A MOD playing library'
-set arch i486 i686 x32
-set url https://github.com/Konstanty/libmodplug
-set nvchecker source=regex url=https://sourceforge.net/projects/modplug-xmms/best_release.json 'regex=libmodplug-([\d.]+).tar'
-set license LicenseRef-PublicDomain
-set depends glibc libstdc++
-set makedepends git
-set source "git+https://github.com/Konstanty/libmodplug.git#tag=v$pkgver" \
+pkgname = libmodplug
+pkgver = 0.8.9.2
+pkgrel = 1
+pkgdesc = 'A MOD playing library'
+arch = i486 i686 x32
+url = https://github.com/Konstanty/libmodplug
+nvchecker = source=regex url=https://sourceforge.net/projects/modplug-xmms/best_release.json 'regex=libmodplug-([\d.]+).tar'
+license = LicenseRef-PublicDomain
+depends = glibc libstdc++
+makedepends = git
+source = (
+    "git+https://github.com/Konstanty/libmodplug.git#tag=v$pkgver"
     libmodplug-0.8.9.0-no-fast-math.patch
-set sha256sums cf35b5b5a9b504a7fbf3d5b28fb096e2e9d015a20c9cebec372c41c7d6bd277f \
+)
+sha256sums = (
+    cf35b5b5a9b504a7fbf3d5b28fb096e2e9d015a20c9cebec372c41c7d6bd277f
     24b97252803b39546199715158ab1d61616755c6c9756f8b2b9b1948477ce4ed
-set flags arch
+)
+flags = arch
 
-function prepare
-    cd $pkgname; or return
+prepare {
+    cd $pkgname
     # FS#76950 (Gentoo)
-    patch -Np1 -i ../libmodplug-0.8.9.0-no-fast-math.patch; or return
-    autoreconf -vfi; or return
-end
+    patch -Np1 -i ../libmodplug-0.8.9.0-no-fast-math.patch
+    autoreconf -vfi
+}
 
-function build
-    cd $pkgname; or return
-    ./configure --prefix=/usr; or return
-    sed -i -e 's/ -shared / -Wl,-O1,--as-needed\0/g' libtool; or return
-    make; or return
-end
+build {
+    cd $pkgname
+    ./configure --prefix=/usr
+    sed -i -e 's/ -shared / -Wl,-O1,--as-needed\0/g' libtool
+    make
+}
 
-function package
-    cd $pkgname; or return
-    make DESTDIR="$pkgdir" install; or return
-    install -D -m644 COPYING "$pkgdir/usr/share/licenses/$pkgname/LICENSE"; or return
-end
+package {
+    cd $pkgname
+    make DESTDIR="$pkgdir" install
+    install -D -m644 COPYING "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

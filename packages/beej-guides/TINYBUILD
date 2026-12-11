@@ -1,19 +1,23 @@
-set pkgname beej-guides
-set pkgver 20261124
-set pkgrel 1
-set pkgdesc "Beej's Guide to C Programming and Beej's Guide to the C Library, as HTML"
-set arch any
-set url https://beej.us/guide/
-set license CC-BY-NC-ND-3.0
-set source "beej-bgc-$pkgver.zip::https://beej.us/guide/bgc/html/bgc.zip" \
+pkgname = beej-guides
+pkgver = 20261124
+pkgrel = 1
+pkgdesc = "Beej's Guide to C Programming and Beej's Guide to the C Library, as HTML"
+arch = any
+url = https://beej.us/guide/
+license = CC-BY-NC-ND-3.0
+source = (
+    "beej-bgc-$pkgver.zip::https://beej.us/guide/bgc/html/bgc.zip"
     "beej-bgclr-$pkgver.zip::https://beej.us/guide/bgclr/html/bgclr.zip"
-set sha256sums 0110ec46d734f2f0e836797643e18fca41e24ce6bc145a96792e3618639ddb29 \
+)
+sha256sums = (
+    0110ec46d734f2f0e836797643e18fca41e24ce6bc145a96792e3618639ddb29
     3bd027e25142cf58cccab2398bcc2bdad1f718f7cd5d9baf407f0ae59a9d7296
+)
 
-function package
-    install -d $pkgdir/usr/share/tinyhat/c-guide; or return
-    cp -r bgc bgclr $pkgdir/usr/share/tinyhat/c-guide/; or return
-    install -m644 $startdir/index.html $pkgdir/usr/share/tinyhat/c-guide/index.html; or return
-    find $pkgdir/usr/share/tinyhat/c-guide -type d -exec chmod 755 '{}' +; or return
-    find $pkgdir/usr/share/tinyhat/c-guide -type f -exec chmod 644 '{}' +; or return
-end
+package {
+    install -d $pkgdir/usr/share/tinyhat/c-guide
+    cp -r bgc bgclr $pkgdir/usr/share/tinyhat/c-guide/
+    install -m644 $startdir/index.html $pkgdir/usr/share/tinyhat/c-guide/index.html
+    find $pkgdir/usr/share/tinyhat/c-guide -type d -exec chmod 755 '{}' +
+    find $pkgdir/usr/share/tinyhat/c-guide -type f -exec chmod 644 '{}' +
+}

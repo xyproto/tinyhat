@@ -1,49 +1,49 @@
-set pkgbase b3sum
+pkgbase = b3sum
 # x32, and the i686 cross builds (for ccache in the build environment; there is no i686 Rust there), only build the C
 # library. libblake3 is built without oneTBB: TBB only hashes huge inputs in parallel, which ccache does not do
-if test $CARCH = x32; or set -q TINYHAT_CROSS[1]
-    set -g pkgname libblake3
-else
-    set -g pkgname b3sum libblake3
-end
-set pkgver 1.8.7
-set pkgrel 2
-set pkgdesc 'Command line implementation of the BLAKE3 hash function'
-set arch i486 i686 x32
-set url https://github.com/BLAKE3-team/BLAKE3
-set nvchecker source=git git=https://github.com/BLAKE3-team/BLAKE3.git
-set license 'CC0-1.0 OR Apache-2.0 OR Apache-2.0 WITH LLVM-exception'
-set depends glibc libgcc
-set -g makedepends cmake git
-test $CARCH = x32; or set -a makedepends rust
-set source "git+https://github.com/BLAKE3-team/BLAKE3.git#tag=$pkgver"
-set sha256sums b8352186f14559127a324333c3378f4208a2de9aea855746bf2fcd1f883efef1
-set flags arch
-set -g _name BLAKE3
+if test $CARCH = x32 || defined TINYHAT_CROSS[1] {
+    pkgname = libblake3
+} else {
+    pkgname = b3sum libblake3
+}
+pkgver = 1.8.7
+pkgrel = 2
+pkgdesc = 'Command line implementation of the BLAKE3 hash function'
+arch = i486 i686 x32
+url = https://github.com/BLAKE3-team/BLAKE3
+nvchecker = source=git git=https://github.com/BLAKE3-team/BLAKE3.git
+license = 'CC0-1.0 OR Apache-2.0 OR Apache-2.0 WITH LLVM-exception'
+depends = glibc libgcc
+makedepends = cmake git
+test $CARCH = x32 || makedepends += rust
+source = "git+https://github.com/BLAKE3-team/BLAKE3.git#tag=$pkgver"
+sha256sums = b8352186f14559127a324333c3378f4208a2de9aea855746bf2fcd1f883efef1
+flags = arch
+_name = BLAKE3
 
-set -a options network
+options += network
 
-function prepare
-    contains b3sum $pkgname; or return 0
-    cd $_name/b3sum; or return
-    cargo fetch --locked --target "$(rustc --print host-tuple)"; or return
-end
+prepare {
+    contains b3sum $pkgname || return 0
+    cd $_name/b3sum
+    cargo fetch --locked --target "$(rustc --print host-tuple)"
+}
 
-function build
+build {
     cmake -B build -S "$_name"/c -W no-dev -D CMAKE_BUILD_TYPE=None -D CMAKE_INSTALL_PREFIX=/usr -D BUILD_SHARED_LIBS=ON \
-        -D BLAKE3_USE_TBB=0; or return
-    cmake --build build; or return
-    contains b3sum $pkgname; or return 0
-    cd $_name/b3sum; or return
-    cargo build --release --locked --offline; or return
-end
+        -D BLAKE3_USE_TBB=0
+    cmake --build build
+    contains b3sum $pkgname || return 0
+    cd $_name/b3sum
+    cargo build --release --locked --offline
+}
 
-function package_b3sum
-    cd $_name/b3sum; or return
-    install -Dt "$pkgdir"/usr/bin target/release/b3sum; or return
-end
+package_b3sum {
+    cd $_name/b3sum
+    install -Dt "$pkgdir"/usr/bin target/release/b3sum
+}
 
-function package_libblake3
-    set pkgdesc 'The official C implementation of BLAKE3'
-    DESTDIR="$pkgdir" cmake --install build; or return
-end
+package_libblake3 {
+    pkgdesc = 'The official C implementation of BLAKE3'
+    DESTDIR="$pkgdir" cmake --install build
+}

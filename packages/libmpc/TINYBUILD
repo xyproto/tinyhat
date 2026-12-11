@@ -1,30 +1,30 @@
-set pkgname libmpc
-set pkgver 1.4.1
-set pkgrel 1
-set pkgdesc 'Library for the arithmetic of complex numbers with arbitrarily high precision'
-set arch i486 i686 x32
-set url http://www.multiprecision.org/
-set nvchecker source=regex url=https://ftp.gnu.org/gnu/mpc/ 'regex=mpc-([\d.]+)\.[a-z]'
-set license LGPL-3.0-only
-set depends glibc gmp mpfr
-set source "https://ftp.gnu.org/gnu/mpc/mpc-$(string replace -a _ - -- $pkgver).tar.xz"
-set sha256sums 91204cd32f164bd3b7c992d4a6a8ce6519511aadab30f78b6982d0bf8d73e931
-set flags arch
+pkgname = libmpc
+pkgver = 1.4.1
+pkgrel = 1
+pkgdesc = 'Library for the arithmetic of complex numbers with arbitrarily high precision'
+arch = i486 i686 x32
+url = http://www.multiprecision.org/
+nvchecker = source=regex url=https://ftp.gnu.org/gnu/mpc/ 'regex=mpc-([\d.]+)\.[a-z]'
+license = LGPL-3.0-only
+depends = glibc gmp mpfr
+source = "https://ftp.gnu.org/gnu/mpc/mpc-$(string replace -a _ - -- $pkgver).tar.xz"
+sha256sums = 91204cd32f164bd3b7c992d4a6a8ce6519511aadab30f78b6982d0bf8d73e931
+flags = arch
 
-function build
-    cd mpc-$pkgver; or return
+build {
+    cd mpc-$pkgver
     ./configure \
-        --prefix=/usr; or return
-    make; or return
-end
+        --prefix=/usr
+    make
+}
 
-function check
-    cd mpc-$pkgver; or return
-    make check; or return
-end
+check {
+    cd mpc-$pkgver
+    make check
+}
 
-function package
-    cd mpc-$pkgver; or return
-    make DESTDIR="$pkgdir" install; or return
-    mv "$pkgdir"/usr/share/info/{mpc,libmpc}.info; or return
-end
+package {
+    cd mpc-$pkgver
+    make DESTDIR="$pkgdir" install
+    mv "$pkgdir"/usr/share/info/{mpc,libmpc}.info
+}

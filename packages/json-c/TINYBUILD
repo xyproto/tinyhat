@@ -1,27 +1,27 @@
-set pkgname json-c
-set pkgver 0.19
-set pkgrel 2
-set pkgdesc 'JSON implementation in C'
-set arch i486 i686 x32
-set url https://github.com/json-c/json-c/wiki
-set nvchecker source=git git=https://github.com/json-c/json-c.git 'include_regex=^json-c-([\d.]+)-\d+$' 'from_pattern=^json-c-([\d.]+)-\d+$' 'to_pattern=\1'
-set license MIT
-set depends glibc
-set makedepends cmake git ninja
-set checkdepends xxd
-set provides libjson-c.so
-set source "git+https://github.com/json-c/json-c#tag=json-c-$pkgver-20260627"
-set sha256sums dc7b28a4380132ae9a3f96bffd49b3378c84280f77efd89adbd676b538031997
-set flags arch
-set -g _tagdate 20260627
+pkgname = json-c
+pkgver = 0.19
+pkgrel = 2
+pkgdesc = 'JSON implementation in C'
+arch = i486 i686 x32
+url = https://github.com/json-c/json-c/wiki
+nvchecker = source=git git=https://github.com/json-c/json-c.git 'include_regex=^json-c-([\d.]+)-\d+$' 'from_pattern=^json-c-([\d.]+)-\d+$' 'to_pattern=\1'
+license = MIT
+depends = glibc
+makedepends = cmake git ninja
+checkdepends = xxd
+provides = libjson-c.so
+source = "git+https://github.com/json-c/json-c#tag=json-c-$pkgver-20260627"
+sha256sums = dc7b28a4380132ae9a3f96bffd49b3378c84280f77efd89adbd676b538031997
+flags = arch
+_tagdate = 20260627
 
-function build
-    set -l cmake_options -D BUILD_STATIC_LIBS=OFF -D CMAKE_BUILD_TYPE=None -D CMAKE_INSTALL_LIBDIR=lib -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_POLICY_VERSION_MINIMUM=3.5 -D ENABLE_RDRAND=OFF -D ENABLE_THREADING=ON
-    cmake -S json-c -B build -G Ninja $cmake_options; or return
-    cmake --build build; or return
-end
+build {
+    local cmake_options = -D BUILD_STATIC_LIBS=OFF -D CMAKE_BUILD_TYPE=None -D CMAKE_INSTALL_LIBDIR=lib -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_POLICY_VERSION_MINIMUM=3.5 -D ENABLE_RDRAND=OFF -D ENABLE_THREADING=ON
+    cmake -S json-c -B build -G Ninja $cmake_options
+    cmake --build build
+}
 
-function package
-    DESTDIR="$pkgdir" cmake --install build; or return
-    install -Dt "$pkgdir/usr/share/licenses/$pkgname" -m644 json-c/COPYING; or return
-end
+package {
+    DESTDIR="$pkgdir" cmake --install build
+    install -Dt "$pkgdir/usr/share/licenses/$pkgname" -m644 json-c/COPYING
+}

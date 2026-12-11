@@ -23,6 +23,7 @@ GITLAB = os.environ.get("ARCH_GITLAB", "https://gitlab.archlinux.org/archlinux/p
 API = f"{re.match(r'https?://[^/]+', GITLAB).group(0)}/api/v4"
 MAKEP = os.path.join(TOP, "packages", "makep", "root", "usr", "bin", "makep")
 MAKEP_CONF = os.path.join(TOP, "packages", "makep", "root", "etc", "makep.conf")
+TINYSHELL = os.path.join(TOP, "scripts", "tinyshell.sh")
 PKGCONF = distro.DISTRO
 DROP = {".SRCINFO", "REUSE.toml", ".gitignore", ".gitlab-ci.yml", "LICENSES", "keys"}
 NV_CHECKER = ".nvchecker.toml"
@@ -181,7 +182,7 @@ def write_tree(dest, files):
 
 def srcinfo(dest):
     """Write DEST/.SRCINFO from DEST/TINYBUILD, and return it."""
-    out = subprocess.run(["fish", MAKEP, "-C", dest, "--srcinfo"], check=True, capture_output=True, text=True,
+    out = subprocess.run([TINYSHELL, MAKEP, "-C", dest, "--srcinfo"], check=True, capture_output=True, text=True,
                          env=dict(os.environ, LC_ALL="C", MAKEP_CONF=MAKEP_CONF)).stdout
     with open(os.path.join(dest, ".SRCINFO"), "w") as f:
         f.write(out)
@@ -223,13 +224,13 @@ def bump_tinybuild(base, pkgver, pkgrel="1"):
     path = os.path.join(d, "TINYBUILD")
     text = open(path).read()
     for k, v in (("pkgver", pkgver), ("pkgrel", pkgrel)):
-        text, n = re.subn(rf"^set {k} .*$", f"set {k} {v}", text, count=1, flags=re.M)
+        text, n = re.subn(rf"^{k} = .*$", f"{k} = {v}", text, count=1, flags=re.M)
         if n != 1:
-            raise ValueError(f"{base}: no top-level 'set {k}' line in the TINYBUILD")
+            raise ValueError(f"{base}: no top-level {k} = line in the TINYBUILD")
     with open(path, "w") as f:
         f.write(text)
     with tempfile.TemporaryDirectory() as tmp:
-        subprocess.run(["fish", MAKEP, "-C", d, "-s", tmp, "--updsums"], check=True,
+        subprocess.run([TINYSHELL, MAKEP, "-C", d, "-s", tmp, "--updsums"], check=True,
                        env=dict(os.environ, MAKEP_CONF=MAKEP_CONF))
     return srcinfo(d)
 
@@ -294,9 +295,8 @@ def import_one(base, entry, src):
     if files is None or "PKGBUILD" not in files:
         die(f"{base} {version}: no Arch PKGBUILD for tag {tag}")
     write_tree(dest, files)
-    print(f"packages/{base}: Arch's files for {version}. Write packages/{base}/TINYBUILD from the PKGBUILD "
-          f"(with 'set flags arch'), delete the PKGBUILD, then run 'importpkg.py nvchecker' to move "
-          f"{NV_CHECKER} into the TINYBUILD", file=sys.stderr)
+    print(f"packages/{base}: Arch's files for {version}. Write the PKGBUILD as a TINYBUILD in tinyshell syntax (see tinyshell(1)) with flags = arch, "
+          f"then run 'importpkg.py nvchecker' to move {NV_CHECKER} into the TINYBUILD", file=sys.stderr)
 
 
 def entries():

@@ -1,43 +1,43 @@
-set pkgname fakeroot
-set epoch 2
-set pkgver 1.37.2
-set pkgrel 1
-set pkgdesc 'Tool for simulating superuser privileges'
-set arch i486 i686 x32
-set license GPL-3.0-or-later
-set url https://tracker.debian.org/pkg/fakeroot
-set nvchecker source=git git=https://salsa.debian.org/clint/fakeroot prefix=upstream/
-set depends glibc filesystem sed util-linux sh
+pkgname = fakeroot
+epoch = 2
+pkgver = 1.37.2
+pkgrel = 1
+pkgdesc = 'Tool for simulating superuser privileges'
+arch = i486 i686 x32
+license = GPL-3.0-or-later
+url = https://tracker.debian.org/pkg/fakeroot
+nvchecker = source=git git=https://salsa.debian.org/clint/fakeroot prefix=upstream/
+depends = glibc filesystem sed util-linux sh
 # No translated man pages (po4a)
-set makedepends git systemd
-set checkdepends sharutils
-set source "fakeroot-archive::git+https://github.com/eworm-de/fakeroot.git#tag=upstream/$pkgver-2026-01-17-8d7bc2eb"
-set sha256sums 46f44681cc939dd3f127761717830c0bfa72e1568191d4df071ae297013591e3
-set flags arch
+makedepends = git systemd
+checkdepends = sharutils
+source = "fakeroot-archive::git+https://github.com/eworm-de/fakeroot.git#tag=upstream/$pkgver-2026-01-17-8d7bc2eb"
+sha256sums = 46f44681cc939dd3f127761717830c0bfa72e1568191d4df071ae297013591e3
+flags = arch
 
-function prepare
-    ln -s fakeroot-archive fakeroot; or return
-    cd $pkgname; or return
-    sed -i 's/^SUBDIRS = .*/SUBDIRS =/' doc/Makefile.am; or return
-    autoreconf -fi; or return
-end
+prepare {
+    ln -s fakeroot-archive fakeroot
+    cd $pkgname
+    sed -i 's/^SUBDIRS = .*/SUBDIRS =/' doc/Makefile.am
+    autoreconf -fi
+}
 
-function build
-    cd $pkgname; or return
-    ./configure --prefix=/usr --libdir=/usr/lib/libfakeroot --disable-static --with-ipc=sysv PO4A=:; or return
-    make; or return
-end
+build {
+    cd $pkgname
+    ./configure --prefix=/usr --libdir=/usr/lib/libfakeroot --disable-static --with-ipc=sysv PO4A=:
+    make
+}
 
-function check
-    cd $pkgname; or return
-    make VERBOSE=1 check; or return
-end
+check {
+    cd $pkgname
+    make VERBOSE=1 check
+}
 
-function package
-    cd $pkgname; or return
-    make DESTDIR="$pkgdir" install; or return
-    install -dm0755 "$pkgdir/usr/lib/ld.so.conf.d/"; or return
-    echo /usr/lib/libfakeroot >"$pkgdir/usr/lib/ld.so.conf.d/fakeroot.conf"
+package {
+    cd $pkgname
+    make DESTDIR="$pkgdir" install
+    install -dm0755 "$pkgdir/usr/lib/ld.so.conf.d/"
+    echo /usr/lib/libfakeroot > "$pkgdir/usr/lib/ld.so.conf.d/fakeroot.conf"
     # install README for sysv/tcp usage
-    install -Dm0644 README "$pkgdir/usr/share/doc/$pkgname/README"; or return
-end
+    install -Dm0644 README "$pkgdir/usr/share/doc/$pkgname/README"
+}

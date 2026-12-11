@@ -1,24 +1,24 @@
-set pkgname libraqm
-set pkgver 0.11.0
-set pkgrel 1
-set pkgdesc 'A library that encapsulates the logic for complex text layout'
-set arch i486 i686 x32
-set url https://github.com/HOST-Oman/libraqm/
-set nvchecker source=github github=HOST-Oman/libraqm use_max_tag=true prefix=v
-set license MIT
-set depends freetype2 fribidi glibc harfbuzz
+pkgname = libraqm
+pkgver = 0.11.0
+pkgrel = 1
+pkgdesc = 'A library that encapsulates the logic for complex text layout'
+arch = i486 i686 x32
+url = https://github.com/HOST-Oman/libraqm/
+nvchecker = source=github github=HOST-Oman/libraqm use_max_tag=true prefix=v
+license = MIT
+depends = freetype2 fribidi glibc harfbuzz
 # No documentation (gtk-doc)
-set makedepends git meson
-set source "git+https://github.com/HOST-Oman/libraqm#tag=v$pkgver"
-set sha256sums 6f3ddc83bc6de239fc992ce2ed8f69397813ca7977c7067c6d20e822122c6782
-set flags arch
+makedepends = git meson
+source = "git+https://github.com/HOST-Oman/libraqm#tag=v$pkgver"
+sha256sums = 6f3ddc83bc6de239fc992ce2ed8f69397813ca7977c7067c6d20e822122c6782
+flags = arch
 
-function build
-    meson build libraqm --prefix=/usr -D docs=false; or return
-    meson compile -C build; or return
-end
+build {
+    meson build libraqm --prefix=/usr -D docs=false
+    meson compile -C build
+}
 
-function package
-    meson install -C build --destdir "$pkgdir"; or return
-    install -D -m644 libraqm/COPYING "$pkgdir"/usr/share/licenses/$pkgname/LICENSE; or return
-end
+package {
+    meson install -C build --destdir "$pkgdir"
+    install -D -m644 libraqm/COPYING "$pkgdir"/usr/share/licenses/$pkgname/LICENSE
+}

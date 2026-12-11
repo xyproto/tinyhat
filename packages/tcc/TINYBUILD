@@ -1,43 +1,48 @@
-set pkgname tcc
-set pkgver 0.9.27.r1337.gb39cbc70
-set pkgrel 4
-set pkgdesc 'Tiny C Compiler (tinycc)'
-set arch i486 i686
-set url https://bellard.org/tcc/
-set nvchecker source=git git=https://repo.or.cz/tinycc.git 'from_pattern=release_(\d+)_(\d+)_(\d+)' 'to_pattern=\1.\2.\3'
-set license LGPL-2.0-or-later
-set depends glibc
-set makedepends git
-set options docs staticlibs
-set source 'git+https://repo.or.cz/tinycc.git#commit=b39cbc70c4ccc0540c2ef65010b8241caf005ad4' stack-align.patch
-set sha256sums 1f247760aebaf9d093be38ee500d860a22bd6b5d091a4735046e4e172c4d5b5d \
+pkgname = tcc
+pkgver = 0.9.27.r1337.gb39cbc70
+pkgrel = 4
+pkgdesc = 'Tiny C Compiler (tinycc)'
+arch = i486 i686
+url = https://bellard.org/tcc/
+nvchecker = source=git git=https://repo.or.cz/tinycc.git 'from_pattern=release_(\d+)_(\d+)_(\d+)' 'to_pattern=\1.\2.\3'
+license = LGPL-2.0-or-later
+depends = glibc
+makedepends = git
+options = docs staticlibs
+source = (
+    'git+https://repo.or.cz/tinycc.git#commit=b39cbc70c4ccc0540c2ef65010b8241caf005ad4'
+    stack-align.patch
+)
+sha256sums = (
+    1f247760aebaf9d093be38ee500d860a22bd6b5d091a4735046e4e172c4d5b5d
     a4d6e1f9a99446dc56cb1cffde991ec6f7ab0b3807f0a203a58c2f543305787a
-set flags arch
-set -g _commit b39cbc70c4ccc0540c2ef65010b8241caf005ad4
+)
+flags = arch
+_commit = b39cbc70c4ccc0540c2ef65010b8241caf005ad4
 
-function prepare
-    patch -d tinycc -Np1 -i "$srcdir/stack-align.patch"; or return
-end
+prepare {
+    patch -d tinycc -Np1 -i "$srcdir/stack-align.patch"
+}
 
-function build
-    cd tinycc; or return
-    if string match -q -- '*-gcc' $CC
+build {
+    cd tinycc
+    if string match -q -- '*-gcc' $CC {
         env AR=ar ./configure --prefix=/usr --docdir=/usr/share/doc/tcc --disable-static \
-            --cross-prefix=(string replace -r -- 'gcc$' '' $CC) --cc=gcc --cpu=$CARCH; or return
-        sed -i /CONFIG_TRIPLET/d config.h; or return
-        not grep -q CONFIG_TRIPLET config.h; or return
-        sed -i 's/^#if !defined __riscv && !defined __APPLE__$/& \&\& defined __TINYC__/' lib/lib-arm64.c; or return
-        grep -q '__APPLE__ && defined __TINYC__$' lib/lib-arm64.c; or return
-        make CC=$CC_FOR_BUILD c2str.exe; or return
-        make $CARCH-libtcc1-usegcc=yes arm64-libtcc1-usegcc=yes; or return
+            --cross-prefix=$(string replace -r -- 'gcc$' '' $CC) --cc=gcc --cpu=$CARCH
+        sed -i /CONFIG_TRIPLET/d config.h
+        ! grep -q CONFIG_TRIPLET config.h
+        sed -i 's/^#if !defined __riscv && !defined __APPLE__$/& \&\& defined __TINYC__/' lib/lib-arm64.c
+        grep -q '__APPLE__ && defined __TINYC__$' lib/lib-arm64.c
+        make CC=$CC_FOR_BUILD c2str.exe
+        make $CARCH-libtcc1-usegcc=yes arm64-libtcc1-usegcc=yes
         return
-    end
-    ./configure --prefix=/usr --docdir=/usr/share/doc/tcc --disable-static; or return
-    make; or return
-end
+    }
+    ./configure --prefix=/usr --docdir=/usr/share/doc/tcc --disable-static
+    make
+}
 
-function package
-    cd tinycc; or return
-    make DESTDIR="$pkgdir" install; or return
-    find "$pkgdir"/usr/lib/tcc \( -name '*.o' -o -name '*.a' \) -exec (set -q OBJCOPY; and echo $OBJCOPY; or echo objcopy) -R .stab -R .stabstr -R .rel.stab -R .rela.stab '{}' \;; or return
-end
+package {
+    cd tinycc
+    make DESTDIR="$pkgdir" install
+    find "$pkgdir"/usr/lib/tcc \( -name '*.o' -o -name '*.a' \) -exec $(defined OBJCOPY && echo $OBJCOPY || echo objcopy) -R .stab -R .stabstr -R .rel.stab -R .rela.stab '{}' \;
+}

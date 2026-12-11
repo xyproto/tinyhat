@@ -1,69 +1,76 @@
-set pkgname pacman
-set pkgver 7.1.0.r9.g54d9411
-set pkgrel 10
-set -g _git_tag 7.1.0
-set -g _git_patch_level_commit 54d94116164b0b2202c6061c4a59c6f3e70820d8
-set pkgdesc 'A library-based package manager with dependency support'
-set arch i486 i686 x32 x86_64 aarch64
-set url https://www.archlinux.org/pacman/
-set nvchecker source=gitlab gitlab=pacman/pacman host=gitlab.archlinux.org use_max_tag=true prefix=v
-set license GPL-2.0-or-later
-set depends bash coreutils curl libcurl.so awk gettext glibc gnupg gpgme libgpgme.so grep libarchive libarchive.so \
-    openssl libcrypto.so pacman-mirrorlist systemd libmakepkg-dropins pkg
+pkgname = pacman
+pkgver = 7.1.0.r9.g54d9411
+pkgrel = 10
+_git_tag = 7.1.0
+_git_patch_level_commit = 54d94116164b0b2202c6061c4a59c6f3e70820d8
+pkgdesc = 'A library-based package manager with dependency support'
+arch = i486 i686 x32 x86_64 aarch64
+url = https://www.archlinux.org/pacman/
+nvchecker = source=gitlab gitlab=pacman/pacman host=gitlab.archlinux.org use_max_tag=true prefix=v
+license = GPL-2.0-or-later
+depends = (
+    bash coreutils curl libcurl.so awk gettext glibc gnupg gpgme libgpgme.so grep libarchive libarchive.so openssl libcrypto.so
+    pacman-mirrorlist systemd libmakepkg-dropins pkg
+)
 # No documentation and no man pages (asciidoc, doxygen): -Ddoc=disabled -Ddoxygen=disabled
-set makedepends git meson
-set checkdepends fakechroot python
-set optdepends 'base-devel: required to use makepkg' \
-    'perl-locale-gettext: translation support in makepkg-template'
-set provides libalpm.so
-set backup etc/pacman.conf etc/makepkg.conf etc/makepkg.conf.d/fortran.conf etc/makepkg.conf.d/rust.conf
-set source "git+https://gitlab.archlinux.org/pacman/pacman.git?signed#tag=v$_git_tag" \
-    revertme-makepkg-remove-libdepends-and-libprovides.patch::https://gitlab.archlinux.org/pacman/pacman/-/commit/354a300cd26bb1c7e6551473596be5ecced921de.patch \
-    patch-reproducible-builds.patch::https://gitlab.archlinux.org/pacman/pacman/-/commit/f4bdb77470528019aaba4d8b8f947e918c6db17d.patch \
-    0001-libalpm-invalidate-curl-data-in-child.patch \
-    0002-libalpm-use-curl-s-effective-url-without-authenticat.patch \
-    pacman.conf \
-    makepkg.conf \
-    alpm.sysusers \
-    fortran.conf \
+makedepends = git meson
+checkdepends = fakechroot python
+optdepends = (
+    'base-devel: required to use makepkg' 'perl-locale-gettext: translation support in makepkg-template'
+)
+provides = libalpm.so
+backup = etc/pacman.conf etc/makepkg.conf etc/makepkg.conf.d/fortran.conf etc/makepkg.conf.d/rust.conf
+source = (
+    "git+https://gitlab.archlinux.org/pacman/pacman.git?signed#tag=v$_git_tag"
+    revertme-makepkg-remove-libdepends-and-libprovides.patch::https://gitlab.archlinux.org/pacman/pacman/-/commit/354a300cd26bb1c7e6551473596be5ecced921de.patch
+    patch-reproducible-builds.patch::https://gitlab.archlinux.org/pacman/pacman/-/commit/f4bdb77470528019aaba4d8b8f947e918c6db17d.patch
+    0001-libalpm-invalidate-curl-data-in-child.patch
+    0002-libalpm-use-curl-s-effective-url-without-authenticat.patch
+    pacman.conf
+    makepkg.conf
+    alpm.sysusers
+    fortran.conf
     rust.conf
-set sha256sums 74cfd4b6d2b10c742f5a4a7cdaeffb01405ab897b11b80681a9063245113a308 \
-    b3bce9d662e189e8e49013b818f255d08494a57e13fc264625f852f087d3def2 \
-    de428b496a825772ef49ec5555a386a4b23ffa10b9dfd9907f0671d5c1dc2178 \
-    9a734e5d75be603d58aa92e8d29a15466b3ac2af6b7d6f6728dd5c3e5ed8758d \
-    021893dd44ec23251cfc0f2b81c12d832927ea60095d4d2956d9760e8bbfaa58 \
-    2490ba1cb85f13a601a90d9b88ff0f76b4bf43f57adf571b68162edd3fdd81ca \
-    cada9469c3b3832e8cfa1d2fb0e4ce4d2b5a28a480eb52135ab7aad2b75ee5ec \
-    9c14afbc7dabee5a563202c833a043bd3b80c4522f8943c33d550641d7d1bbf1 \
-    933b0b878fa611bf24b92f655040a3bcb4a1b67841d929013802abbb09b2ccf4 \
+)
+sha256sums = (
+    74cfd4b6d2b10c742f5a4a7cdaeffb01405ab897b11b80681a9063245113a308
+    b3bce9d662e189e8e49013b818f255d08494a57e13fc264625f852f087d3def2
+    de428b496a825772ef49ec5555a386a4b23ffa10b9dfd9907f0671d5c1dc2178
+    9a734e5d75be603d58aa92e8d29a15466b3ac2af6b7d6f6728dd5c3e5ed8758d
+    021893dd44ec23251cfc0f2b81c12d832927ea60095d4d2956d9760e8bbfaa58
+    2490ba1cb85f13a601a90d9b88ff0f76b4bf43f57adf571b68162edd3fdd81ca
+    cada9469c3b3832e8cfa1d2fb0e4ce4d2b5a28a480eb52135ab7aad2b75ee5ec
+    9c14afbc7dabee5a563202c833a043bd3b80c4522f8943c33d550641d7d1bbf1
+    933b0b878fa611bf24b92f655040a3bcb4a1b67841d929013802abbb09b2ccf4
     6fe03e6ea3f69d99d59a48847a8ae97c2160fca847c7aedf7b89d05e4aa9386d
-set flags arch
+)
+flags = arch
 
-function prepare
-    cd $pkgname; or return
+prepare {
+    cd $pkgname
     # apply patch level commits on top of annotated tag
-    if test -n "$_git_patch_level_commit"
-        if test "v$_git_tag" != (git describe --tags --abbrev=0 $_git_patch_level_commit)
+    if test -n "$_git_patch_level_commit" {
+        if test "v$_git_tag" != $(git describe --tags --abbrev=0 $_git_patch_level_commit) {
             echo "patch level commit $_git_patch_level_commit is not a descendant of v$_git_tag" >&2
             return 1
-        end
-        git rebase $_git_patch_level_commit; or return
-    end
+        }
+        git rebase $_git_patch_level_commit
+    }
     # handle patches
-    for entry in (string match -r -- '.*.patch.*' $source)
-        set -l patch (string replace -r -- '::.*' '' $entry | string replace -r -- '.*/' '')
-        if string match -q 'revertme-*' -- $patch
+    for entry in $(string match -r -- '.*.patch.*' $source) {
+        local patch = $(string replace -r -- '::.*' '' $entry | string replace -r -- '.*/' '')
+        if string match -q 'revertme-*' -- $patch {
             echo "Reverting patch $patch..."
-            patch -RNp1 <"../$patch"; or return
-        else
+            patch -RNp1 < "../$patch"
+        } else {
             echo "Applying patch $patch..."
-            patch -Np1 <"../$patch"; or return
-        end
-    end
-end
+            patch -Np1 < "../$patch"
+        }
+    }
+}
 
-function build
-    cd $pkgname; or return
+build {
+    cd $pkgname
     # -Ddoc=disabled: broken Python/asciidoc
     meson --prefix=/usr \
         --buildtype=plain \
@@ -71,48 +78,50 @@ function build
         -Ddoxygen=disabled \
         -Dscriptlet-shell=/usr/bin/bash \
         -Dldconfig=/usr/bin/ldconfig \
-        build; or return
-    meson compile -C build; or return
-end
+        build
+    meson compile -C build
+}
 
-function check
-    cd $pkgname; or return
-    meson test -C build; or return
-end
+check {
+    cd $pkgname
+    meson test -C build
+}
 
-function package
-    cd $pkgname; or return
-    DESTDIR="$pkgdir" meson install -C build; or return
+package {
+    cd $pkgname
+    DESTDIR="$pkgdir" meson install -C build
     # install Arch specific stuff
-    install -dm755 "$pkgdir/etc"; or return
-    install -m644 "$srcdir/pacman.conf" "$pkgdir/etc"; or return
-    install -m644 "$srcdir/makepkg.conf" "$pkgdir/etc"; or return
-    switch $CARCH
-        case x86_64
-            sed -i '/^\[community\]$/,/^Include/d' "$pkgdir/etc/pacman.conf"; or return
-        case aarch64
-            sed -i 's/^\[community\]$/[alarm]/' "$pkgdir/etc/pacman.conf"; or return
+    install -dm755 "$pkgdir/etc"
+    install -m644 "$srcdir/pacman.conf" "$pkgdir/etc"
+    install -m644 "$srcdir/makepkg.conf" "$pkgdir/etc"
+    match $CARCH {
+        x86_64 {
+            sed -i '/^\[community\]$/,/^Include/d' "$pkgdir/etc/pacman.conf"
+        }
+        aarch64 {
+            sed -i 's/^\[community\]$/[alarm]/' "$pkgdir/etc/pacman.conf"
             sed -i '/^\[alarm\]$/,/^Include/{/^Include/a\
 \
 [aur]\
 Include = /etc/pacman.d/mirrorlist
-}' "$pkgdir/etc/pacman.conf"; or return
-    end
-    if test $CARCH != i686
+}' "$pkgdir/etc/pacman.conf"
+        }
+    }
+    if test $CARCH != i686 {
         # patch architecture where needed
-        sed -i "s@i686@$CARCH@g" "$pkgdir/etc/makepkg.conf"; or return
-    end
-    install -D -m644 "$srcdir/alpm.sysusers" "$pkgdir"/usr/lib/sysusers.d/alpm.conf; or return
-    install -m644 "$srcdir/fortran.conf" "$pkgdir/etc/makepkg.conf.d"; or return
-    install -m644 "$srcdir/rust.conf" "$pkgdir/etc/makepkg.conf.d"; or return
-    set -l wantsdir "$pkgdir/usr/lib/systemd/system/sockets.target.wants"
-    install -dm755 $wantsdir; or return
-    for unit in dirmngr gpg-agent gpg-agent-{browser,extra,ssh} keyboxd
-        ln -s "../$unit@.socket" "$wantsdir/$unit@etc-pacman.d-gnupg.socket"; or return
-    end
-    install -dm755 "$pkgdir/var/lib/tinyhat/compat"; or return
-    bsdtar --options gzip:!timestamp -czf "$pkgdir/var/lib/tinyhat/compat/compat.db.tar.gz" -T /dev/null; or return
-    ln -s compat.db.tar.gz "$pkgdir/var/lib/tinyhat/compat/compat.db"; or return
-    install -dm755 "$pkgdir/usr/lib/pacman"; or return
-    mv "$pkgdir/usr/bin/pacman" "$pkgdir/usr/lib/pacman/pacman"; or return
-end
+        sed -i "s@i686@$CARCH@g" "$pkgdir/etc/makepkg.conf"
+    }
+    install -D -m644 "$srcdir/alpm.sysusers" "$pkgdir"/usr/lib/sysusers.d/alpm.conf
+    install -m644 "$srcdir/fortran.conf" "$pkgdir/etc/makepkg.conf.d"
+    install -m644 "$srcdir/rust.conf" "$pkgdir/etc/makepkg.conf.d"
+    local wantsdir = "$pkgdir/usr/lib/systemd/system/sockets.target.wants"
+    install -dm755 $wantsdir
+    for unit in dirmngr gpg-agent gpg-agent-{browser,extra,ssh} keyboxd {
+        ln -s "../$unit@.socket" "$wantsdir/$unit@etc-pacman.d-gnupg.socket"
+    }
+    install -dm755 "$pkgdir/var/lib/tinyhat/compat"
+    bsdtar --options gzip:!timestamp -czf "$pkgdir/var/lib/tinyhat/compat/compat.db.tar.gz" -T /dev/null
+    ln -s compat.db.tar.gz "$pkgdir/var/lib/tinyhat/compat/compat.db"
+    install -dm755 "$pkgdir/usr/lib/pacman"
+    mv "$pkgdir/usr/bin/pacman" "$pkgdir/usr/lib/pacman/pacman"
+}

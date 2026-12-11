@@ -1,47 +1,48 @@
-set pkgbase aom
-set pkgname aom
-set pkgver 3.15.2
-set pkgrel 1
-set pkgdesc 'Alliance for Open Media video codec'
-set url https://aomedia.org/
-set nvchecker source=git git=https://aomedia.googlesource.com/aom 'include_regex=v\d+(\.\d+)*' prefix=v 'from_pattern=-([a-z])' 'to_pattern=\1'
-set arch i486 i686 x32
-set license BSD-3-Clause
-set depends glibc libgcc libstdc++
+pkgbase = aom
+pkgname = aom
+pkgver = 3.15.2
+pkgrel = 1
+pkgdesc = 'Alliance for Open Media video codec'
+url = https://aomedia.org/
+nvchecker = source=git git=https://aomedia.googlesource.com/aom 'include_regex=v\d+(\.\d+)*' prefix=v 'from_pattern=-([a-z])' 'to_pattern=\1'
+arch = i486 i686 x32
+license = BSD-3-Clause
+depends = glibc libgcc libstdc++
 # No documentation package (doxygen)
-set makedepends cmake ninja yasm
-set source "https://storage.googleapis.com/aom-releases/libaom-$pkgver.tar.gz"
-set b2sums 255a195b4847c7b3345753c3bca54dc6028ec17de4b2df8efb2db1b41e66bd52f224e81bd7151117c0c621522b8d422ca47b7e96dbeab9a4aff4ec5c453cbfd9
-set flags arch
+makedepends = cmake ninja yasm
+source = "https://storage.googleapis.com/aom-releases/libaom-$pkgver.tar.gz"
+b2sums = 255a195b4847c7b3345753c3bca54dc6028ec17de4b2df8efb2db1b41e66bd52f224e81bd7151117c0c621522b8d422ca47b7e96dbeab9a4aff4ec5c453cbfd9
+flags = arch
 
-function prepare
-    cd libaom-$pkgver; or return
+prepare {
+    cd libaom-$pkgver
     # Don't require static library
-    sed -i 's/aom aom_static/aom/' cmake/aom_install.cmake; or return
-end
+    sed -i 's/aom aom_static/aom/' cmake/aom_install.cmake
+}
 
-function build
-    set -l cmake_options \
-        # Upstream would like Release, adding -O3 and removing assertions
-        # https://gitlab.archlinux.org/archlinux/packaging/packages/aom/-/issues/1
-        -D CMAKE_BUILD_TYPE=Release \
-        -D CMAKE_INSTALL_PREFIX=/usr \
-        -D BUILD_SHARED_LIBS=1 \
-        -D ENABLE_DOCS=0 \
-        -D ENABLE_TESTS=0
+build {
+    # Upstream would like Release, adding -O3 and removing assertions
+    # https://gitlab.archlinux.org/archlinux/packaging/packages/aom/-/issues/1
+    local cmake_options = (
+        -D CMAKE_BUILD_TYPE=Release -D
+        CMAKE_INSTALL_PREFIX=/usr -D
+        BUILD_SHARED_LIBS=1 -D
+        ENABLE_DOCS=0 -D
+        ENABLE_TESTS=0
+    )
 
     # upstream wants this off
-    set CFLAGS (string replace -- _FORTIFY_SOURCE=3 _FORTIFY_SOURCE=0 $CFLAGS)
-    set CXXFLAGS (string replace -- _FORTIFY_SOURCE=3 _FORTIFY_SOURCE=0 $CXXFLAGS)
+    CFLAGS = $(string replace -- _FORTIFY_SOURCE=3 _FORTIFY_SOURCE=0 $CFLAGS)
+    CXXFLAGS = $(string replace -- _FORTIFY_SOURCE=3 _FORTIFY_SOURCE=0 $CXXFLAGS)
 
-    cmake -S libaom-$pkgver -B build -G Ninja $cmake_options; or return
-    cmake --build build; or return
-end
+    cmake -S libaom-$pkgver -B build -G Ninja $cmake_options
+    cmake --build build
+}
 
-function package_aom
-    set provides libaom.so
+package_aom {
+    provides = libaom.so
 
-    DESTDIR="$pkgdir" cmake --install build; or return
+    DESTDIR="$pkgdir" cmake --install build
 
-    install -Dt "$pkgdir/usr/share/licenses/$pkgname" -m644 libaom-$pkgver/{LICENSE,PATENTS}; or return
-end
+    install -Dt "$pkgdir/usr/share/licenses/$pkgname" -m644 libaom-$pkgver/{LICENSE,PATENTS}
+}

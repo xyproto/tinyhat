@@ -1,32 +1,32 @@
-set pkgname python-docutils
-set pkgver 0.23.1
-set pkgrel 1
-set epoch 1
-set pkgdesc 'Set of tools for processing plaintext docs into formats such as HTML, XML, or LaTeX'
-set arch any
-set url http://docutils.sourceforge.net
-set nvchecker source=pypi pypi=docutils
-set license LicenseRef-Public-Domain BSD-2-Clause
-set depends python
-set makedepends python-build python-flit-core python-installer
-set optdepends 'python-pygments: for syntax highlighting of code directives and roles'
-set source "https://downloads.sourceforge.net/docutils/docutils-$pkgver.tar.gz"
-set b2sums b55fa0f9452bbb03dac00ecc6182e799a97cde7ef8cd7bf1e3d23899a4b6cc7e1173f0f8b5054457714d797be42031dc2d05564660f585b86e6abebe25cabeb8
-set flags arch
+pkgname = python-docutils
+pkgver = 0.23.1
+pkgrel = 1
+epoch = 1
+pkgdesc = 'Set of tools for processing plaintext docs into formats such as HTML, XML, or LaTeX'
+arch = any
+url = http://docutils.sourceforge.net
+nvchecker = source=pypi pypi=docutils
+license = LicenseRef-Public-Domain BSD-2-Clause
+depends = python
+makedepends = python-build python-flit-core python-installer
+optdepends = 'python-pygments: for syntax highlighting of code directives and roles'
+source = "https://downloads.sourceforge.net/docutils/docutils-$pkgver.tar.gz"
+b2sums = b55fa0f9452bbb03dac00ecc6182e799a97cde7ef8cd7bf1e3d23899a4b6cc7e1173f0f8b5054457714d797be42031dc2d05564660f585b86e6abebe25cabeb8
+flags = arch
 
-function prepare
-    cd docutils-$pkgver; or return
+prepare {
+    cd docutils-$pkgver
     # Remove include list https://github.com/pypa/wheel/issues/92
-    sed -i '/^include =/,/]/d' pyproject.toml; or return
-end
+    sed -i '/^include =/,/]/d' pyproject.toml
+}
 
-function build
-    cd docutils-$pkgver; or return
-    python -m build --wheel --skip-dependency-check --no-isolation; or return
-end
+build {
+    cd docutils-$pkgver
+    python -m build --wheel --skip-dependency-check --no-isolation
+}
 
-function package
-    cd docutils-$pkgver; or return
-    python -m installer --destdir="$pkgdir" dist/*.whl; or return
-    install -Dm644 COPYING.rst licenses/BSD-2-Clause.rst -t "$pkgdir/usr/share/licenses/$pkgname/"; or return
-end
+package {
+    cd docutils-$pkgver
+    python -m installer --destdir="$pkgdir" dist/*.whl
+    install -Dm644 COPYING.rst licenses/BSD-2-Clause.rst -t "$pkgdir/usr/share/licenses/$pkgname/"
+}

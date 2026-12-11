@@ -1,40 +1,40 @@
-set pkgname xz
-set pkgver 5.8.4
-set pkgrel 2
-set pkgdesc 'Library and command line tools for XZ and LZMA compressed files'
-set arch i486 i686 x32
-set url https://tukaani.org/xz/
-set nvchecker source=git git=https://github.com/tukaani-project/xz.git prefix=v 'exclude_regex=.*(pre|a|alpha|b|beta|r|rc|RC|BETA|ALPHA).*'
-set license 'GPL-2.0-or-later AND 0BSD AND LicenseRef-Public-Domain AND LGPL-2.1-or-later'
-set depends glibc sh
-set provides liblzma.so
-set source "https://github.com/tukaani-project/xz/releases/download/v$pkgver/xz-$pkgver.tar.xz"
-set sha256sums 4ce24038fd4221e0d13bc1a2de7a4db56e90b92b3bf75321f6c14be73f65de4b
-set flags arch
+pkgname = xz
+pkgver = 5.8.4
+pkgrel = 2
+pkgdesc = 'Library and command line tools for XZ and LZMA compressed files'
+arch = i486 i686 x32
+url = https://tukaani.org/xz/
+nvchecker = source=git git=https://github.com/tukaani-project/xz.git prefix=v 'exclude_regex=.*(pre|a|alpha|b|beta|r|rc|RC|BETA|ALPHA).*'
+license = 'GPL-2.0-or-later AND 0BSD AND LicenseRef-Public-Domain AND LGPL-2.1-or-later'
+depends = glibc sh
+provides = liblzma.so
+source = "https://github.com/tukaani-project/xz/releases/download/v$pkgver/xz-$pkgver.tar.xz"
+sha256sums = 4ce24038fd4221e0d13bc1a2de7a4db56e90b92b3bf75321f6c14be73f65de4b
+flags = arch
 
-function build
-    cd $pkgname-$pkgver; or return
+build {
+    cd $pkgname-$pkgver
 
     ./configure \
         --prefix=/usr \
         --disable-rpath \
-        --enable-werror; or return
-    make; or return
-end
+        --enable-werror
+    make
+}
 
-function check
-    cd $pkgname-$pkgver; or return
+check {
+    cd $pkgname-$pkgver
 
-    make check; or return
-end
+    make check
+}
 
-function package
-    cd $pkgname-$pkgver; or return
+package {
+    cd $pkgname-$pkgver
 
-    make DESTDIR="$pkgdir" install; or return
+    make DESTDIR="$pkgdir" install
 
-    install -d -m0755 "$pkgdir/usr/share/licenses/xz/"; or return
-    for file in "$pkgdir"/usr/share/doc/xz/COPYING*
-        ln -sf "/usr/share/doc/xz/$(basename $file)" "$pkgdir/usr/share/licenses/xz/"; or return
-    end
-end
+    install -d -m0755 "$pkgdir/usr/share/licenses/xz/"
+    for file in "$pkgdir"/usr/share/doc/xz/COPYING* {
+        ln -sf "/usr/share/doc/xz/$(basename $file)" "$pkgdir/usr/share/licenses/xz/"
+    }
+}

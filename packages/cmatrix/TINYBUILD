@@ -1,25 +1,25 @@
-set pkgname cmatrix
-set pkgver 2.0
-set pkgrel 4
-set pkgdesc 'A curses-based scrolling Matrix-like screen'
-set arch i486 i686 x86_64 aarch64
-set url https://github.com/abishekvashok/cmatrix
-set nvchecker source=github github=abishekvashok/cmatrix use_latest_release=true prefix=v
-set license GPL-3.0-or-later
-set depends ncurses
-set makedepends cmake
-set source "cmatrix-$pkgver.tgz::https://github.com/abishekvashok/cmatrix/archive/v$pkgver.tar.gz"
-set sha256sums ad93ba39acd383696ab6a9ebbed1259ecf2d3cf9f49d6b97038c66f80749e99a
-set flags arch
+pkgname = cmatrix
+pkgver = 2.0
+pkgrel = 4
+pkgdesc = 'A curses-based scrolling Matrix-like screen'
+arch = i486 i686 x86_64 aarch64
+url = https://github.com/abishekvashok/cmatrix
+nvchecker = source=github github=abishekvashok/cmatrix use_latest_release=true prefix=v
+license = GPL-3.0-or-later
+depends = ncurses
+makedepends = cmake
+source = "cmatrix-$pkgver.tgz::https://github.com/abishekvashok/cmatrix/archive/v$pkgver.tar.gz"
+sha256sums = ad93ba39acd383696ab6a9ebbed1259ecf2d3cf9f49d6b97038c66f80749e99a
+flags = arch
 
-function build
-    cmake -S cmatrix-$pkgver -B build -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_POLICY_VERSION_MINIMUM=3.5; or return
-    make -C build; or return
-end
+build {
+    cmake -S cmatrix-$pkgver -B build -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_POLICY_VERSION_MINIMUM=3.5
+    make -C build
+}
 
-function package
-    make -C build DESTDIR="$pkgdir" install; or return
-    cd cmatrix-$pkgver; or return
-    install -Dm644 matrix.psf.gz "$pkgdir"/usr/share/kbd/consolefonts/matrix.psf.gz; or return
-    install -Dm644 cmatrix.1 "$pkgdir/usr/share/man/man1/cmatrix.1"; or return
-end
+package {
+    make -C build DESTDIR="$pkgdir" install
+    cd cmatrix-$pkgver
+    install -Dm644 matrix.psf.gz "$pkgdir"/usr/share/kbd/consolefonts/matrix.psf.gz
+    install -Dm644 cmatrix.1 "$pkgdir/usr/share/man/man1/cmatrix.1"
+}

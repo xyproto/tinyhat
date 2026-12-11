@@ -1,24 +1,24 @@
-set pkgname python-tomlkit
-set pkgver 0.15.3
-set pkgrel 1
-set pkgdesc 'Style-preserving TOML library for Python'
-set arch any
-set url https://github.com/sdispater/tomlkit
-set nvchecker source=pypi pypi=tomlkit
-set license MIT
-set depends python
-set makedepends python-build python-installer python-poetry-core
-set source "https://files.pythonhosted.org/packages/source/t/tomlkit/tomlkit-$pkgver.tar.gz"
-set sha256sums b3c3020ec1a4bd469d12e31fb4da938e7f6ba758cdbec3fd9047db63120eaf81
-set flags arch
+pkgname = python-tomlkit
+pkgver = 0.15.3
+pkgrel = 1
+pkgdesc = 'Style-preserving TOML library for Python'
+arch = any
+url = https://github.com/sdispater/tomlkit
+nvchecker = source=pypi pypi=tomlkit
+license = MIT
+depends = python
+makedepends = python-build python-installer python-poetry-core
+source = "https://files.pythonhosted.org/packages/source/t/tomlkit/tomlkit-$pkgver.tar.gz"
+sha256sums = b3c3020ec1a4bd469d12e31fb4da938e7f6ba758cdbec3fd9047db63120eaf81
+flags = arch
 
-function build
-    cd tomlkit-$pkgver; or return
-    python -m build --wheel --no-isolation; or return
-end
+build {
+    cd tomlkit-$pkgver
+    python -m build --wheel --no-isolation
+}
 
-function package
-    cd tomlkit-$pkgver; or return
-    python -m installer --destdir="$pkgdir" dist/*.whl; or return
-    install -Dm644 LICENSE -t "$pkgdir/usr/share/licenses/$pkgname/"; or return
-end
+package {
+    cd tomlkit-$pkgver
+    python -m installer --destdir="$pkgdir" dist/*.whl
+    install -Dm644 LICENSE -t "$pkgdir/usr/share/licenses/$pkgname/"
+}

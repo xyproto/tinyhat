@@ -1,34 +1,34 @@
-set pkgname psmisc
-set pkgver 23.7
-set pkgrel 2
-set pkgdesc 'Miscellaneous procfs tools'
-set arch i486 i686 x32
-set url https://gitlab.com/psmisc/psmisc
-set nvchecker source=git git=https://gitlab.com/psmisc/psmisc.git prefix=v
-set license GPL
-set depends ncurses
+pkgname = psmisc
+pkgver = 23.7
+pkgrel = 2
+pkgdesc = 'Miscellaneous procfs tools'
+arch = i486 i686 x32
+url = https://gitlab.com/psmisc/psmisc
+nvchecker = source=git git=https://gitlab.com/psmisc/psmisc.git prefix=v
+license = GPL
+depends = ncurses
 # No translated man pages (po4a); configure skips them without po4a
-set makedepends git
-set source "git+https://gitlab.com/psmisc/psmisc.git#tag=v$pkgver?signed"
-set sha256sums 80ae6e626ba83232b7af1c02f3f528834ebdd96325367b701f69125d3e196f2f
-set flags arch
+makedepends = git
+source = "git+https://gitlab.com/psmisc/psmisc.git#tag=v$pkgver?signed"
+sha256sums = 80ae6e626ba83232b7af1c02f3f528834ebdd96325367b701f69125d3e196f2f
+flags = arch
 
-function prepare
-    cd $pkgname; or return
+prepare {
+    cd $pkgname
 
-    ./autogen.sh; or return
-end
+    ./autogen.sh
+}
 
-function build
-    cd $pkgname; or return
+build {
+    cd $pkgname
 
     ./configure \
-        --prefix=/usr; or return
-    make; or return
-end
+        --prefix=/usr
+    make
+}
 
-function package
-    cd $pkgname; or return
+package {
+    cd $pkgname
 
-    make DESTDIR="$pkgdir" install; or return
-end
+    make DESTDIR="$pkgdir" install
+}

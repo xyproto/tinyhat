@@ -1,23 +1,23 @@
-set pkgname libraw1394
-set pkgver 2.1.2
-set pkgrel 4
-set pkgdesc 'Provides an API to the Linux IEEE1394 (FireWire) driver'
-set arch i486 i686 x32
-set url https://ieee1394.wiki.kernel.org/index.php/Main_Page
-set license LGPL-2.1-only
-set depends glibc
-set makedepends pkgconfig
-set source "https://www.kernel.org/pub/linux/libs/ieee1394/libraw1394-$pkgver.tar.xz"
-set sha256sums 03ccc69761d22c7deb1127fc301010dd13e70e44bb7134b8ff0d07590259a55e
-set flags arch
+pkgname = libraw1394
+pkgver = 2.1.2
+pkgrel = 4
+pkgdesc = 'Provides an API to the Linux IEEE1394 (FireWire) driver'
+arch = i486 i686 x32
+url = https://ieee1394.wiki.kernel.org/index.php/Main_Page
+license = LGPL-2.1-only
+depends = glibc
+makedepends = pkgconfig
+source = "https://www.kernel.org/pub/linux/libs/ieee1394/libraw1394-$pkgver.tar.xz"
+sha256sums = 03ccc69761d22c7deb1127fc301010dd13e70e44bb7134b8ff0d07590259a55e
+flags = arch
 
-function build
-    cd "$srcdir/$pkgname-$pkgver"; or return
-    ./configure --prefix=/usr; or return
-    make; or return
-end
+build {
+    cd "$srcdir/$pkgname-$pkgver"
+    ./configure --prefix=/usr
+    make
+}
 
-function package
-    cd "$srcdir/$pkgname-$pkgver"; or return
-    make DESTDIR="$pkgdir" install; or return
-end
+package {
+    cd "$srcdir/$pkgname-$pkgver"
+    make DESTDIR="$pkgdir" install
+}

@@ -1,40 +1,39 @@
 # No python-capng package: nothing in Tiny Hat uses the Python bindings, and they need SWIG to build
-set pkgname libcap-ng
-set pkgver 1.0
-set pkgrel 1
-set pkgdesc 'A library for Linux that makes using posix capabilities easy'
-set arch i486 i686 x32
-set url https://people.redhat.com/sgrubb/libcap-ng/
-set nvchecker source=git git=https://github.com/stevegrubb/libcap-ng prefix=v
-set license \
-    GPL-2.0-or-later \
-    LGPL-2.1-or-later
-set depends glibc
+pkgname = libcap-ng
+pkgver = 1.0
+pkgrel = 1
+pkgdesc = 'A library for Linux that makes using posix capabilities easy'
+arch = i486 i686 x32
+url = https://people.redhat.com/sgrubb/libcap-ng/
+nvchecker = source=git git=https://github.com/stevegrubb/libcap-ng prefix=v
+license = (
+    GPL-2.0-or-later LGPL-2.1-or-later
+)
+depends = glibc
 # No bash completion: Tiny Hat's interactive shell is fish
-set provides libcap-ng.so libdrop_ambient.so
-set source \
-    "https://github.com/stevegrubb/libcap-ng/archive/v$pkgver/$pkgname-$pkgver.tar.gz"
-set sha512sums 01c2a5dd1058af9d44663b0058d9f118f48b16a64edaad2327682a4140ef3927cf6e84ad53108ae5ce39052583de8880346264c8a3e09f8c15f872d4bbedc474
-set b2sums 2faf025310f7a81244971bd51b59c6bdafe5d39674a3098710c2a6fb2f2ff737e01827e76f2f6d68c80fe758ed0309a05345bd073af6d6f0687c2d313b4601dd
-set flags arch
+provides = libcap-ng.so libdrop_ambient.so
+source = "https://github.com/stevegrubb/libcap-ng/archive/v$pkgver/$pkgname-$pkgver.tar.gz"
+sha512sums = 01c2a5dd1058af9d44663b0058d9f118f48b16a64edaad2327682a4140ef3927cf6e84ad53108ae5ce39052583de8880346264c8a3e09f8c15f872d4bbedc474
+b2sums = 2faf025310f7a81244971bd51b59c6bdafe5d39674a3098710c2a6fb2f2ff737e01827e76f2f6d68c80fe758ed0309a05345bd073af6d6f0687c2d313b4601dd
+flags = arch
 
-function prepare
-    cd $pkgname-$pkgver; or return
+prepare {
+    cd $pkgname-$pkgver
     # make stupid autotools happy -_-
-    touch NEWS; or return
-    autoreconf -fiv; or return
-end
+    touch NEWS
+    autoreconf -fiv
+}
 
-function build
-    cd $pkgname-$pkgver; or return
-    ./configure --enable-static=no --prefix=/usr --sysconfdir=/etc --without-python3 --without-python; or return
-    make; or return
-end
+build {
+    cd $pkgname-$pkgver
+    ./configure --enable-static=no --prefix=/usr --sysconfdir=/etc --without-python3 --without-python
+    make
+}
 
-function check
-    make check -C $pkgname-$pkgver; or return
-end
+check {
+    make check -C $pkgname-$pkgver
+}
 
-function package
-    make DESTDIR="$pkgdir" install -C $pkgname-$pkgver; or return
-end
+package {
+    make DESTDIR="$pkgdir" install -C $pkgname-$pkgver
+}

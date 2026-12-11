@@ -1,30 +1,34 @@
-set pkgbase bluez
-set pkgname bluez bluez-utils bluez-libs bluez-deprecated-tools bluez-hid2hci
-set pkgver 5.88
-set pkgrel 1
-set url http://www.bluez.org/
-set nvchecker source=git git=https://git.kernel.org/pub/scm/bluetooth/bluez.git use_max_tag=true
-set arch i486 i686 x32
-set license GPL-2.0-only
+pkgbase = bluez
+pkgname = bluez bluez-utils bluez-libs bluez-deprecated-tools bluez-hid2hci
+pkgver = 5.88
+pkgrel = 1
+url = http://www.bluez.org/
+nvchecker = source=git git=https://git.kernel.org/pub/scm/bluetooth/bluez.git use_max_tag=true
+arch = i486 i686 x32
+license = GPL-2.0-only
 # No CUPS printer backend (bluez-cups): Tiny Hat does not print, and it would need the whole CUPS stack
 # No python-pygments: rst2man only needs it for code blocks with a language, and the BlueZ man pages have none
 # No OBEX (file transfer: libical, icu) and no mesh (json-c): neither is in Tiny Hat's image
-set makedepends dbus systemd alsa-lib ell python-docutils git
+makedepends = dbus systemd alsa-lib ell python-docutils git
 # https://www.kernel.org/pub/linux/bluetooth/$pkgname-$pkgver.tar.{xz,sign}
 # "git+https://github.com/bluez/bluez.git?signed#tag=$pkgver"
-set source "git+https://github.com/bluez/bluez.git#tag=$pkgver" \
+source = (
+    "git+https://github.com/bluez/bluez.git#tag=$pkgver"
     bluetooth.modprobe
-set b2sums debb4734eb5b59028a6194588c635652b8d170d74d2730d28cc60e0d4c01e682d594f9f65612c82a7ba2b60cc6b0fc362f4619846689fb8c24ebbece435b9637 \
+)
+b2sums = (
+    debb4734eb5b59028a6194588c635652b8d170d74d2730d28cc60e0d4c01e682d594f9f65612c82a7ba2b60cc6b0fc362f4619846689fb8c24ebbece435b9637
     0ce33d13b796d4ae2fd688b17742b3a3055663b68a352b02720dac82bcfdaa47bf2ee2a034dfb8ef4ddf3f827bc58fe80548730939c2915f64864cea39c10170
-set flags arch
+)
+flags = arch
 
-function prepare
-    cd $pkgbase; or return
-    autoreconf -vfi; or return
-end
+prepare {
+    cd $pkgbase
+    autoreconf -vfi
+}
 
-function build
-    cd $pkgbase; or return
+build {
+    cd $pkgbase
     # libraries and the --enable-deprecated tools are deprecated
     ICAL_LIBS="-lical -licalvcal" \
         ./configure \
@@ -44,124 +48,124 @@ function build
         --enable-datafiles \
         --enable-external-ell \
         --disable-cups \
-        --enable-library --enable-deprecated; or return
-    make; or return
+        --enable-library --enable-deprecated
+    make
 
     # fake installation to be seperated into packages
-    make DESTDIR="$srcdir/fakeinstall" install; or return
+    make DESTDIR="$srcdir/fakeinstall" install
 
     # add missing tools FS#41132, FS#41687, FS#42716
-    for files in (find tools/ -type f -perm -755)
-        set -l filename (basename $files)
-        install -Dm755 "$srcdir/$pkgbase/tools/$filename" "$srcdir/fakeinstall/usr/bin/$filename"; or return
-    end
+    for files in $(find tools/ -type f -perm -755) {
+        local filename = $(basename $files)
+        install -Dm755 "$srcdir/$pkgbase/tools/$filename" "$srcdir/fakeinstall/usr/bin/$filename"
+    }
 
-    for files in (find client/btpclient/ -type f -perm -755)
-        set -l filename (basename $files)
-        install -Dm755 "$srcdir/$pkgbase/client/btpclient/$filename" "$srcdir/fakeinstall/usr/bin/$filename"; or return
-    end
+    for files in $(find client/btpclient/ -type f -perm -755) {
+        local filename = $(basename $files)
+        install -Dm755 "$srcdir/$pkgbase/client/btpclient/$filename" "$srcdir/fakeinstall/usr/bin/$filename"
+    }
 
     # add man pages for the above tools
     # https://github.com/bluez/bluez/commit/44e3dd321e4be052bcde40939552b93b734538d3
-    for manfile in (find doc/ -type f -regex '.*\.[1-8]')
-        set -l section (echo $manfile | sed -E 's/.*\.([1-8])$/\1/')
-        set -l filename (basename $manfile)
-        install -Dm644 "$srcdir/$pkgbase/doc/$filename" "$srcdir/fakeinstall/usr/share/man/man$section/$filename"; or return
-    end
-end
+    for manfile in $(find doc/ -type f -regex '.*\.[1-8]') {
+        local section = $(echo $manfile | sed -E 's/.*\.([1-8])$/\1/')
+        local filename = $(basename $manfile)
+        install -Dm644 "$srcdir/$pkgbase/doc/$filename" "$srcdir/fakeinstall/usr/share/man/man$section/$filename"
+    }
+}
 
-function _install
-    for src in $argv
-        set -l f (string replace -r '^fakeinstall/' '' -- $src)
-        set -l dir "$pkgdir/"(string replace -r '/[^/]*$' '' -- $f)
-        install -m755 -d $dir; or return
+_install {
+    for src in $args {
+        local f = $(string replace -r '^fakeinstall/' '' -- $src)
+        local dir = "$pkgdir/"$(string replace -r '/[^/]*$' '' -- $f)
+        install -m755 -d $dir
         # use copy so a new file is created and fakeroot can track properties such as setuid
-        cp -av $src $dir/; or return
-        rm -rf $src; or return
-    end
-end
+        cp -av $src $dir/
+        rm -rf $src
+    }
+}
 
-function check
-    cd $pkgbase; or return
-    make check; or return
-end
+check {
+    cd $pkgbase
+    make check
+}
 
-function package_bluez
-    set pkgdesc 'Daemons for the bluetooth protocol stack'
-    set depends systemd-libs dbus glib2 alsa-lib glibc
-    set backup etc/bluetooth/{main,input,network}.conf
+package_bluez {
+    pkgdesc = 'Daemons for the bluetooth protocol stack'
+    depends = systemd-libs dbus glib2 alsa-lib glibc
+    backup = etc/bluetooth/{main,input,network}.conf
 
-    _install fakeinstall/etc/bluetooth/main.conf; or return
-    _install fakeinstall/etc/bluetooth/input.conf; or return
-    _install fakeinstall/etc/bluetooth/network.conf; or return
-    _install fakeinstall/usr/lib/bluetooth/bluetoothd; or return
-    _install fakeinstall/usr/lib/systemd/system/bluetooth.service; or return
-    _install fakeinstall/usr/share/dbus-1/system-services/org.bluez.service; or return
-    _install fakeinstall/usr/share/dbus-1/system.d/bluetooth.conf; or return
-    _install fakeinstall/usr/share/man/man8/bluetoothd.8; or return
+    _install fakeinstall/etc/bluetooth/main.conf
+    _install fakeinstall/etc/bluetooth/input.conf
+    _install fakeinstall/etc/bluetooth/network.conf
+    _install fakeinstall/usr/lib/bluetooth/bluetoothd
+    _install fakeinstall/usr/lib/systemd/system/bluetooth.service
+    _install fakeinstall/usr/share/dbus-1/system-services/org.bluez.service
+    _install fakeinstall/usr/share/dbus-1/system.d/bluetooth.conf
+    _install fakeinstall/usr/share/man/man8/bluetoothd.8
 
     # bluetooth.service wants ConfigurationDirectoryMode=0555
-    chmod -v 555 "$pkgdir"/etc/bluetooth; or return
+    chmod -v 555 "$pkgdir"/etc/bluetooth
 
     # add basic documention
-    install -dm755 "$pkgdir"/usr/share/doc/$pkgbase/dbus-apis; or return
-    cp -a $pkgbase/doc/*.txt "$pkgdir"/usr/share/doc/$pkgbase/dbus-apis/; or return
+    install -dm755 "$pkgdir"/usr/share/doc/$pkgbase/dbus-apis
+    cp -a $pkgbase/doc/*.txt "$pkgdir"/usr/share/doc/$pkgbase/dbus-apis/
     # fix module loading errors
-    install -dm755 "$pkgdir"/usr/lib/modprobe.d; or return
-    install -Dm644 "$srcdir"/bluetooth.modprobe "$pkgdir"/usr/lib/modprobe.d/bluetooth-usb.conf; or return
+    install -dm755 "$pkgdir"/usr/lib/modprobe.d
+    install -Dm644 "$srcdir"/bluetooth.modprobe "$pkgdir"/usr/lib/modprobe.d/bluetooth-usb.conf
     # load module at system start required by some functions
     # https://bugzilla.kernel.org/show_bug.cgi?id=196621
-    install -dm755 "$pkgdir"/usr/lib/modules-load.d; or return
-    echo crypto_user >"$pkgdir"/usr/lib/modules-load.d/bluez.conf; or return
-end
+    install -dm755 "$pkgdir"/usr/lib/modules-load.d
+    echo crypto_user > "$pkgdir"/usr/lib/modules-load.d/bluez.conf
+}
 
-function package_bluez-utils
-    set pkgdesc 'Development and debugging utilities for the bluetooth protocol stack'
-    set depends dbus systemd-libs glib2 glibc readline
-    set optdepends 'ell: for btpclient' 'perl: for parse_companies.pl'
-    set provides bluez-plugins
-    set replaces bluez-plugins
+package_bluez-utils {
+    pkgdesc = 'Development and debugging utilities for the bluetooth protocol stack'
+    depends = dbus systemd-libs glib2 glibc readline
+    optdepends = 'ell: for btpclient' 'perl: for parse_companies.pl'
+    provides = bluez-plugins
+    replaces = bluez-plugins
 
-    _install fakeinstall/usr/bin/{advtest,avinfo,avtest,bcmfw,bdaddr,bluemoon,bluetoothctl,bluetooth-player,bneptest,btattach,btconfig,btgatt-client,btgatt-server,btinfo,btiotest,btmgmt,btmon,btpclient,btpclientctl,btproxy,btsnoop,check-selftest,cltest,create-image,eddystone,gatt-service,hcieventmask,hcisecfilter,hex2hcd,hid2hci,hwdb,ibeacon,isotest,l2ping,l2test,mpris-proxy,nokfw,oobtest,parse_companies.pl,rctest,rtlfw,scotest,seq2bseq,test-runner,update_compids.sh}; or return
-    _install fakeinstall/usr/lib/systemd/user/mpris-proxy.service; or return
-    _install fakeinstall/usr/share/man/man1/bluetoothctl*.1; or return
+    _install fakeinstall/usr/bin/{advtest,avinfo,avtest,bcmfw,bdaddr,bluemoon,bluetoothctl,bluetooth-player,bneptest,btattach,btconfig,btgatt-client,btgatt-server,btinfo,btiotest,btmgmt,btmon,btpclient,btpclientctl,btproxy,btsnoop,check-selftest,cltest,create-image,eddystone,gatt-service,hcieventmask,hcisecfilter,hex2hcd,hid2hci,hwdb,ibeacon,isotest,l2ping,l2test,mpris-proxy,nokfw,oobtest,parse_companies.pl,rctest,rtlfw,scotest,seq2bseq,test-runner,update_compids.sh}
+    _install fakeinstall/usr/lib/systemd/user/mpris-proxy.service
+    _install fakeinstall/usr/share/man/man1/bluetoothctl*.1
     # _install fakeinstall/usr/share/man/man1/{bdaddr,btattach,btmgmt,btmon,isotest,l2ping,rctest}.1
-    _install fakeinstall/usr/share/man/man1/{btattach,btmon,isotest,l2ping,rctest}.1; or return
-    _install fakeinstall/usr/share/man/man5/org.bluez.{A,B,C,D,G,I,L,M,N,P,R,T}*.5; or return
-    _install fakeinstall/usr/share/man/man7/{btsnoop,hci,l2cap,mgmt,sco,iso}.7; or return
-    _install fakeinstall/usr/share/zsh/site-functions/_bluetoothctl; or return
-end
+    _install fakeinstall/usr/share/man/man1/{btattach,btmon,isotest,l2ping,rctest}.1
+    _install fakeinstall/usr/share/man/man5/org.bluez.{A,B,C,D,G,I,L,M,N,P,R,T}*.5
+    _install fakeinstall/usr/share/man/man7/{btsnoop,hci,l2cap,mgmt,sco,iso}.7
+    _install fakeinstall/usr/share/zsh/site-functions/_bluetoothctl
+}
 
-function package_bluez-deprecated-tools
-    set pkgdesc 'Deprecated tools that are no longer maintained'
-    set depends systemd-libs glib2 dbus readline glibc
+package_bluez-deprecated-tools {
+    pkgdesc = 'Deprecated tools that are no longer maintained'
+    depends = systemd-libs glib2 dbus readline glibc
 
-    _install fakeinstall/usr/bin/{ciptool,hciattach,hciconfig,hcitool,rfcomm,sdptool}; or return
-    _install fakeinstall/usr/share/man/man1/{ciptool,hciattach,hciconfig,hcitool,rfcomm,sdptool}.1; or return
-    _install fakeinstall/usr/share/man/man7/rfcomm.7; or return
-end
+    _install fakeinstall/usr/bin/{ciptool,hciattach,hciconfig,hcitool,rfcomm,sdptool}
+    _install fakeinstall/usr/share/man/man1/{ciptool,hciattach,hciconfig,hcitool,rfcomm,sdptool}.1
+    _install fakeinstall/usr/share/man/man7/rfcomm.7
+}
 
-function package_bluez-libs
-    set pkgdesc 'Deprecated libraries for the bluetooth protocol stack'
-    set depends glibc
-    set provides libbluetooth.so
-    set license LGPL-2.1-only
+package_bluez-libs {
+    pkgdesc = 'Deprecated libraries for the bluetooth protocol stack'
+    depends = glibc
+    provides = libbluetooth.so
+    license = LGPL-2.1-only
 
-    _install fakeinstall/usr/include/bluetooth/*; or return
-    _install fakeinstall/usr/lib/libbluetooth.so*; or return
-    _install fakeinstall/usr/lib/pkgconfig/*; or return
-end
+    _install fakeinstall/usr/include/bluetooth/*
+    _install fakeinstall/usr/lib/libbluetooth.so*
+    _install fakeinstall/usr/lib/pkgconfig/*
+}
 
-function package_bluez-hid2hci
-    set pkgdesc "Put HID proxying bluetooth HCI's into HCI mode"
-    set depends systemd-libs glibc
+package_bluez-hid2hci {
+    pkgdesc = "Put HID proxying bluetooth HCI's into HCI mode"
+    depends = systemd-libs glibc
 
-    _install fakeinstall/usr/lib/udev/*; or return
-    _install fakeinstall/usr/share/man/man1/hid2hci.1; or return
+    _install fakeinstall/usr/lib/udev/*
+    _install fakeinstall/usr/share/man/man1/hid2hci.1
 
     # The OBEX tools and D-Bus interface man pages are installed without the OBEX daemon (--disable-obex): unused
-    rm fakeinstall/usr/bin/{obexctl,obex-client-tool,obex-server-tool} fakeinstall/usr/share/man/man5/org.bluez.obex.*.5; or return
+    rm fakeinstall/usr/bin/{obexctl,obex-client-tool,obex-server-tool} fakeinstall/usr/share/man/man5/org.bluez.obex.*.5
     # make sure there are no files left to install
-    rm fakeinstall/usr/lib/libbluetooth.la; or return
-    find fakeinstall -depth -print0 | xargs -0 rmdir; or return
-end
+    rm fakeinstall/usr/lib/libbluetooth.la
+    find fakeinstall -depth -print0 | xargs -0 rmdir
+}

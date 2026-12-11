@@ -3,7 +3,7 @@ main() {
 set -eu
 top=$(dirname "$(dirname "$(readlink -f "$0")")")
 cd "$top"
-makep="fish packages/makep/root/usr/bin/makep"
+makep="scripts/tinyshell.sh packages/makep/root/usr/bin/makep"
 
 if [ -n "${PKG-}" ]; then
 	dirs=
@@ -25,7 +25,7 @@ else
 fi
 
 field() {
-	sed -n "s/^set $1 //p" | head -n 1
+	sed -nE "s/^$1 = //p" | tr -d "\"'" | head -n 1
 }
 
 bumped=
@@ -35,19 +35,19 @@ for d in $dirs; do
 	new=$(field pkgver < "$t")
 	old=$(git show "HEAD:$t" 2>/dev/null | field pkgver || true)
 	if [ -n "$old" ] && [ "$new" != "$old" ]; then
-		[ "$(field pkgrel < "$t")" = 1 ] || sed -i 's/^set pkgrel .*/set pkgrel 1/' "$t"
+		[ "$(field pkgrel < "$t")" = 1 ] || sed -i 's/^pkgrel = .*/pkgrel = 1/' "$t"
 		echo "up.sh: $d: $old -> $new, pkgrel 1"
 		bumped="$bumped ${d#packages/}"
-		if grep -q '^set -g _commit ' "$t"; then
+		if grep -q '^_commit = ' "$t"; then
 			url=$(grep -o 'git+https://[^#?"]*' "$t" | head -n 1 | sed 's/^git+//')
-			prefix=$(sed -n 's/^set nvchecker .*prefix=\([^ ]*\).*/\1/p' "$t" | tr -d "'")
+			prefix=$(sed -n 's/^nvchecker = .*prefix=\([^ ]*\).*/\1/p' "$t" | tr -d "'\"")
 			commit=
 			for tag in "$prefix$new" "v$new" "$new"; do
 				commit=$(git ls-remote "$url" "refs/tags/$tag^{}" "refs/tags/$tag" | sort -k2 | tail -n 1 | cut -f1)
 				[ -z "$commit" ] || break
 			done
 			if [ -n "$commit" ]; then
-				sed -i "s/^set -g _commit .*/set -g _commit $commit/" "$t"
+				sed -i "s/^_commit = .*/_commit = $commit/" "$t"
 				echo "up.sh: $d: _commit $commit ($tag)"
 			else
 				echo "up.sh: $d: no tag for $new at $url, _commit is unchanged" >&2

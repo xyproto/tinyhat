@@ -1,22 +1,27 @@
 # The /init of Tiny Hat's initramfs (scripts/mkinitramfs.sh): finds the boot medium, mounts the root file system with
 # persistence, and starts systemd, or shows the guru meditation screen. A C program, so the initramfs needs no shell
 # and no busybox
-set pkgname tinyhat-mountroot
-set pkgver 2
-set pkgrel 3
-set pkgdesc 'Tiny Hat initramfs init: finds the boot medium and mounts the root file system'
-set arch i486 i686 x86_64 aarch64
-set url https://github.com/xyproto/tinyhat
-set license BSD-3-Clause
-set source main.c LICENSE
-set sha256sums 9be788eab84adc4fb0d53f25d23a1b3a22fd295a9bec6a3f028ab422ea2960db \
+pkgname = tinyhat-mountroot
+pkgver = 2
+pkgrel = 3
+pkgdesc = 'Tiny Hat initramfs init: finds the boot medium and mounts the root file system'
+arch = i486 i686 x86_64 aarch64
+url = https://github.com/xyproto/tinyhat
+license = BSD-3-Clause
+source = (
+    main.c
+    LICENSE
+)
+sha256sums = (
+    9be788eab84adc4fb0d53f25d23a1b3a22fd295a9bec6a3f028ab422ea2960db
     063c654ab0d082a864581ae04b21076418c97dcdad978502f3f3f10c3fbc7d58
+)
 
-function build
-    $CC $CFLAGS -std=gnu11 -o tinyhat-mountroot main.c $LDFLAGS; or return
-end
+build {
+    $CC $CFLAGS -std=gnu11 -o tinyhat-mountroot main.c $LDFLAGS
+}
 
-function package
-    install -Dm755 tinyhat-mountroot "$pkgdir/usr/bin/tinyhat-mountroot"; or return
-    install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"; or return
-end
+package {
+    install -Dm755 tinyhat-mountroot "$pkgdir/usr/bin/tinyhat-mountroot"
+    install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

@@ -1,24 +1,24 @@
-set pkgname tinyxml2
-set pkgver 11.0.0
-set pkgrel 2
-set pkgdesc 'Simple XML parser made for easy integration'
-set arch i486 i686 x32
-set url https://github.com/leethomason/tinyxml2
-set nvchecker source=git git=https://github.com/leethomason/tinyxml2.git
-set license LicenseRef-zlib
-set depends glibc libgcc libstdc++
-set makedepends git cmake
-set source "tinyxml2::git+https://github.com/leethomason/tinyxml2#tag=$pkgver"
-set sha256sums 8efd4fdb017619986f1d4342f67dc6876926701b9b79c7e204eb60d94b1dc928
-set flags arch
+pkgname = tinyxml2
+pkgver = 11.0.0
+pkgrel = 2
+pkgdesc = 'Simple XML parser made for easy integration'
+arch = i486 i686 x32
+url = https://github.com/leethomason/tinyxml2
+nvchecker = source=git git=https://github.com/leethomason/tinyxml2.git
+license = LicenseRef-zlib
+depends = glibc libgcc libstdc++
+makedepends = git cmake
+source = "tinyxml2::git+https://github.com/leethomason/tinyxml2#tag=$pkgver"
+sha256sums = 8efd4fdb017619986f1d4342f67dc6876926701b9b79c7e204eb60d94b1dc928
+flags = arch
 
-function build
-    set -l cmake_options -B build -S "$pkgname" -D CMAKE_INSTALL_PREFIX=/usr -D tinyxml2_SHARED_LIBS=ON
-    cmake $cmake_options; or return
-    cmake --build build; or return
-end
+build {
+    local cmake_options = -B build -S "$pkgname" -D CMAKE_INSTALL_PREFIX=/usr -D tinyxml2_SHARED_LIBS=ON
+    cmake $cmake_options
+    cmake --build build
+}
 
-function package
-    DESTDIR="$pkgdir" cmake --install build; or return
-    install -vDm644 -t "$pkgdir/usr/share/licenses/$pkgname" "$pkgname/LICENSE.txt"; or return
-end
+package {
+    DESTDIR="$pkgdir" cmake --install build
+    install -vDm644 -t "$pkgdir/usr/share/licenses/$pkgname" "$pkgname/LICENSE.txt"
+}

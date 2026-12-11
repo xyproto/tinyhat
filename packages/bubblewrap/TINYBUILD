@@ -1,36 +1,37 @@
-set pkgname bubblewrap
-set pkgver 0.13.1
-set pkgrel 1
-set pkgdesc 'Unprivileged sandboxing tool'
-set url https://github.com/containers/bubblewrap
-set nvchecker source=git git=https://github.com/containers/bubblewrap.git prefix=v
-set arch i486 i686 x32
-set license LGPL-2.1-or-later
-set depends glibc libcap libgcc
+pkgname = bubblewrap
+pkgver = 0.13.1
+pkgrel = 1
+pkgdesc = 'Unprivileged sandboxing tool'
+url = https://github.com/containers/bubblewrap
+nvchecker = source=git git=https://github.com/containers/bubblewrap.git prefix=v
+arch = i486 i686 x32
+license = LGPL-2.1-or-later
+depends = glibc libcap libgcc
 # No man page (docbook-xsl)
-set makedepends git meson
-set source "git+$url?signed#tag=v$pkgver"
-set b2sums c7e182d4bb08afcba1bdc4beae77106a6fa75e366f328642f6703ca10299e24ee44ca428f78b00617dfee3e758e68885f889c940c1aa48e7a5c1d3d0baa5c133
-set flags arch
+makedepends = git meson
+source = "git+$url?signed#tag=v$pkgver"
+b2sums = c7e182d4bb08afcba1bdc4beae77106a6fa75e366f328642f6703ca10299e24ee44ca428f78b00617dfee3e758e68885f889c940c1aa48e7a5c1d3d0baa5c133
+flags = arch
 
-function build
-    set -l meson_options \
-        # major.minor.0 of linux-lts
-        -D assume_kernel=6.18.0 \
-        -D bash_completion=disabled \
-        -D zsh_completion=disabled \
-        -D man=disabled \
-        -D selinux=disabled
-    arch-meson $pkgname build $meson_options; or return
-    meson compile -C build; or return
-end
+build {
+    # major.minor.0 of linux-lts
+    local meson_options = (
+        -D assume_kernel=6.18.0 -D
+        bash_completion=disabled -D
+        zsh_completion=disabled -D
+        man=disabled -D
+        selinux=disabled
+    )
+    arch-meson $pkgname build $meson_options
+    meson compile -C build
+}
 
-function check
+check {
     # Broken in our build containers
-    meson test -C build --print-errorlogs; or true
-end
+    meson test -C build --print-errorlogs || true
+}
 
-function package
-    set replaces 'bubblewrap-suid<=0.11.2-1'
-    meson install -C build --destdir "$pkgdir"; or return
-end
+package {
+    replaces = 'bubblewrap-suid<=0.11.2-1'
+    meson install -C build --destdir "$pkgdir"
+}

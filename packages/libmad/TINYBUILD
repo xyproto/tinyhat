@@ -1,28 +1,28 @@
-set pkgname libmad
-set pkgver 0.16.5
-set pkgrel 1
-set pkgdesc 'A high-quality MPEG audio decoder'
-set arch i486 i686 x32
-set url https://codeberg.org/tenacityteam/libmad
-set license GPL-2.0-or-later
-set depends glibc
-set makedepends cmake git
-set flags arch
-set source "git+$url.git#tag=$pkgver"
-set b2sums 815f38c2617d436adf4b7644fd2fd9aaffb034678f9991b4712dacc0eb459f4c805318b5875b2be31d9eea4d2c0a67019e58d5fa9160c5d0c904da266d046fa6
+pkgname = libmad
+pkgver = 0.16.5
+pkgrel = 1
+pkgdesc = 'A high-quality MPEG audio decoder'
+arch = i486 i686 x32
+url = https://codeberg.org/tenacityteam/libmad
+license = GPL-2.0-or-later
+depends = glibc
+makedepends = cmake git
+flags = arch
+source = "git+$url.git#tag=$pkgver"
+b2sums = 815f38c2617d436adf4b7644fd2fd9aaffb034678f9991b4712dacc0eb459f4c805318b5875b2be31d9eea4d2c0a67019e58d5fa9160c5d0c904da266d046fa6
 
-function prepare
-    cd $pkgname; or return
-    sed -i 's/install(TARGETS ${ALL_MAD_TARGETS}/install(TARGETS mad/' CMakeLists.txt; or return
-end
+prepare {
+    cd $pkgname
+    sed -i 's/install(TARGETS ${ALL_MAD_TARGETS}/install(TARGETS mad/' CMakeLists.txt
+}
 
-function build
-    cd $pkgname; or return
-    cmake -D CMAKE_INSTALL_PREFIX=/usr -S . -B build; or return
-    cmake --build build; or return
-end
+build {
+    cd $pkgname
+    cmake -D CMAKE_INSTALL_PREFIX=/usr -S . -B build
+    cmake --build build
+}
 
-function package
-    cd $pkgname; or return
-    DESTDIR="$pkgdir" cmake --install build; or return
-end
+package {
+    cd $pkgname
+    DESTDIR="$pkgdir" cmake --install build
+}

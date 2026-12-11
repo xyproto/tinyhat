@@ -1,22 +1,22 @@
-set pkgname make
-set pkgver 4.4.1
-set pkgrel 1
-set pkgdesc 'GNU make, built without Guile support'
-set arch i486 i686 x32
-set url https://www.gnu.org/software/make/
-set license GPL-3.0-or-later
-set depends glibc
-set source "https://ftp.gnu.org/gnu/make/make-$pkgver.tar.gz"
-set sha256sums dd16fb1d67bfab79a72f5e8390735c49e3e8e70b4945a15ab1f81ddb78658fb3
+pkgname = make
+pkgver = 4.4.1
+pkgrel = 1
+pkgdesc = 'GNU make, built without Guile support'
+arch = i486 i686 x32
+url = https://www.gnu.org/software/make/
+license = GPL-3.0-or-later
+depends = glibc
+source = "https://ftp.gnu.org/gnu/make/make-$pkgver.tar.gz"
+sha256sums = dd16fb1d67bfab79a72f5e8390735c49e3e8e70b4945a15ab1f81ddb78658fb3
 
-function build
-    cd make-$pkgver; or return
-    ./configure --prefix=/usr --without-guile; or return
-    make; or return
-end
+build {
+    cd make-$pkgver
+    ./configure --prefix=/usr --without-guile
+    make
+}
 
-function package
-    cd make-$pkgver; or return
-    make DESTDIR="$pkgdir" install; or return
-    install -Dm644 COPYING "$pkgdir/usr/share/licenses/$pkgname/COPYING"; or return
-end
+package {
+    cd make-$pkgver
+    make DESTDIR="$pkgdir" install
+    install -Dm644 COPYING "$pkgdir/usr/share/licenses/$pkgname/COPYING"
+}

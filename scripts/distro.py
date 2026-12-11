@@ -47,56 +47,18 @@ def packages():
             for base in sorted(set(tabs) | set(imports))}
 
 
-NVCHECKER_LINE = re.compile(r"^set nvchecker .*$", re.M)
-FISH_BARE = re.compile(r"[A-Za-z0-9_.,:/@+=-]+")
+NVCHECKER_LINE = re.compile(r"^nvchecker = .*$", re.M)
+BARE_WORD = re.compile(r"[A-Za-z0-9_.,:/@+=-]+")
 
 
-def fish_words(text):
-    """The words of a fish command line, with fish's quoting and escapes undone."""
-    words, i, n = [], 0, len(text)
-    while i < n:
-        while i < n and text[i] in " \t":
-            i += 1
-        if i >= n or text[i] == "#":
-            break
-        w = []
-        while i < n and text[i] not in " \t":
-            c = text[i]
-            if c == "'":
-                i += 1
-                while i < n and text[i] != "'":
-                    if text[i] == "\\" and i + 1 < n and text[i + 1] in "\\'":
-                        i += 1
-                    w.append(text[i])
-                    i += 1
-                i += 1
-            elif c == '"':
-                i += 1
-                while i < n and text[i] != '"':
-                    if text[i] == "\\" and i + 1 < n and text[i + 1] in '\\"$':
-                        i += 1
-                    w.append(text[i])
-                    i += 1
-                i += 1
-            elif c == "\\" and i + 1 < n:
-                w.append(text[i + 1])
-                i += 2
-            else:
-                w.append(c)
-                i += 1
-        words.append("".join(w))
-    return words
-
-
-def fish_quote(word):
-    if FISH_BARE.fullmatch(word):
+def tinyshell_quote(word):
+    """A key=value word for a tinyshell list, quoting the value only when it needs it."""
+    if BARE_WORD.fullmatch(word):
         return word
-    out = []
-    for i, c in enumerate(word):
-        if c == "'" or (c == "\\" and (i + 1 == len(word) or word[i + 1] in "\\'")):
-            out.append("\\")
-        out.append(c)
-    return "'" + "".join(out) + "'"
+    k, sep, v = word.partition("=")
+    if sep and BARE_WORD.fullmatch(k):
+        return k + "=" + shlex.quote(v)
+    return shlex.quote(word)
 
 
 def tinybuild_path(base):
@@ -104,7 +66,7 @@ def tinybuild_path(base):
 
 
 def nvchecker(base):
-    """The nvchecker settings of a package directory, from 'set nvchecker key=value...' in its TINYBUILD, or None."""
+    """The nvchecker settings of a package directory, from 'nvchecker = key=value...' in its TINYBUILD, or None."""
     path = tinybuild_path(base)
     if not os.path.exists(path):
         return None
@@ -113,7 +75,7 @@ def nvchecker(base):
     if not m:
         return None
     out = {}
-    for word in fish_words(m.group(0))[2:]:
+    for word in shlex.split(m.group(0)[len("nvchecker = "):]):
         k, sep, v = word.partition("=")
         if sep:
             out[k] = {"true": True, "false": False}.get(v, v)
@@ -122,11 +84,11 @@ def nvchecker(base):
 
 def nvchecker_line(table):
     items = sorted(table.items(), key=lambda kv: kv[0] != "source")
-    return "set nvchecker " + " ".join(fish_quote(f"{k}={str(v).lower() if isinstance(v, bool) else v}") for k, v in items)
+    return "nvchecker = " + " ".join(tinyshell_quote(f"{k}={str(v).lower() if isinstance(v, bool) else v}") for k, v in items)
 
 
 def set_nvchecker(base, table):
-    """Write the nvchecker settings into the TINYBUILD of a package directory, after its 'set url' line."""
+    """Write the nvchecker settings into the TINYBUILD of a package directory, after its url= line."""
     path = tinybuild_path(base)
     with open(path) as f:
         text = f.read()
@@ -135,11 +97,11 @@ def set_nvchecker(base, table):
         new = NVCHECKER_LINE.sub(lambda m: line, text, count=1)
     else:
         for anchor in ("url", "pkgdesc", "pkgver"):
-            m = re.search(rf"^set {anchor} .*$", text, re.M)
+            m = re.search(rf"^{anchor} = .*$", text, re.M)
             if m:
                 break
         if not m:
-            raise ValueError(f"{path}: no 'set url' line to put the nvchecker settings after")
+            raise ValueError(f"{path}: no url = line to put the nvchecker settings after")
         new = text[:m.end()] + "\n" + line + text[m.end():]
     write_if_changed(path, new)
 

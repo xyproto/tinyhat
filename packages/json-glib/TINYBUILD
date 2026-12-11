@@ -1,31 +1,31 @@
-set pkgbase json-glib
-set pkgname json-glib
-set pkgver 1.10.8
-set pkgrel 1
-set pkgdesc 'JSON library built on GLib'
-set arch i486 i686 x32
-set url https://gnome.pages.gitlab.gnome.org/json-glib/
-set nvchecker source=git git=https://gitlab.gnome.org/GNOME/json-glib.git 'include_regex=\d+\.\d*[02468]\.\d+'
-set license LGPL-2.1-or-later
-set depends glib2 glibc
+pkgbase = json-glib
+pkgname = json-glib
+pkgver = 1.10.8
+pkgrel = 1
+pkgdesc = 'JSON library built on GLib'
+arch = i486 i686 x32
+url = https://gnome.pages.gitlab.gnome.org/json-glib/
+nvchecker = source=git git=https://gitlab.gnome.org/GNOME/json-glib.git 'include_regex=\d+\.\d*[02468]\.\d+'
+license = LGPL-2.1-or-later
+depends = glib2 glibc
 # No API documentation (gi-docgen, docbook-xsl); man pages only need python-docutils
-set makedepends git glib2-devel meson python-docutils
-set source "git+https://gitlab.gnome.org/GNOME/json-glib.git?signed#tag=$pkgver"
-set sha256sums e966cce7e9d24af59d368e0332022e8ccd5db6bb5926f867a177d6b8fa881d0e
-set flags arch
+makedepends = git glib2-devel meson python-docutils
+source = "git+https://gitlab.gnome.org/GNOME/json-glib.git?signed#tag=$pkgver"
+sha256sums = e966cce7e9d24af59d368e0332022e8ccd5db6bb5926f867a177d6b8fa881d0e
+flags = arch
 
-function prepare
-    cd json-glib; or return
-end
+prepare {
+    cd json-glib
+}
 
-function build
-    set -l meson_options -D documentation=disabled -D installed_tests=false -D man=true
-    arch-meson -D introspection=disabled json-glib build $meson_options; or return
-    meson compile -C build; or return
-end
+build {
+    local meson_options = -D documentation=disabled -D installed_tests=false -D man=true
+    arch-meson -D introspection=disabled json-glib build $meson_options
+    meson compile -C build
+}
 
-function package_json-glib
-    set -a depends libg{lib,object,io}-2.0.so
-    set -a provides libjson-glib-1.0.so
-    meson install -C build --destdir "$pkgdir"; or return
-end
+package_json-glib {
+    depends += libg{lib,object,io}-2.0.so
+    provides += libjson-glib-1.0.so
+    meson install -C build --destdir "$pkgdir"
+}

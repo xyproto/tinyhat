@@ -1,65 +1,67 @@
-set pkgname algernon
-set pkgver 1.19.2
-set pkgrel 1
-set -g _commit fa1324b0229824522a07599df229963f3a1cbb60
-set pkgdesc 'Web server with Lua, Markdown, QUIC, Redis and PostgreSQL support'
-set arch i486 i686
-set url https://algernon.roboticoverlords.org/
-set license BSD-3-Clause
-set makedepends git
-set depends glibc
-set optdepends 'mariadb: For using the MariaDB/MySQL database backend' \
-    'ollama: For using Ollama from Lua or .prompt files' \
-    'postgresql: For using the PostgreSQL database backend' \
-    'redis: For using the Redis database backend' \
+pkgname = algernon
+pkgver = 1.19.2
+pkgrel = 1
+_commit = fa1324b0229824522a07599df229963f3a1cbb60
+pkgdesc = 'Web server with Lua, Markdown, QUIC, Redis and PostgreSQL support'
+arch = i486 i686
+url = https://algernon.roboticoverlords.org/
+license = BSD-3-Clause
+makedepends = git
+depends = glibc
+optdepends = (
+    'mariadb: For using the MariaDB/MySQL database backend' 'ollama: For using Ollama from Lua or .prompt files' 'postgresql: For using the PostgreSQL database backend'
+    'redis: For using the Redis database backend'
     'valkey: For using the Redis database backend'
-set options docs sstrip
-set makedepends_build go-tinyhat elfkickers
-set source "git+https://github.com/xyproto/algernon#commit=$_commit"
-set b2sums d82934f1919219c082b5de8e121c4d631b4a708cd74536cfcc847cf7b9f909b23e8a8750208b9b1c317300a818bd5493ff3701c3a06c12024fb3cbaf295dbbd0
-set flags arch
+)
+options = docs sstrip
+makedepends_build = go-tinyhat elfkickers
+source = "git+https://github.com/xyproto/algernon#commit=$_commit"
+b2sums = d82934f1919219c082b5de8e121c4d631b4a708cd74536cfcc847cf7b9f909b23e8a8750208b9b1c317300a818bd5493ff3701c3a06c12024fb3cbaf295dbbd0
+flags = arch
 # network: go build downloads its Go modules (builds have no network access otherwise)
-set -a options network
+options += network
 
-function prepare
-    cd $pkgname; or return
-    set -lx GOROOT /usr/lib/go-tinyhat
+prepare {
+    cd $pkgname
+    local export GOROOT = /usr/lib/go-tinyhat
     # A cross build on x86_64 has no go-tinyhat: the build environment's Go builds the same 386 binaries
-    test -d $GOROOT; or set GOROOT /usr/lib/go
-    set -lx GOPATH "$srcdir/gopath"
-    set -lx GOTOOLCHAIN local
-    set -lx CGO_ENABLED 0
-    set -lx GOARCH 386
-    set -lx GO386 (test $CARCH = i686; and echo sse2; or echo softfloat)
-    switch $CARCH
-        case aarch64
-            set GOROOT /usr/lib/go
-            set GOARCH arm64
-        case x86_64
-            set GOROOT /usr/lib/go
-            set GOARCH amd64
-    end
-    set -lx PATH $GOROOT/bin $PATH
-    go build -buildvcs=false -ldflags "-s -w" -mod=readonly -modcacherw -trimpath; or return
-end
+    test -d $GOROOT || GOROOT = /usr/lib/go
+    local export GOPATH = "$srcdir/gopath"
+    local export GOTOOLCHAIN = local
+    local export CGO_ENABLED = 0
+    local export GOARCH = 386
+    local export GO386 = $(test $CARCH = i686 && echo sse2 || echo softfloat)
+    match $CARCH {
+        aarch64 {
+            GOROOT = /usr/lib/go
+            GOARCH = arm64
+        }
+        x86_64 {
+            GOROOT = /usr/lib/go
+            GOARCH = amd64
+        }
+    }
+    local export PATH = $GOROOT/bin $PATH
+    go build -buildvcs=false -ldflags "-s -w" -mod=readonly -modcacherw -trimpath
+}
 
-function package
-    cd $pkgname; or return
-    install -Dm755 algernon "$pkgdir/usr/bin/algernon"; or return
-    install -d "$pkgdir/usr/share/doc/$pkgname/samples"; or return
-    cp -r samples "$pkgdir/usr/share/doc/$pkgname/samples"; or return
-    install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"; or return
-    install -Dm644 README.md "$pkgdir/usr/share/doc/$pkgname/README.md"; or return
+package {
+    cd $pkgname
+    install -Dm755 algernon "$pkgdir/usr/bin/algernon"
+    install -d "$pkgdir/usr/share/doc/$pkgname/samples"
+    cp -r samples "$pkgdir/usr/share/doc/$pkgname/samples"
+    install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+    install -Dm644 README.md "$pkgdir/usr/share/doc/$pkgname/README.md"
 
-    cd system; or return
-    install -Dm644 logrotate "$pkgdir/etc/logrotate.d/algernon"; or return
-    install -Dm644 serverconf.lua "$pkgdir/etc/algernon/serverconf.lua"; or return
-    install -Dm644 algernon.service "$pkgdir/usr/share/doc/$pkgname/algernon.service.example"; or return
-    install -Dm644 algernon_dev.service "$pkgdir/usr/share/doc/$pkgname/algernon_dev.service.example"; or return
+    cd system
+    install -Dm644 logrotate "$pkgdir/etc/logrotate.d/algernon"
+    install -Dm644 serverconf.lua "$pkgdir/etc/algernon/serverconf.lua"
+    install -Dm644 algernon.service "$pkgdir/usr/share/doc/$pkgname/algernon.service.example"
+    install -Dm644 algernon_dev.service "$pkgdir/usr/share/doc/$pkgname/algernon_dev.service.example"
 
-    cd ../desktop; or return
-    install -Dm755 mdview "$pkgdir/usr/bin/mdview"; or return
-    install -Dm644 algernon.desktop "$pkgdir/usr/share/applications/algernon.desktop"; or return
-    install -Dm644 algernon_md.desktop "$pkgdir/usr/share/applications/algernon_md.desktop"; or return
-    install -Dm644 markdown.png "$pkgdir/usr/share/pixmaps/markdown.png"; or return
-end
+    cd ../desktop
+    install -Dm755 mdview "$pkgdir/usr/bin/mdview"
+    install -Dm644 algernon.desktop "$pkgdir/usr/share/applications/algernon.desktop"
+    install -Dm644 algernon_md.desktop "$pkgdir/usr/share/applications/algernon_md.desktop"
+    install -Dm644 markdown.png "$pkgdir/usr/share/pixmaps/markdown.png"
+}

@@ -1,28 +1,28 @@
-set pkgname girara
-set pkgver 2026.07.18
-set pkgrel 1
-set pkgdesc 'User interface library focused on simplicity and minimalism'
-set arch i486 i686 x32
-set url https://pwmt.org/projects/girara
-set nvchecker source=git git=https://github.com/pwmt/girara.git
-set license Zlib
-set depends glib2 glibc
-set makedepends meson ninja
-set provides girara-gtk3 girara-common
-set conflicts girara-gtk3 girara-common
-set replaces girara-gtk3 girara-common
-set source "girara-$pkgver.tar.gz::https://github.com/pwmt/girara/archive/refs/tags/$pkgver.tar.gz"
-set sha256sums 841ca1d6fc33f87ca0065208052dffd7c49489cfd1119ce572176c1d5428a1e0
-set flags arch
+pkgname = girara
+pkgver = 2026.07.18
+pkgrel = 1
+pkgdesc = 'User interface library focused on simplicity and minimalism'
+arch = i486 i686 x32
+url = https://pwmt.org/projects/girara
+nvchecker = source=git git=https://github.com/pwmt/girara.git
+license = Zlib
+depends = glib2 glibc
+makedepends = meson ninja
+provides = girara-gtk3 girara-common
+conflicts = girara-gtk3 girara-common
+replaces = girara-gtk3 girara-common
+source = "girara-$pkgver.tar.gz::https://github.com/pwmt/girara/archive/refs/tags/$pkgver.tar.gz"
+sha256sums = 841ca1d6fc33f87ca0065208052dffd7c49489cfd1119ce572176c1d5428a1e0
+flags = arch
 
-function build
-    cd "$pkgname-$pkgver"; or return
-    arch-meson build -Ddocs=disabled; or return
-    ninja -C build; or return
-end
+build {
+    cd "$pkgname-$pkgver"
+    arch-meson build -Ddocs=disabled
+    ninja -C build
+}
 
-function package
-    cd "$pkgname-$pkgver"; or return
-    DESTDIR="$pkgdir" ninja -C build install; or return
-    install -Dm 664 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"; or return
-end
+package {
+    cd "$pkgname-$pkgver"
+    DESTDIR="$pkgdir" ninja -C build install
+    install -Dm 664 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

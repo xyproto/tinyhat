@@ -1,29 +1,29 @@
 # From the release tarball, without autoreconf (perl): _GNU_SOURCE does what Arch's flex-pie.patch (configure.ac:
 # AC_USE_SYSTEM_EXTENSIONS) does, it gives the reallocarray prototype
-set pkgname flex
-set pkgver 2.7.9
-set pkgrel 1
-set pkgdesc 'A tool for generating text-scanning programs'
-set arch i486 i686 x32
-set url https://github.com/westes/flex
-set nvchecker source=git git=https://github.com/westes/flex.git prefix=v
-set license custom:flex
-set depends glibc m4 sh
-set source "https://github.com/westes/flex/releases/download/v$pkgver/flex-$pkgver.tar.gz"
-set sha256sums eda7d158abe845c49956554488a0749a637891124824a77ab16dadbe0ce58eb7
-set flags arch
+pkgname = flex
+pkgver = 2.7.9
+pkgrel = 1
+pkgdesc = 'A tool for generating text-scanning programs'
+arch = i486 i686 x32
+url = https://github.com/westes/flex
+nvchecker = source=git git=https://github.com/westes/flex.git prefix=v
+license = custom:flex
+depends = glibc m4 sh
+source = "https://github.com/westes/flex/releases/download/v$pkgver/flex-$pkgver.tar.gz"
+sha256sums = eda7d158abe845c49956554488a0749a637891124824a77ab16dadbe0ce58eb7
+flags = arch
 
-function build
-    cd flex-$pkgver; or return
-    CPPFLAGS="$CPPFLAGS -D_GNU_SOURCE" ./configure --prefix=/usr; or return
+build {
+    cd flex-$pkgver
+    CPPFLAGS="$CPPFLAGS -D_GNU_SOURCE" ./configure --prefix=/usr
     # No overlinking from libtool
-    sed -i -e 's/ -shared / -Wl,-O1,--as-needed\0/g' libtool; or return
-    make; or return
-end
+    sed -i -e 's/ -shared / -Wl,-O1,--as-needed\0/g' libtool
+    make
+}
 
-function package
-    cd flex-$pkgver; or return
-    make DESTDIR="$pkgdir" install; or return
-    ln -s flex "$pkgdir/usr/bin/lex"; or return
-    install -Dm644 COPYING "$pkgdir/usr/share/licenses/$pkgname/license.txt"; or return
-end
+package {
+    cd flex-$pkgver
+    make DESTDIR="$pkgdir" install
+    ln -s flex "$pkgdir/usr/bin/lex"
+    install -Dm644 COPYING "$pkgdir/usr/share/licenses/$pkgname/license.txt"
+}

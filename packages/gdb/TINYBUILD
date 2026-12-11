@@ -1,34 +1,34 @@
-set pkgname gdb
-set pkgver 18.1
-set pkgrel 2
-set pkgdesc 'GNU debugger, without Python'
-set arch i486 i686 x32 x86_64 aarch64
-set url https://www.sourceware.org/gdb/
-set license GPL-3.0-or-later
-set depends expat gmp mpfr ncurses readline zlib
-set source "https://ftp.gnu.org/gnu/gdb/gdb-$pkgver.tar.xz"
-set sha256sums cd9fc3fe2b47743840e42c1592d3d87f8302eb18639c0b8b4ba0898002e2348f
+pkgname = gdb
+pkgver = 18.1
+pkgrel = 2
+pkgdesc = 'GNU debugger, without Python'
+arch = i486 i686 x32 x86_64 aarch64
+url = https://www.sourceware.org/gdb/
+license = GPL-3.0-or-later
+depends = expat gmp mpfr ncurses readline zlib
+source = "https://ftp.gnu.org/gnu/gdb/gdb-$pkgver.tar.xz"
+sha256sums = cd9fc3fe2b47743840e42c1592d3d87f8302eb18639c0b8b4ba0898002e2348f
 
-function build
-    mkdir -p build; or return
-    cd build; or return
-    set -l _libs
-    if test "$cross" = 1
-        for _lib in expat gmp mpfr
-            set -a _libs --with-lib$_lib-prefix=$SYSROOT/usr
-        end
-    end
+build {
+    mkdir -p build
+    cd build
+    local _libs = ()
+    if test "$cross" = 1 {
+        for _lib in expat gmp mpfr {
+            _libs += --with-lib$_lib-prefix=$SYSROOT/usr
+        }
+    }
     ../gdb-$pkgver/configure --prefix=/usr $_libs --disable-nls --disable-werror --disable-sim --disable-gdbserver --disable-gprofng \
         --disable-binutils --disable-ld --disable-gas --disable-gold --disable-gprof --disable-inprocess-agent \
         --without-python --without-guile --without-babeltrace --without-debuginfod --without-intel-pt \
         --disable-source-highlight --without-xxhash --with-system-readline --with-system-zlib --with-expat \
-        MAKEINFO=true; or return
-    make MAKEINFO=true all-gdb; or return
-end
+        MAKEINFO=true
+    make MAKEINFO=true all-gdb
+}
 
-function package
-    cd build; or return
-    make MAKEINFO=true DESTDIR="$pkgdir" install-gdb; or return
-    rm -rf $pkgdir/usr/{share/info,include,lib}; or return
-    install -Dm644 "$srcdir/gdb-$pkgver/COPYING3" "$pkgdir/usr/share/licenses/$pkgname/COPYING3"; or return
-end
+package {
+    cd build
+    make MAKEINFO=true DESTDIR="$pkgdir" install-gdb
+    rm -rf $pkgdir/usr/{share/info,include,lib}
+    install -Dm644 "$srcdir/gdb-$pkgver/COPYING3" "$pkgdir/usr/share/licenses/$pkgname/COPYING3"
+}

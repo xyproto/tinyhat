@@ -1,58 +1,63 @@
-set pkgname zsnes
-set pkgver 2.3.10.r15.g74008d62
-set -g _commit 74008d6246c26dafca41419f16e88e3cd8ebb46e
-set pkgrel 1
-set pkgdesc 'Super Nintendo emulator'
-set arch i486 i686
-set url https://github.com/xyproto/zsnes
-set nvchecker source=github github=xyproto/zsnes use_max_tag=true prefix=v
-set license GPL-2.0-or-later
-set options sstrip
-set makedepends_build elfkickers
-set depends sdl3 libglvnd libpng pipewire zlib
-set makedepends mesa
-set source "zsnes-$_commit.tar.gz::https://github.com/xyproto/zsnes/archive/$_commit.tar.gz" keys.patch
-set b2sums f1a68ca412eed971c30c68922c0defcf3a0db65f5e396852b7fab634ad61c8021f64ebcc677459452fdcd8c489ec6a2c7362c7f2962c539da1e5d19942aba33f \
+pkgname = zsnes
+pkgver = 2.3.10.r16.gdc7673a3
+_commit = dc7673a3a8ee8caf744f61dc009771449bcdc162
+pkgrel = 1
+pkgdesc = 'Super Nintendo emulator'
+arch = i486 i686
+url = https://github.com/xyproto/zsnes
+nvchecker = source=github github=xyproto/zsnes use_max_tag=true prefix=v
+license = GPL-2.0-or-later
+options = sstrip
+makedepends_build = elfkickers
+depends = sdl3 libglvnd libpng pipewire zlib
+makedepends = mesa
+source = (
+    "zsnes-$_commit.tar.gz::https://github.com/xyproto/zsnes/archive/$_commit.tar.gz"
+    keys.patch
+)
+b2sums = (
+    cce8da936cad800f3d2251560ed030f36ebd278b99b2e7ec7b691f83be667115dddba3152496b2f3c969c5fe26ca8b219d11b4885f80de98f71e93daa2965f67
     68ad24301f8d6236ee658e5f248c34c6e7baf82862cfcc906621160595530ef3eb4fe39c1d148d24b82960a04b5bdfa24edeb0b3169f9226db1e0885a22fa130
+)
 
 # The extra flags for CFLAGS and CXXFLAGS
-function _zsnes_flags
+_zsnes_flags {
     echo -O3
-    contains -- $CARCH i486 i686; and echo -fno-pic
+    contains -- $CARCH i486 i686 && echo -fno-pic
     true
-end
+}
 
-function _zsnes_target
-    test $CARCH = aarch64; and printf "%s\n" CPU=arm64 BITS=64
+_zsnes_target {
+    test $CARCH = aarch64 && printf "%s\n" CPU=arm64 BITS=64
     true
-end
+}
 
-function prepare
-    patch -d zsnes-$_commit -Np1 -i "$srcdir"/keys.patch; or return
-    sed -i 's/^CFLAGS += -mno-sse -mno-sse2$/CFLAGS += -mno-sse -mno-sse2 -mfpmath=387/' zsnes-$_commit/Makefile; or return
-    grep -qx 'CFLAGS += -mno-sse -mno-sse2 -mfpmath=387' zsnes-$_commit/Makefile; or return
-end
+prepare {
+    patch -d zsnes-$_commit -Np1 -i "$srcdir"/keys.patch
+    sed -i 's/^CFLAGS += -mno-sse -mno-sse2$/CFLAGS += -mno-sse -mno-sse2 -mfpmath=387/' zsnes-$_commit/Makefile
+    grep -qx 'CFLAGS += -mno-sse -mno-sse2 -mfpmath=387' zsnes-$_commit/Makefile
+}
 
-function build
-    cd zsnes-$_commit; or return
-    set -lx CFLAGS $CFLAGS (_zsnes_flags)
-    set -lx CXXFLAGS $CXXFLAGS (_zsnes_flags)
-    make all OPT_FLAGS="$CFLAGS" WITH_AO= PREFIX=/usr (_zsnes_target); or return
-end
+build {
+    cd zsnes-$_commit
+    local export CFLAGS = $CFLAGS $(_zsnes_flags)
+    local export CXXFLAGS = $CXXFLAGS $(_zsnes_flags)
+    make all OPT_FLAGS="$CFLAGS" WITH_AO= PREFIX=/usr $(_zsnes_target)
+}
 
-function package
-    cd zsnes-$_commit; or return
-    set -lx CFLAGS $CFLAGS (_zsnes_flags)
-    set -lx CXXFLAGS $CXXFLAGS (_zsnes_flags)
-    make install DESTDIR="$pkgdir" OPT_FLAGS="$CFLAGS" WITH_AO= PREFIX=/usr (_zsnes_target); or return
-    if contains -- $CARCH i486 i686
-        readelf -h "$pkgdir/usr/bin/zsnes" | grep -q "Type:.*EXEC"; or return
-    end
-    mv "$pkgdir/usr/bin/zsnes" "$pkgdir/usr/bin/zsnes-bin"; or return
-    printf '#!/bin/sh\n[ ! -r /usr/lib/tinyhat/bench-audio ] || . /usr/lib/tinyhat/bench-audio\nTINYHAT_GAME=1 exec tinyhat-run -g /usr/bin/zsnes-bin "$@"\n' >"$pkgdir/usr/bin/zsnes"; or return
-    chmod 755 "$pkgdir/usr/bin/zsnes"; or return
-    for f in $pkgdir/usr/share/applications/*.desktop
-        grep -q '^NoDisplay=' $f; or sed -i '/^\[Desktop Entry\]$/a NoDisplay=true' $f; or return
-    end
-    install -Dm644 COPYING "$pkgdir/usr/share/licenses/$pkgname/COPYING"; or return
-end
+package {
+    cd zsnes-$_commit
+    local export CFLAGS = $CFLAGS $(_zsnes_flags)
+    local export CXXFLAGS = $CXXFLAGS $(_zsnes_flags)
+    make install DESTDIR="$pkgdir" OPT_FLAGS="$CFLAGS" WITH_AO= PREFIX=/usr $(_zsnes_target)
+    if contains -- $CARCH i486 i686 {
+        readelf -h "$pkgdir/usr/bin/zsnes" | grep -q "Type:.*EXEC"
+    }
+    mv "$pkgdir/usr/bin/zsnes" "$pkgdir/usr/bin/zsnes-bin"
+    printf '#!/bin/sh\n[ ! -r /usr/lib/tinyhat/bench-audio ] || . /usr/lib/tinyhat/bench-audio\nTINYHAT_GAME=1 exec tinyhat-run -g /usr/bin/zsnes-bin "$@"\n' > "$pkgdir/usr/bin/zsnes"
+    chmod 755 "$pkgdir/usr/bin/zsnes"
+    for f in $pkgdir/usr/share/applications/*.desktop {
+        grep -q '^NoDisplay=' $f || sed -i '/^\[Desktop Entry\]$/a NoDisplay=true' $f
+    }
+    install -Dm644 COPYING "$pkgdir/usr/share/licenses/$pkgname/COPYING"
+}

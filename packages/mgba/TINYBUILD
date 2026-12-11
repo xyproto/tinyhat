@@ -1,53 +1,57 @@
-set pkgname mgba
-set pkgver 0.10.5
-set pkgrel 5
-set pkgdesc 'Game Boy Advance emulator, SDL3 frontend'
-set arch i486 i686 x32
-set url https://mgba.io/
-set nvchecker source=github github=mgba-emu/mgba use_latest_release=true
-set license MPL-2.0
-set depends sdl3 libpng zlib
-set makedepends cmake ninja
-set source "mgba-$pkgver.tar.gz::https://github.com/mgba-emu/mgba/archive/refs/tags/$pkgver.tar.gz" \
-    altenter.patch \
-    sdl3.patch \
-    gamepad.patch \
-    hidecursor.patch \
-    scale3.patch \
-    keys.patch \
+pkgname = mgba
+pkgver = 0.10.5
+pkgrel = 5
+pkgdesc = 'Game Boy Advance emulator, SDL3 frontend'
+arch = i486 i686 x32
+url = https://mgba.io/
+nvchecker = source=github github=mgba-emu/mgba use_latest_release=true
+license = MPL-2.0
+depends = sdl3 libpng zlib
+makedepends = cmake ninja
+source = (
+    "mgba-$pkgver.tar.gz::https://github.com/mgba-emu/mgba/archive/refs/tags/$pkgver.tar.gz"
+    altenter.patch
+    sdl3.patch
+    gamepad.patch
+    hidecursor.patch
+    scale3.patch
+    keys.patch
     mgba
-set sha256sums 91d6fbd32abcbdf030d58d3f562de25ebbc9d56040d513ff8e5c19bee9dacf14 \
-    528c1606928fce8a9cbe53179a37c8ac50ac420829a1b380d1ea205a4237dc95 \
-    220b32354f87ec64745786977a29fbb355f79d4776c082d899aed291fd18be27 \
-    2a9a592fe7c5f25a6caa2c110c5d9a9dc80046eed18383fb17ba15238ff715a7 \
-    1e129af45282f6ad484439ba27a27fd45c4deb21b25dc44a100302b3e0ec34af \
-    3528e776afd14acf284ba09114961532e52e1f49232af524d181f0fa581362fa \
-    1338a964e942c34a1357db2a0e50b1bb8c674d3843c1bbc8aba7db22fbe1e6af \
+)
+sha256sums = (
+    91d6fbd32abcbdf030d58d3f562de25ebbc9d56040d513ff8e5c19bee9dacf14
+    528c1606928fce8a9cbe53179a37c8ac50ac420829a1b380d1ea205a4237dc95
+    220b32354f87ec64745786977a29fbb355f79d4776c082d899aed291fd18be27
+    2a9a592fe7c5f25a6caa2c110c5d9a9dc80046eed18383fb17ba15238ff715a7
+    1e129af45282f6ad484439ba27a27fd45c4deb21b25dc44a100302b3e0ec34af
+    3528e776afd14acf284ba09114961532e52e1f49232af524d181f0fa581362fa
+    1338a964e942c34a1357db2a0e50b1bb8c674d3843c1bbc8aba7db22fbe1e6af
     459a59f8e0ca30416ef63a84e2b9dc268a360121ddb3867e51c6c8bbfe75234d
+)
 
-function prepare
-    cd mgba-$pkgver; or return
-    patch -Np1 -i ../altenter.patch; or return
-    patch -Np1 -i ../sdl3.patch; or return
-    patch -Np1 -i ../gamepad.patch; or return
-    patch -Np1 -i ../hidecursor.patch; or return
-    patch -Np1 -i ../scale3.patch; or return
-    patch -Np1 -i ../keys.patch; or return
-end
+prepare {
+    cd mgba-$pkgver
+    patch -Np1 -i ../altenter.patch
+    patch -Np1 -i ../sdl3.patch
+    patch -Np1 -i ../gamepad.patch
+    patch -Np1 -i ../hidecursor.patch
+    patch -Np1 -i ../scale3.patch
+    patch -Np1 -i ../keys.patch
+}
 
-function build
+build {
     cmake -S mgba-$pkgver -B build -G Ninja -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr -DSDL_VERSION=3 \
         -DBUILD_QT=OFF -DBUILD_SDL=ON -DBUILD_GL=OFF -DBUILD_GLES2=OFF -DBUILD_GLES3=OFF -DUSE_EPOXY=OFF \
         -DBUILD_SHARED=OFF -DBUILD_STATIC=ON -DUSE_FFMPEG=OFF -DUSE_MINIZIP=OFF -DUSE_LIBZIP=OFF \
         -DUSE_SQLITE3=OFF -DUSE_ELF=OFF -DUSE_LUA=OFF -DENABLE_SCRIPTING=OFF -DUSE_LZMA=OFF \
-        -DUSE_DISCORD_RPC=OFF -DUSE_EDITLINE=OFF -DUSE_GDB_STUB=OFF -DUSE_DEBUGGERS=OFF; or return
-    ninja -C build; or return
-end
+        -DUSE_DISCORD_RPC=OFF -DUSE_EDITLINE=OFF -DUSE_GDB_STUB=OFF -DUSE_DEBUGGERS=OFF
+    ninja -C build
+}
 
-function package
-    DESTDIR="$pkgdir" ninja -C build install; or return
-    rm -rf "$pkgdir"/usr/{include,lib} "$pkgdir"/usr/share/{doc,applications,icons}; or return
-    install -Dm644 mgba-$pkgver/LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"; or return
-    mv "$pkgdir/usr/bin/mgba" "$pkgdir/usr/bin/mgba-bin"; or return
-    install -Dm755 "$srcdir/mgba" "$pkgdir/usr/bin/mgba"; or return
-end
+package {
+    DESTDIR="$pkgdir" ninja -C build install
+    rm -rf "$pkgdir"/usr/{include,lib} "$pkgdir"/usr/share/{doc,applications,icons}
+    install -Dm644 mgba-$pkgver/LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+    mv "$pkgdir/usr/bin/mgba" "$pkgdir/usr/bin/mgba-bin"
+    install -Dm755 "$srcdir/mgba" "$pkgdir/usr/bin/mgba"
+}

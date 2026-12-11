@@ -1,27 +1,27 @@
-set pkgname libbpf
-set pkgver 1.8.0
-set pkgrel 1
-set pkgdesc 'Library for loading eBPF programs and reading and manipulating eBPF objects from user-space'
-set url https://github.com/libbpf/libbpf
-set nvchecker source=git git=https://github.com/libbpf/libbpf.git prefix=v
-set arch i486 i686 x32
-set license 'LGPL-2.1-only OR BSD-2-Clause'
-set depends glibc libelf linux-api-headers zlib
-set makedepends git
-set provides libbpf.so
-set source "git+$url#tag=v$pkgver"
-set sha512sums b5494a4e2637b9fd5210f05a733d2d0ac983f123a6e6c7c286f6e003db109b7b3c582920898bd8616756825ae0df040211a870347f4410e839cd8dc9306f61c5
-set b2sums 65ec0141ccd4ecd9694713cdd8ffabf3a06541ca4fc2b7a8c83b35a9e3cc3639303ef54a68620cf1083bb5a8bcd4a21ef3437d52800553b8133628d1b928ed13
-set flags arch
+pkgname = libbpf
+pkgver = 1.8.0
+pkgrel = 1
+pkgdesc = 'Library for loading eBPF programs and reading and manipulating eBPF objects from user-space'
+url = https://github.com/libbpf/libbpf
+nvchecker = source=git git=https://github.com/libbpf/libbpf.git prefix=v
+arch = i486 i686 x32
+license = 'LGPL-2.1-only OR BSD-2-Clause'
+depends = glibc libelf linux-api-headers zlib
+makedepends = git
+provides = libbpf.so
+source = "git+$url#tag=v$pkgver"
+sha512sums = b5494a4e2637b9fd5210f05a733d2d0ac983f123a6e6c7c286f6e003db109b7b3c582920898bd8616756825ae0df040211a870347f4410e839cd8dc9306f61c5
+b2sums = 65ec0141ccd4ecd9694713cdd8ffabf3a06541ca4fc2b7a8c83b35a9e3cc3639303ef54a68620cf1083bb5a8bcd4a21ef3437d52800553b8133628d1b928ed13
+flags = arch
 
-function build
-    cd libbpf; or return
-    make -C src; or return
-end
+build {
+    cd libbpf
+    make -C src
+}
 
-function package
-    cd libbpf; or return
-    make -C src DESTDIR="$pkgdir" LIBSUBDIR=lib install; or return
-    install -Dm 644 README.md -t "$pkgdir/usr/share/doc/$pkgname"; or return
-    install -Dm 644 LICENSE.BSD-2-Clause -t "$pkgdir/usr/share/licenses/$pkgname"; or return
-end
+package {
+    cd libbpf
+    make -C src DESTDIR="$pkgdir" LIBSUBDIR=lib install
+    install -Dm 644 README.md -t "$pkgdir/usr/share/doc/$pkgname"
+    install -Dm 644 LICENSE.BSD-2-Clause -t "$pkgdir/usr/share/licenses/$pkgname"
+}

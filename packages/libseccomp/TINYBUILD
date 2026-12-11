@@ -1,41 +1,41 @@
 # No python-libseccomp package: nothing in Tiny Hat uses the Python bindings
-set pkgname libseccomp
-set pkgver 2.6.2
-set pkgrel 1
-set pkgdesc 'Enhanced seccomp library'
-set arch i486 i686 x32
-set license LGPL-2.1-only
-set url https://github.com/seccomp/libseccomp
-set nvchecker source=git git=https://github.com/seccomp/libseccomp.git prefix=v
-set checkdepends valgrind
-set makedepends git glibc gperf
-set depends glibc
-set provides libseccomp.so
-set source "git+https://github.com/seccomp/libseccomp.git#tag=v$pkgver?signed"
-set sha256sums d50fd20cecea0e8bb4b0cb3bd5c485c86886bbc3cbc8bd60a38ed3870e3b3b85
-set b2sums 9aa7ae359863b9874b19e904f1c0d32f910a4a70cab852d153222e995745a02797af456b8bc12b28925d58a34a5b531ef472834a88a19e1d5d873abc15ae2185
-set flags arch
+pkgname = libseccomp
+pkgver = 2.6.2
+pkgrel = 1
+pkgdesc = 'Enhanced seccomp library'
+arch = i486 i686 x32
+license = LGPL-2.1-only
+url = https://github.com/seccomp/libseccomp
+nvchecker = source=git git=https://github.com/seccomp/libseccomp.git prefix=v
+checkdepends = valgrind
+makedepends = git glibc gperf
+depends = glibc
+provides = libseccomp.so
+source = "git+https://github.com/seccomp/libseccomp.git#tag=v$pkgver?signed"
+sha256sums = d50fd20cecea0e8bb4b0cb3bd5c485c86886bbc3cbc8bd60a38ed3870e3b3b85
+b2sums = 9aa7ae359863b9874b19e904f1c0d32f910a4a70cab852d153222e995745a02797af456b8bc12b28925d58a34a5b531ef472834a88a19e1d5d873abc15ae2185
+flags = arch
 
-function prepare
-    cd $pkgname; or return
-    autoreconf -fiv; or return
-end
+prepare {
+    cd $pkgname
+    autoreconf -fiv
+}
 
-function build
-    cd $pkgname; or return
-    ./configure --prefix=/usr --disable-python; or return
-    make; or return
-end
+build {
+    cd $pkgname
+    ./configure --prefix=/usr --disable-python
+    make
+}
 
-function check
-    cd $pkgname; or return
+check {
+    cd $pkgname
     # Test results are ignored: valgrind does not support every x86 CPU, and on i686/pentium4
     # 59-basic-empty_binary_tree fails
-    make check; or true
-end
+    make check || true
+}
 
-function package
-    cd $pkgname; or return
-    make DESTDIR="$pkgdir" install; or return
-    install -Dm 644 CHANGELOG README.md SECURITY.md -t "$pkgdir/usr/share/doc/$pkgname"; or return
-end
+package {
+    cd $pkgname
+    make DESTDIR="$pkgdir" install
+    install -Dm 644 CHANGELOG README.md SECURITY.md -t "$pkgdir/usr/share/doc/$pkgname"
+}

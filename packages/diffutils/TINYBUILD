@@ -1,24 +1,24 @@
 # From the release tarball (generated configure and man pages): Arch builds from git, which needs autoreconf (perl)
-set pkgname diffutils
-set pkgver 3.12
-set pkgrel 2
-set pkgdesc 'Utility programs used for creating patch files'
-set arch i486 i686 x32
-set url https://www.gnu.org/software/diffutils
-set nvchecker source=regex url=https://ftp.gnu.org/gnu/diffutils/ 'regex=diffutils-([\d\.]+).tar'
-set license GPL-3.0-or-later
-set depends glibc
-set source "https://ftp.gnu.org/gnu/diffutils/diffutils-$pkgver.tar.xz"
-set sha256sums 7c8b7f9fc8609141fdea9cece85249d308624391ff61dedaf528fcb337727dfd
-set flags arch
+pkgname = diffutils
+pkgver = 3.12
+pkgrel = 2
+pkgdesc = 'Utility programs used for creating patch files'
+arch = i486 i686 x32
+url = https://www.gnu.org/software/diffutils
+nvchecker = source=regex url=https://ftp.gnu.org/gnu/diffutils/ 'regex=diffutils-([\d\.]+).tar'
+license = GPL-3.0-or-later
+depends = glibc
+source = "https://ftp.gnu.org/gnu/diffutils/diffutils-$pkgver.tar.xz"
+sha256sums = 7c8b7f9fc8609141fdea9cece85249d308624391ff61dedaf528fcb337727dfd
+flags = arch
 
-function build
-    cd diffutils-$pkgver; or return
-    ./configure --prefix=/usr --disable-gcc-warnings; or return
-    make; or return
-end
+build {
+    cd diffutils-$pkgver
+    ./configure --prefix=/usr --disable-gcc-warnings
+    make
+}
 
-function package
-    cd diffutils-$pkgver; or return
-    make DESTDIR="$pkgdir" install; or return
-end
+package {
+    cd diffutils-$pkgver
+    make DESTDIR="$pkgdir" install
+}

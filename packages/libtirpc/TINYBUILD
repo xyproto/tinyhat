@@ -1,27 +1,27 @@
-set pkgname libtirpc
-set pkgver 1.3.8
-set pkgrel 2
-set pkgdesc 'Transport Independent RPC library (SunRPC replacement)'
-set arch i486 i686 x32
-set url 'http://git.linux-nfs.org/?p=steved/libtirpc.git;a=summary'
-set nvchecker source=git git=git://git.linux-nfs.org/projects/steved/libtirpc.git ignored=0.0.10 'exclude_regex=.*(rc).*' 'from_pattern=libtirpc-(\d+)-(\d+)-(\d+)' 'to_pattern=\1.\2.\3'
-set license SISSL BSD-3-Clause
+pkgname = libtirpc
+pkgver = 1.3.8
+pkgrel = 2
+pkgdesc = 'Transport Independent RPC library (SunRPC replacement)'
+arch = i486 i686 x32
+url = 'http://git.linux-nfs.org/?p=steved/libtirpc.git;a=summary'
+nvchecker = source=git git=git://git.linux-nfs.org/projects/steved/libtirpc.git ignored=0.0.10 'exclude_regex=.*(rc).*' 'from_pattern=libtirpc-(\d+)-(\d+)-(\d+)' 'to_pattern=\1.\2.\3'
+license = SISSL BSD-3-Clause
 # No GSSAPI (Kerberos), which would pull in krb5 for pam
-set depends glibc
-set backup etc/netconfig
-set flags arch
-set source https://downloads.sourceforge.net/sourceforge/libtirpc/$pkgname-$pkgver.tar.bz2
-set sha256sums 8839959bfcc7a0f4c609d8e4f53f1c67ae33de23775ec35beb39ff15adf11920
+depends = glibc
+backup = etc/netconfig
+flags = arch
+source = https://downloads.sourceforge.net/sourceforge/libtirpc/$pkgname-$pkgver.tar.bz2
+sha256sums = 8839959bfcc7a0f4c609d8e4f53f1c67ae33de23775ec35beb39ff15adf11920
 
-function build
-    cd $pkgname-$pkgver; or return
-    ./configure --prefix=/usr --sysconf=/etc --disable-gssapi; or return
-    sed -i -e 's/ -shared / -Wl,-O1,--as-needed\0/g' libtool; or return
-    make; or return
-end
+build {
+    cd $pkgname-$pkgver
+    ./configure --prefix=/usr --sysconf=/etc --disable-gssapi
+    sed -i -e 's/ -shared / -Wl,-O1,--as-needed\0/g' libtool
+    make
+}
 
-function package
-    cd $pkgname-$pkgver; or return
-    make DESTDIR="$pkgdir" install; or return
-    install -D -m644 COPYING "$pkgdir"/usr/share/licenses/$pkgname/LICENSE; or return
-end
+package {
+    cd $pkgname-$pkgver
+    make DESTDIR="$pkgdir" install
+    install -D -m644 COPYING "$pkgdir"/usr/share/licenses/$pkgname/LICENSE
+}

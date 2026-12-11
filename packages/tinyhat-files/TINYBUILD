@@ -1,19 +1,19 @@
-set pkgname tinyhat-files
-set pkgver 1
-set pkgrel 3
-set pkgdesc 'Tiny Hat file manager'
-set arch i486 i686 x32
-set url https://github.com/xyproto/tinyhat
-set license BSD-3-Clause
-set depends gtk4 libarchive
-set optdepends '7zip: extract archive types that bsdtar cannot read'
-set source tinyhat-files.c
-set sha256sums 8a4ba339a9ddda5fe9297f07b5b3a37c041d0bb762ac09dba0eb6a6d8bde7e6b
+pkgname = tinyhat-files
+pkgver = 1
+pkgrel = 3
+pkgdesc = 'Tiny Hat file manager'
+arch = i486 i686 x32
+url = https://github.com/xyproto/tinyhat
+license = BSD-3-Clause
+depends = gtk4 libarchive
+optdepends = '7zip: extract archive types that bsdtar cannot read'
+source = tinyhat-files.c
+sha256sums = 8a4ba339a9ddda5fe9297f07b5b3a37c041d0bb762ac09dba0eb6a6d8bde7e6b
 
-function build
-    $CC -std=c23 $CFLAGS (pkg-config --cflags gtk4 | string split -n ' ') -o tinyhat-files tinyhat-files.c $LDFLAGS (pkg-config --libs gtk4 | string split -n ' '); or return
-end
+build {
+    $CC -std=c23 $CFLAGS $(pkg-config --cflags gtk4 | string split -n ' ') -o tinyhat-files tinyhat-files.c $LDFLAGS $(pkg-config --libs gtk4 | string split -n ' ')
+}
 
-function package
-    install -Dm755 tinyhat-files "$pkgdir/usr/bin/tinyhat-files"; or return
-end
+package {
+    install -Dm755 tinyhat-files "$pkgdir/usr/bin/tinyhat-files"
+}

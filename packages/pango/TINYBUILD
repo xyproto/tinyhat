@@ -1,39 +1,39 @@
-set pkgname pango
-set pkgver 1.58.2
-set pkgrel 3
-set epoch 1
-set pkgdesc 'A library for layout and rendering of text'
-set arch i486 i686 x32
-set url https://www.pango.org/
-set nvchecker source=git git=https://gitlab.gnome.org/GNOME/pango.git 'include_regex=\d+\.\d+\.\d+'
-set license LGPL-2.1-or-later
-set depends libcairo.so 'fontconfig>=2:2.17.0' freetype2 fribidi 'glib2>=2.88' glibc 'harfbuzz>=11.0.0' libthai
-set makedepends git glib2-devel gobject-introspection meson
-set makedepends_build glib2-introspection
-set source "git+https://gitlab.gnome.org/GNOME/pango.git#tag=$pkgver"
-set sha256sums e7d40762b02df495069444e7fe649c6203b8b2280c71498e40d41dc6266e7655
-set flags arch
-set -g BASH_REMATCH libxrender libxrender
-set -g _d cairo 'fontconfig>=2:2.17.0' freetype2 fribidi 'glib2>=2.88' glibc 'harfbuzz>=11.0.0' libthai
-set -g _p libthai
+pkgname = pango
+pkgver = 1.58.2
+pkgrel = 3
+epoch = 1
+pkgdesc = 'A library for layout and rendering of text'
+arch = i486 i686 x32
+url = https://www.pango.org/
+nvchecker = source=git git=https://gitlab.gnome.org/GNOME/pango.git 'include_regex=\d+\.\d+\.\d+'
+license = LGPL-2.1-or-later
+depends = libcairo.so 'fontconfig>=2:2.17.0' freetype2 fribidi 'glib2>=2.88' glibc 'harfbuzz>=11.0.0' libthai
+makedepends = git glib2-devel gobject-introspection meson
+makedepends_build = glib2-introspection
+source = "git+https://gitlab.gnome.org/GNOME/pango.git#tag=$pkgver"
+sha256sums = e7d40762b02df495069444e7fe649c6203b8b2280c71498e40d41dc6266e7655
+flags = arch
+BASH_REMATCH = libxrender libxrender
+_d = cairo 'fontconfig>=2:2.17.0' freetype2 fribidi 'glib2>=2.88' glibc 'harfbuzz>=11.0.0' libthai
+_p = libthai
 
-function prepare
-    cd pango; or return
-end
+prepare {
+    cd pango
+}
 
-function build
-    set -l meson_options -D documentation=false -D sysprof=disabled -D xft=disabled
-    arch-meson pango build $meson_options; or return
-    meson compile -C build; or return
-end
+build {
+    local meson_options = -D documentation=false -D sysprof=disabled -D xft=disabled
+    arch-meson pango build $meson_options
+    meson compile -C build
+}
 
-function package_pango
-    set provides libpango{,cairo,ft2}-1.0.so
-    meson install -C build --destdir "$pkgdir"; or return
-end
+package_pango {
+    provides = libpango{,cairo,ft2}-1.0.so
+    meson install -C build --destdir "$pkgdir"
+}
 
-function package_pango-docs
-    set pkgdesc "$pkgdesc (documentation)"
-    set depends
-    mv doc/* "$pkgdir"; or return
-end
+package_pango-docs {
+    pkgdesc = "$pkgdesc (documentation)"
+    depends = ()
+    mv doc/* "$pkgdir"
+}

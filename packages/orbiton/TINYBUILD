@@ -1,47 +1,49 @@
-set pkgname orbiton
-set -g _commit 530a272abac6be1d0bd485ec1e5096266c335c80
-set pkgver 2.75.1.r3.g530a272
-set pkgrel 1
-set pkgdesc 'Editor and IDE'
-set arch i486 i686 x86_64 aarch64
-set url https://github.com/xyproto/orbiton/
-set nvchecker source=github github=xyproto/orbiton prefix=v use_max_tag=true
-set license BSD-3-Clause
-set depends glibc
-set makedepends_build go-tinyhat
-set options '!buildflags'
-set source "orbiton-$_commit.tar.gz::https://github.com/xyproto/orbiton/archive/$_commit.tar.gz"
-set sha256sums 464bb5a8af62e19ae540687edc1e0a44b2c04de6d5724a01f838e1d9c396063c
+pkgname = orbiton
+_commit = 530a272abac6be1d0bd485ec1e5096266c335c80
+pkgver = 2.75.1.r3.g530a272
+pkgrel = 1
+pkgdesc = 'Editor and IDE'
+arch = i486 i686 x86_64 aarch64
+url = https://github.com/xyproto/orbiton/
+nvchecker = source=github github=xyproto/orbiton prefix=v use_max_tag=true
+license = BSD-3-Clause
+depends = glibc
+makedepends_build = go-tinyhat
+options = '!buildflags'
+source = "orbiton-$_commit.tar.gz::https://github.com/xyproto/orbiton/archive/$_commit.tar.gz"
+sha256sums = 464bb5a8af62e19ae540687edc1e0a44b2c04de6d5724a01f838e1d9c396063c
 
-function build
-    cd orbiton-$_commit/v2; or return
-    set -lx GOROOT /usr/lib/go-tinyhat
+build {
+    cd orbiton-$_commit/v2
+    local export GOROOT = /usr/lib/go-tinyhat
     # A cross build on x86_64 has no go-tinyhat: the build environment's Go builds the same 386 binaries
-    test -d $GOROOT; or set GOROOT /usr/lib/go
-    set -lx GOPATH "$srcdir/gopath"
-    set -lx GOTOOLCHAIN local
-    set -lx GOFLAGS $GOFLAGS -mod=vendor
-    set -lx CGO_ENABLED 0
-    set -lx GOARCH 386
-    set -lx GO386 (test $CARCH = i686; and echo sse2; or echo softfloat)
-    switch $CARCH
-        case aarch64
-            set GOROOT /usr/lib/go
-            set GOARCH arm64
-        case x86_64
-            set GOROOT /usr/lib/go
-            set GOARCH amd64
-    end
-    set -lx PATH $GOROOT/bin $PATH
-    go build -trimpath -buildvcs=false -ldflags '-s -w' -o "$srcdir/o"; or return
-end
+    test -d $GOROOT || GOROOT = /usr/lib/go
+    local export GOPATH = "$srcdir/gopath"
+    local export GOTOOLCHAIN = local
+    local export GOFLAGS = $GOFLAGS -mod=vendor
+    local export CGO_ENABLED = 0
+    local export GOARCH = 386
+    local export GO386 = $(test $CARCH = i686 && echo sse2 || echo softfloat)
+    match $CARCH {
+        aarch64 {
+            GOROOT = /usr/lib/go
+            GOARCH = arm64
+        }
+        x86_64 {
+            GOROOT = /usr/lib/go
+            GOARCH = amd64
+        }
+    }
+    local export PATH = $GOROOT/bin $PATH
+    go build -trimpath -buildvcs=false -ldflags '-s -w' -o "$srcdir/o"
+}
 
-function package
-    install -Dm755 o "$pkgdir/usr/bin/o"; or return
-    for l in orbiton orbiton-nano nano feedgame build osudo vs
-        ln -sf o "$pkgdir/usr/bin/$l"; or return
-    end
-    install -Dm644 orbiton-$_commit/LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"; or return
-    gzip -n -9 -c orbiton-$_commit/o.1 >o.1.gz; or return
-    install -Dm644 o.1.gz "$pkgdir/usr/share/man/man1/o.1.gz"; or return
-end
+package {
+    install -Dm755 o "$pkgdir/usr/bin/o"
+    for l in orbiton orbiton-nano nano feedgame build osudo vs {
+        ln -sf o "$pkgdir/usr/bin/$l"
+    }
+    install -Dm644 orbiton-$_commit/LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+    gzip -n -9 -c orbiton-$_commit/o.1 > o.1.gz
+    install -Dm644 o.1.gz "$pkgdir/usr/share/man/man1/o.1.gz"
+}

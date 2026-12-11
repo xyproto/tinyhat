@@ -1,39 +1,39 @@
-set pkgname openjpeg2
-set pkgver 2.5.4
-set pkgrel 1
-set pkgdesc "An open source JPEG 2000 codec, version $pkgver"
-set arch i486 i686 x32
-set license BSD-2-Clause MIT
-set url https://github.com/uclouvain/openjpeg
-set nvchecker source=github github=uclouvain/openjpeg use_max_tag=true prefix=v
+pkgname = openjpeg2
+pkgver = 2.5.4
+pkgrel = 1
+pkgdesc = "An open source JPEG 2000 codec, version $pkgver"
+arch = i486 i686 x32
+license = BSD-2-Clause MIT
+url = https://github.com/uclouvain/openjpeg
+nvchecker = source=github github=uclouvain/openjpeg use_max_tag=true prefix=v
 # No documentation (doxygen, graphviz)
-set makedepends cmake
-set depends libpng libtiff lcms2 glibc
-set source "$pkgname-$pkgver.tar.gz::https://github.com/uclouvain/openjpeg/archive/v$pkgver.tar.gz"
-set sha256sums a695fbe19c0165f295a8531b1e4e855cd94d0875d2f88ec4b61080677e27188a
-set flags arch
+makedepends = cmake
+depends = libpng libtiff lcms2 glibc
+source = "$pkgname-$pkgver.tar.gz::https://github.com/uclouvain/openjpeg/archive/v$pkgver.tar.gz"
+sha256sums = a695fbe19c0165f295a8531b1e4e855cd94d0875d2f88ec4b61080677e27188a
+flags = arch
 
-function prepare
+prepare {
     # Remove all third party libraries just to be sure
-    find openjpeg-$pkgver/thirdparty/ -mindepth 1 -maxdepth 1 -type d -exec rm -rf '{}' \;; or return
-end
+    find openjpeg-$pkgver/thirdparty/ -mindepth 1 -maxdepth 1 -type d -exec rm -rf '{}' \;
+}
 
-function build
+build {
     cmake -B build -S openjpeg-$pkgver \
         -DCMAKE_BUILD_TYPE=None \
         -DCMAKE_INSTALL_PREFIX=/usr \
         -DBUILD_SHARED_LIBS=ON \
         -DBUILD_STATIC_LIBS=OFF \
-        -DBUILD_DOC=OFF; or return
+        -DBUILD_DOC=OFF
 
-    VERBOSE=1 cmake --build build; or return
-end
+    VERBOSE=1 cmake --build build
+}
 
-function check
-    ctest --test-dir build --output-on-failure; or return
-end
+check {
+    ctest --test-dir build --output-on-failure
+}
 
-function package
-    DESTDIR="$pkgdir" cmake --install build; or return
-    install -Dm 644 "$srcdir"/openjpeg-$pkgver/LICENSE -t "$pkgdir"/usr/share/licenses/$pkgname/; or return
-end
+package {
+    DESTDIR="$pkgdir" cmake --install build
+    install -Dm 644 "$srcdir"/openjpeg-$pkgver/LICENSE -t "$pkgdir"/usr/share/licenses/$pkgname/
+}

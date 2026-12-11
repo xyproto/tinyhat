@@ -1,39 +1,43 @@
-set pkgname dosbox-x
-set pkgver 2026.11.28
-set pkgrel 3
-set pkgdesc 'DOS emulator, Tiny Hat fork using SDL3'
-set arch i486 i686
-set url https://github.com/xyproto/dosbox-x
-set nvchecker source=github github=xyproto/dosbox-x use_max_tag=true
-set license GPL-2.0-or-later
-set options sstrip
-set makedepends_build elfkickers
-set depends sdl3 libglvnd fluidsynth libslirp libpng zlib alsa-lib ncurses libpcap duktape freetype2
-set makedepends autoconf automake
-set source "dosbox-x-$pkgver.tar.gz::https://github.com/xyproto/dosbox-x/archive/refs/tags/$pkgver.tar.gz" \
+pkgname = dosbox-x
+pkgver = 2026.11.28
+pkgrel = 3
+pkgdesc = 'DOS emulator, Tiny Hat fork using SDL3'
+arch = i486 i686
+url = https://github.com/xyproto/dosbox-x
+nvchecker = source=github github=xyproto/dosbox-x use_max_tag=true
+license = GPL-2.0-or-later
+options = sstrip
+makedepends_build = elfkickers
+depends = sdl3 libglvnd fluidsynth libslirp libpng zlib alsa-lib ncurses libpcap duktape freetype2
+makedepends = autoconf automake
+source = (
+    "dosbox-x-$pkgver.tar.gz::https://github.com/xyproto/dosbox-x/archive/refs/tags/$pkgver.tar.gz"
     changelog-path.patch
-set sha256sums 7924250869b403e0911bcae982f0d22c1976f68a9cb728ac48713154fabd2371 \
+)
+sha256sums = (
+    7924250869b403e0911bcae982f0d22c1976f68a9cb728ac48713154fabd2371
     00b5c9c6d346dd4f56f862cdc6dba3e939e07dfa51656c0f24e091f26b4e48fb
+)
 
-function prepare
-    cd dosbox-x-$pkgver; or return
-    patch -Np1 -i ../changelog-path.patch; or return
-    ./autogen.sh; or return
-end
+prepare {
+    cd dosbox-x-$pkgver
+    patch -Np1 -i ../changelog-path.patch
+    ./autogen.sh
+}
 
-function build
-    cd dosbox-x-$pkgver; or return
-    contains $CARCH i486 i686; and set -x LDFLAGS "$LDFLAGS -no-pie"
+build {
+    cd dosbox-x-$pkgver
+    contains $CARCH i486 i686 && export LDFLAGS = "$LDFLAGS -no-pie"
     ./configure --prefix=/usr --enable-sdl3 --enable-opengl --disable-x11 --enable-core-inline \
         --disable-debug --disable-avcodec --enable-libfluidsynth --enable-libslirp \
-        --disable-printer --disable-sdlnet; or return
-    make; or return
-end
+        --disable-printer --disable-sdlnet
+    make
+}
 
-function package
-    cd dosbox-x-$pkgver; or return
-    make install DESTDIR="$pkgdir"; or return
+package {
+    cd dosbox-x-$pkgver
+    make install DESTDIR="$pkgdir"
     rm -f "$pkgdir/usr/share/dosbox-x/SarasaGothicFixed.ttf"
     rm -f "$pkgdir/usr/share/applications/com.dosbox_x.DOSBox-X.desktop"
-    install -Dm644 COPYING "$pkgdir/usr/share/licenses/$pkgname/COPYING"; or return
-end
+    install -Dm644 COPYING "$pkgdir/usr/share/licenses/$pkgname/COPYING"
+}

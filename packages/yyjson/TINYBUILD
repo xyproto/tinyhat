@@ -1,27 +1,27 @@
-set pkgname yyjson
-set pkgver 0.13.0
-set pkgrel 1
-set pkgdesc 'A high performance JSON library written in ANSI C'
-set arch i486 i686 x32
-set url https://ibireme.github.io/yyjson
-set nvchecker source=git git=https://github.com/ibireme/yyjson.git
-set license MIT
-set depends glibc
-set makedepends cmake
-set provides libyyjson.so
-set source "yyjson-$pkgver.tar.gz::https://github.com/ibireme/yyjson/archive/refs/tags/$pkgver.tar.gz"
-set sha256sums 34e0f62a2bc11ab20d601e8ca1cc2b2079503aa45119a19133d89d19b94a0fae
-set flags arch
+pkgname = yyjson
+pkgver = 0.13.0
+pkgrel = 1
+pkgdesc = 'A high performance JSON library written in ANSI C'
+arch = i486 i686 x32
+url = https://ibireme.github.io/yyjson
+nvchecker = source=git git=https://github.com/ibireme/yyjson.git
+license = MIT
+depends = glibc
+makedepends = cmake
+provides = libyyjson.so
+source = "yyjson-$pkgver.tar.gz::https://github.com/ibireme/yyjson/archive/refs/tags/$pkgver.tar.gz"
+sha256sums = 34e0f62a2bc11ab20d601e8ca1cc2b2079503aa45119a19133d89d19b94a0fae
+flags = arch
 
-function build
-    cmake -B build -S "$pkgname-$pkgver" -DCMAKE_BUILD_TYPE='None' -DCMAKE_INSTALL_PREFIX='/usr' -DBUILD_SHARED_LIBS='ON' -DYYJSON_BUILD_TESTS='ON' -Wno-dev; or return
-    cmake --build build; or return
-end
+build {
+    cmake -B build -S "$pkgname-$pkgver" -DCMAKE_BUILD_TYPE='None' -DCMAKE_INSTALL_PREFIX='/usr' -DBUILD_SHARED_LIBS='ON' -DYYJSON_BUILD_TESTS='ON' -Wno-dev
+    cmake --build build
+}
 
-function package
-    DESTDIR="$pkgdir" cmake --install build; or return
-    cd "$pkgname-$pkgver"; or return
-    install -Dm 644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"; or return
-    install -Dm 644 README.md "$pkgdir/usr/share/doc/$pkgname/README.md"; or return
-    install -Dm 644 doc/*.md -t "$pkgdir/usr/share/doc/$pkgname/"; or return
-end
+package {
+    DESTDIR="$pkgdir" cmake --install build
+    cd "$pkgname-$pkgver"
+    install -Dm 644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+    install -Dm 644 README.md "$pkgdir/usr/share/doc/$pkgname/README.md"
+    install -Dm 644 doc/*.md -t "$pkgdir/usr/share/doc/$pkgname/"
+}

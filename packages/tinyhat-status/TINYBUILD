@@ -1,18 +1,18 @@
-set pkgname tinyhat-status
-set pkgver 1
-set pkgrel 14
-set pkgdesc 'Tiny Hat status bar text for dwl'
-set arch i486 i686 x32
-set url https://github.com/xyproto/tinyhat
-set license BSD-3-Clause
-set depends glibc
-set source tinyhat-status.c
-set sha256sums 8867a0429ad7419b5a6dcbe3fff776844a71b322358f748b8a074f0a4177d502
+pkgname = tinyhat-status
+pkgver = 1
+pkgrel = 14
+pkgdesc = 'Tiny Hat status bar text for dwl'
+arch = i486 i686 x32
+url = https://github.com/xyproto/tinyhat
+license = BSD-3-Clause
+depends = glibc
+source = tinyhat-status.c
+sha256sums = 8867a0429ad7419b5a6dcbe3fff776844a71b322358f748b8a074f0a4177d502
 
-function build
-    $CC -std=c23 $CFLAGS -o tinyhat-status tinyhat-status.c $LDFLAGS; or return
-end
+build {
+    $CC -std=c23 $CFLAGS -o tinyhat-status tinyhat-status.c $LDFLAGS
+}
 
-function package
-    install -Dm755 tinyhat-status "$pkgdir/usr/bin/tinyhat-status"; or return
-end
+package {
+    install -Dm755 tinyhat-status "$pkgdir/usr/bin/tinyhat-status"
+}

@@ -1,32 +1,33 @@
-set pkgname gettext
-set pkgver 1.0
-set pkgrel 2
-set pkgdesc 'GNU internationalization library'
-set url https://www.gnu.org/software/gettext/
-set nvchecker source=git git=https://git.savannah.gnu.org/git/gettext.git prefix=v
-set arch i486 i686 x32
-set license GFDL-1.2-only GPL-2.0-only GPL-2.0-or-later LGPL-2.0-only
+pkgname = gettext
+pkgver = 1.0
+pkgrel = 2
+pkgdesc = 'GNU internationalization library'
+url = https://www.gnu.org/software/gettext/
+nvchecker = source=git git=https://git.savannah.gnu.org/git/gettext.git prefix=v
+arch = i486 i686 x32
+license = GFDL-1.2-only GPL-2.0-only GPL-2.0-or-later LGPL-2.0-only
 # Without curl and json-c: they are only for spit, the online machine translation helper, which Tiny Hat does
 # not need (configure finds them only when they are installed)
-set depends acl attr glibc libgcc libstdc++ gnulib-l10n libunistring libxml2 ncurses sh
+depends = acl attr glibc libgcc libstdc++ gnulib-l10n libunistring libxml2 ncurses sh
 # emacs is left out: currently broken around libsitter
-set makedepends
-set optdepends 'git: for autopoint infrastructure updates' \
-    'appstream: for appstream support'
-set options '!docs'
-set source https://ftp.gnu.org/pub/gnu/gettext/$pkgname-$pkgver.tar.gz
-set b2sums 1e4b78979f780878472142f1c0baba468d60f4b5605eeb5db5c092901183e3128c79df94c2041de870920f079b4bf38e6dae056b731e4b2b4c5cc343940962d8
-set flags arch
+makedepends = ()
+optdepends = (
+    'git: for autopoint infrastructure updates' 'appstream: for appstream support'
+)
+options = '!docs'
+source = https://ftp.gnu.org/pub/gnu/gettext/$pkgname-$pkgver.tar.gz
+b2sums = 1e4b78979f780878472142f1c0baba468d60f4b5605eeb5db5c092901183e3128c79df94c2041de870920f079b4bf38e6dae056b731e4b2b4c5cc343940962d8
+flags = arch
 
-function prepare
-    cd $pkgname-$pkgver; or return
+prepare {
+    cd $pkgname-$pkgver
     # Never use curl or json-c (see depends), not even where they are installed: their header checks always fail
     sed -i -e 's|#include <curl/curlver.h>|#include <tinyhat-no-curl.h>|' \
-        -e 's|#include <json-c/json_c_version.h>|#include <tinyhat-no-json-c.h>|' gettext-tools/configure; or return
-end
+        -e 's|#include <json-c/json_c_version.h>|#include <tinyhat-no-json-c.h>|' gettext-tools/configure
+}
 
-function build
-    cd $pkgname-$pkgver; or return
+build {
+    cd $pkgname-$pkgver
     ./configure \
         --prefix=/usr \
         --libexecdir=/usr/lib \
@@ -35,19 +36,19 @@ function build
         --with-xz \
         --without-included-gettext \
         --without-included-libunistring \
-        --disable-openmp; or return
+        --disable-openmp
     sed -e 's/ -shared / -Wl,-O1,--as-needed\0/g' \
-        -i gettext-{tools,runtime,runtime/libasprintf}/libtool; or return
-    make; or return
-end
+        -i gettext-{tools,runtime,runtime/libasprintf}/libtool
+    make
+}
 
-function check
-    cd $pkgname-$pkgver; or return
+check {
+    cd $pkgname-$pkgver
     # ignore failing time test in gnulib for now
-    make check; or true
-end
+    make check || true
+}
 
-function package
-    cd $pkgname-$pkgver; or return
-    make DESTDIR="$pkgdir" install; or return
-end
+package {
+    cd $pkgname-$pkgver
+    make DESTDIR="$pkgdir" install
+}

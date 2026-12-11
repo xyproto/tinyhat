@@ -186,7 +186,7 @@ packages = [
     "ft2-clone", "pt2-clone", "libretro-nestopia", "nasm", "mandoc", "man-pages", "sl", "tinyionice", "lazygit",
     "tinyhat-files", "tinyhat-mixer", "tinyhat-status", "tinyhat-fan", "virtualbox-guest-utils-nox", "soundfont-generaluser-gs",
     "beneath-a-steel-sky", "soltys", "beej-guides", "tinyhat-fennel-book", "tinyhat-sounds", "tinyhat-splash",
-    "tinyhat-boot-animations", "fastfetch", "algernon", "brightnessctl", "grim", "tinyhat-cc", "patch", "fakeroot", "makep",
+    "tinyhat-boot-animations", "fastfetch", "algernon", "brightnessctl", "grim", "tinyhat-cc", "patch", "fakeroot", "makep", "tinyshell",
     "wayland-protocols", "tllist", "ttf-jetbrains-mono", "iputils", "inetutils", "usbutils", "picocom", "iproute2",
     "mtr", "ldns", "curl", "libdisplay-info0.3", "tinyhat-guru", "python", "python-pyxel", "python-turtle", "nomarch",
     "strace", "joe", "tty-solitaire", "jomon", "libresprite", "voidsprite", "fennel", "bwbasic",
@@ -655,7 +655,7 @@ host_tools = [
     "sh", "bash", "perl", "autoconf", "autoheader", "autom4te", "autoreconf", "autoscan", "autoupdate", "ifnames",
     "automake",
     "aclocal",
-    "fish", "fish_indent", "git", "curl", "pacman", "sccache",
+    "git", "curl", "pacman", "sccache",
     "gperf", "re2c", "jq", "doxygen", "sassc", "xa", "bdftopcf", "xcursorgen", "gtk-update-icon-cache", "yasm",
     "sq", "xmlto", "bc", "cpio",
     "i686-w64-mingw32-gcc", "i686-w64-mingw32-cpp", "i686-w64-mingw32-as", "i686-w64-mingw32-ld",
@@ -667,10 +667,10 @@ host_tools = [
 host_python_tools = ["sphinx-build"]
 # The build tools of host_tools that builds never get as a dependency (curl and pacman are not here: their packages
 # have the libraries that builds link with, libcurl and libalpm), and Rust, which scripts/rust-cross.sh gives the builds
-provided = ["sh", "bash", "git", "fish", "rust", "cargo"]
+provided = ["sh", "bash", "git", "rust", "cargo"]
 host_dirs = [
     "usr/bin/core_perl", "usr/bin/vendor_perl", "usr/bin/site_perl", "usr/share/perl5", "usr/lib/perl5",
-    "usr/share/autoconf", "usr/share/automake-*", "usr/share/aclocal-*", "usr/share/fish",
+    "usr/share/autoconf", "usr/share/automake-*", "usr/share/aclocal-*",
     "usr/lib/git-core", "usr/share/git-core", "etc/ssl", "etc/ca-certificates",
     "usr/share/xml/docbook", "usr/share/xmlto", "etc/xml",
     # The Go that go-tinyhat bootstraps from (no go in PATH: it would build x86_64 programs)
@@ -695,9 +695,8 @@ packages = [
     "expat", "gdbm", "libffi", "libnsl", "libxcrypt", "openssl", "tzdata", "mpdecimal", "sqlite", "libxml2",
     "libxslt", "libyaml",
 ]
-# Built from our PKGBUILDs and TINYBUILDs, over the prebuilt packages: Python 3.14, and the same fish 4 that the TINYBUILDs
-# are run with on x86_64 and aarch64 (the prebuilt one is fish 3, where ? is still a wildcard)
-local = ["python", "cython", "python-markupsafe", "python-lxml", "fish"]
+# Built from our TINYBUILDs, over the prebuilt packages: Python 3.14
+local = ["python", "cython", "python-markupsafe", "python-lxml"]
 prefer_built = ["gtk4"]
 exclude = ["usr/lib/python3.1[0-3]", "usr/bin/python3.1[0-3]*", "usr/lib/libpython3.1[0-3]*"]
 skip = [
@@ -1231,6 +1230,9 @@ source = "sources"
 source = "sources"
 
 [makep]
+source = "sources"
+
+[tinyshell]
 source = "sources"
 
 [tinyhat-desktop]

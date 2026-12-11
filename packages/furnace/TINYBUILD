@@ -1,46 +1,53 @@
-set pkgname furnace
-set pkgver 0.6.8.3
-set pkgrel 3
-set pkgdesc 'Chiptune tracker for many old sound chips'
-set arch i486 i686 x32
-set url https://tildearrow.org/furnace/
-set nvchecker source=github github=tildearrow/furnace prefix=v use_latest_release=true
-set license GPL-2.0-or-later MIT Unlicense
-set depends sdl3 freetype2 zlib
-set makedepends cmake ninja
-set source "furnace-$pkgver.tar.gz::https://github.com/tildearrow/furnace/archive/refs/tags/v$pkgver.tar.gz" \
-    furnace-fmt-e57ca2e3.tar.gz::https://github.com/fmtlib/fmt/archive/e57ca2e3685b160617d3d95fcd9e789c4e06ca88.tar.gz \
-    furnace-adpcm-ef7a2171.tar.gz::https://github.com/superctr/adpcm/archive/ef7a217154badc3b99978ac481b268c8aab67bd8.tar.gz \
+pkgname = furnace
+pkgver = 0.6.8.3
+pkgrel = 3
+pkgdesc = 'Chiptune tracker for many old sound chips'
+arch = i486 i686 x32
+url = https://tildearrow.org/furnace/
+nvchecker = source=github github=tildearrow/furnace prefix=v use_latest_release=true
+license = GPL-2.0-or-later MIT Unlicense
+depends = sdl3 freetype2 zlib
+makedepends = cmake ninja
+source = (
+    "furnace-$pkgver.tar.gz::https://github.com/tildearrow/furnace/archive/refs/tags/v$pkgver.tar.gz"
+    furnace-fmt-e57ca2e3.tar.gz::https://github.com/fmtlib/fmt/archive/e57ca2e3685b160617d3d95fcd9e789c4e06ca88.tar.gz
+    furnace-adpcm-ef7a2171.tar.gz::https://github.com/superctr/adpcm/archive/ef7a217154badc3b99978ac481b268c8aab67bd8.tar.gz
     sdl3.patch
-set noextract furnace-fmt-e57ca2e3.tar.gz furnace-adpcm-ef7a2171.tar.gz
-set sha256sums c54b93dc7211a8e86828ea6b436628920df7a7dc87b130b3752f2251f5466e9c \
-    2d18d7b1c393791a180c8321cedd702093b5527625be955178bef8af2b1cf6db \
-    46da29342d2968ff222ba00e07c646e038b76af2e6c86de037c653059a056251 \
+)
+noextract = (
+    furnace-fmt-e57ca2e3.tar.gz
+    furnace-adpcm-ef7a2171.tar.gz
+)
+sha256sums = (
+    c54b93dc7211a8e86828ea6b436628920df7a7dc87b130b3752f2251f5466e9c
+    2d18d7b1c393791a180c8321cedd702093b5527625be955178bef8af2b1cf6db
+    46da29342d2968ff222ba00e07c646e038b76af2e6c86de037c653059a056251
     60e64cc28eacefe3f03e56657e50dc2b699f3ba0bea72a6d2bc4af2fad25d646
+)
 
-function prepare
-    cd furnace-$pkgver; or return
-    patch -Np1 -i ../sdl3.patch; or return
-    for m in fmt-e57ca2e3 adpcm-ef7a2171
-        set -l dir extern/(string replace -r -- '-[^-]*$' '' $m)
-        rm -rf $dir; or return
-        mkdir -p $dir; or return
-        tar --no-same-owner -xf "../furnace-$m.tar.gz" --strip-components=1 -C $dir; or return
-    end
-end
+prepare {
+    cd furnace-$pkgver
+    patch -Np1 -i ../sdl3.patch
+    for m in fmt-e57ca2e3 adpcm-ef7a2171 {
+        local dir = extern/$(string replace -r -- '-[^-]*$' '' $m)
+        rm -rf $dir
+        mkdir -p $dir
+        tar --no-same-owner -xf "../furnace-$m.tar.gz" --strip-components=1 -C $dir
+    }
+}
 
-function build
+build {
     cmake -S furnace-$pkgver -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_FLAGS_RELEASE=-O2 -DCMAKE_CXX_FLAGS_RELEASE=-Os -DCMAKE_INSTALL_PREFIX=/usr \
         -DUSE_SDL3=ON -DSYSTEM_ZLIB=ON -DSYSTEM_FREETYPE=ON -DUSE_RTMIDI=OFF -DWITH_JACK=OFF -DWITH_PORTAUDIO=OFF \
         -DUSE_BACKWARD=OFF -DWITH_LOCALE=OFF -DWITH_OGG=OFF -DWITH_MPEG=OFF -DWITH_DEMOS=OFF \
-        -DWITH_RENDER_SDL=ON -DWITH_RENDER_OPENGL=OFF -DWITH_RENDER_OPENGL1=OFF; or return
-    ninja -C build; or return
-end
+        -DWITH_RENDER_SDL=ON -DWITH_RENDER_OPENGL=OFF -DWITH_RENDER_OPENGL1=OFF
+    ninja -C build
+}
 
-function package
-    DESTDIR="$pkgdir" ninja -C build install; or return
-    rm -rf "$pkgdir"/usr/share/{locale,doc,applications,icons,metainfo,man}; or return
-    install -Dm644 furnace-$pkgver/LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"; or return
-    install -Dm644 furnace-$pkgver/extern/fmt/LICENSE.rst "$pkgdir/usr/share/licenses/$pkgname/LICENSE.fmt"; or return
-    install -Dm644 furnace-$pkgver/extern/adpcm/LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE.adpcm"; or return
-end
+package {
+    DESTDIR="$pkgdir" ninja -C build install
+    rm -rf "$pkgdir"/usr/share/{locale,doc,applications,icons,metainfo,man}
+    install -Dm644 furnace-$pkgver/LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+    install -Dm644 furnace-$pkgver/extern/fmt/LICENSE.rst "$pkgdir/usr/share/licenses/$pkgname/LICENSE.fmt"
+    install -Dm644 furnace-$pkgver/extern/adpcm/LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE.adpcm"
+}

@@ -1,32 +1,37 @@
-set pkgname darkhttpd
-set pkgver 1.17
-set pkgrel 1
-set pkgdesc 'A small and secure static webserver'
-set arch i486 i686 x86_64 aarch64
-set url https://unix4lyfe.org/darkhttpd/
-set nvchecker source=github github=emikulic/darkhttpd use_latest_tag=true prefix=v
-set license ISC
-set depends glibc
-set backup etc/conf.d/mimetypes
-set source "darkhttpd-$pkgver.tar.gz::https://github.com/emikulic/darkhttpd/archive/refs/tags/v$pkgver.tar.gz" \
-    darkhttpd.service darkhttpd@.service
-set sha256sums 4fee9927e2d8bb0a302f0dd62f9ff1e075748fa9f5162c9481a7a58b41462b56 \
-    e53ae82993f6c996c0c54ccbbd9307811501cf01404c441b48b2c79f9384fa27 \
+pkgname = darkhttpd
+pkgver = 1.17
+pkgrel = 1
+pkgdesc = 'A small and secure static webserver'
+arch = i486 i686 x86_64 aarch64
+url = https://unix4lyfe.org/darkhttpd/
+nvchecker = source=github github=emikulic/darkhttpd use_latest_tag=true prefix=v
+license = ISC
+depends = glibc
+backup = etc/conf.d/mimetypes
+source = (
+    "darkhttpd-$pkgver.tar.gz::https://github.com/emikulic/darkhttpd/archive/refs/tags/v$pkgver.tar.gz"
+    darkhttpd.service
+    darkhttpd@.service
+)
+sha256sums = (
+    4fee9927e2d8bb0a302f0dd62f9ff1e075748fa9f5162c9481a7a58b41462b56
+    e53ae82993f6c996c0c54ccbbd9307811501cf01404c441b48b2c79f9384fa27
     0bfbe13c93ba87d8ea08ab85745c92cebcbc6b627616e7c58d6099a234a59841
-set flags arch
+)
+flags = arch
 
-function build
-    cd darkhttpd-$pkgver; or return
-    make; or return
-end
+build {
+    cd darkhttpd-$pkgver
+    make
+}
 
-function package
-    install -Dm0644 darkhttpd.service "$pkgdir/usr/lib/systemd/system/darkhttpd.service"; or return
-    install -Dm0644 darkhttpd@.service "$pkgdir/usr/lib/systemd/system/darkhttpd@.service"; or return
-    install -dm0755 "$pkgdir"/etc/conf.d/; or return
-    touch "$pkgdir"/etc/conf.d/mimetypes; or return
-    cd darkhttpd-$pkgver; or return
-    install -Dm0755 darkhttpd "$pkgdir/usr/bin/darkhttpd"; or return
-    install -d "$pkgdir/usr/share/licenses/$pkgname"; or return
-    sed -n '1,/^$/p' darkhttpd.c >"$pkgdir/usr/share/licenses/$pkgname/LICENSE"; or return
-end
+package {
+    install -Dm0644 darkhttpd.service "$pkgdir/usr/lib/systemd/system/darkhttpd.service"
+    install -Dm0644 darkhttpd@.service "$pkgdir/usr/lib/systemd/system/darkhttpd@.service"
+    install -dm0755 "$pkgdir"/etc/conf.d/
+    touch "$pkgdir"/etc/conf.d/mimetypes
+    cd darkhttpd-$pkgver
+    install -Dm0755 darkhttpd "$pkgdir/usr/bin/darkhttpd"
+    install -d "$pkgdir/usr/share/licenses/$pkgname"
+    sed -n '1,/^$/p' darkhttpd.c > "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

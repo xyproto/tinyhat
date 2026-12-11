@@ -1,44 +1,48 @@
-set pkgname dwl
-set pkgver 0.9
-set pkgrel 77
-set pkgdesc 'dwm for Wayland, with the Tiny Hat changes'
-set arch i486 i686 x32
-set url https://codeberg.org/dwl/dwl
-set license GPL-3.0-only MIT CC0-1.0
-set options sstrip
-set makedepends_build elfkickers
+pkgname = dwl
+pkgver = 0.9
+pkgrel = 77
+pkgdesc = 'dwm for Wayland, with the Tiny Hat changes'
+arch = i486 i686 x32
+url = https://codeberg.org/dwl/dwl
+license = GPL-3.0-only MIT CC0-1.0
+options = sstrip
+makedepends_build = elfkickers
 # Built without XWayland (config.mk leaves XWAYLAND and XLIBS empty), so libxcb and xcb-util-wm are dropped
-set depends wlroots0.20 fcft libpng libinput libxkbcommon pixman wayland
-set makedepends wayland-protocols tllist tomlc17
-set source "dwl-$pkgver.tar.gz::https://codeberg.org/dwl/dwl/archive/v$pkgver.tar.gz" \
-    dwl.c \
-    drwl.h \
-    ime.h \
-    Makefile \
+depends = wlroots0.20 fcft libpng libinput libxkbcommon pixman wayland
+makedepends = wayland-protocols tllist tomlc17
+source = (
+    "dwl-$pkgver.tar.gz::https://codeberg.org/dwl/dwl/archive/v$pkgver.tar.gz"
+    dwl.c
+    drwl.h
+    ime.h
+    Makefile
     config.h
+)
 # After changing dwl.c, drwl.h, ime.h, Makefile or config.h, run: makep -C packages/dwl --updsums
-set sha256sums 635c1c352c32f2e69d7acf95053ed6178e8614b51485f221bae78255b0bf3e3d \
-    24cb91dfd978edd684479daa5e6e5bbec0c8356c086e7445903d09d25608a191 \
-    c6ab943bb300b39e4d26845e8cf575fee59b401f3a2c2d1273a9dee3ba4362db \
-    d2a55dbacd367be6a0f76d2334fd9850f77da6e59a8765bcb70a7d7325ab7680 \
-    f0c7a21779bd42d3ba827af608641aee626a1dea28aaf124610ac1696ade4d33 \
+sha256sums = (
+    635c1c352c32f2e69d7acf95053ed6178e8614b51485f221bae78255b0bf3e3d
+    24cb91dfd978edd684479daa5e6e5bbec0c8356c086e7445903d09d25608a191
+    c6ab943bb300b39e4d26845e8cf575fee59b401f3a2c2d1273a9dee3ba4362db
+    d2a55dbacd367be6a0f76d2334fd9850f77da6e59a8765bcb70a7d7325ab7680
+    f0c7a21779bd42d3ba827af608641aee626a1dea28aaf124610ac1696ade4d33
     3260f99fb4b0848f599b39cc727d27998f615b9b68394efc29f037a4e22529af
+)
 
-function prepare
-    cd dwl; or return
-    for f in dwl.c drwl.h ime.h Makefile config.h
-        cp ../$f $f; or return
-    end
-end
+prepare {
+    cd dwl
+    for f in dwl.c drwl.h ime.h Makefile config.h {
+        cp ../$f $f
+    }
+}
 
-function build
-    cd dwl; or return
-    make PREFIX=/usr CC="$CC" CFLAGS="$CFLAGS -O3 -DWLR_USE_UNSTABLE -std=c11"; or return
-end
+build {
+    cd dwl
+    make PREFIX=/usr CC="$CC" CFLAGS="$CFLAGS -O3 -DWLR_USE_UNSTABLE -std=c11"
+}
 
-function package
-    cd dwl; or return
-    make PREFIX=/usr DESTDIR="$pkgdir" install; or return
-    install -Dm644 LICENSE* -t "$pkgdir/usr/share/licenses/$pkgname/"; or return
-    install -Dm644 /usr/share/licenses/tomlc17/LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE.tomlc17"; or return
-end
+package {
+    cd dwl
+    make PREFIX=/usr DESTDIR="$pkgdir" install
+    install -Dm644 LICENSE* -t "$pkgdir/usr/share/licenses/$pkgname/"
+    install -Dm644 /usr/share/licenses/tomlc17/LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE.tomlc17"
+}

@@ -14,8 +14,8 @@ import pkg
 TOP = pkg.TOP
 ENV_BASE = ["base-devel", "pacman", "fakeroot", "git", "ccache", "python", "perl"]
 # What runs the builds in the build environment for another architecture, prebuilt even when the image gets its own
-# build of it: fish runs makep
-RUNS_BUILDS = ["fish"]
+# build of it: bash runs the build scripts in the build environment
+RUNS_BUILDS = ["bash"]
 FILES_CACHE = os.path.join(TOP, "build", "cache", "files")
 PKGCONF = distro.packages()
 TABLES = distro.tables()
@@ -857,7 +857,7 @@ def cmd_mk():
         sys.exit(f"build_planner.py: {len(unmet)} package directories declare dependencies that the 32-bit builds do not "
                  f"get (nothing in the build environment, our builds or host_tools has them), see {report}: add what "
                  f"is needed to [buildroot] in distro.toml or as a package, and name what a build can do without in "
-                 f"its TINYBUILD (set makedepends_optional NAME...)")
+                 f"its TINYBUILD (makedepends_optional = NAME...)")
 
 
 def arch_rules(arch, by_base, prefs):

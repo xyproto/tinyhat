@@ -1,25 +1,25 @@
-set pkgname python-markupsafe
-set pkgver 3.0.4
-set pkgrel 1
-set pkgdesc 'Implements a XML/HTML/XHTML Markup safe string for Python'
-set arch i486 i686 x32
-set url https://pypi.python.org/pypi/MarkupSafe
-set nvchecker source=git git=https://github.com/pallets/markupsafe.git
-set license BSD-3-Clause
-set depends glibc python
-set makedepends git python-build python-installer python-setuptools python-wheel
-set checkdepends python-pytest
-set source "git+https://github.com/pallets/markupsafe.git#tag=$pkgver"
-set sha256sums a2c28fdc52eb2579145d4e40bfb9cf1eae7bfca4c3abace00cb00d70fde2baf1
-set flags arch
+pkgname = python-markupsafe
+pkgver = 3.0.4
+pkgrel = 1
+pkgdesc = 'Implements a XML/HTML/XHTML Markup safe string for Python'
+arch = i486 i686 x32
+url = https://pypi.python.org/pypi/MarkupSafe
+nvchecker = source=git git=https://github.com/pallets/markupsafe.git
+license = BSD-3-Clause
+depends = glibc python
+makedepends = git python-build python-installer python-setuptools python-wheel
+checkdepends = python-pytest
+source = "git+https://github.com/pallets/markupsafe.git#tag=$pkgver"
+sha256sums = a2c28fdc52eb2579145d4e40bfb9cf1eae7bfca4c3abace00cb00d70fde2baf1
+flags = arch
 
-function build
-    cd markupsafe; or return
-    python -m build --wheel --no-isolation; or return
-end
+build {
+    cd markupsafe
+    python -m build --wheel --no-isolation
+}
 
-function package
-    cd markupsafe; or return
-    python -m installer --destdir="$pkgdir" dist/*.whl; or return
-    install -Dm644 LICENSE.txt -t "$pkgdir"/usr/share/licenses/$pkgname/; or return
-end
+package {
+    cd markupsafe
+    python -m installer --destdir="$pkgdir" dist/*.whl
+    install -Dm644 LICENSE.txt -t "$pkgdir"/usr/share/licenses/$pkgname/
+}

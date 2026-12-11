@@ -1,40 +1,45 @@
-set pkgname libldac
-set pkgver 2.0.2.6
-set pkgrel 1
-set pkgdesc 'LDAC Bluetooth encoder library'
-set url https://github.com/EHfive/ldacBT
-set nvchecker source=git git=https://github.com/EHfive/ldacBT.git prefix=v
-set arch i486 i686 x32
-set license Apache-2.0
-set depends glibc
-set makedepends cmake git ninja
-set provides libldacBT_abr.so libldacBT_enc.so
-set source "git+$url#tag=v$pkgver" \
+pkgname = libldac
+pkgver = 2.0.2.6
+pkgrel = 1
+pkgdesc = 'LDAC Bluetooth encoder library'
+url = https://github.com/EHfive/ldacBT
+nvchecker = source=git git=https://github.com/EHfive/ldacBT.git prefix=v
+arch = i486 i686 x32
+license = Apache-2.0
+depends = glibc
+makedepends = cmake git ninja
+provides = libldacBT_abr.so libldacBT_enc.so
+source = (
+    "git+$url#tag=v$pkgver"
     git+https://android.googlesource.com/platform/external/libldac#commit=82b6a1abee84787b8fa167efe20290073f60db2d
-set b2sums cefd6836476371999cbca1d45c3b5fce447d88186de24ab85f4d7c2b771bd2bd7427adc73112a6f003004a259f519319586589d46bd07af192e795943400cc46 \
+)
+b2sums = (
+    cefd6836476371999cbca1d45c3b5fce447d88186de24ab85f4d7c2b771bd2bd7427adc73112a6f003004a259f519319586589d46bd07af192e795943400cc46
     38ce7971ea7dda28aadc023694722ddc7d8c269454e4c219b92f9673688c5baa6d6777d506b75229192d6e7bc9bc8c0641b2abd211c5e088dfd60226e3f379be
-set flags arch
+)
+flags = arch
 
-function prepare
-    cd ldacBT; or return
-    git submodule init; or return
-    git submodule set-url libldac "$srcdir/libldac"; or return
-    git -c protocol.file.allow=always -c protocol.allow=never submodule update; or return
-end
+prepare {
+    cd ldacBT
+    git submodule init
+    git submodule set-url libldac "$srcdir/libldac"
+    git -c protocol.file.allow=always -c protocol.allow=never submodule update
+}
 
-function build
-    set -l cmake_options \
-        -D CMAKE_INSTALL_PREFIX=/usr \
-        -D CMAKE_BUILD_TYPE=None \
-        -D LDAC_SOFT_FLOAT=OFF
-    cmake -S ldacBT -B build -G Ninja $cmake_options; or return
-    cmake --build build; or return
-end
+build {
+    local cmake_options = (
+        -D CMAKE_INSTALL_PREFIX=/usr -D
+        CMAKE_BUILD_TYPE=None -D
+        LDAC_SOFT_FLOAT=OFF
+    )
+    cmake -S ldacBT -B build -G Ninja $cmake_options
+    cmake --build build
+}
 
-function check
-    ctest --test-dir build --output-on-failure --stop-on-failure -j(nproc); or return
-end
+check {
+    ctest --test-dir build --output-on-failure --stop-on-failure -j$(nproc)
+}
 
-function package
-    DESTDIR="$pkgdir" cmake --install build; or return
-end
+package {
+    DESTDIR="$pkgdir" cmake --install build
+}

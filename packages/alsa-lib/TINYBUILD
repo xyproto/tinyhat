@@ -1,42 +1,42 @@
-set pkgname alsa-lib
-set pkgver 1.2.16.1
-set pkgrel 2
-set pkgdesc 'An alternative implementation of Linux sound support'
-set arch i486 i686 x32
-set url https://www.alsa-project.org
-set nvchecker source=git git=https://github.com/alsa-project/alsa-lib prefix=v
-set license LGPL-2.1-or-later
-set depends alsa-topology-conf alsa-ucm-conf glibc
-set provides libasound.so libatopology.so
-set install $pkgname.install
-set flags arch
-set source $url/files/pub/lib/$pkgname-$pkgver.tar.bz2
-set sha512sums 2ddc5eef7fafe73ba6d8e4f79640a5aaa6e27aac2c77075fda9ee8ae61727bddfcda661e257057d8cf2f1647897d33153703f9ba913574ae7f1fbec53db3fa22
-set b2sums 437a9fd2a11a828eb1244a3871dff9b84e2619f3a7a66f37f236025b4a0f37bd5194215bbdbfebfaf6ae96a4a4f24c1712eb1d8b1e176b51d0544a539c07022d
+pkgname = alsa-lib
+pkgver = 1.2.16.1
+pkgrel = 2
+pkgdesc = 'An alternative implementation of Linux sound support'
+arch = i486 i686 x32
+url = https://www.alsa-project.org
+nvchecker = source=git git=https://github.com/alsa-project/alsa-lib prefix=v
+license = LGPL-2.1-or-later
+depends = alsa-topology-conf alsa-ucm-conf glibc
+provides = libasound.so libatopology.so
+install = $pkgname.install
+flags = arch
+source = $url/files/pub/lib/$pkgname-$pkgver.tar.bz2
+sha512sums = 2ddc5eef7fafe73ba6d8e4f79640a5aaa6e27aac2c77075fda9ee8ae61727bddfcda661e257057d8cf2f1647897d33153703f9ba913574ae7f1fbec53db3fa22
+b2sums = 437a9fd2a11a828eb1244a3871dff9b84e2619f3a7a66f37f236025b4a0f37bd5194215bbdbfebfaf6ae96a4a4f24c1712eb1d8b1e176b51d0544a539c07022d
 
-function prepare
-    cd $pkgname-$pkgver; or return
-    autoreconf -fiv; or return
-end
+prepare {
+    cd $pkgname-$pkgver
+    autoreconf -fiv
+}
 
-function build
+build {
     # -flto=auto is not supported: https://github.com/alsa-project/alsa-lib/issues/110
-    if option lto; and not string match -q -- '*clang' $CC
-        set -a CFLAGS -flto-partition=none
-    end
-    cd $pkgname-$pkgver; or return
-    ./configure --prefix=/usr --without-debug; or return
+    if option lto && ! string match -q -- '*clang' $CC {
+        CFLAGS += -flto-partition=none
+    }
+    cd $pkgname-$pkgver
+    ./configure --prefix=/usr --without-debug
     # prevent excessive overlinking due to libtool
-    sed -i -e 's/ -shared / -Wl,-O1,--as-needed\0/g' libtool; or return
-    make; or return
-end
+    sed -i -e 's/ -shared / -Wl,-O1,--as-needed\0/g' libtool
+    make
+}
 
-function check
-    set -lx LD_LIBRARY_PATH "$pkgname-$pkgver/src/.libs/:$LD_LIBRARY_PATH"
-    make -k check -C $pkgname-$pkgver; or return
-end
+check {
+    local export LD_LIBRARY_PATH = "$pkgname-$pkgver/src/.libs/:$LD_LIBRARY_PATH"
+    make -k check -C $pkgname-$pkgver
+}
 
-function package
-    make DESTDIR="$pkgdir" install -C $pkgname-$pkgver; or return
-    install -vDm 644 $pkgname-$pkgver/{MEMORY-LEAK,TODO,NOTES,ChangeLog,doc/asoundrc.txt} -t "$pkgdir/usr/share/doc/$pkgname/"; or return
-end
+package {
+    make DESTDIR="$pkgdir" install -C $pkgname-$pkgver
+    install -vDm 644 $pkgname-$pkgver/{MEMORY-LEAK,TODO,NOTES,ChangeLog,doc/asoundrc.txt} -t "$pkgdir/usr/share/doc/$pkgname/"
+}

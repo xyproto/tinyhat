@@ -1,35 +1,37 @@
-set pkgname libidn2
-set pkgver 2.3.8
-set pkgrel 1
-set pkgdesc 'Free software implementation of IDNA2008, Punycode and TR46'
-set arch i486 i686 x32
-set url 'https://www.gnu.org/software/libidn/#libidn2'
-set nvchecker source=regex url=https://ftp.gnu.org/gnu/libidn/ 'regex=libidn2-([\d\.]+).tar'
-set license GPL2 LGPL3
-set depends libunistring
-switch $CARCH
-    case x32 x86_64 aarch64
-        set -g makedepends
-    case '*'
-        set -g makedepends ruby-ronn-ng
-end
-set provides libidn2.so
-set source "https://ftp.gnu.org/gnu/libidn/libidn2-$pkgver.tar.gz"
-set sha256sums f557911bf6171621e1f72ff35f5b1825bb35b52ed45325dcdee931e5d3c0787a
-set flags arch
+pkgname = libidn2
+pkgver = 2.3.8
+pkgrel = 1
+pkgdesc = 'Free software implementation of IDNA2008, Punycode and TR46'
+arch = i486 i686 x32
+url = 'https://www.gnu.org/software/libidn/#libidn2'
+nvchecker = source=regex url=https://ftp.gnu.org/gnu/libidn/ 'regex=libidn2-([\d\.]+).tar'
+license = GPL2 LGPL3
+depends = libunistring
+match $CARCH {
+    x32 x86_64 aarch64 {
+        makedepends = ()
+    }
+    * {
+        makedepends = ruby-ronn-ng
+    }
+}
+provides = libidn2.so
+source = "https://ftp.gnu.org/gnu/libidn/libidn2-$pkgver.tar.gz"
+sha256sums = f557911bf6171621e1f72ff35f5b1825bb35b52ed45325dcdee931e5d3c0787a
+flags = arch
 
-function prepare
-    cd $pkgname-$pkgver; or return
-end
+prepare {
+    cd $pkgname-$pkgver
+}
 
-function build
-    cd $pkgname-$pkgver; or return
-    ./configure --disable-dependency-tracking --prefix=/usr --disable-static; or return
-    make; or return
-end
+build {
+    cd $pkgname-$pkgver
+    ./configure --disable-dependency-tracking --prefix=/usr --disable-static
+    make
+}
 
-function package
-    set -a depends 'libunistring.so'
-    cd $pkgname-$pkgver; or return
-    make DESTDIR="$pkgdir" install; or return
-end
+package {
+    depends += 'libunistring.so'
+    cd $pkgname-$pkgver
+    make DESTDIR="$pkgdir" install
+}

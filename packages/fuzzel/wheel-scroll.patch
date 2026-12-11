@@ -1,20 +1,132 @@
 --- a/wayland.c
 +++ b/wayland.c
-@@ -1305,7 +1305,7 @@
-     }
+@@ -294,6 +294,8 @@
+         xkb_context_unref(seat->kbd.xkb);
+     if (seat->kbd.repeat.fd > 0)
+         fdm_del(seat->wayl->fdm, seat->kbd.repeat.fd);
++    if (seat->pointer.hover_fd > 0)
++        fdm_del(seat->wayl->fdm, seat->pointer.hover_fd);
+     if (seat->wl_keyboard != NULL)
+         wl_keyboard_release(seat->wl_keyboard);
  
-     if (refresh)
--        select_hovered_match(seat, true);
-+        wayl_refresh(wayl);
+@@ -1157,6 +1159,40 @@
  }
  
  static void
-@@ -1345,7 +1345,7 @@
++select_hovered_match_later(struct seat *seat)
++{
++    const struct itimerspec t = {.it_value = {.tv_nsec = 250 * 1000000}};
++
++    if (seat->pointer.hover_fd <= 0 ||
++        timerfd_settime(seat->pointer.hover_fd, 0, &t, NULL) < 0)
++    {
++        select_hovered_match(seat, true);
++    }
++}
++
++static bool
++fdm_hover(struct fdm *fdm, int fd, int events, void *data)
++{
++    struct seat *seat = data;
++
++    uint64_t expiration_count;
++    ssize_t ret = read(fd, &expiration_count, sizeof(expiration_count));
++
++    if (ret < 0) {
++        if (errno == EAGAIN)
++            return true;
++
++        LOG_ERRNO("failed to read the hover timer");
++        return false;
++    }
++
++    if (seat->pointer.x != 0 || seat->pointer.y != 0)
++        select_hovered_match(seat, true);
++
++    return !(events & EPOLLHUP);
++}
++
++static void
+ wl_pointer_enter(void *data, struct wl_pointer *wl_pointer,
+                  uint32_t serial, struct wl_surface *surface,
+                  wl_fixed_t surface_x, wl_fixed_t surface_y)
+@@ -1304,8 +1340,10 @@
+         }
      }
  
-     if (refresh)
+-    if (refresh)
 -        select_hovered_match(seat, true);
++    if (refresh) {
 +        wayl_refresh(wayl);
++        select_hovered_match_later(seat);
++    }
+ }
+ 
+ static void
+@@ -1344,8 +1382,10 @@
+             refresh = matches_selected_prev(wayl->matches, true);
+     }
+ 
+-    if (refresh)
+-        select_hovered_match(seat, true);
++    if (refresh) {
++        wayl_refresh(wayl);
++        select_hovered_match_later(seat);
++    }
  }
  
  static const struct wl_pointer_listener pointer_listener = {
+@@ -2512,6 +2552,10 @@
+             return;
+         }
+ 
++        int hover_fd = timerfd_create(CLOCK_MONOTONIC, TFD_CLOEXEC | TFD_NONBLOCK);
++        if (hover_fd == -1)
++            LOG_ERRNO("failed to create the hover timer FD");
++
+         tll_push_back(wayl->seats, ((struct seat){
+             .fdm = wayl->fdm,
+             .wayl = wayl,
+@@ -2521,6 +2565,9 @@
+                 .repeat = {
+                     .fd = repeat_fd,
+                     },
++                },
++            .pointer = {
++                .hover_fd = hover_fd,
+                 }}));
+ 
+         struct seat *seat = &tll_back(wayl->seats);
+@@ -2528,11 +2575,21 @@
+         if (!fdm_add(wayl->fdm, repeat_fd, EPOLLIN, &fdm_repeat, seat)) {
+             LOG_ERR("failed to register keyboard repeat timer FD with FDM");
+             close(seat->kbd.repeat.fd);
++            if (hover_fd != -1)
++                close(hover_fd);
+             wl_seat_destroy(seat->wl_seat);
+             tll_pop_back(wayl->seats);
+             return;
+         }
+ 
++        if (hover_fd != -1 &&
++            !fdm_add(wayl->fdm, hover_fd, EPOLLIN, &fdm_hover, seat))
++        {
++            LOG_ERR("failed to register the hover timer FD with FDM");
++            close(hover_fd);
++            seat->pointer.hover_fd = -1;
++        }
++
+         seat_add_data_device(seat);
+         seat_add_primary_selection(seat);
+         kb_new_for_seat(wayl->kb_manager, wayl->conf, seat);
+Bare i clean/fuzzel: wayland.c.orig
+--- a/wayland.h
++++ b/wayland.h
+@@ -60,6 +60,7 @@
+ 
+         bool discrete_used;
+         double accumulated_scroll;
++        int hover_fd;
+     } pointer;
+ 
+     struct wl_touch *wl_touch;

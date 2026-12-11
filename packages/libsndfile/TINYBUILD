@@ -1,67 +1,75 @@
-set pkgname libsndfile
-set pkgver 1.2.2
-set pkgrel 4
-set pkgdesc 'A C library for reading and writing files containing sampled audio data'
-set arch i486 i686 x32
-set url https://libsndfile.github.io/libsndfile/
-set nvchecker source=git git=https://github.com/libsndfile/libsndfile.git prefix=v
-set license LGPL-2.1-or-later
-set depends glibc
-set makedepends alsa-lib cmake flac lame libogg libvorbis mpg123 opus python sqlite
-set optdepends 'alsa-lib: for sndfile-play'
-set provides libsndfile.so
-set flags arch
+pkgname = libsndfile
+pkgver = 1.2.2
+pkgrel = 4
+pkgdesc = 'A C library for reading and writing files containing sampled audio data'
+arch = i486 i686 x32
+url = https://libsndfile.github.io/libsndfile/
+nvchecker = source=git git=https://github.com/libsndfile/libsndfile.git prefix=v
+license = LGPL-2.1-or-later
+depends = glibc
+makedepends = alsa-lib cmake flac lame libogg libvorbis mpg123 opus python sqlite
+optdepends = 'alsa-lib: for sndfile-play'
+provides = libsndfile.so
+flags = arch
 # libsndfile-1.0.31-no-sse2.patch is applied on i686 only
-set source https://github.com/$pkgname/$pkgname/releases/download/$pkgver/$pkgname-$pkgver.tar.xz \
-    "$pkgname-1.2.2-CVE-2022-33065.patch" \
+source = (
+    https://github.com/$pkgname/$pkgname/releases/download/$pkgver/$pkgname-$pkgver.tar.xz
+    "$pkgname-1.2.2-CVE-2022-33065.patch"
     libsndfile-1.0.31-no-sse2.patch
-set sha512sums a6e3ea3ac5d91befaa99f6a31a3fac44e7b7c11f1de4698167317a461d5a19a2651d47486a920b34400f18367b4f6173bf0c1c9ba80eb682cece1b5beee352a0 \
-    1fe061cb5757efadc4e77d786522beb59f7925cd89ba8f01a62cf8d26d00493dc9cbee5ac7ed903869ec7742c59c7041afd4ca5817c9042194768b92d84c9637 \
+)
+sha512sums = (
+    a6e3ea3ac5d91befaa99f6a31a3fac44e7b7c11f1de4698167317a461d5a19a2651d47486a920b34400f18367b4f6173bf0c1c9ba80eb682cece1b5beee352a0
+    1fe061cb5757efadc4e77d786522beb59f7925cd89ba8f01a62cf8d26d00493dc9cbee5ac7ed903869ec7742c59c7041afd4ca5817c9042194768b92d84c9637
     3088df360db3e8a86e9586597594db0a2c633504bb2453ff17e9bd062ce29a8773ec35426dfda9391eac72cccb2ca12dbab11915f9c4313283b858f756a85f0b
-set b2sums bc8e49983d9ad9dfd98984e2ffef501c6f576480e556e9f9ef91c7d597524cc1bb8baed15dfef8e239f72c42136c524117029eb8271f3a2c9d607fee490279b5 \
-    54d9b63e95692cec02360341ff5ad2f97a0605253e3acca3fe692322437b79b060fa269be8bf4f9d901add0cb71feaa2cb55c68081d0697d0ecba3ad6861d0c9 \
+)
+b2sums = (
+    bc8e49983d9ad9dfd98984e2ffef501c6f576480e556e9f9ef91c7d597524cc1bb8baed15dfef8e239f72c42136c524117029eb8271f3a2c9d607fee490279b5
+    54d9b63e95692cec02360341ff5ad2f97a0605253e3acca3fe692322437b79b060fa269be8bf4f9d901add0cb71feaa2cb55c68081d0697d0ecba3ad6861d0c9
     6066f0a0856c9ce8fdc88ce3fd62c4207be371e5854b14d40c60aa0bf920a5c2f42e6b8abf863fe8dcacf539419c90514cf511844814638df3cffa12514ceb76
+)
 
-function prepare
-    patch -d $pkgname-$pkgver -Np1 -i ../$pkgname-1.2.2-CVE-2022-33065.patch; or return
-    if test $CARCH = i486
-        cd "$srcdir/$pkgbase-$pkgver"; or return
-        patch -p1 -i "$srcdir/libsndfile-1.0.31-no-sse2.patch"; or return
-    end
-end
+prepare {
+    patch -d $pkgname-$pkgver -Np1 -i ../$pkgname-1.2.2-CVE-2022-33065.patch
+    if test $CARCH = i486 {
+        cd "$srcdir/$pkgbase-$pkgver"
+        patch -p1 -i "$srcdir/libsndfile-1.0.31-no-sse2.patch"
+    }
+}
 
-function build
-    set -l cmake_options \
-        -B build \
-        -D BUILD_SHARED_LIBS=ON \
-        -D CMAKE_INSTALL_PREFIX=/usr \
-        -D CMAKE_BUILD_TYPE=None \
-        -D CMAKE_POLICY_VERSION_MINIMUM=3.5 \
-        -D ENABLE_EXTERNAL_LIBS=ON \
-        -D ENABLE_MPEG=ON \
-        -S $pkgname-$pkgver \
-        -W no-dev
-    set -l cmake_test_options \
-        -B build-test \
-        -D CMAKE_BUILD_TYPE=None \
-        -D CMAKE_INSTALL_PREFIX=/usr \
-        -D CMAKE_POLICY_VERSION_MINIMUM=3.5 \
-        -S $pkgname-$pkgver \
-        -W no-dev
+build {
+    local cmake_options = (
+        -B build -D
+        BUILD_SHARED_LIBS=ON -D
+        CMAKE_INSTALL_PREFIX=/usr -D
+        CMAKE_BUILD_TYPE=None -D
+        CMAKE_POLICY_VERSION_MINIMUM=3.5 -D
+        ENABLE_EXTERNAL_LIBS=ON -D
+        ENABLE_MPEG=ON -S
+        $pkgname-$pkgver -W
+        no-dev
+    )
+    local cmake_test_options = (
+        -B build-test -D
+        CMAKE_BUILD_TYPE=None -D
+        CMAKE_INSTALL_PREFIX=/usr -D
+        CMAKE_POLICY_VERSION_MINIMUM=3.5 -S
+        $pkgname-$pkgver -W
+        no-dev
+    )
 
-    cmake $cmake_test_options; or return
-    cmake --build build-test --verbose; or return
-    cmake $cmake_options; or return
-    cmake --build build --verbose; or return
-end
+    cmake $cmake_test_options
+    cmake --build build-test --verbose
+    cmake $cmake_options
+    cmake --build build --verbose
+}
 
-function check
-    ctest --test-dir build-test --output-on-failure; or return
-end
+check {
+    ctest --test-dir build-test --output-on-failure
+}
 
-function package
-    set -a depends flac libFLAC.so lame libmp3lame.so libogg libogg.so libvorbis libvorbis.so libvorbisenc.so mpg123 libmpg123.so opus libopus.so
+package {
+    depends += flac libFLAC.so lame libmp3lame.so libogg libogg.so libvorbis libvorbis.so libvorbisenc.so mpg123 libmpg123.so opus libopus.so
 
-    DESTDIR="$pkgdir" cmake --install build; or return
-    install -vDm 644 $pkgname-$pkgver/{AUTHORS,ChangeLog,README} -t "$pkgdir/usr/share/doc/$pkgname"; or return
-end
+    DESTDIR="$pkgdir" cmake --install build
+    install -vDm 644 $pkgname-$pkgver/{AUTHORS,ChangeLog,README} -t "$pkgdir/usr/share/doc/$pkgname"
+}

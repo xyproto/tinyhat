@@ -48,7 +48,7 @@ resolve() {
 for arch in x86 x86_64 aarch64; do
 	curl -sSf "$mirror/main/$arch/APKINDEX.tar.gz" | tar -xzO APKINDEX >"$work/index-$arch"
 	resolve "$work/index-$arch" 2>"$work/extra-$arch" | LC_ALL=C sort | while read -r f; do
-		printf ' \\\n    "alpine-%s-%s::%s/main/%s/%s"' "$arch" "$f" "$mirror" "$arch" "$f"
+		printf '    "alpine-%s-%s::%s/main/%s/%s"\n' "$arch" "$f" "$mirror" "$arch" "$f"
 	done >>"$work/source"
 	echo "alpine-pins: $arch: $(resolve "$work/index-$arch" 2>/dev/null | wc -l) packages" >&2
 done
@@ -56,20 +56,21 @@ static=$(head -n 1 "$work/extra-x86_64")
 release=$(sed -n 's/^release //p' "$work/extra-x86")
 release=${release%-r*}
 {
-	printf 'set source'
+	echo 'source = ('
 	cat "$work/source"
-	printf ' \\\n    "apk-static-x86_64.apk::%s/main/x86_64/%s"' "$mirror" "$static"
-	printf ' \\\n    tinyhat-alpine \\\n    adduser \\\n    addgroup \\\n    tinyhat-alpine.hook \\\n    tinyhat-host-fonts.conf\n'
+	printf '    "apk-static-x86_64.apk::%s/main/x86_64/%s"\n' "$mirror" "$static"
+	printf '    %s\n' tinyhat-alpine adduser addgroup tinyhat-alpine.hook tinyhat-host-fonts.conf
+	echo ')'
 } >"$work/block"
 
 awk -v src="$work/block" -v rel="$release" '
-/^set pkgver / { print "set pkgver " rel; next }
-/^set source/ { while ((getline l < src) > 0) print l; skip = 1; next }
-skip && /^set sha256sums/ { skip = 0 }
+/^pkgver = / { print "pkgver = " rel; next }
+/^source = \(/ { while ((getline l < src) > 0) print l; skip = 1; next }
+skip && /^sha256sums = / { skip = 0 }
 !skip { print }
 ' "$dir/TINYBUILD" >"$work/TINYBUILD"
 cp -- "$work/TINYBUILD" "$dir/TINYBUILD"
-fish "$top/packages/makep/root/usr/bin/makep" -C "$dir" -s "$top/vendor/src" --updsums
+"$top/scripts/tinyshell.sh" "$top/packages/makep/root/usr/bin/makep" -C "$dir" -s "$top/vendor/src" --updsums
 python3 "$top/scripts/srcinfo.py" "$dir"
 echo "alpine-pins: Alpine edge $release"
 }

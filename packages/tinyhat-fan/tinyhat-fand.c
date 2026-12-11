@@ -50,20 +50,20 @@ static bool readstr(const char *path, char *out, size_t size)
 	return ok;
 }
 
-static void writestr(const char *path, const char *value)
+static bool writestr(const char *path, const char *value)
 {
 	auto f = fopen(path, "w");
 	if (!f)
-		return;
-	fputs(value, f);
-	fclose(f);
+		return false;
+	bool ok = fputs(value, f) >= 0;
+	return fclose(f) == 0 && ok;
 }
 
-static void writelong(const char *path, long value)
+static bool writelong(const char *path, long value)
 {
 	char text[32];
 	snprintf(text, sizeof text, "%ld", value);
-	writestr(path, text);
+	return writestr(path, text);
 }
 
 static void findtemp(void)
@@ -148,8 +148,8 @@ static void setturbo(bool on)
 		snprintf(path, sizeof path, "%s/no_turbo", pstate);
 		writelong(path, on ? 0 : 1);
 	}
-	if (boost >= 0)
-		writelong("/sys/devices/system/cpu/cpufreq/boost", on ? 1 : 0);
+	if (boost >= 0 && !writelong("/sys/devices/system/cpu/cpufreq/boost", on ? 1 : 0))
+		boost = -1;
 }
 
 static void setepp(const char *value)

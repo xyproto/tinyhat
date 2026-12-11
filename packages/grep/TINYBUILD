@@ -1,28 +1,28 @@
-set pkgname grep
-set pkgver 3.12
-set pkgrel 2
-set pkgdesc 'A string search utility'
-set arch i486 i686 x32
-set url https://www.gnu.org/software/grep/
-set nvchecker source=git git=https://git.savannah.gnu.org/git/grep.git prefix=v
-set license GPL3
-set depends glibc pcre2
-set makedepends gperf python
-set source "https://ftp.gnu.org/gnu/grep/grep-$pkgver.tar.xz"
-set sha256sums 2649b27c0e90e632eadcd757be06c6e9a4f48d941de51e7c0f83ff76408a07b9
-set flags arch
+pkgname = grep
+pkgver = 3.12
+pkgrel = 2
+pkgdesc = 'A string search utility'
+arch = i486 i686 x32
+url = https://www.gnu.org/software/grep/
+nvchecker = source=git git=https://git.savannah.gnu.org/git/grep.git prefix=v
+license = GPL3
+depends = glibc pcre2
+makedepends = gperf python
+source = "https://ftp.gnu.org/gnu/grep/grep-$pkgver.tar.xz"
+sha256sums = 2649b27c0e90e632eadcd757be06c6e9a4f48d941de51e7c0f83ff76408a07b9
+flags = arch
 
-function prepare
+prepare {
     true
-end
+}
 
-function build
-    cd "$pkgname-$pkgver"; or return
-    ./configure --prefix=/usr; or return
-    make; or return
-end
+build {
+    cd "$pkgname-$pkgver"
+    ./configure --prefix=/usr
+    make
+}
 
-function package
-    cd "$pkgname-$pkgver"; or return
-    make DESTDIR="$pkgdir" install; or return
-end
+package {
+    cd "$pkgname-$pkgver"
+    make DESTDIR="$pkgdir" install
+}

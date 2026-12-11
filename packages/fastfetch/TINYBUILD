@@ -1,32 +1,36 @@
-set pkgname fastfetch
-set pkgver 2.72.0
-set pkgrel 1
-set pkgdesc 'A feature-rich and performance oriented neofetch like system information tool'
-set arch i486 i686 x32
-set url https://github.com/fastfetch-cli/fastfetch
-set nvchecker source=git git=https://github.com/fastfetch-cli/fastfetch.git prefix=v
-set license MIT
-set depends glibc yyjson
+pkgname = fastfetch
+pkgver = 2.72.0
+pkgrel = 1
+pkgdesc = 'A feature-rich and performance oriented neofetch like system information tool'
+arch = i486 i686 x32
+url = https://github.com/fastfetch-cli/fastfetch
+nvchecker = source=git git=https://github.com/fastfetch-cli/fastfetch.git prefix=v
+license = MIT
+depends = glibc yyjson
 # No image logos (imagemagick, chafa), X11 (xcb, xrandr, glx), VA-API/VDPAU, OpenCL, dconf or xfconf: Tiny Hat has none
 # of those, and fastfetch shows the rest with what is there
-set makedepends cmake dbus libdrm libglvnd lua sqlite vulkan-headers vulkan-icd-loader wayland zlib
-set optdepends 'chafa: Image output as ascii art' 'dbus: Bluetooth, Player & Media detection' 'dconf: Needed for values that are only stored in DConf + Fallback for GSettings' 'glib2: Output for values that are only stored in GSettings' 'hwdata: GPU output' 'imagemagick: Image output using sixel or kitty graphics protocol' 'libdrm: Displays detection' 'libelf: st term font detection and fast path of systemd version detection' 'libglvnd: OpenGL module' 'libva: Primary backend of hardware-accelerated video codec detection' 'libvdpau: Fallback backend of hardware-accelerated video codec detection' 'libxrandr: Multi monitor support' 'lua: Lua scripting in format section of JSON config' 'ocl-icd: OpenCL module' 'python: Needed for zsh and fish completions' 'sqlite: Needed for Sqlite integration and Soar packages count' 'vulkan-icd-loader: Vulkan module & fallback for GPU output' 'zlib: Faster image output when using kitty graphics protocol'
-set source "fastfetch-$pkgver.tar.gz::https://github.com/fastfetch-cli/fastfetch/archive/refs/tags/$pkgver.tar.gz" \
+makedepends = cmake dbus libdrm libglvnd lua sqlite vulkan-headers vulkan-icd-loader wayland zlib
+optdepends = 'chafa: Image output as ascii art' 'dbus: Bluetooth, Player & Media detection' 'dconf: Needed for values that are only stored in DConf + Fallback for GSettings' 'glib2: Output for values that are only stored in GSettings' 'hwdata: GPU output' 'imagemagick: Image output using sixel or kitty graphics protocol' 'libdrm: Displays detection' 'libelf: st term font detection and fast path of systemd version detection' 'libglvnd: OpenGL module' 'libva: Primary backend of hardware-accelerated video codec detection' 'libvdpau: Fallback backend of hardware-accelerated video codec detection' 'libxrandr: Multi monitor support' 'lua: Lua scripting in format section of JSON config' 'ocl-icd: OpenCL module' 'python: Needed for zsh and fish completions' 'sqlite: Needed for Sqlite integration and Soar packages count' 'vulkan-icd-loader: Vulkan module & fallback for GPU output' 'zlib: Faster image output when using kitty graphics protocol'
+source = (
+    "fastfetch-$pkgver.tar.gz::https://github.com/fastfetch-cli/fastfetch/archive/refs/tags/$pkgver.tar.gz"
     gtk4-only.patch
-set sha256sums 7d5964e7e91a2bc04725cf8fb7f4b0481d528e797dbf2ef60a095cc1b82123e7 \
+)
+sha256sums = (
+    7d5964e7e91a2bc04725cf8fb7f4b0481d528e797dbf2ef60a095cc1b82123e7
     e648f2ff7bf79fdabf7271a35bd9bc8c523c6fc9b298b05a298b14c2d15558c3
-set flags arch
+)
+flags = arch
 
-function prepare
-    cd "$pkgname-$pkgver"; or return
-    patch -Np1 -i ../gtk4-only.patch; or return
-end
+prepare {
+    cd "$pkgname-$pkgver"
+    patch -Np1 -i ../gtk4-only.patch
+}
 
-function build
-    cmake -B build -S "$pkgname-$pkgver" -DCMAKE_BUILD_TYPE='RelWithDebInfo' -DCMAKE_INSTALL_PREFIX='/usr' -DBUILD_FLASHFETCH='OFF' -DBUILD_TESTS='OFF' -DENABLE_IMAGE_LOGO='OFF' -DENABLE_IMAGEMAGICK7='OFF' -DENABLE_CHAFA='OFF' -DENABLE_VADRM='OFF' -DENABLE_VAX11='OFF' -DENABLE_VDPAU='OFF' -DENABLE_XCB_RANDR='OFF' -DENABLE_XRANDR='OFF' -DENABLE_GLX='OFF' -DENABLE_OPENCL='OFF' -DENABLE_DCONF='OFF' -DENABLE_EET='OFF' -DENABLE_LIBZFS='OFF' -DENABLE_SQLITE3='ON' -DENABLE_RPM='OFF' -DENABLE_IMAGEMAGICK6='OFF' -DENABLE_SYSTEM_YYJSON='ON' -DPACKAGES_DISABLE_APK='ON' -DPACKAGES_DISABLE_DPKG='ON' -DPACKAGES_DISABLE_EMERGE='ON' -DPACKAGES_DISABLE_EOPKG='ON' -DPACKAGES_DISABLE_GUIX='ON' -DPACKAGES_DISABLE_LINGLONG='ON' -DPACKAGES_DISABLE_LPKG='ON' -DPACKAGES_DISABLE_LPKGBUILD='ON' -DPACKAGES_DISABLE_OPKG='ON' -DPACKAGES_DISABLE_PACSTALL='ON' -DPACKAGES_DISABLE_PALUDIS='ON' -DPACKAGES_DISABLE_PKG='ON' -DPACKAGES_DISABLE_PKGTOOL='ON' -DPACKAGES_DISABLE_RPM='ON' -DPACKAGES_DISABLE_SORCERY='ON' -DPACKAGES_DISABLE_XBPS='ON' -Wno-dev; or return
-    cmake --build build; or return
-end
+build {
+    cmake -B build -S "$pkgname-$pkgver" -DCMAKE_BUILD_TYPE='RelWithDebInfo' -DCMAKE_INSTALL_PREFIX='/usr' -DBUILD_FLASHFETCH='OFF' -DBUILD_TESTS='OFF' -DENABLE_IMAGE_LOGO='OFF' -DENABLE_IMAGEMAGICK7='OFF' -DENABLE_CHAFA='OFF' -DENABLE_VADRM='OFF' -DENABLE_VAX11='OFF' -DENABLE_VDPAU='OFF' -DENABLE_XCB_RANDR='OFF' -DENABLE_XRANDR='OFF' -DENABLE_GLX='OFF' -DENABLE_OPENCL='OFF' -DENABLE_DCONF='OFF' -DENABLE_EET='OFF' -DENABLE_LIBZFS='OFF' -DENABLE_SQLITE3='ON' -DENABLE_RPM='OFF' -DENABLE_IMAGEMAGICK6='OFF' -DENABLE_SYSTEM_YYJSON='ON' -DPACKAGES_DISABLE_APK='ON' -DPACKAGES_DISABLE_DPKG='ON' -DPACKAGES_DISABLE_EMERGE='ON' -DPACKAGES_DISABLE_EOPKG='ON' -DPACKAGES_DISABLE_GUIX='ON' -DPACKAGES_DISABLE_LINGLONG='ON' -DPACKAGES_DISABLE_LPKG='ON' -DPACKAGES_DISABLE_LPKGBUILD='ON' -DPACKAGES_DISABLE_OPKG='ON' -DPACKAGES_DISABLE_PACSTALL='ON' -DPACKAGES_DISABLE_PALUDIS='ON' -DPACKAGES_DISABLE_PKG='ON' -DPACKAGES_DISABLE_PKGTOOL='ON' -DPACKAGES_DISABLE_RPM='ON' -DPACKAGES_DISABLE_SORCERY='ON' -DPACKAGES_DISABLE_XBPS='ON' -Wno-dev
+    cmake --build build
+}
 
-function package
-    DESTDIR="$pkgdir" cmake --install build; or return
-end
+package {
+    DESTDIR="$pkgdir" cmake --install build
+}

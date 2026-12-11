@@ -1,34 +1,34 @@
-set pkgname libuv
-set pkgver 1.53.0
-set pkgrel 1
-set pkgdesc 'Multi-platform support library with a focus on asynchronous I/O'
-set arch i486 i686 x32
-set url https://github.com/libuv/libuv
-set nvchecker source=git git=https://github.com/libuv/libuv.git prefix=v
-set license MIT BSD-2-Clause ISC CC-BY-4.0
-set depends glibc libnsl
-set makedepends git
-set source "git+https://github.com/libuv/libuv.git?signed#tag=v$pkgver"
-set sha256sums f609d74930700ba7ecdceef9d14c9c67bcc92e14b88ca10b736c5d504b1eca46
-set flags arch
+pkgname = libuv
+pkgver = 1.53.0
+pkgrel = 1
+pkgdesc = 'Multi-platform support library with a focus on asynchronous I/O'
+arch = i486 i686 x32
+url = https://github.com/libuv/libuv
+nvchecker = source=git git=https://github.com/libuv/libuv.git prefix=v
+license = MIT BSD-2-Clause ISC CC-BY-4.0
+depends = glibc libnsl
+makedepends = git
+source = "git+https://github.com/libuv/libuv.git?signed#tag=v$pkgver"
+sha256sums = f609d74930700ba7ecdceef9d14c9c67bcc92e14b88ca10b736c5d504b1eca46
+flags = arch
 
-function prepare
-    cd $pkgname; or return
-    sed -e /udp_multicast_join/d -e /tcp_connect6_link_local/d -i test/test-list.h; or return
-end
+prepare {
+    cd $pkgname
+    sed -e /udp_multicast_join/d -e /tcp_connect6_link_local/d -i test/test-list.h
+}
 
-function build
-    cd $pkgname; or return
-    ./autogen.sh; or return
-    ./configure --prefix=/usr; or return
-    make; or return
-end
+build {
+    cd $pkgname
+    ./autogen.sh
+    ./configure --prefix=/usr
+    make
+}
 
-function package
-    cd $pkgname; or return
-    make DESTDIR="$pkgdir" install; or return
-    install -Dm644 LICENSE LICENSE-extra LICENSE-docs -t "$pkgdir"/usr/share/licenses/$pkgname/; or return
-    install -Dm644 AUTHORS "$pkgdir"/usr/share/doc/$pkgname/AUTHORS; or return
-    install -Dm644 README.md "$pkgdir"/usr/share/doc/$pkgname/README.md; or return
-    install -Dm644 ChangeLog "$pkgdir"/usr/share/doc/$pkgname/ChangeLog; or return
-end
+package {
+    cd $pkgname
+    make DESTDIR="$pkgdir" install
+    install -Dm644 LICENSE LICENSE-extra LICENSE-docs -t "$pkgdir"/usr/share/licenses/$pkgname/
+    install -Dm644 AUTHORS "$pkgdir"/usr/share/doc/$pkgname/AUTHORS
+    install -Dm644 README.md "$pkgdir"/usr/share/doc/$pkgname/README.md
+    install -Dm644 ChangeLog "$pkgdir"/usr/share/doc/$pkgname/ChangeLog
+}

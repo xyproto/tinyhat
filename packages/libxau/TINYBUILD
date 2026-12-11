@@ -1,34 +1,34 @@
-set pkgname libxau
-set pkgver 1.0.12
-set pkgrel 1
-set pkgdesc 'X11 authorisation library'
-set arch i486 i686 x32
-set url https://xorg.freedesktop.org/
-set nvchecker source=gitlab gitlab=xorg/lib/libXau host=gitlab.freedesktop.org use_max_tag=true 'include_regex=.*libXau-.*' prefix=libXau-
-set license MIT-open-group
-set depends glibc xorgproto
-set makedepends meson
-set provides libXau.so
-set source "$url/releases/individual/lib/libXau-$pkgver.tar.xz"
-set sha512sums 4bbe8796f4a14340499d5f75046955905531ea2948944dfc3d6069f8b86c1710042bfc7918d459320557883e6631359d48e6173c69c62ff572314e864ff97c5e
-set flags arch
+pkgname = libxau
+pkgver = 1.0.12
+pkgrel = 1
+pkgdesc = 'X11 authorisation library'
+arch = i486 i686 x32
+url = https://xorg.freedesktop.org/
+nvchecker = source=gitlab gitlab=xorg/lib/libXau host=gitlab.freedesktop.org use_max_tag=true 'include_regex=.*libXau-.*' prefix=libXau-
+license = MIT-open-group
+depends = glibc xorgproto
+makedepends = meson
+provides = libXau.so
+source = "$url/releases/individual/lib/libXau-$pkgver.tar.xz"
+sha512sums = 4bbe8796f4a14340499d5f75046955905531ea2948944dfc3d6069f8b86c1710042bfc7918d459320557883e6631359d48e6173c69c62ff572314e864ff97c5e
+flags = arch
 
-function build
-    arch-meson libXau-$pkgver build; or return
+build {
+    arch-meson libXau-$pkgver build
 
     # Print config
-    meson configure build; or return
+    meson configure build
 
-    meson compile -C build; or return
-end
+    meson compile -C build
+}
 
-function check
-    meson test -C build --print-errorlogs; or return
-end
+check {
+    meson test -C build --print-errorlogs
+}
 
-function package
-    meson install -C build --destdir "$pkgdir"; or return
+package {
+    meson install -C build --destdir "$pkgdir"
 
     install -Dvm644 libXau-$pkgver/COPYING \
-        "$pkgdir/usr/share/licenses/$pkgname/COPYING"; or return
-end
+        "$pkgdir/usr/share/licenses/$pkgname/COPYING"
+}

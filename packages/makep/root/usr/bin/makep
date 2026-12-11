@@ -1,290 +1,539 @@
-#!/usr/bin/env fish
+#!/usr/bin/tinyshell
 
-set -g makep_version 0.1.0
-umask 022
+makep_version = 0.2.0
 
-function die
-    echo "makep: $argv" >&2
+die {
+    echo "makep: $args" >&2
     exit 1
-end
+}
 
-function usage
-    echo "usage: makep [-C DIR] [-o OUTDIR] [-s SRCDEST] [-a ARCH] [-v] [-A] [--fetch | --nobuild | --updsums | --sup | --srcinfo | --packagelist | --print-config]" >&2
+usage {
+    echo 'usage: makep [-C DIR] [-o OUTDIR] [-s SRCDEST] [-a ARCH] [-v] [-A] [--fetch | --nobuild | --updsums | --sup | --srcinfo | --packagelist | --print-config]' >&2
     exit 2
-end
+}
 
-set -g package_dir (pwd)
-set -g outdir
-set -g srcdest
-set -g carch $TINYHAT_ARCH
-set -g nobuild 0
-set -g fetchonly 0
-set -g updsums 0
-set -g sup 0
-set -g ignorearch 0
-set -g srcinfo 0
-set -g printconfig 0
-set -g packagelist 0
-set -g verbose 0
-while set -q argv[1]
-    switch $argv[1]
-        case -C
-            set package_dir (realpath -- $argv[2]); or die "no directory $argv[2]"
-            set -e argv[1]
-        case -o
-            set outdir $argv[2]
-            set -e argv[1]
-        case -s
-            set srcdest $argv[2]
-            set -e argv[1]
-        case -a
-            set carch $argv[2]
-            set -e argv[1]
-        case -A --ignorearch
-            set ignorearch 1
-        case --fetch
-            set fetchonly 1
-        case --nobuild
-            set nobuild 1
-        case --updsums
-            set updsums 1
-        case --sup
-            set sup 1
-        case --srcinfo
-            set srcinfo 1
-        case --print-config
-            set printconfig 1
-        case --packagelist
-            set packagelist 1
-        case -v --verbose
-            set verbose 1
-        case '*'
-            usage
-    end
-    set -e argv[1]
-end
-if test $sup -eq 1
-    set -l tinybuild $package_dir/TINYBUILD
-    test -f $tinybuild; or die "no TINYBUILD in $package_dir"
-    set -l nvline (string match -r '^set nvchecker .*' <$tinybuild)
-    test (count $nvline) -eq 1; or die "--sup needs one 'set nvchecker key=value...' line in $tinybuild"
-    command -q nvchecker; or die "--sup needs nvchecker"
-    set -l nvchecker
-    eval (string replace -r '^set nvchecker' 'set nvchecker' -- $nvline[1])
-    set -l nvdir (mktemp -d)
-    test -n "$nvdir" -a -d "$nvdir"; or die "could not make a temporary directory"
-    set -l nvconf $nvdir/nvchecker.toml
-    echo '[package]' >$nvconf
-    for kv in $nvchecker
-        set -l k (string split -m 1 = -- $kv)
-        test (count $k) -eq 2; or continue
-        if contains -- $k[2] true false
-            printf '%s = %s\n' $k[1] $k[2] >>$nvconf
-        else if not string match -q "*'*" -- $k[2]
-            printf "%s = '%s'\n" $k[1] $k[2] >>$nvconf
-        else
-            printf '%s = "%s"\n' $k[1] (string replace -a '\\' '\\\\' -- $k[2] | string replace -a '"' '\\"') >>$nvconf
-        end
-    end
-    set -l lines (string match -r '^set pkgver .*' <$tinybuild)
-    test (count $lines) -eq 1; or die "--sup needs exactly one 'set pkgver' line in $tinybuild"
-    set -l old (string replace -r '^set pkgver ' '' -- $lines[1] | string trim -c "'\"")
-    string match -qr '^[A-Za-z0-9._+~-]+$' -- $old; or die "--sup needs a plain pkgver, not $old"
-    set -l new (nvchecker -c $nvconf --logger json 2>/dev/null | string match -r '"version": *"[^"]*"' | string replace -r '.*"version": *"([^"]*)"' '$1')
+makep_has {
+    contains $args[1] $args[2..]
+}
+
+makep_addflags {
+    local var = $args[1]
+    local old = ()
+    if defined $var {
+        old = $$var
+    }
+    set -g -x $var $old $args[2..]
+}
+
+makep_words {
+    local var = ()
+    local vals = ()
+    for var in $args {
+        if defined $var {
+            vals = $$var
+            if test $#vals -gt 0 {
+                set -g $var $(string split -n ' ' -- $vals)
+            }
+        }
+    }
+}
+
+list_set {
+    local var = $args[1]
+    local old = $$var
+    local before = $(math $args[2] - 1)
+    local after = $(math $args[2] + 1)
+    set -g $var $old[1..$before] $args[3] $old[$after..]
+}
+
+makep_tinyshell {
+    if defined TINYSHELL && test -x $TINYSHELL {
+        echo $TINYSHELL
+        return 0
+    }
+    if command -v tinyshell {
+        return 0
+    }
+    die 'no tinyshell in PATH'
+}
+
+main {
+    umask 022
+    global tinyshell = "$(makep_tinyshell)"
+    global self = "$(readlink -f -- $script)"
+    global package_dir = $PWD
+    global outdir = ''
+    global srcdest = ''
+    global carch = ''
+    if defined TINYHAT_ARCH {
+        carch = $TINYHAT_ARCH
+    }
+    global nobuild = 0
+    global fetchonly = 0
+    global updsums = 0
+    global sup = 0
+    global ignorearch = 0
+    global srcinfo = 0
+    global printconfig = 0
+    global packagelist = 0
+    global verbose = 0
+    local i = 1
+    local next = ()
+    while test $i -le $#args {
+        next = $(math $i + 1)
+        match $args[$i] {
+            -C {
+                package_dir = "$(realpath -- $args[$next])" || die "no directory $args[$next]"
+                i = $next
+            }
+            -o {
+                outdir = "$args[$next]"
+                i = $next
+            }
+            -s {
+                srcdest = "$args[$next]"
+                i = $next
+            }
+            -a {
+                carch = "$args[$next]"
+                i = $next
+            }
+            -A --ignorearch { ignorearch = 1 }
+            --fetch { fetchonly = 1 }
+            --nobuild { nobuild = 1 }
+            --updsums { updsums = 1 }
+            --sup { sup = 1 }
+            --srcinfo { srcinfo = 1 }
+            --print-config { printconfig = 1 }
+            --packagelist { packagelist = 1 }
+            -v --verbose { verbose = 1 }
+            * { usage }
+        }
+        i = $(math $i + 1)
+    }
+
+    if test $sup -eq 1 {
+        update_version
+        exit 0
+    }
+
+    if test -z "$carch" {
+        if test $srcinfo -eq 1 -o $updsums -eq 1 {
+            carch = i486
+        } else {
+            carch = "$(uname -m)"
+        }
+    }
+    global export CARCH = "$(string replace -r -- '^x86_64_v[0-9]' x86_64 $carch)"
+    global export MAKEP_ARCH = $carch
+    if test -z "$outdir" {
+        outdir = $package_dir
+    }
+    if test -z "$srcdest" {
+        srcdest = $package_dir
+    }
+    outdir = "$(realpath -m -- $outdir)"
+    srcdest = "$(realpath -m -- $srcdest)"
+    global conf = /etc/makep.conf
+    if defined MAKEP_CONF && test -n "$MAKEP_CONF" {
+        conf = $MAKEP_CONF
+    }
+    if ! test -f $conf {
+        conf = "$(dirname -- $self)/../../etc/makep.conf"
+    }
+    if ! test -f $conf {
+        die 'no makep.conf (set MAKEP_CONF)'
+    }
+    source $conf
+    local handler = ()
+    for handler in "$(dirname -- $conf)"/makep.d/*.tsh {
+        if test -f $handler {
+            source $handler
+        }
+    }
+    makep_load
+    source $tinybuild
+    makep_run
+}
+
+update_version {
+    local tinybuild = $package_dir/TINYBUILD
+    local nv = ()
+    local nvdir = ()
+    local nvconf = ()
+    local kv = ()
+    local k = ()
+    local v = ()
+    local old = ()
+    local new = ()
+    local tmp = ()
+    if ! test -f $tinybuild {
+        die "no TINYBUILD in $package_dir"
+    }
+    if ! command -v nvchecker > /dev/null {
+        die '--sup needs nvchecker'
+    }
+    nv = $(env CARCH=i486 $tinyshell -c 'source $args[1] > /dev/null 2>&1; if defined nvchecker { for makep_kv in $nvchecker { if test -n $makep_kv { echo $makep_kv } } }' $tinybuild 2> /dev/null) || true
+    if test $#nv -eq 0 {
+        die "--sup needs an nvchecker = key=value... line in $tinybuild"
+    }
+    nvdir = "$(mktemp -d)" || die 'could not make a temporary directory'
+    nvconf = $nvdir/nvchecker.toml
+    echo '[package]' > $nvconf
+    for kv in $nv {
+        if ! string match -q -- '*=*' $kv {
+            continue
+        }
+        k = "$(string split -m1 -f1 -- = $kv)"
+        v = "$(string split -m1 -f2 -- = $kv)"
+        if test "$v" = true -o "$v" = false {
+            printf '%s = %s\n' $k $v >> $nvconf
+        } else if ! string match -q -- "*'*" $v {
+            printf "%s = '%s'\n" $k $v >> $nvconf
+        } else {
+            v = "$(string replace -a -- '\' '\\' $v)"
+            printf '%s = "%s"\n' $k "$(string replace -a -- '"' '\"' $v)" >> $nvconf
+        }
+    }
+    if test "$(grep -c '^pkgver = ' $tinybuild || true)" != 1 {
+        die "--sup needs exactly one pkgver = line in $tinybuild"
+    }
+    old = "$(sed -n 's/^pkgver = //p' $tinybuild)"
+    old = "$(string replace -r -a -- "['\"]" '' $old)"
+    if ! string match -q -r -- '^[A-Za-z0-9._+~-]+$' $old {
+        die "--sup needs a plain pkgver, not $old"
+    }
+    new = "$(nvchecker -c $nvconf --logger json 2> /dev/null | sed -nE 's/.*"version": *"([^"]*)".*/\1/p' | head -n 1 || true)"
     rm -rf -- $nvdir
-    test -n "$new[1]"; or die "nvchecker found no version for the 'set nvchecker' settings in $tinybuild"
-    set new $new[1]
-    string match -qr '^[A-Za-z0-9._+~]+$' -- $new; or die "nvchecker gave an unusable version: $new"
-    if test "$new" = "$old"
+    if test -z "$new" {
+        die "nvchecker found no version for the nvchecker settings in $tinybuild"
+    }
+    if ! string match -q -r -- '^[A-Za-z0-9._+~]+$' $new {
+        die "nvchecker gave an unusable version: $new"
+    }
+    if test $new = $old {
         echo "makep: $old is the latest version"
         exit 0
-    end
-    test (vercmp $new $old 2>/dev/null; or echo 1) -gt 0; or die "nvchecker found $new, which is older than $old"
-    sed -i -e "s/^set pkgver .*/set pkgver $new/" -e 's/^set pkgrel .*/set pkgrel 1/' $tinybuild; or die "could not update $tinybuild"
+    }
+    if ! test "$(vercmp $new $old 2> /dev/null || echo 1)" -gt 0 {
+        die "nvchecker found $new, which is older than $old"
+    }
+    sed -i -e "s/^pkgver = .*/pkgver = $new/" -e 's/^pkgrel = .*/pkgrel = 1/' $tinybuild || die "could not update $tinybuild"
     echo "makep: $old -> $new"
-    set -l tmp (mktemp -d)
-    test -n "$tmp" -a -d "$tmp"; or die "could not make a temporary directory"
-    fish (status filename) -C $package_dir -s $tmp --updsums
-    set -l rc $status
+    tmp = "$(mktemp -d)" || die 'could not make a temporary directory'
+    local rc = 0
+    $tinyshell $self -C $package_dir -s $tmp --updsums || rc = $status
     rm -rf -- $tmp
-    test $rc -eq 0; or die "--updsums failed for $new; $tinybuild has the new version"
-    fish (status filename) -C $package_dir --srcinfo >$package_dir/.SRCINFO.new; and mv -f -- $package_dir/.SRCINFO.new $package_dir/.SRCINFO; or die "could not write .SRCINFO"
+    if test $rc -ne 0 {
+        die "--updsums failed for $new; $tinybuild has the new version"
+    }
+    $tinyshell $self -C $package_dir --srcinfo > $package_dir/.SRCINFO.new && mv -f -- $package_dir/.SRCINFO.new $package_dir/.SRCINFO || die 'could not write .SRCINFO'
     echo "makep: updated $tinybuild to $new"
-    exit 0
-end
-test -n "$carch"; or set carch (test $srcinfo -eq 1 -o $updsums -eq 1; and echo i486; or uname -m)
-set -gx CARCH (string replace -r -- '^x86_64_v[0-9]$' x86_64 $carch)
-set -gx MAKEP_ARCH $carch
-test -n "$outdir"; or set outdir $package_dir
-test -n "$srcdest"; or set srcdest $package_dir
-set outdir (realpath -m -- $outdir)
-set srcdest (realpath -m -- $srcdest)
-set -g conf $MAKEP_CONF
-test -n "$conf"; or set conf /etc/makep.conf
-test -f $conf; or set conf (status dirname)/../../etc/makep.conf
-test -f $conf; or die "no makep.conf (set MAKEP_CONF)"
-for flag in CFLAGS CXXFLAGS LDFLAGS LTOFLAGS MAKEFLAGS
-    set -q $flag; and set -gx $flag (string split -n ' ' -- $$flag)
-end
-source $conf
-for handler in (path dirname -- $conf)/makep.d/*.fish
-    source $handler
-end
-makep_triplet $carch >/dev/null; or die "unknown architecture $carch"
-if test $printconfig -eq 1
-    for flavour in tinyhat arch
-        begin
-            set -e CFLAGS CXXFLAGS LDFLAGS
-            makep_flags $carch $flavour
-            printf '%s=%s\n' FLAVOUR $flavour CHOST (makep_triplet $carch) CFLAGS "$CFLAGS" CXXFLAGS "$CXXFLAGS" LDFLAGS "$LDFLAGS" LTOFLAGS "$LTOFLAGS"
-        end
-    end
-    printf '%s=%s\n' PACKAGER "$PACKAGER" OPTIONS "$makep_options"
-    exit 0
-end
-set -g tinybuild $package_dir/TINYBUILD
-test -f $tinybuild; or die "no TINYBUILD in $package_dir"
+}
 
-set -g meta_vars pkgdesc arch url license groups depends optdepends provides conflicts replaces backup options install
-for v in pkgname pkgbase pkgver pkgrel epoch flags owners makedepends makedepends_build makedepends_host makedepends_optional bootstrap_without checkdepends source fallbackurl sha256sums sha512sums b2sums noextract style builddir meson_args cmake_args configure_args make_args install_args install_license $meta_vars
-    set -e $v
-end
-fish -n $tinybuild; or die "$tinybuild has syntax errors"
-source $tinybuild
-for v in pkgname pkgver pkgrel
-    set -q $v[1]; or die "$v is missing in $tinybuild"
-end
-set -q pkgbase[1]; or set -g pkgbase $pkgname[1]
-set -g fullver $pkgver-$pkgrel
-set -q epoch[1]; and set fullver $epoch:$fullver
-set -q flags[1]; or set -g flags tinyhat
-contains -- $flags tinyhat arch; or die "unknown flags $flags (use tinyhat or arch)"
-set -g pkgnames $pkgname
-set -q builddir[1]; or set -g builddir $pkgbase-$pkgver
-if set -q style[1]; and not contains -- $style meson cmake configure make
-    die "unknown style $style (use meson, cmake, configure or make)"
-end
-test $srcinfo -eq 1 -o $updsums -eq 1 -o $ignorearch -eq 1; or contains -- $carch $arch; or contains -- $CARCH $arch; or contains -- any $arch; or die "$pkgbase is not built for $carch (arch: $arch)"
-for v in $meta_vars
-    set -q $v; or set -g $v
-    set -g base_$v $$v
-end
-if set -q pkgname[2]
-    for name in $pkgname
-        functions -q package_$name; or die "split package $name has no package_$name function"
-    end
-end
-# The checksum kinds that makepkg also has; each one that is set has a sum per source (--updsums writes them all)
-set -g checksum_kinds
-for kind in sha256sums sha512sums b2sums
-    set -q $kind[1]; or continue
-    set -a checksum_kinds $kind
-    test $updsums -eq 1; and continue
-    test (count $source) -eq (count $$kind); or die "source has "(count $source)" entries, $kind has "(count $$kind)
-end
-set -q source[1]; and not set -q checksum_kinds[1]; and die "source is set, but none of sha256sums, sha512sums and b2sums is"
+print_flavour {
+    unset CFLAGS CXXFLAGS LDFLAGS
+    makep_flags $carch $args[1]
+    echo "FLAVOUR=$args[1]"
+    echo "CHOST=$(makep_triplet $carch)"
+    echo "CFLAGS=$CFLAGS"
+    echo "CXXFLAGS=$CXXFLAGS"
+    echo "LDFLAGS=$LDFLAGS"
+    echo "LTOFLAGS=$LTOFLAGS"
+}
 
-function check_sums -a name i file
-    for kind in $checksum_kinds
-        set -l sums $$kind
-        set -l want $sums[$i]
-        set -l tool (string replace sums sum -- $kind)
-        set -l got ($tool -- $file | string split -f1 ' ')
-        if test $updsums -eq 1
-            set -l target new_$kind"[$i]"
-            set -g $target $got
+makep_load {
+    local flavour = ()
+    local v = ()
+    makep_triplet $carch > /dev/null || die "unknown architecture $carch"
+    makep_words CFLAGS CXXFLAGS CPPFLAGS LDFLAGS LTOFLAGS RUSTFLAGS GOFLAGS
+    if test $printconfig -eq 1 {
+        for flavour in tinyhat arch {
+            echo "$(print_flavour $flavour)"
+        }
+        echo "PACKAGER=$PACKAGER"
+        echo "OPTIONS=$makep_options"
+        exit 0
+    }
+    global tinybuild = $package_dir/TINYBUILD
+    if ! test -f $tinybuild {
+        die "no TINYBUILD in $package_dir"
+    }
+    global meta_vars = pkgdesc arch url license groups depends optdepends provides conflicts replaces backup options install
+    global list_vars = makedepends makedepends_build makedepends_host makedepends_optional bootstrap_without checkdepends source fallbackurl sha256sums sha512sums b2sums noextract meson_args cmake_args configure_args make_args install_args install_license nvchecker sstrip_files owners
+    unset pkgname pkgbase pkgver pkgrel epoch flags style builddir $list_vars $meta_vars
+    $tinyshell -n $tinybuild || die "$tinybuild has syntax errors"
+    global startdir = $package_dir
+    global srcdir = $startdir/src
+    global pkgdir = ''
+    global cross = 0
+}
+
+makep_run {
+    local v = ()
+    local name = ()
+    local kind = ()
+    local vals = ()
+    local i = ()
+    for v in pkgname pkgver pkgrel {
+        if ! defined $v || test -z "$$v[1]" {
+            die "$v is missing in $tinybuild"
+        }
+    }
+    for v in $list_vars $meta_vars {
+        if ! defined $v {
+            set -g $v
+        }
+    }
+    if ! defined pkgbase || test -z "$pkgbase" {
+        global pkgbase = $pkgname[1]
+    }
+    global fullver = $pkgver-$pkgrel
+    if defined epoch && test -n "$epoch" {
+        fullver = $epoch:$fullver
+    }
+    if ! defined flags || test -z "$flags" {
+        global flags = tinyhat
+    }
+    if test "$flags" != tinyhat -a "$flags" != arch {
+        die "unknown flags $flags (use tinyhat or arch)"
+    }
+    global pkgnames = $pkgname
+    if ! defined builddir || test -z "$builddir" {
+        global builddir = $pkgbase-$pkgver
+    }
+    if ! defined style {
+        global style = ()
+    }
+    if test -n "$style" && ! makep_has "$style" meson cmake configure make {
+        die "unknown style $style (use meson, cmake, configure or make)"
+    }
+    if test $srcinfo -eq 0 -a $updsums -eq 0 -a $ignorearch -eq 0 && ! makep_has $carch $arch && ! makep_has $CARCH $arch && ! makep_has any $arch {
+        die "$pkgbase is not built for $carch (arch: $arch)"
+    }
+    for v in $meta_vars {
+        set -g base_$v $$v
+    }
+    if test $#pkgname -gt 1 {
+        for name in $pkgname {
+            if ! defined -f package_$name {
+                die "split package $name has no package_$name function"
+            }
+        }
+    }
+    # The checksum kinds that makepkg also has; each one that is set has a sum per source (--updsums writes them all)
+    global checksum_kinds = ()
+    for kind in sha256sums sha512sums b2sums {
+        vals = $$kind
+        if test $#vals -eq 0 {
             continue
-        end
-        test "$got" = "$want"; or die "$kind mismatch for $name: $got"
-    end
-end
+        }
+        checksum_kinds += $kind
+        if test $updsums -eq 1 {
+            continue
+        }
+        if test $#source -ne $#vals {
+            die "source has $#source entries, $kind has $#vals"
+        }
+    }
+    if test $#source -gt 0 -a $#checksum_kinds -eq 0 {
+        die 'source is set, but none of sha256sums, sha512sums and b2sums is'
+    }
+
+    if test $srcinfo -eq 1 {
+        print_srcinfo
+        exit 0
+    }
+
+    if test $packagelist -eq 1 {
+        for name in $pkgname {
+            print_package_file $name
+        }
+        exit 0
+    }
+
+    setup_build
+
+    rm -rf -- $srcdir $startdir/pkg
+    mkdir -p $srcdir
+    if test $updsums -eq 1 {
+        vals = ()
+        for i in $source {
+            vals += -
+        }
+        for kind in $checksum_kinds {
+            set -g new_$kind $vals
+        }
+    } else {
+        for kind in $checksum_kinds {
+            if makep_has SKIP $$kind {
+                die "$kind has SKIP, but every source needs its checksum (run makep --updsums)"
+            }
+        }
+    }
+    fetch_sources
+    if test $updsums -eq 1 {
+        write_sums
+        rm -rf -- $srcdir
+        echo "makep: updated the checksums in $tinybuild"
+        exit 0
+    }
+    if test $fetchonly -eq 1 {
+        exit 0
+    }
+    run_step prepare
+    if test $nobuild -eq 1 {
+        exit 0
+    }
+    run_step build
+    for name in $pkgnames {
+        package_split $name
+    }
+}
+
+check_sums {
+    local name = $args[1]
+    local i = $args[2]
+    local file = $args[3]
+    local kind = ()
+    local want = ()
+    local got = ()
+    for kind in $checksum_kinds {
+        want = $$kind
+        got = "$($(string replace -r -- 's$' '' $kind) -- $file | cut -d' ' -f1)"
+        if test $updsums -eq 1 {
+            list_set new_$kind $i $got
+            continue
+        }
+        if test "$got" != "$want[$i]" {
+            die "$kind mismatch for $name: $got"
+        }
+    }
+}
 
 # --updsums: writes the checksums of the current sources into the TINYBUILD, like updpkgsums does for a PKGBUILD.
-# Each checksum array must be set in one top-level set statement, which may continue over lines ending with \
-function write_sums
-    set -l lines (cat $tinybuild)
-    for kind in $checksum_kinds
-        set -l starts
-        for n in (seq (count $lines))
-            string match -qr "^set $kind( |\$)" -- $lines[$n]; and set -a starts $n
-        end
-        test (count $starts) -eq 1; or die "$kind must be set in exactly one top-level line to update it"
-        set -l first $starts[1]
-        set -l last $first
-        while string match -q '*\\' -- $lines[$last]
-            set last (math $last + 1)
-        end
-        set -l new_name new_$kind
-        set -l sums $$new_name
-        set -l repl "set $kind $sums[1]"
-        if set -q sums[2]
-            set repl "set $kind $sums[1] \\"
-            for n in (seq 2 (math (count $sums) - 1))
-                set -a repl "    $sums[$n] \\"
-            end
-            set -a repl "    $sums[-1]"
-        end
-        set -l before
-        test $first -gt 1; and set before $lines[1..(math $first - 1)]
-        set -l after
-        test $last -lt (count $lines); and set after $lines[(math $last + 1)..-1]
-        set lines $before $repl $after
-    end
-    printf '%s\n' $lines >$tinybuild.new; or die "could not write $tinybuild.new"
-    mv -f $tinybuild.new $tinybuild; or die "could not update $tinybuild"
-end
+# Each checksum list must be set in one top-level assignment, which may continue over lines until its closing )
+write_sums {
+    local kind = ()
+    local lines = $(cat $tinybuild)
+    local n = ()
+    local first = ()
+    local last = ()
+    local starts = ()
+    local sums = ()
+    local repl = ()
+    local value = ()
+    local before = ()
+    local after = ()
+    for kind in $checksum_kinds {
+        starts = ()
+        for n in $(seq $#lines) {
+            if string match -q -r -- "^$kind =( |\$)" $lines[$n] {
+                starts += $n
+            }
+        }
+        if test $#starts -ne 1 {
+            die "$kind must be set in exactly one top-level line to update it"
+        }
+        first = $starts[1]
+        last = $first
+        value = "$(string replace -r -- "^$kind =[ ]*" '' $lines[$first])"
+        if string match -q -- '(*' $value {
+            while ! string match -q -r -- '\)[ \t]*$' $lines[$last] {
+                last = $(math $last + 1)
+                if test $last -gt $#lines {
+                    die "$kind has no closing )"
+                }
+            }
+        } else {
+            while string match -q -r -- '\\$' $lines[$last] {
+                last = $(math $last + 1)
+                if test $last -gt $#lines {
+                    die "$kind has no end"
+                }
+            }
+        }
+        sums = $(set_list new_$kind)
+        if test $#sums -eq 1 {
+            repl = "$kind = $sums"
+        } else {
+            repl = "$kind = ("
+            for n in $sums {
+                repl += "    $n"
+            }
+            repl += ')'
+        }
+        before = $(math $first - 1)
+        after = $(math $last + 1)
+        lines = $lines[1..$before] $repl $lines[$after..]
+    }
+    printf '%s\n' $lines > $tinybuild.new || die "could not write $tinybuild.new"
+    mv -f $tinybuild.new $tinybuild || die "could not update $tinybuild"
+}
 
-function split_set_lines -a name
-    set -l fn package_$name
-    functions -q $fn; or set fn package
-    functions -q $fn; or return 0
-    # Lines that continue with \ are joined first, so a set can span several lines
-    string replace -ra '\\\\\n\s*' ' ' -- (functions $fn | string collect) | string split \n \
-        | string match -r '^\s*set\s+(?:-[a-z]+\s+)*(?:'(string join '|' $meta_vars)')\b.*'
-end
+set_list {
+    local var = $args[1]
+    local v = ()
+    for v in $$var {
+        echo $v
+    }
+}
 
-function print_field -a key
-    for value in $argv[2..-1]
-        printf '\t%s = %s\n' $key $value
-    end
-end
+print_field {
+    local key = $args[1]
+    local value = ()
+    for value in $args[2..] {
+        echo \t"$key = $value"
+    }
+}
 
-function arch_makedepends -a a
-    env CARCH=$a fish -c 'source $argv[1]; and printf "%s\n" $makedepends $makedepends_build $makedepends_host' $tinybuild
-end
 
-function arch_depends -a a
-    env CARCH=$a fish -c 'source $argv[1]; and printf "%s\n" $depends' $tinybuild
-end
-
-function print_srcinfo
-    set -l arches i486 i686 x32 x86_64 aarch64
-    set -l common $makedepends $makedepends_build $makedepends_host
-    for a in $arches
-        set -l out (arch_makedepends $a); or die "$tinybuild fails for CARCH=$a"
-        set -g makedepends_of_$a (string match -v -- '' $out)
-        set -l var makedepends_of_$a
-        set -l keep
-        for d in $common
-            contains -- $d $$var; and set -a keep $d
-        end
-        set common $keep
-    end
-    set -l common_depends $depends
-    for a in $arches
-        set -l out (arch_depends $a); or die "$tinybuild fails for CARCH=$a"
-        set -g depends_of_$a (string match -v -- '' $out)
-        set -l var depends_of_$a
-        set -l keep
-        for d in $common_depends
-            contains -- $d $$var; and set -a keep $d
-        end
-        set common_depends $keep
-    end
-    printf 'pkgbase = %s\n' $pkgbase
+print_srcinfo {
+    local arches = i486 i686 x32 x86_64 aarch64
+    local common = $makedepends $makedepends_build $makedepends_host
+    local common_depends = $depends
+    local a = ()
+    local d = ()
+    local keep = ()
+    local line = ()
+    local split_name = ()
+    local mk = ()
+    local dp = ()
+    local code = 'source $args[1] > /dev/null; for makep_v in makedepends makedepends_build makedepends_host depends { if defined $makep_v { for makep_d in $$makep_v { if test -n $makep_d { echo "$makep_v $makep_d" } } } }'
+    for a in $arches {
+        line = $(env CARCH=$a $tinyshell -c $code $tinybuild) || die "$tinybuild fails for CARCH=$a"
+        mk = ()
+        dp = ()
+        for d in $line {
+            if string match -q -- 'depends *' $d {
+                dp += "$(string replace -- 'depends ' '' $d)"
+            } else {
+                mk += "$(string split -m1 -f2 -- ' ' $d)"
+            }
+        }
+        set -l mk_$a $mk
+        set -l dp_$a $dp
+        keep = ()
+        for d in $common {
+            if contains $d $mk {
+                keep += $d
+            }
+        }
+        common = $keep
+        keep = ()
+        for d in $common_depends {
+            if contains $d $dp {
+                keep += $d
+            }
+        }
+        common_depends = $keep
+    }
+    echo "pkgbase = $pkgbase"
     print_field pkgdesc $pkgdesc
     print_field pkgver $pkgver
-    print_field epoch $epoch
+    if defined epoch {
+        print_field epoch "$epoch"
+    }
     print_field pkgrel $pkgrel
     print_field url $url
     print_field install $install
@@ -293,12 +542,14 @@ function print_srcinfo
     print_field license $license
     print_field checkdepends $checkdepends
     print_field makedepends $common
-    for a in $arches
-        set -l var makedepends_of_$a
-        for d in $$var
-            contains -- $d $common; or print_field makedepends_$a $d
-        end
-    end
+    for a in $arches {
+        line = mk_$a
+        for d in $$line {
+            if test -n $d && ! makep_has $d $common {
+                print_field makedepends_$a $d
+            }
+        }
+    }
     print_field makedepends_build $makedepends_build
     print_field makedepends_host $makedepends_host
     print_field makedepends_optional $makedepends_optional
@@ -306,12 +557,14 @@ function print_srcinfo
     # first without them and then again with them (scripts/build_planner.py cross_rules)
     print_field bootstrap_without $bootstrap_without
     print_field depends $common_depends
-    for a in $arches
-        set -l var depends_of_$a
-        for d in $$var
-            contains -- $d $common_depends; or print_field depends_$a $d
-        end
-    end
+    for a in $arches {
+        line = dp_$a
+        for d in $$line {
+            if test -n $d && ! makep_has $d $common_depends {
+                print_field depends_$a $d
+            }
+        }
+    }
     print_field optdepends $optdepends
     print_field provides $provides
     print_field conflicts $conflicts
@@ -323,754 +576,958 @@ function print_srcinfo
     print_field sha256sums $sha256sums
     print_field sha512sums $sha512sums
     print_field b2sums $b2sums
-    for name in $pkgname
-        printf '\npkgname = %s\n' $name
-        for line in (split_set_lines $name)
-            eval $line
-        end
-        for v in $meta_vars
-            set -l base base_$v
-            test "$$v" = "$$base"; and continue
-            if test (count $$v) -gt 0
-                print_field $v $$v
-            else
-                printf '\t%s = \n' $v
-            end
-            set -g $v $$base
-        end
-    end
-end
+    for split_name in $pkgname {
+        echo
+        echo "pkgname = $split_name"
+        print_split $split_name
+    }
+}
 
-if test $srcinfo -eq 1
-    print_srcinfo
-    exit 0
-end
+print_split {
+    local split_var = ()
+    local split_base = ()
+    local split_vals = ()
+    local split_fn = package_$args[1]
+    if ! defined -f $split_fn {
+        split_fn = package
+    }
+    if defined -f $split_fn {
+        assignments $split_fn $meta_vars
+    }
+    for split_var in $meta_vars {
+        split_base = base_$split_var
+        if test "$$split_var" = "$$split_base" {
+            continue
+        }
+        split_vals = $$split_var
+        if test $#split_vals -gt 0 {
+            print_field $split_var $split_vals
+        } else {
+            echo \t"$split_var = "
+        }
+    }
+}
 
-fish_indent --check $tinybuild >/dev/null 2>&1; or echo "makep: warning: $tinybuild is not formatted, run: fish_indent -w $tinybuild" >&2
+print_package_file {
+    local split_arch = $carch
+    local split_fn = package_$args[1]
+    if ! defined -f $split_fn {
+        split_fn = package
+    }
+    if defined -f $split_fn {
+        assignments $split_fn $meta_vars
+    }
+    if test "$arch" = any {
+        split_arch = any
+    }
+    echo "$outdir/$args[1]-$fullver-$split_arch.pkg.tar.zst"
+}
 
-if test $packagelist -eq 1
-    for name in $pkgname
-        for line in (split_set_lines $name)
-            eval $line
-        end
-        set -l a $carch
-        test "$arch" = any; and set a any
-        echo $outdir/$name-$fullver-$a.pkg.tar.zst
-        for v in $meta_vars
-            set -l base base_$v
-            set -g $v $$base
-        end
-    end
-    exit 0
-end
+option {
+    if makep_has "!$args[1]" $options {
+        return 1
+    }
+    if makep_has $args[1] $options {
+        return 0
+    }
+    makep_has $args[1] $makep_options
+}
 
-set -gx CARCH (string replace -r -- '^x86_64_v[0-9]$' x86_64 $carch)
-set -gx CBUILD (makep_triplet (uname -m | string replace -r '^i.86$' i686))
-contains -- $carch i486 i686; and string match -qr '^(i.86|x86_64)$' -- (uname -m); and set CBUILD (makep_triplet $carch)
-set -gx CHOST (makep_triplet $carch)
-makep_flags $carch $flags
+setup_build {
+    local buildarch = "$(uname -m)"
+    local candidates = ()
+    local c = ()
+    local p = ()
+    local prefix = ()
+    local tool = ()
+    local family = ()
+    local stripper = ()
+    global export CARCH = "$(string replace -r -- '^x86_64_v[0-9]' x86_64 $carch)"
+    match $buildarch {
+        i?86 { buildarch = i686 }
+    }
+    global export CBUILD = ''
+    CBUILD = "$(makep_triplet $buildarch)" || true
+    if makep_has $carch i486 i686 && string match -q -r -- '^(i.86|x86_64)$' "$(uname -m)" {
+        CBUILD = "$(makep_triplet $carch)"
+    }
+    global export CHOST = "$(makep_triplet $carch)"
+    makep_flags $carch $flags
 
-function option -a name
-    contains -- !$name $options; and return 1
-    contains -- $name $options; and return 0
-    contains -- $name $makep_options
-end
+    if makep_has '!buildflags' $options {
+        unset CFLAGS CXXFLAGS LDFLAGS LTOFLAGS
+    }
+    if makep_has '!makeflags' $options {
+        unset MAKEFLAGS
+    }
+    # Compile through ccache when it is installed, like makepkg's BUILDENV=(ccache), unless options has !ccache
+    if test -d /usr/lib/ccache/bin && ! makep_has '!ccache' $options {
+        global export PATH = /usr/lib/ccache/bin $PATH
+    }
+    global cc = cc
+    global cxx = c++
+    if option clang {
+        candidates = $CHOST-clang
+        if makep_has $carch i486 i686 {
+            candidates += i486-pc-linux-gnu-clang
+        }
+        if string match -q -- 'x86_64*' $carch {
+            candidates += clang
+        }
+        for c in $candidates {
+            if command -v $c > /dev/null {
+                cc = $c
+                cxx = $c++
+                break
+            }
+        }
+    }
+    if option lto {
+        if string match -q -- '*clang' $cc {
+            if defined LTOFLAGS && contains "$LTOFLAGS" -flto=auto -flto=jobserver {
+                LTOFLAGS = -flto=thin
+            }
+            makep_addflags LDFLAGS -fuse-ld=lld
+        }
+        if defined LTOFLAGS {
+            makep_addflags CFLAGS $LTOFLAGS
+            makep_addflags CXXFLAGS $LTOFLAGS
+            makep_addflags LDFLAGS $LTOFLAGS
+        } else {
+            makep_addflags CFLAGS
+            makep_addflags CXXFLAGS
+            makep_addflags LDFLAGS
+        }
+    }
+    if ! defined CPPFLAGS {
+        global CPPFLAGS = ()
+    }
+    global export CC = $cc
+    global export CXX = $cxx
+    global export CC_FOR_BUILD = $cc
+    global export CXX_FOR_BUILD = $cxx
+    if defined SCCACHE_DIR && test -n "$SCCACHE_DIR" -a $CARCH != i486 && command -v sccache > /dev/null {
+        global export RUSTC_WRAPPER = sccache
+    }
+    global export STRIP = strip
+    global cross = 0
+    if test $CHOST != "$CBUILD" {
+        global export CFLAGS_FOR_BUILD = -O2
+        global export CXXFLAGS_FOR_BUILD = -O2
+        global export LDFLAGS_FOR_BUILD = ''
+        prefix = ''
+        for p in $CHOST "$(string replace -r -- '-(unknown|pc)-' - $CHOST)" {
+            if command -v $p-gcc > /dev/null {
+                prefix = $p
+                break
+            }
+        }
+        if test -z "$prefix" {
+            die "no cross compiler for $CHOST (tried $CHOST-gcc)"
+        }
+        if ! defined SYSROOT {
+            global export SYSROOT = /usr/$prefix
+        }
+        CC = $prefix-gcc
+        CXX = $prefix-g++
+        STRIP = $prefix-strip
+        for tool in AR:ar NM:nm RANLIB:ranlib OBJCOPY:objcopy OBJDUMP:objdump LD:ld READELF:readelf {
+            set -g -x "$(string split -m1 -f1 -- : $tool)" $prefix-"$(string split -m1 -f2 -- : $tool)"
+        }
+        cross = 1
+        global export PKG_CONFIG_SYSROOT_DIR = $SYSROOT
+        global export PKG_CONFIG_LIBDIR = "$SYSROOT/usr/lib/pkgconfig:$SYSROOT/usr/share/pkgconfig"
+        global makep_crossdir = "$(mktemp -d /tmp/makep-cross.XXXXXX)"
+        mkdir $makep_crossdir/bin
+        stripper = "$(command -v strip)"
+        printf '%s\n' '#!/bin/sh' "$prefix-strip \"\$@\" 2>/dev/null || exec $stripper \"\$@\"" > $makep_crossdir/bin/strip
+        chmod +x $makep_crossdir/bin/strip
+        PATH = $makep_crossdir/bin $PATH
+        printf '%s\n' 'if test -z "$host_alias" || { test "x$host_alias" != "x$build_alias" && test "x$host_alias" != "x'$CBUILD'"; }; then' \
+            host_alias=$CHOST host=$CHOST build_alias=$CBUILD build=$CBUILD cross_compiling=yes \
+            ac_tool_prefix=$prefix- ac_cv_func_malloc_0_nonnull=yes ac_cv_func_realloc_0_nonnull=yes \
+            ac_cv_func_fnmatch_works=yes ac_cv_func_fnmatch_gnu=yes ac_cv_func_mmap_fixed_mapped=yes \
+            ac_cv_func_strnlen_working=yes ac_cv_func_working_mktime=yes ac_cv_func_chown_works=yes \
+            ac_cv_func_getgroups_works=yes ac_cv_func_lstat_dereferences_slashed_symlink=yes \
+            ac_cv_func_stat_empty_string_bug=no ac_cv_func_lstat_empty_string_bug=no ac_cv_func_fork_works=yes \
+            ac_cv_func_vfork_works=yes ac_cv_func_strcoll_works=yes ac_cv_func_strtod=yes fi > $makep_crossdir/config.site
+        global export CONFIG_SITE = $makep_crossdir/config.site
+        family = $carch
+        match $carch {
+            i486 i686 { family = x86 }
+            x32 { family = x86_64 }
+        }
+        printf '%s\n' '[binaries]' "c = '$CC'" "cpp = '$CXX'" "ar = '$AR'" "strip = '$STRIP'" "pkg-config = 'pkg-config'" \
+            "cmake = 'cmake'" '[properties]' "sys_root = '$SYSROOT'" "pkg_config_libdir = '$PKG_CONFIG_LIBDIR'" \
+            'needs_exe_wrapper = true' "cmake_toolchain_file = '$makep_crossdir/toolchain.cmake'" \
+            '[host_machine]' "system = 'linux'" "cpu_family = '$family'" "cpu = '$carch'" "endian = 'little'" > $makep_crossdir/cross.ini
+        printf '%s\n' 'set(CMAKE_SYSTEM_NAME Linux)' "set(CMAKE_SYSTEM_PROCESSOR $carch)" "set(CMAKE_C_COMPILER $CC)" \
+            "set(CMAKE_CXX_COMPILER $CXX)" "set(CMAKE_SYSROOT $SYSROOT)" 'set(CMAKE_FIND_ROOT_PATH_MODE_PROGRAM NEVER)' \
+            'set(CMAKE_FIND_ROOT_PATH_MODE_LIBRARY ONLY)' 'set(CMAKE_FIND_ROOT_PATH_MODE_INCLUDE ONLY)' \
+            'set(CMAKE_FIND_ROOT_PATH_MODE_PACKAGE ONLY)' "set(Rust_CARGO_TARGET $CHOST)" > $makep_crossdir/toolchain.cmake
+        global export CMAKE_TOOLCHAIN_FILE = $makep_crossdir/toolchain.cmake
+        match $carch {
+            aarch64 { global export GOARCH = arm64 }
+            i486 i686 { global export GOARCH = 386 }
+        }
+        global export GOOS = linux
+        global export CGO_ENABLED = 1
+        echo "makep: cross-building for $CHOST on $CBUILD with $prefix-gcc"
+    }
 
-contains -- !buildflags $options; and set -e CFLAGS CXXFLAGS LDFLAGS LTOFLAGS
-contains -- !makeflags $options; and set -e MAKEFLAGS
-# Compile through ccache when it is installed, like makepkg's BUILDENV=(ccache), unless options has !ccache
-if test -d /usr/lib/ccache/bin; and not contains -- !ccache $options
-    set -gx PATH /usr/lib/ccache/bin $PATH
-end
-set -l cc cc
-set -l cxx c++
-if option clang
-    for c in $CHOST-clang (contains -- $carch i486 i686; and echo i486-pc-linux-gnu-clang) (string match -q 'x86_64*' -- $carch; and echo clang)
-        if command -q $c
-            set cc $c
-            set cxx $c++
-            break
-        end
-    end
-end
-if option lto
-    if string match -q '*clang' -- $cc
-        set LTOFLAGS (string replace -r -- '^-flto=(auto|jobserver)$' -flto=thin $LTOFLAGS)
-        set -gxa LDFLAGS -fuse-ld=lld
-    end
-    set -gxa CFLAGS $LTOFLAGS
-    set -gxa CXXFLAGS $LTOFLAGS
-    set -gxa LDFLAGS $LTOFLAGS
-end
-set -gx CC $cc
-set -gx CXX $cxx
-set -gx CC_FOR_BUILD $cc
-set -gx CXX_FOR_BUILD $cxx
-if set -q SCCACHE_DIR; and command -q sccache; and test "$CARCH" != i486
-    set -gx RUSTC_WRAPPER sccache
-end
-set -gx STRIP strip
-set -g cross 0
-if test $CHOST != $CBUILD
-    set -gx CFLAGS_FOR_BUILD -O2
-    set -gx CXXFLAGS_FOR_BUILD -O2
-    set -gx LDFLAGS_FOR_BUILD
-    set -l prefix
-    for p in $CHOST (string replace -r -- '-(unknown|pc)-' - $CHOST)
-        command -q $p-gcc; and set prefix $p; and break
-    end
-    test -n "$prefix"; or die "no cross compiler for $CHOST (tried $CHOST-gcc)"
-    set -q SYSROOT; or set -gx SYSROOT /usr/$prefix
-    set -gx CC $prefix-gcc
-    set -gx CXX $prefix-g++
-    set -gx STRIP $prefix-strip
-    for tool in AR:ar NM:nm RANLIB:ranlib OBJCOPY:objcopy OBJDUMP:objdump LD:ld READELF:readelf
-        set -l kv (string split : -- $tool)
-        set -gx $kv[1] $prefix-$kv[2]
-    end
-    set cross 1
-    set -gx PKG_CONFIG_SYSROOT_DIR $SYSROOT
-    set -gx PKG_CONFIG_LIBDIR $SYSROOT/usr/lib/pkgconfig:$SYSROOT/usr/share/pkgconfig
-    set -g makep_crossdir (mktemp -d /tmp/makep-cross.XXXXXX)
-    mkdir $makep_crossdir/bin
-    printf '%s\n' '#!/bin/sh' "$prefix-strip \"\$@\" 2>/dev/null || exec "(command -s strip)" \"\$@\"" >$makep_crossdir/bin/strip
-    chmod +x $makep_crossdir/bin/strip
-    set -gx PATH $makep_crossdir/bin $PATH
-    printf '%s\n' "if test -z \"\$host_alias\" || { test \"x\$host_alias\" != \"x\$build_alias\" && test \"x\$host_alias\" != \"x$CBUILD\"; }; then" \
-        "host_alias=$CHOST" "host=$CHOST" "build_alias=$CBUILD" "build=$CBUILD" cross_compiling=yes \
-        "ac_tool_prefix=$prefix-" ac_cv_func_malloc_0_nonnull=yes ac_cv_func_realloc_0_nonnull=yes \
-        ac_cv_func_fnmatch_works=yes ac_cv_func_fnmatch_gnu=yes ac_cv_func_mmap_fixed_mapped=yes \
-        ac_cv_func_strnlen_working=yes ac_cv_func_working_mktime=yes ac_cv_func_chown_works=yes \
-        ac_cv_func_getgroups_works=yes ac_cv_func_lstat_dereferences_slashed_symlink=yes \
-        ac_cv_func_stat_empty_string_bug=no ac_cv_func_lstat_empty_string_bug=no ac_cv_func_fork_works=yes \
-        ac_cv_func_vfork_works=yes ac_cv_func_strcoll_works=yes ac_cv_func_strtod=yes fi >$makep_crossdir/config.site
-    set -gx CONFIG_SITE $makep_crossdir/config.site
-    set -l family $carch
-    switch $carch
-        case i486 i686
-            set family x86
-        case x32
-            set family x86_64
-    end
-    printf '%s\n' '[binaries]' "c = '$CC'" "cpp = '$CXX'" "ar = '$AR'" "strip = '$STRIP'" "pkg-config = 'pkg-config'" \
-        "cmake = 'cmake'" '[properties]' "sys_root = '$SYSROOT'" "pkg_config_libdir = '$PKG_CONFIG_LIBDIR'" \
-        'needs_exe_wrapper = true' "cmake_toolchain_file = '$makep_crossdir/toolchain.cmake'" \
-        '[host_machine]' "system = 'linux'" "cpu_family = '$family'" "cpu = '$carch'" "endian = 'little'" >$makep_crossdir/cross.ini
-    printf '%s\n' 'set(CMAKE_SYSTEM_NAME Linux)' "set(CMAKE_SYSTEM_PROCESSOR $carch)" "set(CMAKE_C_COMPILER $CC)" \
-        "set(CMAKE_CXX_COMPILER $CXX)" "set(CMAKE_SYSROOT $SYSROOT)" 'set(CMAKE_FIND_ROOT_PATH_MODE_PROGRAM NEVER)' \
-        'set(CMAKE_FIND_ROOT_PATH_MODE_LIBRARY ONLY)' 'set(CMAKE_FIND_ROOT_PATH_MODE_INCLUDE ONLY)' \
-        'set(CMAKE_FIND_ROOT_PATH_MODE_PACKAGE ONLY)' "set(Rust_CARGO_TARGET $CHOST)" >$makep_crossdir/toolchain.cmake
-    set -gx CMAKE_TOOLCHAIN_FILE $makep_crossdir/toolchain.cmake
-    switch $carch
-        case aarch64
-            set -gx GOARCH arm64
-        case i486 i686
-            set -gx GOARCH 386
-    end
-    set -gx GOOS linux
-    set -gx CGO_ENABLED 1
-    echo "makep: cross-building for $CHOST on $CBUILD with $prefix-gcc"
-end
+    if ! defined SOURCE_DATE_EPOCH {
+        global export SOURCE_DATE_EPOCH = "$(date +%s)"
+    }
+    makep_addflags CFLAGS "-ffile-prefix-map=$srcdir=/usr/src/debug/$pkgbase"
+    makep_addflags CXXFLAGS "-ffile-prefix-map=$srcdir=/usr/src/debug/$pkgbase"
+    # Rust: the same, so that no build path ends up in the package (see makep.d/leakpath.tsh)
+    makep_addflags RUSTFLAGS "--remap-path-prefix=$srcdir=/usr/src/debug/$pkgbase"
+    if test $carch = x86_64_v3 {
+        global export GOAMD64 = v3
+        makep_addflags RUSTFLAGS -Ctarget-cpu=x86-64-v3
+    }
+    # Go: no build paths in the binaries either (TINYBUILDs that set GOFLAGS add to it)
+    makep_addflags GOFLAGS -trimpath
+    # No compiler warnings (-w), so that newer compilers do not stop builds that use -Werror; options warnings keeps them
+    if ! makep_has warnings $options {
+        makep_addflags CFLAGS -w
+        makep_addflags CXXFLAGS -w
+    }
+}
 
 # GObject introspection runs target programs to inspect the libraries, so a cross build goes without it
-function makep_no_introspection
-    for a in $argv
-        string match -q -- '-*' $a; and continue
-        for f in $a/meson.options $a/meson_options.txt
-            test -f $f; or continue
-            set -l line (string join ' ' <$f | string match -r -- "option\\(\\s*'introspection'.*?(?=option\\(|\$)")
-            set -q line[1]; or continue
-            string match -qr -- "type\\s*:\\s*'boolean'" $line[1]; and echo -Dintrospection=false; or echo -Dintrospection=disabled
-            return
-        end
-    end
-end
+makep_no_introspection {
+    local a = ()
+    local f = ()
+    local text = ()
+    for a in $args {
+        if string match -q -- '-*' $a {
+            continue
+        }
+        for f in $a/meson.options $a/meson_options.txt {
+            if ! test -f $f {
+                continue
+            }
+            text = "$(tr '\n' ' ' < $f | grep -oE "option\\([[:space:]]*'introspection'([^o]|o[^p]|op[^t])*" | head -n 1 || true)"
+            if test -z "$text" {
+                continue
+            }
+            if grep -qE "type[[:space:]]*:[[:space:]]*'boolean'" <<< $text {
+                echo -Dintrospection=false
+            } else {
+                echo -Dintrospection=disabled
+            }
+            return 0
+        }
+    }
+}
 
-function meson
-    set -l commands setup configure dist install introspect init test wrap subprojects rewrite compile devenv env2mfile format fmt help
-    if test $cross -eq 1; and not contains -- "$argv[1]" $commands
-        set argv setup $argv
-    end
-    if test "$argv[1]" = setup; and test $cross -eq 1; and not string match -q -- '--cross-file*' $argv
-        set -l args $argv[2..]
-        set -l gi (makep_no_introspection $args)
-        if set -q gi[1]
-            set -l kept
-            set -l skip 0
-            for n in (seq (count $args))
-                if test $skip = 1
-                    set skip 0
+meson {
+    local commands = setup configure dist install introspect init test wrap subprojects rewrite compile devenv env2mfile format fmt help
+    local margs = $args
+    local gi = ()
+    local kept = ()
+    local n = ()
+    local next = ()
+    local skip = 0
+    if test $cross -eq 1 && ! makep_has "$margs[1]" $commands {
+        margs = setup $margs
+    }
+    if test "$margs[1]" = setup -a $cross -eq 1 && ! string match -q -- '* --cross-file*' " $margs " {
+        margs = $margs[2..]
+        gi = "$(makep_no_introspection $margs)"
+        if test -n "$gi" {
+            for n in $(seq $#margs) {
+                if test $skip -eq 1 {
+                    skip = 0
                     continue
-                end
-                set -l next $args[(math $n + 1)]
-                if test "$args[$n]" = -D; and string match -q -- 'introspection=*' "$next"
-                    set skip 1
+                }
+                next = $(math $n + 1)
+                if test "$margs[$n]" = -D && string match -q -- 'introspection=*' "$margs[$next]" {
+                    skip = 1
                     continue
-                end
-                string match -q -- '-Dintrospection=*' $args[$n]; or set -a kept $args[$n]
-            end
-            set args $kept $gi
-        end
-        env -u PKG_CONFIG_LIBDIR -u PKG_CONFIG_SYSROOT_DIR -u PKG_CONFIG_PATH -u CMAKE_TOOLCHAIN_FILE meson setup --cross-file=$makep_crossdir/cross.ini $args
-    else
-        command meson $argv
-    end
-end
+                }
+                if ! string match -q -- '-Dintrospection=*' $margs[$n] {
+                    kept += $margs[$n]
+                }
+            }
+            margs = $kept $gi
+        }
+        env -u PKG_CONFIG_LIBDIR -u PKG_CONFIG_SYSROOT_DIR -u PKG_CONFIG_PATH -u CMAKE_TOOLCHAIN_FILE meson setup --cross-file=$makep_crossdir/cross.ini $margs
+    } else {
+        command meson $margs
+    }
+}
 
-function arch-meson
-    set -l lto false
-    option lto; and set lto true
+arch-meson {
+    local lto = false
+    if option lto {
+        lto = true
+    }
     meson setup --prefix /usr --libexecdir lib --sbindir bin --buildtype plain --auto-features enabled \
-        --wrap-mode nodownload -D b_lto=$lto -D b_pie=true -D python.bytecompile=1 $argv
-end
+        --wrap-mode nodownload -D b_lto=$lto -D b_pie=true -D python.bytecompile=1 $args
+}
 
-set -g startdir $package_dir
-set -g srcdir $startdir/src
-set -g pkgdir
-set -q SOURCE_DATE_EPOCH; or set -gx SOURCE_DATE_EPOCH (date +%s)
-set -gxa CFLAGS -ffile-prefix-map=$srcdir=/usr/src/debug/$pkgbase
-set -gxa CXXFLAGS -ffile-prefix-map=$srcdir=/usr/src/debug/$pkgbase
-# Rust: the same, so that no build path ends up in the package (see makep.d/leakpath.fish)
-set -gxa RUSTFLAGS --remap-path-prefix=$srcdir=/usr/src/debug/$pkgbase
-if test $carch = x86_64_v3
-    set -gx GOAMD64 v3
-    set -gxa RUSTFLAGS -Ctarget-cpu=x86-64-v3
-end
-# Go: no build paths in the binaries either (TINYBUILDs that set GOFLAGS add to it)
-set -gxa GOFLAGS -trimpath
-# No compiler warnings (-w), so that newer compilers do not stop builds that use -Werror; options warnings keeps them
-if not contains -- warnings $options
-    set -gxa CFLAGS -w
-    set -gxa CXXFLAGS -w
-end
+source_name {
+    local e = $args[1]
+    if string match -q -- '*::*' $e {
+        string split -m1 -f1 -- :: $e
+        return 0
+    }
+    e = "$(string replace -r -- '[#?].*$' '' $e)"
+    e = "$(string replace -r -- '/+$' '' $e)"
+    e = "$(string replace -r -- '^.*/' '' $e)"
+    string replace -r -- '\.git$' '' $e
+}
 
-function source_name -a entry
-    set -l parts (string split -m1 '::' -- $entry)
-    if set -q parts[2]
-        echo $parts[1]
-    else
-        string replace -r '[#?].*' '' -- $entry | string replace -r '/+$' '' | string replace -r '.*/' '' | string replace -r '\.git$' ''
-    end
-end
+source_url {
+    if string match -q -- '*::*' $args[1] {
+        string split -m1 -f2 -- :: $args[1]
+    } else {
+        echo $args[1]
+    }
+}
 
-function source_url -a entry
-    set -l parts (string split -m1 '::' -- $entry)
-    echo $parts[-1]
-end
+fallback_urls {
+    local entry = ()
+    for entry in $fallbackurl {
+        if test "$(source_name $entry)" = $args[1] {
+            source_url $entry
+        }
+    }
+}
 
-function fallback_urls -a name
-    for entry in $fallbackurl
-        test (source_name $entry) = $name; and source_url $entry
-    end
-end
+git_repo {
+    local u = "$(string replace -r -- '^git\+' '' $args[1])"
+    string replace -r -- '[#?].*$' '' $u
+}
 
-function git_repo -a url
-    string replace -r '^git\+' '' -- $url | string replace -r '[#?].*' ''
-end
-
-function fetch_git -a name url i
-    set -l repo (git_repo $url)
-    set -l repos $repo
-    for u in (fallback_urls $name)
-        set -a repos (git_repo $u)
-    end
-    set -l fragment (string match -r '#([^?]*)' -- $url)[2]
-    set -l kind (string split -m1 = -- $fragment)[1]
-    set -l value (string split -m1 = -- $fragment)[2]
-    set -l ref HEAD
-    switch "$kind"
-        case tag
-            set ref refs/tags/$value
-        case commit
-            set ref $value
-        case branch
-            set ref refs/heads/$value
-        case ''
-        case '*'
-            die "unsupported git fragment $fragment"
-    end
-    set -lx GIT_CONFIG_GLOBAL /dev/null
-    set -lx GIT_CONFIG_SYSTEM /dev/null
-    set -l mirror $srcdest/$name
-    if not test -d $mirror
-        for r in $repos
-            for try in 1 2 3
+fetch_git {
+    local name = $args[1]
+    local url = $args[2]
+    local i = $args[3]
+    local repo = "$(git_repo $url)"
+    local repos = $repo
+    local u = ()
+    local fragment = ''
+    local kind = ()
+    local value = ''
+    local ref = HEAD
+    local mirror = $srcdest/$name
+    local r = ()
+    local try = ()
+    local archive = ()
+    local ok = 0
+    for u in $(fallback_urls $name) {
+        repos += "$(git_repo $u)"
+    }
+    fragment = "$(string match -r -g -- '#([^?]*)' $url)"
+    kind = "$(string split -m1 -f1 -- = $fragment)"
+    if string match -q -- '*=*' $fragment {
+        value = "$(string split -m1 -f2 -- = $fragment)"
+    }
+    match $kind {
+        tag { ref = refs/tags/$value }
+        commit { ref = $value }
+        branch { ref = refs/heads/$value }
+        '' { }
+        * { die "unsupported git fragment $fragment" }
+    }
+    local export GIT_CONFIG_GLOBAL = /dev/null
+    local export GIT_CONFIG_SYSTEM = /dev/null
+    if ! test -d $mirror {
+        for r in $repos {
+            for try in 1 2 3 {
                 echo "makep: cloning $r"
-                git clone -q --mirror -- $r $mirror; and break
+                git clone -q --mirror -- $r $mirror && break
                 rm -rf -- $mirror
                 sleep 15
-            end
-            test -d $mirror; and break
-        end
-        test -d $mirror; or die "could not clone $repo"
-    else if not git -C $mirror rev-parse -q --verify "$ref^{commit}" >/dev/null
-        for r in $repos
-            for try in 1 2 3
-                git -C $mirror fetch -q -p -- $r '+refs/*:refs/*'; and break
+            }
+            if test -d $mirror {
+                break
+            }
+        }
+        if ! test -d $mirror {
+            die "could not clone $repo"
+        }
+    } else if ! git -C $mirror rev-parse -q --verify "$ref^{commit}" > /dev/null {
+        for r in $repos {
+            for try in 1 2 3 {
+                git -C $mirror fetch -q -p -- $r '+refs/*:refs/*' && break
                 sleep 15
-            end
-            git -C $mirror rev-parse -q --verify "$ref^{commit}" >/dev/null; and break
-        end
-        or die "could not update $repo"
-    end
+            }
+            if git -C $mirror rev-parse -q --verify "$ref^{commit}" > /dev/null {
+                ok = 1
+                break
+            }
+        }
+        if test $ok -eq 0 {
+            die "could not update $repo"
+        }
+    }
     # A commit that no branch or tag points to any more can still be fetched by its hash
-    if test "$kind" = commit; and not git -C $mirror rev-parse -q --verify "$ref^{commit}" >/dev/null
-        for r in $repos
-            git -C $mirror fetch -q -- $r $value; and break
-        end
-        or die "could not fetch commit $value from $repo"
-    end
+    if test "$kind" = commit && ! git -C $mirror rev-parse -q --verify "$ref^{commit}" > /dev/null {
+        ok = 0
+        for r in $repos {
+            if git -C $mirror fetch -q -- $r $value {
+                ok = 1
+                break
+            }
+        }
+        if test $ok -eq 0 {
+            die "could not fetch commit $value from $repo"
+        }
+    }
     mkdir -p $mirror/info
-    echo '* -export-subst -export-ignore' >$mirror/info/attributes
-    if set -q checksum_kinds[1]
-        contains -- "$kind" tag commit; or die "$name: a git source needs #tag= or #commit=, so that it can be checksummed"
-        set -l archive $srcdir/.makep-$name.tar
-        git -c core.abbrev=no -C $mirror archive --format tar -o $archive $value; or die "could not archive $name"
+    echo '* -export-subst -export-ignore' > $mirror/info/attributes
+    if test $#checksum_kinds -gt 0 {
+        if test "$kind" != tag -a "$kind" != commit {
+            die "$name: a git source needs #tag= or #commit=, so that it can be checksummed"
+        }
+        archive = $srcdir/.makep-$name.tar
+        git -c core.abbrev=no -C $mirror archive --format tar -o $archive $value || die "could not archive $name"
         check_sums $name $i $archive
         rm -f $archive
-    end
-    git clone -q -s -- $mirror $srcdir/$name; or die "could not check out $name"
-    git -C $srcdir/$name checkout -q --force -B makep "$ref^{commit}" --; or die "could not check out $ref in $name"
-end
+    }
+    git clone -q -s -- $mirror $srcdir/$name || die "could not check out $name"
+    git -C $srcdir/$name checkout -q --force -B makep "$ref^{commit}" -- || die "could not check out $ref in $name"
+}
 
-function fetch_sources
+fetch_sources {
+    local i = ()
+    local entry = ()
+    local name = ()
+    local url = ()
+    local file = ()
+    local u = ()
+    local plain = ()
+    local tool = ()
+    local ok = ()
+    local fetcher = ()
     mkdir -p $srcdest
-    for i in (seq (count $source))
-        set -l entry $source[$i]
-        set -l name (source_name $entry)
-        set -l url (source_url $entry)
-        set -l file
-        if string match -q 'git+*' -- $url
+    for i in $(seq $#source) {
+        entry = $source[$i]
+        name = "$(source_name $entry)"
+        url = "$(source_url $entry)"
+        if string match -q -- 'git+*' $url {
             fetch_git $name $url $i
             continue
-        else if string match -qr '^[a-z+]+://' -- $url
-            set file $srcdest/$name
-            if not test -f $file
+        } else if string match -q -r -- '^[a-z+]+://' $url {
+            file = $srcdest/$name
+            if ! test -f $file {
                 echo "makep: downloading $name"
-                for u in $url (fallback_urls $name)
+                ok = 0
+                for u in $url $(fallback_urls $name) {
                     rm -f $file.part
                     # MAKEP_FETCH is a command run as: COMMAND OUTFILE URL (Tiny Hat's build uses it for source mirrors)
-                    if set -q MAKEP_FETCH[1]
-                        $MAKEP_FETCH $file.part $u
-                    else
-                        curl -fL --no-progress-meter --retry 4 --retry-delay 10 --retry-all-errors --connect-timeout 20 --speed-limit 1 --speed-time 60 -o $file.part -- $u
-                    end
-                    and break
-                end
-                or begin
+                    if defined MAKEP_FETCH && test -n "$MAKEP_FETCH" {
+                        fetcher = $(string split -n ' ' -- $MAKEP_FETCH)
+                        if $fetcher $file.part $u {
+                            ok = 1
+                        }
+                    } else if curl -fL --no-progress-meter --retry 4 --retry-delay 10 --retry-all-errors --connect-timeout 20 --speed-limit 1 --speed-time 60 -o $file.part -- $u {
+                        ok = 1
+                    }
+                    if test $ok -eq 1 {
+                        break
+                    }
+                }
+                if test $ok -eq 0 {
                     rm -f $file.part
                     die "could not download $url"
-                end
+                }
                 mv -f $file.part $file
-            end
-        else
-            set file $startdir/$name
-            test -f $file; or die "missing source $name"
-        end
+            }
+        } else {
+            file = $startdir/$name
+            if ! test -f $file {
+                die "missing source $name"
+            }
+        }
         check_sums $name $i $file
         ln -sf -- $file $srcdir/$name
-        if not contains -- $name $noextract; and string match -qr '\.(tar(\.(gz|bz2|xz|zst|lz|lz4|lzma|Z))?|tgz|tbz2?|txz|tzst|zip|7z)$' -- $name
-            bsdtar -xf $file -C $srcdir; or die "could not extract $name"
-        else if not contains -- $name $noextract; and string match -qr '\.(gz|bz2|xz|zst|lz|lzma)$' -- $name
+        if ! makep_has $name $noextract && string match -q -r -- '\.(tar(\.(gz|bz2|xz|zst|lz|lz4|lzma|Z))?|tgz|tbz2?|txz|tzst|zip|7z)$' $name {
+            bsdtar -xf $file -C $srcdir || die "could not extract $name"
+        } else if ! makep_has $name $noextract && string match -q -r -- '\.(gz|bz2|xz|zst|lz|lzma)$' $name {
             # A single compressed file, such as fix.patch.zst, is decompressed next to it, as makepkg does
-            set -l plain $srcdir/(string replace -r '\.[^.]+$' '' -- $name)
-            set -l tool (string replace -r '.*\.' '' -- $name)
-            switch $tool
-                case gz
-                    set tool gzip
-                case bz2
-                    set tool bzip2
-                case lzma
-                    set tool xz
-                case lz
-                    set tool lzip
-                case zst
-                    set tool zstd
-            end
-            $tool -dc -- $file >$plain; or die "could not decompress $name"
-        end
-    end
-end
+            plain = $srcdir/"$(string replace -r -- '\.[^.]*$' '' $name)"
+            tool = "$(string replace -r -- '^.*\.' '' $name)"
+            match $tool {
+                gz { tool = gzip }
+                bz2 { tool = bzip2 }
+                lzma { tool = xz }
+                lz { tool = lzip }
+                zst { tool = zstd }
+            }
+            $tool -dc -- $file > $plain || die "could not decompress $name"
+        }
+    }
+}
 
-function style_build
-    switch $style
-        case meson
+style_build {
+    local extra = ()
+    match $style {
+        meson {
             meson setup --prefix /usr --libexecdir lib --sbindir bin --buildtype plain --auto-features enabled \
-                --wrap-mode nodownload -D b_pie=true -D python.bytecompile=1 $meson_args $builddir build; or return
+                --wrap-mode nodownload -D b_pie=true -D python.bytecompile=1 $meson_args $builddir build
             meson compile -C build
-        case cmake
-            cmake -B build -S $builddir -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_BUILD_TYPE=None -DCMAKE_BUILD_WITH_INSTALL_RPATH=ON $cmake_args; or return
+        }
+        cmake {
+            cmake -B build -S $builddir -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_BUILD_TYPE=None -DCMAKE_BUILD_WITH_INSTALL_RPATH=ON $cmake_args
             cmake --build build
-        case configure
-            set -l extra
-            test $cross -eq 1; and set extra --host=$CHOST --build=$CBUILD
-            cd $builddir; or return
-            ./configure --prefix=/usr --sysconfdir=/etc --localstatedir=/var $extra $configure_args; or return
+        }
+        configure {
+            if test $cross -eq 1 {
+                extra = --host=$CHOST --build=$CBUILD
+            }
+            cd $builddir
+            ./configure --prefix=/usr --sysconfdir=/etc --localstatedir=/var $extra $configure_args
             make $make_args
-        case make
+        }
+        make {
             make -C $builddir $make_args
-    end
-end
+        }
+    }
+}
 
-function style_package
-    switch $style
-        case meson
-            meson install -C build --destdir $pkgdir
-        case cmake
-            env DESTDIR=$pkgdir cmake --install build
-        case configure
-            make -C $builddir DESTDIR=$pkgdir install $install_args
-        case make
-            make -C $builddir DESTDIR=$pkgdir PREFIX=/usr install $install_args
-    end
-end
+style_package {
+    match $style {
+        meson { meson install -C build --destdir $pkgdir }
+        cmake { env DESTDIR=$pkgdir cmake --install build }
+        configure { make -C $builddir DESTDIR=$pkgdir install $install_args }
+        make { make -C $builddir DESTDIR=$pkgdir PREFIX=/usr install $install_args }
+    }
+}
 
-function run_step -a step
-    if not functions -q $step
-        set -q style[1]; and test $step = build; or return 0
+run_function {
+    local st = 0
+    if ! test -d $srcdir {
+        die "no $srcdir"
+    }
+    if test $verbose -eq 1 {
+        trace on
+    }
+    cd $srcdir {
+        $args[1]
+    } || {
+        st = $status
+        global makep_failure = $failure
+    }
+    trace off
+    return $st
+}
+
+run_step {
+    local step = $args[1]
+    if ! defined -f $step {
+        if test -z "$style" -o $step != build {
+            return 0
+        }
         echo "makep: build ($style)"
-        pushd $srcdir
-        # A function that ends with set keeps the status it was called with, so start from 0
-        if test $verbose -eq 1
-            set -g fish_trace 1
-        end
-        true
-        style_build
-        set -l st $status
-        set -e fish_trace
-        popd
-        test $st -eq 0; or die "build ($style) failed with status $st"
+        run_function style_build || die "build ($style) failed with status $status ($makep_failure)"
         return 0
-    end
+    }
     echo "makep: $step"
-    pushd $srcdir
-    # A function that ends with set keeps the status it was called with, so start from 0
-    if test $verbose -eq 1
-        set -g fish_trace 1
-    end
-    true
-    $step
-    set -l st $status
-    set -e fish_trace
-    popd
-    test $st -eq 0; or die "$step failed with status $st"
-end
+    run_function $step || die "$step failed with status $status ($makep_failure)"
+}
 
-function tidy_package
-    if not option docs
-        for d in $makep_doc_dirs
+tidy_package {
+    local d = ()
+    local f = ()
+    local so = ()
+    if test -z "$pkgdir" {
+        die 'pkgdir is empty'
+    }
+    if ! option docs {
+        for d in $makep_doc_dirs {
             rm -rf -- $pkgdir/$d
-        end
-    end
-    if option purge
+        }
+    }
+    if option purge {
         rm -f -- $pkgdir/usr/info/dir $pkgdir/usr/share/info/dir
-        find $pkgdir ! -type d \( -name .packlist -o -name '*.pod' \) -delete
-    end
-    if not option libtool
+        find $pkgdir ! -type d '(' -name .packlist -o -name '*.pod' ')' -delete
+    }
+    if ! option libtool {
         find $pkgdir ! -type d -name '*.la' -delete
-    end
-    if not option staticlibs
-        for f in (find $pkgdir ! -type d -name '*.a')
-            set -l so (string replace -r '\.a$' .so -- $f)
-            test -f $so -o -L $so; and rm -f -- $f
-        end
-    end
-    if not option emptydirs
-        find $pkgdir -mindepth 1 -depth -type d -empty -delete
-    end
-end
-
-function strip_binaries
-    option strip; or return 0
-    for f in (find $pkgdir -type f -perm -u+w)
-        switch (file -bi -- $f)
-            case 'application/x-executable*' 'application/x-pie-executable*'
-                $STRIP --strip-all -- $f
-            case 'application/x-sharedlib*'
-                $STRIP --strip-unneeded -- $f
-            case 'application/x-archive*'
-                if grep -qaF -- (printf '\x7fELF') $f
-                    $STRIP --strip-debug -- $f
-                end
-            case 'application/vnd.microsoft.portable-executable*'
-                set -l pestrip
-                switch (file -b -- $f)
-                    case '*x86-64*'
-                        set pestrip x86_64-w64-mingw32-strip
-                    case '*Intel i386*'
-                        set pestrip i686-w64-mingw32-strip
-                end
-                if test -n "$pestrip"; and command -q $pestrip
-                    $pestrip --strip-unneeded -- $f
-                end
-        end
-    end
-end
-
-function drop_prefix_map
-    set -l flag -ffile-prefix-map=$srcdir=/usr/src/debug/$pkgbase
-    for f in (grep -rlIF -- $flag $pkgdir 2>/dev/null)
-        test -L $f; and continue
-        sed -i -e "s| $flag||g" -e "s|$flag ||g" -e "s|$flag||g" -- $f; or die "could not edit "(string replace -- $pkgdir/ '' $f)
-        if string match -q -- '*.py' $f
-            set -l stale (path dirname -- $f)/__pycache__/(path change-extension '' -- (path basename -- $f)).*.pyc
-            rm -f -- $stale
-        end
-    end
-end
-
-function sstrip_binaries
-    option sstrip; or return 0
-    command -q sstrip; or die "options sstrip needs sstrip (add elfkickers to makedepends_build)"
-    for f in (find $pkgdir -type f -perm -u+w)
-        switch (file -bi -- $f)
-            case 'application/x-executable*' 'application/x-pie-executable*'
-                sstrip -- $f; or die "sstrip failed on "(string replace -- $pkgdir/ '' $f)
-        end
-    end
-    for pat in $sstrip_files
-        set -l files $pkgdir/$pat
-        for f in $files
-            sstrip -- $f; or die "sstrip failed on "(string replace -- $pkgdir/ '' $f)
-        end
-    end
-end
-
-function zipman
-    contains -- !zipman $options; and return 0
-    for dir in $pkgdir/usr/share/man $pkgdir/usr/share/info
-        test -d $dir; or continue
-        # Hard links to one man page are compressed once and linked to the .gz, like makepkg does
-        set -l done_inodes
-        set -l done_files
-        for f in (find $dir -type f ! -name '*.gz' ! -name dir)
-            set -l inode (stat -c %i -- $f)
-            set -l seen (contains -i -- $inode $done_inodes)
-            if test -n "$seen"
+    }
+    if ! option staticlibs {
+        for f in $(find $pkgdir ! -type d -name '*.a') {
+            so = "$(string replace -r -- '\.a$' '' $f).so"
+            if test -f $so -o -L $so {
                 rm -f -- $f
-                ln -- $done_files[$seen] $f.gz; or die "could not link $f.gz"
+            }
+        }
+    }
+    if ! option emptydirs {
+        find $pkgdir -mindepth 1 -depth -type d -empty -delete
+    }
+}
+
+strip_binaries {
+    local f = ()
+    local pestrip = ()
+    local elf = "$(printf '\177ELF')"
+    if ! option strip {
+        return 0
+    }
+    for f in $(find $pkgdir -type f -perm -u+w) {
+        match "$(file -bi -- $f)" {
+            application/x-executable* application/x-pie-executable* {
+                $STRIP --strip-all -- $f
+            }
+            application/x-sharedlib* {
+                $STRIP --strip-unneeded -- $f
+            }
+            application/x-archive* {
+                if grep -qaF -- $elf $f {
+                    $STRIP --strip-debug -- $f
+                }
+            }
+            application/vnd.microsoft.portable-executable* {
+                pestrip = ''
+                match "$(file -b -- $f)" {
+                    *x86-64* { pestrip = x86_64-w64-mingw32-strip }
+                    '*Intel i386*' { pestrip = i686-w64-mingw32-strip }
+                }
+                if test -n "$pestrip" && command -v $pestrip > /dev/null {
+                    $pestrip --strip-unneeded -- $f
+                }
+            }
+        }
+    }
+}
+
+drop_prefix_map {
+    local flag = "-ffile-prefix-map=$srcdir=/usr/src/debug/$pkgbase"
+    local f = ()
+    local b = ()
+    local pyc = ()
+    for f in $(grep -rlIF -- $flag $pkgdir 2> /dev/null || true) {
+        if test -L $f {
+            continue
+        }
+        sed -i -e "s| $flag||g" -e "s|$flag ||g" -e "s|$flag||g" -- $f || die "could not edit $(string replace -- "$pkgdir/" '' $f)"
+        if string match -q -- '*.py' $f {
+            b = "$(string replace -r -- '^.*/' '' $f)"
+            for pyc in "$(dirname -- $f)"/__pycache__/"$(string replace -r -- '\.[^.]*$' '' $b)".*.pyc {
+                rm -f -- $pyc
+            }
+        }
+    }
+}
+
+sstrip_binaries {
+    local f = ()
+    local pat = ()
+    if ! option sstrip {
+        return 0
+    }
+    if ! command -v sstrip > /dev/null {
+        die 'options sstrip needs sstrip (add elfkickers to makedepends_build)'
+    }
+    for f in $(find $pkgdir -type f -perm -u+w) {
+        match "$(file -bi -- $f)" {
+            application/x-executable* application/x-pie-executable* {
+                sstrip -- $f || die "sstrip failed on $(string replace -- "$pkgdir/" '' $f)"
+            }
+        }
+    }
+    for pat in $sstrip_files {
+        for f in $(glob $pkgdir/$pat || true) {
+            sstrip -- $f || die "sstrip failed on $(string replace -- "$pkgdir/" '' $f)"
+        }
+    }
+}
+
+zipman {
+    local dir = ()
+    local f = ()
+    local inode = ()
+    local links = ()
+    local target = ()
+    local seen = ()
+    local n = 0
+    if makep_has '!zipman' $options {
+        return 0
+    }
+    for dir in $pkgdir/usr/share/man $pkgdir/usr/share/info {
+        if ! test -d $dir {
+            continue
+        }
+        n = $(math $n + 1)
+        # Hard links to one man page are compressed once and linked to the .gz, like makepkg does
+        for f in $(find $dir -type f ! -name '*.gz' ! -name dir) {
+            inode = "$(stat -c %i -- $f)"
+            seen = zipman_$n'_'$inode
+            if defined $seen {
+                rm -f -- $f
+                ln -- $$seen $f.gz || die "could not link $f.gz"
                 continue
-            end
-            set -l links (stat -c %h -- $f)
-            gzip -n -9 -f -- $f; or die "could not compress $f"
-            if test $links -gt 1
-                set -a done_inodes $inode
-                set -a done_files $f.gz
-            end
-        end
-        for l in (find $dir -type l ! -name '*.gz')
-            set -l target (readlink -- $l)
-            ln -sf -- $target.gz $l.gz
-            rm -f -- $l
-        end
-    end
-end
+            }
+            links = "$(stat -c %h -- $f)"
+            gzip -n -9 -f -- $f || die "could not compress $f"
+            if test $links -gt 1 {
+                set -l $seen $f.gz
+            }
+        }
+        for f in $(find $dir -type l ! -name '*.gz') {
+            target = "$(readlink -- $f)"
+            ln -sf -- $target.gz $f.gz
+            rm -f -- $f
+        }
+    }
+}
 
-function lib_provides -a p
-    set -l readelf readelf
-    set -q READELF; and set readelf $READELF
-    set -l out
-    for f in (find $pkgdir -type f -name "$p*" | LC_ALL=C sort)
-        set -l header (LC_ALL=C $readelf -h -- $f 2>/dev/null)
-        string match -q '*Type:*DYN (Shared object file)*' -- $header; or continue
-        set -l soname (LC_ALL=C $readelf -d -- $f 2>/dev/null | string replace -rf '.*Library soname: \[(.*)\].*' '$1')
-        string match -q "$p.*" -- $soname[1]; or continue
-        set -l class (string replace -rf '.*Class:\s+ELF(32|64).*' '$1' -- $header)
-        set -q class[1]; or continue
-        set -a out $p=(string replace -- "$p." '' $soname[1])-$class[1]
-    end
-    if set -q out[1]
+lib_provides {
+    local p = $args[1]
+    local readelf = readelf
+    local f = ()
+    local header = ()
+    local soname = ()
+    local class = ()
+    local out = ()
+    if defined READELF && test -n "$READELF" {
+        readelf = $READELF
+    }
+    for f in $(find $pkgdir -type f -name "$p*" | env LC_ALL=C sort) {
+        header = "$(env LC_ALL=C $readelf -h -- $f 2> /dev/null || true)"
+        if ! string match -q -- '*Type:*DYN (Shared object file)*' $header {
+            continue
+        }
+        soname = "$(env LC_ALL=C $readelf -d -- $f 2> /dev/null | sed -nE 's/.*Library soname: \[(.*)\].*/\1/p' | head -n 1 || true)"
+        if ! string match -q -- "$p.*" $soname {
+            continue
+        }
+        class = "$(sed -nE 's/.*Class:[[:space:]]+ELF(32|64).*/\1/p' <<< $header | head -n 1)"
+        if test -z "$class" {
+            continue
+        }
+        out += "$p=$(string sub -s $(math $(string length -- $p) + 2) -- $soname)-$class"
+    }
+    if test $#out -gt 0 {
         printf '%s\n' $out | sort -u
-    else
-        set -g -a unversioned_provides $p
+    } else {
         echo $p
-    end
-end
+        return 3
+    }
+}
 
-function pkginfo
-    set -l size (find $pkgdir -type f -printf '%i %s\n' | sort -u -k1,1 | awk '{ s += $2 } END { print s + 0 }')
-    printf '%s = %s\n' pkgname $current pkgbase $pkgbase xdata pkgtype=(test (count $pkgnames) -gt 1; and echo split; or echo pkg)
-    printf '%s = %s\n' pkgver $fullver pkgdesc "$pkgdesc" url "$url" builddate $SOURCE_DATE_EPOCH packager "$PACKAGER" size $size arch $pkgarch
-    for l in $license
-        printf 'license = %s\n' $l
-    end
-    for p in $groups
-        printf 'group = %s\n' $p
-    end
-    for p in $replaces
-        printf 'replaces = %s\n' $p
-    end
-    for p in $conflicts
-        printf 'conflict = %s\n' $p
-    end
-    for p in $provides
-        if string match -q -- '*.so' $p
-            for v in (lib_provides $p)
-                printf 'provides = %s\n' $v
-            end
-        else
-            printf 'provides = %s\n' $p
-        end
-    end
-    for p in $backup
-        printf 'backup = %s\n' $p
-    end
-    for p in $depends
-        printf 'depend = %s\n' $p
-    end
-    for p in $optdepends
-        printf 'optdepend = %s\n' $p
-    end
-    for p in $makedepends $makedepends_build $makedepends_host
-        printf 'makedepend = %s\n' $p
-    end
-end
+pkginfo {
+    local size = "$(find $pkgdir -type f -printf '%i %s\n' | sort -u -k1,1 | awk '{ s += $2 } END { print s + 0 }')"
+    local p = ()
+    local versioned = ()
+    local pkgtype = pkg
+    if test $#pkgnames -gt 1 {
+        pkgtype = split
+    }
+    echo "pkgname = $current"
+    echo "pkgbase = $pkgbase"
+    echo "xdata = pkgtype=$pkgtype"
+    echo "pkgver = $fullver"
+    echo "pkgdesc = $pkgdesc"
+    echo "url = $url"
+    echo "builddate = $SOURCE_DATE_EPOCH"
+    echo "packager = $PACKAGER"
+    echo "size = $size"
+    echo "arch = $pkgarch"
+    for p in $license {
+        echo "license = $p"
+    }
+    for p in $groups {
+        echo "group = $p"
+    }
+    for p in $replaces {
+        echo "replaces = $p"
+    }
+    for p in $conflicts {
+        echo "conflict = $p"
+    }
+    for p in $provides {
+        if string match -q -- '*.so' $p {
+            versioned = $(lib_provides $p) || {
+                unversioned_provides += $p
+                versioned = $p
+            }
+            for p in $versioned {
+                echo "provides = $p"
+            }
+        } else {
+            echo "provides = $p"
+        }
+    }
+    for p in $backup {
+        echo "backup = $p"
+    }
+    for p in $depends {
+        echo "depend = $p"
+    }
+    for p in $optdepends {
+        echo "optdepend = $p"
+    }
+    for p in $makedepends $makedepends_build $makedepends_host {
+        echo "makedepend = $p"
+    }
+}
 
-function buildinfo
-    printf '%s = %s\n' format 2 pkgname $current pkgbase $pkgbase pkgver $fullver pkgarch $pkgarch pkgbuild_sha256sum (sha256sum -- $tinybuild | string split -f1 ' ') packager "$PACKAGER" builddate $SOURCE_DATE_EPOCH buildtool makep buildtoolver $makep_version
-end
+buildinfo {
+    echo 'format = 2'
+    echo "pkgname = $current"
+    echo "pkgbase = $pkgbase"
+    echo "pkgver = $fullver"
+    echo "pkgarch = $pkgarch"
+    echo "pkgbuild_sha256sum = $(sha256sum -- $tinybuild | cut -d' ' -f1)"
+    echo "packager = $PACKAGER"
+    echo "builddate = $SOURCE_DATE_EPOCH"
+    echo 'buildtool = makep'
+    echo "buildtoolver = $makep_version"
+}
 
-function apply_owners -a tarfile
-    set -l yaml $srcdir/makep-owners.yaml
-    echo Contents: >$yaml
-    set -l n 0
-    for o in $owners
-        set -l f (string split -n ' ' -- $o)
-        set -l path (string trim -c / -- $f[1])
-        test -e $pkgdir/$path -o -L $pkgdir/$path; or continue
-        test -d $pkgdir/$path -a ! -L $pkgdir/$path; and set path $path/
-        set -l ids (string split : -- $f[2])
-        set -l user (getent passwd $ids[1] | string split -f1 :)
-        set -l group (getent group $ids[2] | string split -f1 :)
-        printf '    - Filename: %s\n      UID: %s\n      GID: %s\n      Username: "%s"\n      Groupname: "%s"\n' $path $ids[1] $ids[2] "$user" "$group" >>$yaml
-        set -q f[3]; and printf '      Mode: 0%s\n' $f[3] >>$yaml
-        set n (math $n + 1)
-    end
-    set -g owned 0
-    test $n -gt 0; or return 0
-    set owned 1
-    command -q metatar; or die "owners is set, but metatar is not installed (add it to makedepends)"
-    metatar -s -f $tarfile $srcdir/makep-base.yaml >/dev/null; or return
-    metatar -m -f $srcdir/makep-base.yaml $yaml $srcdir/makep-merged.yaml >/dev/null; or return
-    metatar -a -f -o $tarfile $srcdir/makep-merged.yaml $tarfile.owned >/dev/null; or return
+apply_owners {
+    local tarfile = $args[1]
+    local yaml = $srcdir/makep-owners.yaml
+    local n = 0
+    local o = ()
+    local f = ()
+    local path = ()
+    local ids = ()
+    local user = ()
+    local group = ()
+    echo Contents: > $yaml
+    for o in $owners {
+        read -a f <<< $o
+        path = "$(string replace -r -- '^/' '' $f[1])"
+        path = "$(string replace -r -- '/$' '' $path)"
+        if ! test -e $pkgdir/$path -o -L $pkgdir/$path {
+            continue
+        }
+        if test -d $pkgdir/$path && ! test -L $pkgdir/$path {
+            path = $path/
+        }
+        ids = $(string split -- : $f[2])
+        user = "$(getent passwd $ids[1] | cut -d: -f1 || true)"
+        group = "$(getent group $ids[2] | cut -d: -f1 || true)"
+        printf '    - Filename: %s\n      UID: %s\n      GID: %s\n      Username: "%s"\n      Groupname: "%s"\n' $path "$ids[1]" "$ids[2]" $user $group >> $yaml
+        if test -n "$f[3]" {
+            printf '      Mode: 0%s\n' $f[3] >> $yaml
+        }
+        n = $(math $n + 1)
+    }
+    global owned = 0
+    if test $n -eq 0 {
+        return 0
+    }
+    owned = 1
+    if ! command -v metatar > /dev/null {
+        die 'owners is set, but metatar is not installed (add it to makedepends)'
+    }
+    metatar -s -f $tarfile $srcdir/makep-base.yaml > /dev/null
+    metatar -m -f $srcdir/makep-base.yaml $yaml $srcdir/makep-merged.yaml > /dev/null
+    metatar -a -f -o $tarfile $srcdir/makep-merged.yaml $tarfile.owned > /dev/null
     mv -f $tarfile.owned $tarfile
-end
+}
 
-function make_package
-    set -l root --uid 0 --gid 0 --uname root --gname root
-    set -l file $outdir/$current-$fullver-$pkgarch.pkg.tar.zst
-    set -l payload $srcdir/makep-payload.tar
-    set -l meta $srcdir/makep-meta.tar
+make_package {
+    local root = --uid 0 --gid 0 --uname root --gname root
+    local file = $outdir/$current-$fullver-$pkgarch.pkg.tar.zst
+    local payload = $srcdir/makep-payload.tar
+    local meta = $srcdir/makep-meta.tar
+    local metafiles = ()
+    local mtree = --format=mtree '--options=!all,use-set,type,uid,gid,mode,time,size,sha256,link'
+    local ok = 1
     mkdir -p $outdir
-    pushd $pkgdir
-    if set -q install[1]
-        cp -- $startdir/$install .INSTALL; or die "missing install file $install"
-    end
-    set -e unversioned_provides
-    pkginfo >.PKGINFO
-    set -q unversioned_provides[1]; and die "$current: no versioned shared object for $unversioned_provides in provides"
-    buildinfo >.BUILDINFO
-    find . -exec touch -h -d @$SOURCE_DATE_EPOCH -- '{}' +
-    set -l metafiles .BUILDINFO .PKGINFO
-    test -e .INSTALL; and set metafiles .BUILDINFO .INSTALL .PKGINFO
-    rm -f $payload
-    find . -mindepth 1 ! -path ./.BUILDINFO ! -path ./.INSTALL ! -path ./.MTREE ! -path ./.PKGINFO -printf '%P\0' | LC_ALL=C sort -z | LANG=C bsdtar -cnf $payload $root --no-fflags --no-read-sparse --null --files-from -; or die "could not archive $pkgdir"
-    apply_owners $payload; or die "could not apply owners"
-    LANG=C bsdtar -cnf $meta $root $metafiles; or die "could not archive the package metadata"
-    set -l mtree --format=mtree --options='!all,use-set,type,uid,gid,mode,time,size,sha256,link'
-    if test $owned -eq 1
-        LANG=C bsdtar -cnf - $mtree @$meta @$payload | gzip -c -f -n >.MTREE
-    else
-        find . -mindepth 1 ! -name .MTREE -printf '%P\0' | LC_ALL=C sort -z | LANG=C bsdtar -cnf - $root $mtree --null --files-from - | gzip -c -f -n >.MTREE
-    end
-    touch -d @$SOURCE_DATE_EPOCH .MTREE
-    set metafiles (printf '%s\n' $metafiles .MTREE | LC_ALL=C sort)
-    LANG=C bsdtar -cnf $meta $root $metafiles; or die "could not archive the package metadata"
-    LANG=C bsdtar -cnf - @$meta @$payload | zstd -c -T0 -q - >$file.part
-    set -l st $pipestatus
-    rm -f $payload $meta
-    popd
-    string match -qv 0 -- $st; and begin
+    if ! test -d $pkgdir {
+        die "no $pkgdir"
+    }
+    cd $pkgdir {
+        if test -n "$install[1]" {
+            cp -- $startdir/$install[1] .INSTALL || die "missing install file $install[1]"
+        }
+        global unversioned_provides = ()
+        pkginfo > .PKGINFO
+        if test $#unversioned_provides -gt 0 {
+            die "$current: no versioned shared object for $unversioned_provides in provides"
+        }
+        buildinfo > .BUILDINFO
+        find . -exec touch -h -d "@$SOURCE_DATE_EPOCH" -- '{}' +
+        metafiles = .BUILDINFO .PKGINFO
+        if test -e .INSTALL {
+            metafiles = .BUILDINFO .INSTALL .PKGINFO
+        }
+        rm -f $payload
+        find . -mindepth 1 ! -path ./.BUILDINFO ! -path ./.INSTALL ! -path ./.MTREE ! -path ./.PKGINFO -printf '%P\0' | env LC_ALL=C sort -z | env LANG=C bsdtar -cnf $payload $root --no-fflags --no-read-sparse --null --files-from - || die "could not archive $pkgdir"
+        apply_owners $payload || die 'could not apply owners'
+        env LANG=C bsdtar -cnf $meta $root $metafiles || die 'could not archive the package metadata'
+        if test $owned -eq 1 {
+            env LANG=C bsdtar -cnf - $mtree @$meta @$payload | gzip -c -f -n > .MTREE
+        } else {
+            find . -mindepth 1 ! -name .MTREE -printf '%P\0' | env LC_ALL=C sort -z | env LANG=C bsdtar -cnf - $root $mtree --null --files-from - | gzip -c -f -n > .MTREE
+        }
+        touch -d "@$SOURCE_DATE_EPOCH" .MTREE
+        metafiles = $(printf '%s\n' $metafiles .MTREE | env LC_ALL=C sort)
+        env LANG=C bsdtar -cnf $meta $root $metafiles || die 'could not archive the package metadata'
+        env LANG=C bsdtar -cnf - @$meta @$payload | zstd -c -T0 -q - > $file.part || ok = 0
+        rm -f $payload $meta
+    }
+    if test $ok -eq 0 {
         rm -f $file.part
-        die "could not create the package"
-    end
+        die 'could not create the package'
+    }
     mv -f $file.part $file
     echo "makep: built $file"
-end
+}
 
-function package_split -a name
-    for v in $meta_vars
-        set -l base base_$v
-        set -g $v $$base
-    end
-    set -g current $name
-    set -g pkgname $name
-    set -g pkgdir $startdir/pkg/$name
+
+package_split {
+    local name = $args[1]
+    local v = ()
+    local b = ()
+    local fn = ()
+    local f = ()
+    local check = ()
+    for v in $meta_vars {
+        b = base_$v
+        set -g $v $$b
+    }
+    global current = $name
+    pkgname = $name
+    pkgdir = $startdir/pkg/$name
     mkdir -p $pkgdir
-    set -l fn package_$name
-    functions -q $fn; or set fn package
-    if not functions -q $fn; and set -q style[1]; and not set -q pkgnames[2]
-        set fn style_package
-    end
-    if functions -q $fn
+    fn = package_$name
+    if ! defined -f $fn {
+        fn = package
+    }
+    if ! defined -f $fn && test -n "$style" -a $#pkgnames -eq 1 {
+        fn = style_package
+    }
+    if defined -f $fn {
         echo "makep: $fn"
-        pushd $srcdir
-        # A function that ends with set keeps the status it was called with, so start from 0
-        if test $verbose -eq 1
-            set -g fish_trace 1
-        end
-        true
-        $fn
-        set -l st $status
-        set -e fish_trace
-        popd
-        test $st -eq 0; or die "$fn failed with status $st"
-    end
-    for f in $install_license
-        install -Dm644 -t $pkgdir/usr/share/licenses/$name/ -- $srcdir/$builddir/$f; or die "missing license file $f"
-    end
-    test -n "$(ls -A $pkgdir)"; or echo "makep: warning: $name is empty" >&2
-    set -g pkgarch $carch
-    test "$arch" = any; and set pkgarch any
+        run_function $fn || die "$fn failed with status $status ($makep_failure)"
+    }
+    for f in $install_license {
+        install -Dm644 -t $pkgdir/usr/share/licenses/$name/ -- $srcdir/$builddir/$f || die "missing license file $f"
+    }
+    if test -z "$(ls -A $pkgdir)" {
+        echo "makep: warning: $name is empty" >&2
+    }
+    global pkgarch = $carch
+    if test "$arch" = any {
+        pkgarch = any
+    }
     tidy_package
     drop_prefix_map
     strip_binaries
     sstrip_binaries
     zipman
-    set -g makep_problems
-    emit makep_check $name $pkgdir
-    if set -q makep_problems[1]
+    global makep_problems = ()
+    for check in $(functions 'makep_check_*') {
+        $check $name $pkgdir
+    }
+    if test $#makep_problems -gt 0 {
         printf 'makep: %s\n' $makep_problems >&2
         die "checks failed for $name"
-    end
+    }
     make_package
-end
+}
 
-rm -rf $srcdir $startdir/pkg
-mkdir -p $srcdir
-if test $updsums -eq 1
-    for kind in $checksum_kinds
-        set -g new_$kind
-        for i in (seq (count $source))
-            set -ga new_$kind -
-        end
-    end
-else
-    for kind in $checksum_kinds
-        contains -- SKIP $$kind; and die "$kind has SKIP, but every source needs its checksum (run makep --updsums)"
-    end
-end
-fetch_sources
-if test $updsums -eq 1
-    write_sums
-    rm -rf $srcdir
-    echo "makep: updated the checksums in $tinybuild"
-    exit 0
-end
-test $fetchonly -eq 1; and exit 0
-run_step prepare
-test $nobuild -eq 1; and exit 0
-run_step build
-for name in $pkgnames
-    package_split $name
-end
+
+main $args

@@ -1,41 +1,41 @@
-set pkgname libtheora
-set pkgver 1.2.0
-set pkgrel 1
-set pkgdesc 'Standard encoder and decoder library for the Theora video compression format'
-set arch i486 i686 x32
-set url https://www.theora.org/
-set nvchecker source=git git=https://github.com/xiph/theora.git prefix=v 'exclude_regex=.*(alpha|beta|RC).*'
-set license BSD-3-Clause
-set depends glibc libogg
+pkgname = libtheora
+pkgver = 1.2.0
+pkgrel = 1
+pkgdesc = 'Standard encoder and decoder library for the Theora video compression format'
+arch = i486 i686 x32
+url = https://www.theora.org/
+nvchecker = source=git git=https://github.com/xiph/theora.git prefix=v 'exclude_regex=.*(alpha|beta|RC).*'
+license = BSD-3-Clause
+depends = glibc libogg
 # No documentation (doxygen) and no examples (--disable-examples): sdl, libpng and libvorbis were only for the examples
-set makedepends git
-set source "git+https://github.com/xiph/theora.git#tag=v$pkgver"
-set b2sums 50ed821f0a8ee98c95ea638c66740dda5d2346b70742f1834b96f0089d219c9f3b0d0fad539138b7c514f47d968a550fa842bfff22935db748caf6a4c489428c
-set flags arch
+makedepends = git
+source = "git+https://github.com/xiph/theora.git#tag=v$pkgver"
+b2sums = 50ed821f0a8ee98c95ea638c66740dda5d2346b70742f1834b96f0089d219c9f3b0d0fad539138b7c514f47d968a550fa842bfff22935db748caf6a4c489428c
+flags = arch
 
-function prepare
-    cd theora; or return
-    autoreconf -fi; or return
-end
+prepare {
+    cd theora
+    autoreconf -fi
+}
 
-function build
-    cd theora; or return
+build {
+    cd theora
     ./configure \
         --prefix=/usr \
         --sysconfdir=/etc \
         --localstatedir=/var \
         --disable-doc \
-        --disable-examples; or return
-    make; or return
-end
+        --disable-examples
+    make
+}
 
-function check
-    cd theora; or return
-    make check; or return
-end
+check {
+    cd theora
+    make check
+}
 
-function package
-    cd theora; or return
-    make DESTDIR="$pkgdir" install; or return
-    install -Dm644 -t "$pkgdir/usr/share/licenses/$pkgname/" LICENSE COPYING; or return
-end
+package {
+    cd theora
+    make DESTDIR="$pkgdir" install
+    install -Dm644 -t "$pkgdir/usr/share/licenses/$pkgname/" LICENSE COPYING
+}

@@ -1,0 +1,27 @@
+makep_check_lib64 {
+    local name = $args[1]
+    local dir = $args[2]
+    local f = ()
+    local lines = ()
+    local rpath = ()
+    local re = '/lib64([/:;"'\''[:space:]]|$)'
+    if test "$pkgbase" = filesystem {
+        return 0
+    }
+    for f in $(find $dir/usr/lib $dir/usr/share/pkgconfig '(' -name '*.pc' -o -name '*Targets*.cmake' -o -name '*.la' ')' -type f 2> /dev/null || true) {
+        match $f {
+            *.pc { lines = "$(grep -E '^(libdir|Libs|Libs\.private)[[:space:]]*[=:].*' $f || true)" }
+            *.la { lines = "$(grep -E '^libdir=.*' $f || true)" }
+            * { lines = "$(grep -E '.*(IMPORTED_LOCATION|IMPORTED_SONAME|INTERFACE_LINK_DIRECTORIES|_IMPORT_PREFIX}/lib).*' $f || true)" }
+        }
+        if grep -qE -- $re <<< $lines {
+            makep_problems += "$name: $(string replace -- "$dir/" '' $f) points to lib64, where Tiny Hat has no libraries"
+        }
+    }
+    for f in $(find $dir -type f '(' -name '*.so' -o -name '*.so.*' -o -perm -u+x ')') {
+        rpath = "$(readelf -d -- $f 2> /dev/null | sed -nE 's/.*\((RUNPATH|RPATH)\).*\[(.*)\].*/\2/p' | head -n 1 || true)"
+        if grep -qE -- $re <<< $rpath {
+            makep_problems += "$name: $(string replace -- "$dir/" '' $f) has the run path $rpath, with lib64, where Tiny Hat has no libraries"
+        }
+    }
+}

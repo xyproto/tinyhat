@@ -1,23 +1,23 @@
-set pkgname llhttp
-set pkgver 9.3.1
-set pkgrel 1
-set pkgdesc 'Port of http_parser to llparse'
-set arch i486 i686 x32
-set url https://llhttp.org
-set nvchecker source=git git=https://github.com/nodejs/llhttp.git prefix=v
-set license MIT
-set depends glibc
-set makedepends cmake
-set source "llhttp-release-v$pkgver.tar.gz::https://github.com/nodejs/llhttp/archive/refs/tags/release/v$pkgver.tar.gz"
-set sha256sums c14a93f287d3dbd6580d08af968294f8bcc61e1e1e3c34301549d00f3cf09365
-set flags arch
+pkgname = llhttp
+pkgver = 9.3.1
+pkgrel = 1
+pkgdesc = 'Port of http_parser to llparse'
+arch = i486 i686 x32
+url = https://llhttp.org
+nvchecker = source=git git=https://github.com/nodejs/llhttp.git prefix=v
+license = MIT
+depends = glibc
+makedepends = cmake
+source = "llhttp-release-v$pkgver.tar.gz::https://github.com/nodejs/llhttp/archive/refs/tags/release/v$pkgver.tar.gz"
+sha256sums = c14a93f287d3dbd6580d08af968294f8bcc61e1e1e3c34301549d00f3cf09365
+flags = arch
 
-function build
-    cmake -B build -S $pkgname-release-v$pkgver -DBUILD_SHARED_LIBS=ON -DCMAKE_INSTALL_PREFIX=/usr; or return
-    cmake --build build; or return
-end
+build {
+    cmake -B build -S $pkgname-release-v$pkgver -DBUILD_SHARED_LIBS=ON -DCMAKE_INSTALL_PREFIX=/usr
+    cmake --build build
+}
 
-function package
-    DESTDIR="$pkgdir" cmake --install build; or return
-    install -vDm644 -t "$pkgdir/usr/share/licenses/$pkgname" $pkgname-release-v$pkgver/LICENSE; or return
-end
+package {
+    DESTDIR="$pkgdir" cmake --install build
+    install -vDm644 -t "$pkgdir/usr/share/licenses/$pkgname" $pkgname-release-v$pkgver/LICENSE
+}

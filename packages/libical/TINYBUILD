@@ -1,24 +1,24 @@
-set pkgbase libical
-set pkgname libical
-set pkgver 4.0.7
-set pkgrel 1
-set pkgdesc 'An open source reference implementation of the icalendar data type and serialization format'
-set arch i486 i686 x32
-set url https://github.com/libical/libical
-set nvchecker source=git git=https://github.com/libical/libical.git prefix=v
-set license LGPL-2.1-only MPL-2.0
-set depends glib2 glibc icu libgcc libstdc++ libxml2
+pkgbase = libical
+pkgname = libical
+pkgver = 4.0.7
+pkgrel = 1
+pkgdesc = 'An open source reference implementation of the icalendar data type and serialization format'
+arch = i486 i686 x32
+url = https://github.com/libical/libical
+nvchecker = source=git git=https://github.com/libical/libical.git prefix=v
+license = LGPL-2.1-only MPL-2.0
+depends = glib2 glibc icu libgcc libstdc++ libxml2
 # No documentation (doxygen, gi-docgen), Java bindings (jdk-openjdk) or tests (python-gobject)
-set makedepends cmake git
-set source "git+https://github.com/libical/libical#tag=v$pkgver"
-set sha256sums 15bd37725c6f7c303965eed722f1dab2a728b13786da80cb1c67f54a8a197b75
-set flags arch
+makedepends = cmake git
+source = "git+https://github.com/libical/libical#tag=v$pkgver"
+sha256sums = 15bd37725c6f7c303965eed722f1dab2a728b13786da80cb1c67f54a8a197b75
+flags = arch
 
-function build
-    cmake -S $pkgname -B build -DCMAKE_BUILD_TYPE=None -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_INSTALL_LIBEXECDIR=lib -DLIBICAL_BUILD_DOCS=false -DLIBICAL_GLIB_BUILD_DOCS=false -DLIBICAL_BUILD_TESTING=false -DLIBICAL_JAVA_BINDINGS=false -DLIBICAL_GOBJECT_INTROSPECTION=false -DLIBICAL_GLIB_VAPI=false -DCMAKE_DISABLE_FIND_PACKAGE_BerkeleyDB=true; or return
-    cmake --build build; or return
-end
+build {
+    cmake -S $pkgname -B build -DCMAKE_BUILD_TYPE=None -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_INSTALL_LIBEXECDIR=lib -DLIBICAL_BUILD_DOCS=false -DLIBICAL_GLIB_BUILD_DOCS=false -DLIBICAL_BUILD_TESTING=false -DLIBICAL_JAVA_BINDINGS=false -DLIBICAL_GOBJECT_INTROSPECTION=false -DLIBICAL_GLIB_VAPI=false -DCMAKE_DISABLE_FIND_PACKAGE_BerkeleyDB=true
+    cmake --build build
+}
 
-function package_libical
-    DESTDIR="$pkgdir" cmake --install build; or return
-end
+package_libical {
+    DESTDIR="$pkgdir" cmake --install build
+}

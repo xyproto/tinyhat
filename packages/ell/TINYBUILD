@@ -1,24 +1,24 @@
-set pkgname ell
-set pkgver 0.83
-set pkgrel 1
-set pkgdesc 'Embedded Linux library'
-set arch i486 i686 x32
-set url https://git.kernel.org/pub/scm/libs/ell/ell.git/
-set nvchecker source=git git=https://git.kernel.org/pub/scm/libs/ell/ell.git use_max_tag=true
-set license LGPL-2.1-or-later
-set depends libgcc glibc
-set checkdepends dbus procps-ng
-set source "https://mirrors.edge.kernel.org/pub/linux/libs/ell/ell-$pkgver.tar.xz"
-set sha256sums 39a562f5ab2768e69da1ffbb1f98a8eb3483baffc7d2ef6adc3705e4fd4e53fb
-set flags arch
+pkgname = ell
+pkgver = 0.83
+pkgrel = 1
+pkgdesc = 'Embedded Linux library'
+arch = i486 i686 x32
+url = https://git.kernel.org/pub/scm/libs/ell/ell.git/
+nvchecker = source=git git=https://git.kernel.org/pub/scm/libs/ell/ell.git use_max_tag=true
+license = LGPL-2.1-or-later
+depends = libgcc glibc
+checkdepends = dbus procps-ng
+source = "https://mirrors.edge.kernel.org/pub/linux/libs/ell/ell-$pkgver.tar.xz"
+sha256sums = 39a562f5ab2768e69da1ffbb1f98a8eb3483baffc7d2ef6adc3705e4fd4e53fb
+flags = arch
 
-function build
-    cd "$pkgname-$pkgver"; or return
-    ./configure --prefix=/usr; or return
-    make; or return
-end
+build {
+    cd "$pkgname-$pkgver"
+    ./configure --prefix=/usr
+    make
+}
 
-function package
-    cd "$pkgname-$pkgver"; or return
-    make DESTDIR="$pkgdir/" install; or return
-end
+package {
+    cd "$pkgname-$pkgver"
+    make DESTDIR="$pkgdir/" install
+}

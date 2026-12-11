@@ -1,37 +1,37 @@
-set pkgbase openjph
-set pkgname openjph
-set pkgver 0.32.0
-set pkgrel 2
-set pkgdesc 'Open-source implementation of JPEG2000 Part-15'
-set arch i486 i686 x32
-set url https://github.com/aous72/OpenJPH/
-set nvchecker source=git git=https://github.com/aous72/OpenJPH/
-set license BSD-2-Clause
+pkgbase = openjph
+pkgname = openjph
+pkgver = 0.32.0
+pkgrel = 2
+pkgdesc = 'Open-source implementation of JPEG2000 Part-15'
+arch = i486 i686 x32
+url = https://github.com/aous72/OpenJPH/
+nvchecker = source=git git=https://github.com/aous72/OpenJPH/
+license = BSD-2-Clause
 # No documentation (doxygen)
-set makedepends cmake git libtiff
-set source "git+https://github.com/aous72/OpenJPH#tag=$pkgver"
-set sha256sums 08bdab8ec90f7fd930c310aaafad2ae5a1c59288a91420edb218738a86b26aa7
-set flags arch
+makedepends = cmake git libtiff
+source = "git+https://github.com/aous72/OpenJPH#tag=$pkgver"
+sha256sums = 08bdab8ec90f7fd930c310aaafad2ae5a1c59288a91420edb218738a86b26aa7
+flags = arch
 
-function build
-    set -l simd
+build {
+    local simd = ()
     # The i686 baseline has no SSE2: the SSE/SSE2 code paths fail to compile
     # ("inlining failed in call to 'always_inline' ... target specific option
     # mismatch"), so build the generic, SIMD-free code there.
-    test $CARCH = i486; and set simd -DOJPH_DISABLE_SIMD:BOOL=ON
+    test $CARCH = i486 && simd = -DOJPH_DISABLE_SIMD:BOOL=ON
     cmake -B build -S OpenJPH \
         -G 'Unix Makefiles' \
         $simd \
         -DCMAKE_BUILD_TYPE:STRING=None \
         -DCMAKE_INSTALL_PREFIX:PATH=/usr \
         -DOJPH_BUILD_TESTS:BOOL=OFF \
-        -Wno-dev; or return
-    cmake --build build; or return
-end
+        -Wno-dev
+    cmake --build build
+}
 
-function package_openjph
-    set depends glibc libgcc libstdc++ libtiff
+package_openjph {
+    depends = glibc libgcc libstdc++ libtiff
 
-    DESTDIR="$pkgdir" cmake --install build; or return
-    install -D -m644 OpenJPH/LICENSE -t "$pkgdir/usr/share/licenses/$pkgname"; or return
-end
+    DESTDIR="$pkgdir" cmake --install build
+    install -D -m644 OpenJPH/LICENSE -t "$pkgdir/usr/share/licenses/$pkgname"
+}

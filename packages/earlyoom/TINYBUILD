@@ -1,33 +1,33 @@
-set pkgname earlyoom
-set pkgver 1.9.0
-set pkgrel 1
-set pkgdesc 'Early OOM Daemon for Linux'
-set arch i486 i686 x32
-set url https://github.com/rfjakob/earlyoom
-set nvchecker source=git git=https://github.com/rfjakob/earlyoom.git prefix=v
-set license MIT
-set depends glibc
-set optdepends 'systembus-notify: desktop notifications'
-set backup etc/default/earlyoom
-set source "https://github.com/rfjakob/$pkgname/archive/v$pkgver/$pkgname-$pkgver.tar.gz"
-set sha256sums b2fe5e1e071a5a000b22fb9602c068fd69d09c057f0ba972dfc5d85daf464b2a
-set flags arch
+pkgname = earlyoom
+pkgver = 1.9.0
+pkgrel = 1
+pkgdesc = 'Early OOM Daemon for Linux'
+arch = i486 i686 x32
+url = https://github.com/rfjakob/earlyoom
+nvchecker = source=git git=https://github.com/rfjakob/earlyoom.git prefix=v
+license = MIT
+depends = glibc
+optdepends = 'systembus-notify: desktop notifications'
+backup = etc/default/earlyoom
+source = "https://github.com/rfjakob/$pkgname/archive/v$pkgver/$pkgname-$pkgver.tar.gz"
+sha256sums = b2fe5e1e071a5a000b22fb9602c068fd69d09c057f0ba972dfc5d85daf464b2a
+flags = arch
 
-function prepare
-    cd "$pkgname-$pkgver"; or return
-    sed "/systemctl|chcon/d" -ri Makefile; or return
-    sed '/^DynamicUser=/a SupplementaryGroups=proc' -i earlyoom.service.in; or return
-    sed 's;^EARLYOOM_ARGS="(.*)";EARLYOOM_ARGS="\1 -n --avoid \'(^|/)(init|systemd|Xorg|sshd)$\'";' -ri earlyoom.default; or return
-end
+prepare {
+    cd "$pkgname-$pkgver"
+    sed "/systemctl|chcon/d" -ri Makefile
+    sed '/^DynamicUser=/a SupplementaryGroups=proc' -i earlyoom.service.in
+    sed "s;^EARLYOOM_ARGS=\"(.*)\";EARLYOOM_ARGS=\"\\1 -n --avoid '(^|/)(init|systemd|Xorg|sshd)\$'\";" -ri earlyoom.default
+}
 
-function build
-    cd "$pkgname-$pkgver"; or return
-    make PREFIX=/usr SYSTEMDUNITDIR=/usr/lib/systemd/system VERSION=$pkgver earlyoom; or return
-end
+build {
+    cd "$pkgname-$pkgver"
+    make PREFIX=/usr SYSTEMDUNITDIR=/usr/lib/systemd/system VERSION=$pkgver earlyoom
+}
 
-function package
-    cd "$pkgname-$pkgver"; or return
+package {
+    cd "$pkgname-$pkgver"
     # No man page (pandoc)
-    make install DESTDIR="$pkgdir" PANDOC= PREFIX=/usr SYSTEMDUNITDIR=/usr/lib/systemd/system; or return
-    install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"; or return
-end
+    make install DESTDIR="$pkgdir" PANDOC= PREFIX=/usr SYSTEMDUNITDIR=/usr/lib/systemd/system
+    install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

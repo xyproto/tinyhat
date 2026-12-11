@@ -1,31 +1,31 @@
-set pkgname cabextract
-set pkgver 1.11
-set pkgrel 3
-set pkgdesc 'A program to extract Microsoft cabinet (.CAB) files'
-set arch i486 i686 x32
-set license GPL-2.0-or-later
-set url https://www.cabextract.org.uk/
-set nvchecker source=git git=https://github.com/kyz/libmspack.git prefix=v
-set depends glibc
-set makedepends git
-set source "git+https://github.com/kyz/libmspack.git#tag=v$pkgver"
-set b2sums 180c2632b9ed9f2863338ef7c171f2566bc026fd66c5ced367379a24fa3e10b71eb6d6644da595266ca876b6ec1d45380bbb98b1c2060c9cc28f0838254c5368
-set flags arch
+pkgname = cabextract
+pkgver = 1.11
+pkgrel = 3
+pkgdesc = 'A program to extract Microsoft cabinet (.CAB) files'
+arch = i486 i686 x32
+license = GPL-2.0-or-later
+url = https://www.cabextract.org.uk/
+nvchecker = source=git git=https://github.com/kyz/libmspack.git prefix=v
+depends = glibc
+makedepends = git
+source = "git+https://github.com/kyz/libmspack.git#tag=v$pkgver"
+b2sums = 180c2632b9ed9f2863338ef7c171f2566bc026fd66c5ced367379a24fa3e10b71eb6d6644da595266ca876b6ec1d45380bbb98b1c2060c9cc28f0838254c5368
+flags = arch
 
-function prepare
-    cd libmspack/cabextract; or return
-    autoreconf -fiv; or return
-end
+prepare {
+    cd libmspack/cabextract
+    autoreconf -fiv
+}
 
-function build
-    cd libmspack/cabextract; or return
+build {
+    cd libmspack/cabextract
     ./configure \
         --prefix=/usr \
         --sysconfdir=/etc \
-        --mandir=/usr/share/man; or return
-    make; or return
-end
+        --mandir=/usr/share/man
+    make
+}
 
-function package
-    make DESTDIR="$pkgdir" -C libmspack/cabextract install; or return
-end
+package {
+    make DESTDIR="$pkgdir" -C libmspack/cabextract install
+}

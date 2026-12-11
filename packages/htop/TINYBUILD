@@ -1,57 +1,57 @@
-set pkgname htop
-set pkgver 3.5.3
-set pkgrel 1
-set pkgdesc 'Interactive process viewer'
-set arch i486 i686 x32
-set url https://htop.dev/
-set nvchecker source=git git=https://github.com/htop-dev/htop.git
-set license GPL
-set depends libcap libcap.so libnl ncurses libncursesw.so
-set makedepends git lm_sensors
-set optdepends 'lm_sensors: show cpu temperatures' \
-    'lsof: show files opened by a process' \
-    'strace: attach to a running process'
-set options '!emptydirs'
-set flags arch
-set source "git+https://github.com/htop-dev/htop.git#tag=$pkgver"
-set sha256sums a4619a140f8374c526d27cf5f892b2dceaee27b33a0446d902c35962a5159850
+pkgname = htop
+pkgver = 3.5.3
+pkgrel = 1
+pkgdesc = 'Interactive process viewer'
+arch = i486 i686 x32
+url = https://htop.dev/
+nvchecker = source=git git=https://github.com/htop-dev/htop.git
+license = GPL
+depends = libcap libcap.so libnl ncurses libncursesw.so
+makedepends = git lm_sensors
+optdepends = (
+    'lm_sensors: show cpu temperatures' 'lsof: show files opened by a process' 'strace: attach to a running process'
+)
+options = '!emptydirs'
+flags = arch
+source = "git+https://github.com/htop-dev/htop.git#tag=$pkgver"
+sha256sums = a4619a140f8374c526d27cf5f892b2dceaee27b33a0446d902c35962a5159850
 
-set -g _backports
+_backports = ()
 
-set -g _reverts
+_reverts = ()
 
-function prepare
-    cd $pkgname; or return
+prepare {
+    cd $pkgname
 
-    set -l _l
-    for _c in $_backports
-        if string match -q '*..*' -- $_c
-            set _l --reverse
-        else
-            set _l --max-count=1
-        end
-        git log --oneline $_l $_c; or return
-        git cherry-pick --mainline 1 --no-commit $_c; or return
-    end
-    for _c in $_reverts
-        if string match -q '*..*' -- $_c
-            set _l --reverse
-        else
-            set _l --max-count=1
-        end
-        git log --oneline $_l $_c; or return
-        git revert --mainline 1 --no-commit $_c; or return
-    end
+    local _l = ()
+    for _c in $_backports {
+        if string match -q '*..*' -- $_c {
+            _l = --reverse
+        } else {
+            _l = --max-count=1
+        }
+        git log --oneline $_l $_c
+        git cherry-pick --mainline 1 --no-commit $_c
+    }
+    for _c in $_reverts {
+        if string match -q '*..*' -- $_c {
+            _l = --reverse
+        } else {
+            _l = --max-count=1
+        }
+        git log --oneline $_l $_c
+        git revert --mainline 1 --no-commit $_c
+    }
 
     sed -i \
         -e "/^m4_define(\[htop_release_version\],/ c m4_define([htop_release_version], [$pkgver-$pkgrel-arch])" \
-        -e '/^AC_INIT/s|m4_defn(\[htop_git_version\])||' configure.ac; or return
+        -e '/^AC_INIT/s|m4_defn(\[htop_git_version\])||' configure.ac
 
-    autoreconf -fi; or return
-end
+    autoreconf -fi
+}
 
-function build
-    cd $pkgname; or return
+build {
+    cd $pkgname
 
     ./configure \
         --prefix=/usr \
@@ -62,13 +62,13 @@ function build
         --enable-openvz \
         --enable-sensors \
         --enable-unicode \
-        --enable-vserver; or return
+        --enable-vserver
 
-    make; or return
-end
+    make
+}
 
-function package
-    cd $pkgname; or return
+package {
+    cd $pkgname
 
-    make DESTDIR="$pkgdir" install; or return
-end
+    make DESTDIR="$pkgdir" install
+}

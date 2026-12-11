@@ -1,39 +1,39 @@
-set pkgname libdatrie
-set pkgver 0.2.14
-set pkgrel 1
-set pkgdesc 'Double-array trie library'
-set arch i486 i686 x32
-set url https://linux.thai.net/projects/datrie
-set nvchecker source=git git=https://github.com/tlwg/libdatrie.git prefix=v
-set license LGPL-2.1-or-later
-set depends glibc
+pkgname = libdatrie
+pkgver = 0.2.14
+pkgrel = 1
+pkgdesc = 'Double-array trie library'
+arch = i486 i686 x32
+url = https://linux.thai.net/projects/datrie
+nvchecker = source=git git=https://github.com/tlwg/libdatrie.git prefix=v
+license = LGPL-2.1-or-later
+depends = glibc
 # No documentation (doxygen)
-set makedepends git
-set source "git+https://github.com/tlwg/libdatrie.git#tag=v$pkgver"
-set b2sums 5f3490116639086eeeccc05151e4cc75d55764c22ee2465f14ba53fba59a4d8727ee8ad4bf19bba19ee6dbfca82d72a8e60395a6e42ceea7547cfef985d9ac70
-set flags arch
+makedepends = git
+source = "git+https://github.com/tlwg/libdatrie.git#tag=v$pkgver"
+b2sums = 5f3490116639086eeeccc05151e4cc75d55764c22ee2465f14ba53fba59a4d8727ee8ad4bf19bba19ee6dbfca82d72a8e60395a6e42ceea7547cfef985d9ac70
+flags = arch
 
-function prepare
-    cd $pkgname; or return
-    autoreconf -fi; or return
-end
+prepare {
+    cd $pkgname
+    autoreconf -fi
+}
 
-function build
-    cd $pkgname; or return
+build {
+    cd $pkgname
     ./configure \
         --prefix=/usr \
         --sysconfdir=/etc \
         --localstatedir=/var \
-        --disable-doxygen-doc; or return
-    make; or return
-end
+        --disable-doxygen-doc
+    make
+}
 
-function check
-    cd $pkgname; or return
-    make check; or return
-end
+check {
+    cd $pkgname
+    make check
+}
 
-function package
-    cd $pkgname; or return
-    make DESTDIR="$pkgdir" install; or return
-end
+package {
+    cd $pkgname
+    make DESTDIR="$pkgdir" install
+}

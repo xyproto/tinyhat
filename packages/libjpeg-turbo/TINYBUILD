@@ -1,47 +1,48 @@
-set pkgname libjpeg-turbo
-set pkgver 3.2.1
-set pkgrel 1
-set pkgdesc 'JPEG image codec with accelerated baseline compression and decompression'
-set url https://libjpeg-turbo.org/
-set nvchecker source=git git=https://github.com/libjpeg-turbo/libjpeg-turbo 'exclude_regex=.*(rc|RC|alpha|beta|90).*'
-set -g _url https://github.com/libjpeg-turbo/libjpeg-turbo/
-set arch i486 i686 x32
-set license BSD-3-Clause IJG
-set depends glibc
-set makedepends cmake ninja nasm
-set provides libjpeg libjpeg.so libturbojpeg.so
-set source "$_url/releases/download/$pkgver/$pkgname-$pkgver.tar.gz"
-set sha512sums 8a0be9e42f4dd0634d61ec76b959f8942c70237848bb2854baad8abd352483784b7c4f099823368fb3e40be5d9200fb4b2574aecdcebf225d74b09dc217948eb
-set b2sums eeae531ca1dd7665f72e97eb77d47f00251e965758cc6808434082b13c9ef193a86de9281a2e1c541339d00a8641d324452a8654c39e10c45530f5ea39175b5c
-set flags arch
+pkgname = libjpeg-turbo
+pkgver = 3.2.1
+pkgrel = 1
+pkgdesc = 'JPEG image codec with accelerated baseline compression and decompression'
+url = https://libjpeg-turbo.org/
+nvchecker = source=git git=https://github.com/libjpeg-turbo/libjpeg-turbo 'exclude_regex=.*(rc|RC|alpha|beta|90).*'
+_url = https://github.com/libjpeg-turbo/libjpeg-turbo/
+arch = i486 i686 x32
+license = BSD-3-Clause IJG
+depends = glibc
+makedepends = cmake ninja nasm
+provides = libjpeg libjpeg.so libturbojpeg.so
+source = "$_url/releases/download/$pkgver/$pkgname-$pkgver.tar.gz"
+sha512sums = 8a0be9e42f4dd0634d61ec76b959f8942c70237848bb2854baad8abd352483784b7c4f099823368fb3e40be5d9200fb4b2574aecdcebf225d74b09dc217948eb
+b2sums = eeae531ca1dd7665f72e97eb77d47f00251e965758cc6808434082b13c9ef193a86de9281a2e1c541339d00a8641d324452a8654c39e10c45530f5ea39175b5c
+flags = arch
 
-function build
-    set -l cmake_options \
-        -B build \
-        -D CMAKE_INSTALL_PREFIX=/usr \
-        -D CMAKE_INSTALL_LIBDIR=lib \
-        -D CMAKE_BUILD_TYPE=None \
-        -D ENABLE_STATIC=OFF \
-        -D WITH_JPEG8=ON \
-        -G Ninja \
-        -S $pkgname-$pkgver \
-        -W no-dev
+build {
+    local cmake_options = (
+        -B build -D
+        CMAKE_INSTALL_PREFIX=/usr -D
+        CMAKE_INSTALL_LIBDIR=lib -D
+        CMAKE_BUILD_TYPE=None -D
+        ENABLE_STATIC=OFF -D
+        WITH_JPEG8=ON -G
+        Ninja -S
+        $pkgname-$pkgver -W
+        no-dev
+    )
 
-    cmake $cmake_options; or return
-    cmake --build build -v; or return
-end
+    cmake $cmake_options
+    cmake --build build -v
+}
 
-function check
-    ctest --test-dir build --output-on-failure --stop-on-failure -j(nproc); or return
-end
+check {
+    ctest --test-dir build --output-on-failure --stop-on-failure -j$(nproc)
+}
 
-function package
-    DESTDIR="$pkgdir" cmake --install build -v; or return
+package {
+    DESTDIR="$pkgdir" cmake --install build -v
 
     # header required by some dependents
     # https://bugs.archlinux.org/task/24787
-    install -vDm 644 $pkgname-$pkgver/src/jpegint.h "$pkgdir/usr/include"; or return
+    install -vDm 644 $pkgname-$pkgver/src/jpegint.h "$pkgdir/usr/include"
 
-    install -vDm 644 $pkgname-$pkgver/LICENSE.md -t "$pkgdir/usr/share/licenses/$pkgname/"; or return
-    install -vDm 644 $pkgname-$pkgver/README.ijg -t "$pkgdir/usr/share/licenses/$pkgname/"; or return
-end
+    install -vDm 644 $pkgname-$pkgver/LICENSE.md -t "$pkgdir/usr/share/licenses/$pkgname/"
+    install -vDm 644 $pkgname-$pkgver/README.ijg -t "$pkgdir/usr/share/licenses/$pkgname/"
+}

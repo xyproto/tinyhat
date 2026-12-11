@@ -1,140 +1,145 @@
-set pkgname tinyhat-alpine
-set pkgver 3.25.0_rc1
-set pkgrel 4
-set pkgdesc 'Alpine Linux in /usr/lib/alpine, for installing and running Alpine packages next to Tiny Hat'
-set arch i486 i686 x32 x86_64 aarch64
-set url https://alpinelinux.org/
-set license MIT
-set depends bubblewrap bash pacman
-set options !strip
-set source \
-    "alpine-x86-alpine-baselayout-3.8.0-r0.apk::https://dl-cdn.alpinelinux.org/alpine/edge/main/x86/alpine-baselayout-3.8.0-r0.apk" \
-    "alpine-x86-alpine-baselayout-data-3.8.0-r0.apk::https://dl-cdn.alpinelinux.org/alpine/edge/main/x86/alpine-baselayout-data-3.8.0-r0.apk" \
-    "alpine-x86-alpine-keys-2.6-r0.apk::https://dl-cdn.alpinelinux.org/alpine/edge/main/x86/alpine-keys-2.6-r0.apk" \
-    "alpine-x86-alpine-release-3.25.0_rc1-r0.apk::https://dl-cdn.alpinelinux.org/alpine/edge/main/x86/alpine-release-3.25.0_rc1-r0.apk" \
-    "alpine-x86-apk-tools-3.0.11-r0.apk::https://dl-cdn.alpinelinux.org/alpine/edge/main/x86/apk-tools-3.0.11-r0.apk" \
-    "alpine-x86-ca-certificates-bundle-20261020-r0.apk::https://dl-cdn.alpinelinux.org/alpine/edge/main/x86/ca-certificates-bundle-20261020-r0.apk" \
-    "alpine-x86-libapk-3.0.11-r0.apk::https://dl-cdn.alpinelinux.org/alpine/edge/main/x86/libapk-3.0.11-r0.apk" \
-    "alpine-x86-libcrypto3-3.5.10-r0.apk::https://dl-cdn.alpinelinux.org/alpine/edge/main/x86/libcrypto3-3.5.10-r0.apk" \
-    "alpine-x86-libssl3-3.5.10-r0.apk::https://dl-cdn.alpinelinux.org/alpine/edge/main/x86/libssl3-3.5.10-r0.apk" \
-    "alpine-x86-musl-1.2.6-r7.apk::https://dl-cdn.alpinelinux.org/alpine/edge/main/x86/musl-1.2.6-r7.apk" \
-    "alpine-x86-zlib-1.4-r0.apk::https://dl-cdn.alpinelinux.org/alpine/edge/main/x86/zlib-1.4-r0.apk" \
-    "alpine-x86_64-alpine-baselayout-3.8.0-r0.apk::https://dl-cdn.alpinelinux.org/alpine/edge/main/x86_64/alpine-baselayout-3.8.0-r0.apk" \
-    "alpine-x86_64-alpine-baselayout-data-3.8.0-r0.apk::https://dl-cdn.alpinelinux.org/alpine/edge/main/x86_64/alpine-baselayout-data-3.8.0-r0.apk" \
-    "alpine-x86_64-alpine-keys-2.6-r0.apk::https://dl-cdn.alpinelinux.org/alpine/edge/main/x86_64/alpine-keys-2.6-r0.apk" \
-    "alpine-x86_64-alpine-release-3.25.0_rc1-r0.apk::https://dl-cdn.alpinelinux.org/alpine/edge/main/x86_64/alpine-release-3.25.0_rc1-r0.apk" \
-    "alpine-x86_64-apk-tools-3.0.11-r0.apk::https://dl-cdn.alpinelinux.org/alpine/edge/main/x86_64/apk-tools-3.0.11-r0.apk" \
-    "alpine-x86_64-ca-certificates-bundle-20261020-r0.apk::https://dl-cdn.alpinelinux.org/alpine/edge/main/x86_64/ca-certificates-bundle-20261020-r0.apk" \
-    "alpine-x86_64-libapk-3.0.11-r0.apk::https://dl-cdn.alpinelinux.org/alpine/edge/main/x86_64/libapk-3.0.11-r0.apk" \
-    "alpine-x86_64-libcrypto3-3.5.10-r0.apk::https://dl-cdn.alpinelinux.org/alpine/edge/main/x86_64/libcrypto3-3.5.10-r0.apk" \
-    "alpine-x86_64-libssl3-3.5.10-r0.apk::https://dl-cdn.alpinelinux.org/alpine/edge/main/x86_64/libssl3-3.5.10-r0.apk" \
-    "alpine-x86_64-musl-1.2.6-r7.apk::https://dl-cdn.alpinelinux.org/alpine/edge/main/x86_64/musl-1.2.6-r7.apk" \
-    "alpine-x86_64-zlib-1.4-r0.apk::https://dl-cdn.alpinelinux.org/alpine/edge/main/x86_64/zlib-1.4-r0.apk" \
-    "alpine-aarch64-alpine-baselayout-3.8.0-r0.apk::https://dl-cdn.alpinelinux.org/alpine/edge/main/aarch64/alpine-baselayout-3.8.0-r0.apk" \
-    "alpine-aarch64-alpine-baselayout-data-3.8.0-r0.apk::https://dl-cdn.alpinelinux.org/alpine/edge/main/aarch64/alpine-baselayout-data-3.8.0-r0.apk" \
-    "alpine-aarch64-alpine-keys-2.6-r0.apk::https://dl-cdn.alpinelinux.org/alpine/edge/main/aarch64/alpine-keys-2.6-r0.apk" \
-    "alpine-aarch64-alpine-release-3.25.0_rc1-r0.apk::https://dl-cdn.alpinelinux.org/alpine/edge/main/aarch64/alpine-release-3.25.0_rc1-r0.apk" \
-    "alpine-aarch64-apk-tools-3.0.11-r0.apk::https://dl-cdn.alpinelinux.org/alpine/edge/main/aarch64/apk-tools-3.0.11-r0.apk" \
-    "alpine-aarch64-ca-certificates-bundle-20261020-r0.apk::https://dl-cdn.alpinelinux.org/alpine/edge/main/aarch64/ca-certificates-bundle-20261020-r0.apk" \
-    "alpine-aarch64-libapk-3.0.11-r0.apk::https://dl-cdn.alpinelinux.org/alpine/edge/main/aarch64/libapk-3.0.11-r0.apk" \
-    "alpine-aarch64-libcrypto3-3.5.10-r0.apk::https://dl-cdn.alpinelinux.org/alpine/edge/main/aarch64/libcrypto3-3.5.10-r0.apk" \
-    "alpine-aarch64-libssl3-3.5.10-r0.apk::https://dl-cdn.alpinelinux.org/alpine/edge/main/aarch64/libssl3-3.5.10-r0.apk" \
-    "alpine-aarch64-musl-1.2.6-r7.apk::https://dl-cdn.alpinelinux.org/alpine/edge/main/aarch64/musl-1.2.6-r7.apk" \
-    "alpine-aarch64-zlib-1.4-r0.apk::https://dl-cdn.alpinelinux.org/alpine/edge/main/aarch64/zlib-1.4-r0.apk" \
-    "apk-static-x86_64.apk::https://dl-cdn.alpinelinux.org/alpine/edge/main/x86_64/apk-tools-static-3.0.11-r0.apk" \
-    tinyhat-alpine \
-    adduser \
-    addgroup \
-    tinyhat-alpine.hook \
+pkgname = tinyhat-alpine
+pkgver = 3.25.0_rc1
+pkgrel = 4
+pkgdesc = 'Alpine Linux in /usr/lib/alpine, for installing and running Alpine packages next to Tiny Hat'
+arch = i486 i686 x32 x86_64 aarch64
+url = https://alpinelinux.org/
+license = MIT
+depends = bubblewrap bash pacman
+options = !strip
+source = (
+    "alpine-x86-alpine-baselayout-3.8.0-r0.apk::https://dl-cdn.alpinelinux.org/alpine/edge/main/x86/alpine-baselayout-3.8.0-r0.apk"
+    "alpine-x86-alpine-baselayout-data-3.8.0-r0.apk::https://dl-cdn.alpinelinux.org/alpine/edge/main/x86/alpine-baselayout-data-3.8.0-r0.apk"
+    "alpine-x86-alpine-keys-2.6-r0.apk::https://dl-cdn.alpinelinux.org/alpine/edge/main/x86/alpine-keys-2.6-r0.apk"
+    "alpine-x86-alpine-release-3.25.0_rc1-r0.apk::https://dl-cdn.alpinelinux.org/alpine/edge/main/x86/alpine-release-3.25.0_rc1-r0.apk"
+    "alpine-x86-apk-tools-3.0.11-r0.apk::https://dl-cdn.alpinelinux.org/alpine/edge/main/x86/apk-tools-3.0.11-r0.apk"
+    "alpine-x86-ca-certificates-bundle-20261020-r0.apk::https://dl-cdn.alpinelinux.org/alpine/edge/main/x86/ca-certificates-bundle-20261020-r0.apk"
+    "alpine-x86-libapk-3.0.11-r0.apk::https://dl-cdn.alpinelinux.org/alpine/edge/main/x86/libapk-3.0.11-r0.apk"
+    "alpine-x86-libcrypto3-3.5.10-r0.apk::https://dl-cdn.alpinelinux.org/alpine/edge/main/x86/libcrypto3-3.5.10-r0.apk"
+    "alpine-x86-libssl3-3.5.10-r0.apk::https://dl-cdn.alpinelinux.org/alpine/edge/main/x86/libssl3-3.5.10-r0.apk"
+    "alpine-x86-musl-1.2.6-r7.apk::https://dl-cdn.alpinelinux.org/alpine/edge/main/x86/musl-1.2.6-r7.apk"
+    "alpine-x86-zlib-1.4-r0.apk::https://dl-cdn.alpinelinux.org/alpine/edge/main/x86/zlib-1.4-r0.apk"
+    "alpine-x86_64-alpine-baselayout-3.8.0-r0.apk::https://dl-cdn.alpinelinux.org/alpine/edge/main/x86_64/alpine-baselayout-3.8.0-r0.apk"
+    "alpine-x86_64-alpine-baselayout-data-3.8.0-r0.apk::https://dl-cdn.alpinelinux.org/alpine/edge/main/x86_64/alpine-baselayout-data-3.8.0-r0.apk"
+    "alpine-x86_64-alpine-keys-2.6-r0.apk::https://dl-cdn.alpinelinux.org/alpine/edge/main/x86_64/alpine-keys-2.6-r0.apk"
+    "alpine-x86_64-alpine-release-3.25.0_rc1-r0.apk::https://dl-cdn.alpinelinux.org/alpine/edge/main/x86_64/alpine-release-3.25.0_rc1-r0.apk"
+    "alpine-x86_64-apk-tools-3.0.11-r0.apk::https://dl-cdn.alpinelinux.org/alpine/edge/main/x86_64/apk-tools-3.0.11-r0.apk"
+    "alpine-x86_64-ca-certificates-bundle-20261020-r0.apk::https://dl-cdn.alpinelinux.org/alpine/edge/main/x86_64/ca-certificates-bundle-20261020-r0.apk"
+    "alpine-x86_64-libapk-3.0.11-r0.apk::https://dl-cdn.alpinelinux.org/alpine/edge/main/x86_64/libapk-3.0.11-r0.apk"
+    "alpine-x86_64-libcrypto3-3.5.10-r0.apk::https://dl-cdn.alpinelinux.org/alpine/edge/main/x86_64/libcrypto3-3.5.10-r0.apk"
+    "alpine-x86_64-libssl3-3.5.10-r0.apk::https://dl-cdn.alpinelinux.org/alpine/edge/main/x86_64/libssl3-3.5.10-r0.apk"
+    "alpine-x86_64-musl-1.2.6-r7.apk::https://dl-cdn.alpinelinux.org/alpine/edge/main/x86_64/musl-1.2.6-r7.apk"
+    "alpine-x86_64-zlib-1.4-r0.apk::https://dl-cdn.alpinelinux.org/alpine/edge/main/x86_64/zlib-1.4-r0.apk"
+    "alpine-aarch64-alpine-baselayout-3.8.0-r0.apk::https://dl-cdn.alpinelinux.org/alpine/edge/main/aarch64/alpine-baselayout-3.8.0-r0.apk"
+    "alpine-aarch64-alpine-baselayout-data-3.8.0-r0.apk::https://dl-cdn.alpinelinux.org/alpine/edge/main/aarch64/alpine-baselayout-data-3.8.0-r0.apk"
+    "alpine-aarch64-alpine-keys-2.6-r0.apk::https://dl-cdn.alpinelinux.org/alpine/edge/main/aarch64/alpine-keys-2.6-r0.apk"
+    "alpine-aarch64-alpine-release-3.25.0_rc1-r0.apk::https://dl-cdn.alpinelinux.org/alpine/edge/main/aarch64/alpine-release-3.25.0_rc1-r0.apk"
+    "alpine-aarch64-apk-tools-3.0.11-r0.apk::https://dl-cdn.alpinelinux.org/alpine/edge/main/aarch64/apk-tools-3.0.11-r0.apk"
+    "alpine-aarch64-ca-certificates-bundle-20261020-r0.apk::https://dl-cdn.alpinelinux.org/alpine/edge/main/aarch64/ca-certificates-bundle-20261020-r0.apk"
+    "alpine-aarch64-libapk-3.0.11-r0.apk::https://dl-cdn.alpinelinux.org/alpine/edge/main/aarch64/libapk-3.0.11-r0.apk"
+    "alpine-aarch64-libcrypto3-3.5.10-r0.apk::https://dl-cdn.alpinelinux.org/alpine/edge/main/aarch64/libcrypto3-3.5.10-r0.apk"
+    "alpine-aarch64-libssl3-3.5.10-r0.apk::https://dl-cdn.alpinelinux.org/alpine/edge/main/aarch64/libssl3-3.5.10-r0.apk"
+    "alpine-aarch64-musl-1.2.6-r7.apk::https://dl-cdn.alpinelinux.org/alpine/edge/main/aarch64/musl-1.2.6-r7.apk"
+    "alpine-aarch64-zlib-1.4-r0.apk::https://dl-cdn.alpinelinux.org/alpine/edge/main/aarch64/zlib-1.4-r0.apk"
+    "apk-static-x86_64.apk::https://dl-cdn.alpinelinux.org/alpine/edge/main/x86_64/apk-tools-static-3.0.11-r0.apk"
+    tinyhat-alpine
+    adduser
+    addgroup
+    tinyhat-alpine.hook
     tinyhat-host-fonts.conf
-set sha256sums 662d712c40feb3cb6cfbbe6742d76696f3e8ef2a49ee9228b9e24117584c19bc \
-    8eed796bf8b2d52fb5fdc910095d04c5eb78c28a9d12811ba2162654642435f0 \
-    9c44b7934f3a80daff1932499c40927a90e68e432b619faf4373c64b4667f2b7 \
-    6bae3a8a4609ed0c2bc05cae6a82cd6fddc13010538d14c026c2b7087df83796 \
-    34720e236ba05f26c0292783935674e5a32ccc58f0bae3ed142559f34493e9af \
-    837b259c2bbd6346fa2355ba14d5a3fac3acd0b8b26faa8e303155197b7bbcb9 \
-    0ae844622625288ece5e55d4154e57e88d04894d5828cc709e40dd8bb8de9b6f \
-    72fd312912e60ee8e860c57a5e776e3334a7f7d42e4a2ee9cde5d3528aa2ab16 \
-    a82e984cf19d9e5e807d4046118a884698506f8419c07c9ba0f1c145cb4c448d \
-    e56f1e37aa53b827cfcedef44bec8e06d47cff5f6ced588f1c8f9177b2a855c5 \
-    42bd00bbe3036852f455f73ba7a1918a46d9825951cf6659788fc95dcedabc82 \
-    63b5c249fa89dbcbe29a0aa1f01d963678b7002de4c00906b1c18f2c48eb30ab \
-    3dbb28771844818821ac22a1fc99ebd5fcb99ce2ebc39a5e931773ecde8061c8 \
-    44135f4a719071b7c439f1503ebfbb2216899430f110d5b1579a7e0d6534d3de \
-    6ca83c572fd1216db8a5e49dfb19a419b975da876ce9af6573ed028133cc9749 \
-    2db7eac877787d8fa5f17537dadb728596848abcf78512183195f45d058b2a8f \
-    71e9b0df65600594dd5d68b623990ac5fee3612d586baefbe77bdd71e9f91248 \
-    22ff23252b80865055f9723b91286a696e8a1ae1bd8c3262ea0b0e5ec0c80975 \
-    9c3030ec11ed1e93de79ed2075e2621d3f40595581df91fe75935d70b68a7b1a \
-    6a470f7a398d115425f2e0393408f5e13e6eba2eebb11091f488e51c91e5d5da \
-    0edad905e671af26699520066eef10cb49d07345fe4d9752c16aa1219f9cd664 \
-    c81f2e580754a6bebb9b3a17034082d35cfa275723d5a27c47e8bfdfab18aca7 \
-    43e9964a552bbac91201c16b127438074ada854c7eab87dfb49dc3bfa92bbe00 \
-    28dbe45480fca19c005447544c7619de678611e1c6f16eb2c03490bdc82f29b2 \
-    25801a2b19bb4bdc72dad38497716d60208b189529b95dcd025cb0486557389c \
-    532bfa7c417be0d65a566fa103ace50130269fe4820e4bb5f70f062c3cb2a2e7 \
-    58dca5ca61e6411ec7425818f33152207bf4d2eadcf65dd5c7dd2bcc628e14ae \
-    7a13e1d99c44bce766e03c3a5c44029138ba91e8c51fd8a862d49f826e6f3e8c \
-    6593fa5d8bed27a7f2923f87a0c7f4a90f9b20855e028245c9d6d3a744a38898 \
-    172bdb52009b6a31aa341ded41618a9c57bbceab1ecbebe8b37b499bdf37a136 \
-    0fa42f6ef3d9e9a8c2ce248dc7a781d0bfd8eadd0619b1342e55c629739d0753 \
-    7fc44f067557ca23e9cc70cb871a14c0fb27ae8b49f39c1bc68ced109b224b5f \
-    64c790260fc28ba0296d78550908f19cf11eabbd3e2f6ec9c7109a166912d216 \
-    4ff4777bbf81fae583c3d1834241b4b959eb3d5afc2913e25a9758c0ecf75520 \
-    91e2b909d934cbdbd832ef32d942e3bb9d668af0ec439b1e24a79a0b9aa76858 \
-    efc3bb95539559cc5a2cfb10c67580fbf45804794a2dae2bb607de5ed6402096 \
-    96611a990f4e69607ec404c30696adf27f02b66428778a590c9554bac5d7d841 \
-    856910a0a08b1a3373af9c031196c582273679bd1fbe01686f8e4ca594824d2a \
+)
+sha256sums = (
+    662d712c40feb3cb6cfbbe6742d76696f3e8ef2a49ee9228b9e24117584c19bc
+    8eed796bf8b2d52fb5fdc910095d04c5eb78c28a9d12811ba2162654642435f0
+    9c44b7934f3a80daff1932499c40927a90e68e432b619faf4373c64b4667f2b7
+    6bae3a8a4609ed0c2bc05cae6a82cd6fddc13010538d14c026c2b7087df83796
+    34720e236ba05f26c0292783935674e5a32ccc58f0bae3ed142559f34493e9af
+    837b259c2bbd6346fa2355ba14d5a3fac3acd0b8b26faa8e303155197b7bbcb9
+    0ae844622625288ece5e55d4154e57e88d04894d5828cc709e40dd8bb8de9b6f
+    72fd312912e60ee8e860c57a5e776e3334a7f7d42e4a2ee9cde5d3528aa2ab16
+    a82e984cf19d9e5e807d4046118a884698506f8419c07c9ba0f1c145cb4c448d
+    e56f1e37aa53b827cfcedef44bec8e06d47cff5f6ced588f1c8f9177b2a855c5
+    42bd00bbe3036852f455f73ba7a1918a46d9825951cf6659788fc95dcedabc82
+    63b5c249fa89dbcbe29a0aa1f01d963678b7002de4c00906b1c18f2c48eb30ab
+    3dbb28771844818821ac22a1fc99ebd5fcb99ce2ebc39a5e931773ecde8061c8
+    44135f4a719071b7c439f1503ebfbb2216899430f110d5b1579a7e0d6534d3de
+    6ca83c572fd1216db8a5e49dfb19a419b975da876ce9af6573ed028133cc9749
+    2db7eac877787d8fa5f17537dadb728596848abcf78512183195f45d058b2a8f
+    71e9b0df65600594dd5d68b623990ac5fee3612d586baefbe77bdd71e9f91248
+    22ff23252b80865055f9723b91286a696e8a1ae1bd8c3262ea0b0e5ec0c80975
+    9c3030ec11ed1e93de79ed2075e2621d3f40595581df91fe75935d70b68a7b1a
+    6a470f7a398d115425f2e0393408f5e13e6eba2eebb11091f488e51c91e5d5da
+    0edad905e671af26699520066eef10cb49d07345fe4d9752c16aa1219f9cd664
+    c81f2e580754a6bebb9b3a17034082d35cfa275723d5a27c47e8bfdfab18aca7
+    43e9964a552bbac91201c16b127438074ada854c7eab87dfb49dc3bfa92bbe00
+    28dbe45480fca19c005447544c7619de678611e1c6f16eb2c03490bdc82f29b2
+    25801a2b19bb4bdc72dad38497716d60208b189529b95dcd025cb0486557389c
+    532bfa7c417be0d65a566fa103ace50130269fe4820e4bb5f70f062c3cb2a2e7
+    58dca5ca61e6411ec7425818f33152207bf4d2eadcf65dd5c7dd2bcc628e14ae
+    7a13e1d99c44bce766e03c3a5c44029138ba91e8c51fd8a862d49f826e6f3e8c
+    6593fa5d8bed27a7f2923f87a0c7f4a90f9b20855e028245c9d6d3a744a38898
+    172bdb52009b6a31aa341ded41618a9c57bbceab1ecbebe8b37b499bdf37a136
+    0fa42f6ef3d9e9a8c2ce248dc7a781d0bfd8eadd0619b1342e55c629739d0753
+    7fc44f067557ca23e9cc70cb871a14c0fb27ae8b49f39c1bc68ced109b224b5f
+    64c790260fc28ba0296d78550908f19cf11eabbd3e2f6ec9c7109a166912d216
+    4ff4777bbf81fae583c3d1834241b4b959eb3d5afc2913e25a9758c0ecf75520
+    91e2b909d934cbdbd832ef32d942e3bb9d668af0ec439b1e24a79a0b9aa76858
+    efc3bb95539559cc5a2cfb10c67580fbf45804794a2dae2bb607de5ed6402096
+    96611a990f4e69607ec404c30696adf27f02b66428778a590c9554bac5d7d841
+    856910a0a08b1a3373af9c031196c582273679bd1fbe01686f8e4ca594824d2a
     7ab3c7230e0f2c2abc140beb4e88d8e3d40e1c8722a23222b7dd450405bedddd
+)
 
-function package
-    set -l alparch x86
-    set -l ldso ld-linux.so.2
-    set -l ldsodir lib
-    switch $CARCH
-        case x86_64
-            set alparch x86_64
-            set ldso ld-linux-x86-64.so.2
-            set ldsodir lib64
-        case aarch64
-            set alparch aarch64
-            set ldso ld-linux-aarch64.so.1
-    end
-    mkdir -p $srcdir/apk-static; or return
-    bsdtar -xf $srcdir/apk-static-x86_64.apk -C $srcdir/apk-static sbin/apk.static; or return
-    set -l apk $srcdir/apk-static/sbin/apk.static
+package {
+    local alparch = x86
+    local ldso = ld-linux.so.2
+    local ldsodir = lib
+    match $CARCH {
+        x86_64 {
+            alparch = x86_64
+            ldso = ld-linux-x86-64.so.2
+            ldsodir = lib64
+        }
+        aarch64 {
+            alparch = aarch64
+            ldso = ld-linux-aarch64.so.1
+        }
+    }
+    mkdir -p $srcdir/apk-static
+    bsdtar -xf $srcdir/apk-static-x86_64.apk -C $srcdir/apk-static sbin/apk.static
+    local apk = $srcdir/apk-static/sbin/apk.static
 
-    set -l pv $srcdir/provides
-    mkdir -p $pv/bin $pv/usr/sbin $pv/$ldsodir; or return
-    ln -s /usr/lib/tinyhat-host/bin/bash $pv/bin/sh; or return
-    ln -s /usr/lib/tinyhat-host/lib/$ldso $pv/$ldsodir/$ldso; or return
-    install -m755 $srcdir/adduser $srcdir/addgroup $pv/usr/sbin/; or return
+    local pv = $srcdir/provides
+    mkdir -p $pv/bin $pv/usr/sbin $pv/$ldsodir
+    ln -s /usr/lib/tinyhat-host/bin/bash $pv/bin/sh
+    ln -s /usr/lib/tinyhat-host/lib/$ldso $pv/$ldsodir/$ldso
+    install -m755 $srcdir/adduser $srcdir/addgroup $pv/usr/sbin/
     $apk mkpkg --info name:tinyhat-provides --info version:0-r0 --info arch:noarch --info provider-priority:1 \
         --info 'description:Commands that Tiny Hat provides' --info license:BSD-3-Clause \
-        --info 'provides:/bin/sh cmd:sh' --files $pv --output $srcdir/tinyhat-provides-0-r0.apk; or return
+        --info 'provides:/bin/sh cmd:sh' --files $pv --output $srcdir/tinyhat-provides-0-r0.apk
 
-    set -l root $pkgdir/usr/lib/alpine
-    mkdir -p $root; or return
+    local root = $pkgdir/usr/lib/alpine
+    mkdir -p $root
     $apk --usermode --root $root --initdb --arch $alparch --no-scripts --no-network --allow-untrusted --no-cache \
-        --force-non-repository add $srcdir/alpine-$alparch-*.apk $srcdir/tinyhat-provides-0-r0.apk; or return
-    printf '' >$root/var/log/apk.log; or return
+        --force-non-repository add $srcdir/alpine-$alparch-*.apk $srcdir/tinyhat-provides-0-r0.apk
+    printf '' > $root/var/log/apk.log
     printf '%s\n' alpine-baselayout alpine-keys alpine-release apk-tools ca-certificates-bundle tinyhat-provides \
-        '!busybox-binsh' >$root/etc/apk/world; or return
-    printf '%s\n' https://dl-cdn.alpinelinux.org/alpine/edge/{main,community,testing} >$root/etc/apk/repositories; or return
-    echo $alparch >$root/etc/apk/arch; or return
-    echo /usr/lib/tinyhat-host/lib >$root/etc/ld.so.conf; or return
-    install -Dm644 $srcdir/tinyhat-host-fonts.conf $root/etc/fonts/conf.d/09-tinyhat-host-fonts.conf; or return
-    for v in gtk-3.0 gtk-4.0
-        install -d $root/etc/xdg/tinyhat/$v; or return
-        printf '[Settings]\ngtk-application-prefer-dark-theme=1\n' >$root/etc/xdg/tinyhat/$v/settings.ini; or return
-    end
-    mkdir -p $root/usr/lib/tinyhat-host $root/home $root/media $root/run $root/tmp; or return
-    for f in resolv.conf hosts localtime machine-id
-        test -e $root/etc/$f; or touch $root/etc/$f; or return
-    end
+        '!busybox-binsh' > $root/etc/apk/world
+    printf '%s\n' https://dl-cdn.alpinelinux.org/alpine/edge/{main,community,testing} > $root/etc/apk/repositories
+    echo $alparch > $root/etc/apk/arch
+    echo /usr/lib/tinyhat-host/lib > $root/etc/ld.so.conf
+    install -Dm644 $srcdir/tinyhat-host-fonts.conf $root/etc/fonts/conf.d/09-tinyhat-host-fonts.conf
+    for v in gtk-3.0 gtk-4.0 {
+        install -d $root/etc/xdg/tinyhat/$v
+        printf '[Settings]\ngtk-application-prefer-dark-theme=1\n' > $root/etc/xdg/tinyhat/$v/settings.ini
+    }
+    mkdir -p $root/usr/lib/tinyhat-host $root/home $root/media $root/run $root/tmp
+    for f in resolv.conf hosts localtime machine-id {
+        test -e $root/etc/$f || touch $root/etc/$f
+    }
 
-    install -Dm755 $srcdir/tinyhat-alpine $pkgdir/usr/bin/tinyhat-alpine; or return
-    install -Dm755 $srcdir/adduser $pkgdir/usr/share/tinyhat/alpine/adduser; or return
-    install -Dm755 $srcdir/addgroup $pkgdir/usr/share/tinyhat/alpine/addgroup; or return
-    install -Dm644 $srcdir/tinyhat-alpine.hook $pkgdir/usr/share/libalpm/hooks/zz-tinyhat-alpine.hook; or return
-end
+    install -Dm755 $srcdir/tinyhat-alpine $pkgdir/usr/bin/tinyhat-alpine
+    install -Dm755 $srcdir/adduser $pkgdir/usr/share/tinyhat/alpine/adduser
+    install -Dm755 $srcdir/addgroup $pkgdir/usr/share/tinyhat/alpine/addgroup
+    install -Dm644 $srcdir/tinyhat-alpine.hook $pkgdir/usr/share/libalpm/hooks/zz-tinyhat-alpine.hook
+}

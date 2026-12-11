@@ -1,22 +1,22 @@
-set pkgname tinyhat-bench
-set pkgver 2
-set pkgrel 1
-set pkgdesc 'Measures CPU, MIDI, RAM and disk speed once per machine and tunes DOSBox-X, ScummVM, VICE and PipeWire'
-set arch i486 i686 x32
-set url https://github.com/xyproto/tinyhat
-set license BSD-3-Clause
-set depends fluidsynth
-set provides tinyhat-midibench
-set conflicts tinyhat-midibench
-set replaces tinyhat-midibench
-set source tinyhat-bench.c
-set sha256sums 5a05e22eef1452cbafbedbe603340de055bbdbc6f56f7593615151be63bb7dca
+pkgname = tinyhat-bench
+pkgver = 2
+pkgrel = 1
+pkgdesc = 'Measures CPU, MIDI, RAM and disk speed once per machine and tunes DOSBox-X, ScummVM, VICE and PipeWire'
+arch = i486 i686 x32
+url = https://github.com/xyproto/tinyhat
+license = BSD-3-Clause
+depends = fluidsynth
+provides = tinyhat-midibench
+conflicts = tinyhat-midibench
+replaces = tinyhat-midibench
+source = tinyhat-bench.c
+sha256sums = 5a05e22eef1452cbafbedbe603340de055bbdbc6f56f7593615151be63bb7dca
 
-function build
-    set -l fluidsynth_flags (pkg-config --cflags --libs fluidsynth | string split -n ' '); or return
-    $CC $CFLAGS -o bench tinyhat-bench.c $fluidsynth_flags -lm $LDFLAGS; or return
-end
+build {
+    local fluidsynth_flags = $(pkg-config --cflags --libs fluidsynth | string split -n ' ')
+    $CC $CFLAGS -o bench tinyhat-bench.c $fluidsynth_flags -lm $LDFLAGS
+}
 
-function package
-    install -Dm755 bench "$pkgdir/usr/lib/tinyhat/bench"; or return
-end
+package {
+    install -Dm755 bench "$pkgdir/usr/lib/tinyhat/bench"
+}

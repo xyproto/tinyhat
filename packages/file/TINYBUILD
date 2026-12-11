@@ -1,63 +1,63 @@
-set pkgname file
-set pkgver 5.48
-set pkgrel 1
-set pkgdesc 'File type identification utility'
-set arch i486 i686 x32
-set license BSD-2-Clause-Darwin
-set url https://www.darwinsys.com/file/
-set nvchecker source=git git=https://github.com/file/file.git prefix=FILE from_pattern=_ to_pattern=.
-set depends glibc bzip2 libbz2.so libseccomp libseccomp.so xz liblzma.so zlib libz.so zstd libzstd.so
-set makedepends git
-set provides libmagic.so
-set options '!emptydirs'
-set flags arch
+pkgname = file
+pkgver = 5.48
+pkgrel = 1
+pkgdesc = 'File type identification utility'
+arch = i486 i686 x32
+license = BSD-2-Clause-Darwin
+url = https://www.darwinsys.com/file/
+nvchecker = source=git git=https://github.com/file/file.git prefix=FILE from_pattern=_ to_pattern=.
+depends = glibc bzip2 libbz2.so libseccomp libseccomp.so xz liblzma.so zlib libz.so zstd libzstd.so
+makedepends = git
+provides = libmagic.so
+options = '!emptydirs'
+flags = arch
 # Warning: Upstream commits update file version and date inside each file!
 #          Remove these changes from patches when cherry-picking to avoid
 #          conflicts!
-set source "git+https://github.com/file/file.git#tag=FILE"(string replace -a . _ -- $pkgver)
-set sha256sums b87dd9948e5a31c8bc16e7c6dff05ab894ccbbf3d02727cb3e50d9073d2bff5f
+source = "git+https://github.com/file/file.git#tag=FILE"$(string replace -a . _ -- $pkgver)
+sha256sums = b87dd9948e5a31c8bc16e7c6dff05ab894ccbbf3d02727cb3e50d9073d2bff5f
 
-function prepare
-    cd file; or return
+prepare {
+    cd file
 
     # apply patch from the source array (should be a pacman feature)
-    for src in $source
-        set src (string replace -r '::.*' '' -- $src | string replace -r '.*/' '')
-        string match -q '*.patch' -- $src; or continue
+    for src in $source {
+        src = $(string replace -r '::.*' '' -- $src | string replace -r '.*/' '')
+        string match -q '*.patch' -- $src || continue
         echo "Applying patch $src..."
-        patch -Np1 <"../$src"; or return
-    end
+        patch -Np1 < "../$src"
+    }
 
-    autoreconf -fiv; or return
-end
+    autoreconf -fiv
+}
 
-function build
-    cd file; or return
+build {
+    cd file
 
     # Fix linking libmagic (vfork needs libpthread)
-    set -a CFLAGS -pthread
+    CFLAGS += -pthread
 
     # libseccomp is disabled for now (archlinux32: gcc 2.33)
     ./configure \
         --prefix=/usr \
         --datadir=/usr/share/file \
         --enable-fsect-man5 \
-        --disable-libseccomp; or return
-    sed -i -e 's/ -shared / -Wl,-O1,--as-needed\0/g' libtool; or return
-    make; or return
-end
+        --disable-libseccomp
+    sed -i -e 's/ -shared / -Wl,-O1,--as-needed\0/g' libtool
+    make
+}
 
-function check
-    cd file; or return
+check {
+    cd file
 
     # ignore some failing time tests in Garmin data
     # (possibly a 32-bit time issue)
-    make check; or true
-end
+    make check || true
+}
 
-function package
-    cd file; or return
+package {
+    cd file
 
-    make DESTDIR="$pkgdir" install; or return
-    install -Dm644 COPYING "$pkgdir/usr/share/licenses/$pkgname/COPYING"; or return
-end
+    make DESTDIR="$pkgdir" install
+    install -Dm644 COPYING "$pkgdir/usr/share/licenses/$pkgname/COPYING"
+}

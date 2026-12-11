@@ -1,34 +1,34 @@
-set pkgname libnftnl
-set pkgver 1.3.2
-set pkgrel 1
-set pkgdesc 'Netfilter library providing interface to the nf_tables subsystem'
-set arch i486 i686 x32
-set url https://netfilter.org/projects/libnftnl/
-set nvchecker source=git git=https://git.netfilter.org/libnftnl prefix=libnftnl-
-set license GPL-2.0-or-later
-set depends glibc libmnl
-set makedepends git
-set source "git+https://git.netfilter.org/libnftnl.git?signed#tag=$pkgname-$pkgver"
-set sha256sums 1cc163418e3d49900cde95056572217cd51bce975872da18146dd2e95180a32b
-set flags arch
+pkgname = libnftnl
+pkgver = 1.3.2
+pkgrel = 1
+pkgdesc = 'Netfilter library providing interface to the nf_tables subsystem'
+arch = i486 i686 x32
+url = https://netfilter.org/projects/libnftnl/
+nvchecker = source=git git=https://git.netfilter.org/libnftnl prefix=libnftnl-
+license = GPL-2.0-or-later
+depends = glibc libmnl
+makedepends = git
+source = "git+https://git.netfilter.org/libnftnl.git?signed#tag=$pkgname-$pkgver"
+sha256sums = 1cc163418e3d49900cde95056572217cd51bce975872da18146dd2e95180a32b
+flags = arch
 
-function prepare
-    cd $pkgname; or return
-    autoreconf -fiv; or return
-end
+prepare {
+    cd $pkgname
+    autoreconf -fiv
+}
 
-function build
-    cd $pkgname; or return
-    ./configure --prefix=/usr; or return
-    make; or return
-end
+build {
+    cd $pkgname
+    ./configure --prefix=/usr
+    make
+}
 
-function check
-    cd $pkgname; or return
-    make check; or return
-end
+check {
+    cd $pkgname
+    make check
+}
 
-function package
-    cd $pkgname; or return
-    make DESTDIR="$pkgdir" install; or return
-end
+package {
+    cd $pkgname
+    make DESTDIR="$pkgdir" install
+}

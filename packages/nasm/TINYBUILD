@@ -1,27 +1,27 @@
-set pkgname nasm
-set pkgver 3.02
-set pkgrel 1
-set pkgdesc '80x86 assembler designed for portability and modularity'
-set arch i486 i686 x32
-set url https://www.nasm.us
-set nvchecker source=git git=https://github.com/netwide-assembler/nasm.git 'include_regex=nasm-[\d\.]+' prefix=nasm-
-set license BSD-2-Clause
-set depends glibc zlib
+pkgname = nasm
+pkgver = 3.02
+pkgrel = 1
+pkgdesc = '80x86 assembler designed for portability and modularity'
+arch = i486 i686 x32
+url = https://www.nasm.us
+nvchecker = source=git git=https://github.com/netwide-assembler/nasm.git 'include_regex=nasm-[\d\.]+' prefix=nasm-
+license = BSD-2-Clause
+depends = glibc zlib
 # No documentation (asciidoc, ghostscript, xmlto, and the fonts and Perl modules for the PDF manual);
 # the man pages are pregenerated in the release tarball
-set makedepends diffutils
-set source "https://www.nasm.us/pub/nasm/releasebuilds/$pkgver/nasm-$pkgver.tar.xz"
-set sha256sums 87336eba53b4acfe917424ab5d500d2b0054d9f5148d35c2273ccf2cfb712f0d
-set flags arch
+makedepends = diffutils
+source = "https://www.nasm.us/pub/nasm/releasebuilds/$pkgver/nasm-$pkgver.tar.xz"
+sha256sums = 87336eba53b4acfe917424ab5d500d2b0054d9f5148d35c2273ccf2cfb712f0d
+flags = arch
 
-function build
-    cd $pkgname-$pkgver; or return
-    ./configure --prefix=/usr --docdir=/usr/share/doc/$pkgname --htmldir=/usr/share/doc/$pkgname/html; or return
-    make all; or return
-end
+build {
+    cd $pkgname-$pkgver
+    ./configure --prefix=/usr --docdir=/usr/share/doc/$pkgname --htmldir=/usr/share/doc/$pkgname/html
+    make all
+}
 
-function package
-    cd $pkgname-$pkgver; or return
-    make DESTDIR="$pkgdir" install; or return
-    install -Dm 644 LICENSE -t "$pkgdir"/usr/share/licenses/nasm; or return
-end
+package {
+    cd $pkgname-$pkgver
+    make DESTDIR="$pkgdir" install
+    install -Dm 644 LICENSE -t "$pkgdir"/usr/share/licenses/nasm
+}

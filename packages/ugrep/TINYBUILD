@@ -1,26 +1,26 @@
-set pkgname ugrep
-set pkgver 7.8.5
-set pkgrel 1
-set pkgdesc 'ultra fast grep with interactive TUI, fuzzy search, boolean queries, hexdumps and more'
-set arch i486 i686 x86_64 aarch64
-set url https://github.com/Genivia/ugrep
-set nvchecker source=github github=Genivia/ugrep use_latest_release=true prefix=v
-set license BSD-3-Clause
-set depends bzip2 lz4 pcre2 xz zlib zstd
-set source "ugrep-$pkgver.tar.gz::https://github.com/Genivia/ugrep/archive/v$pkgver/ugrep-$pkgver.tar.gz"
-set sha256sums f080ab6cd9d96a5357570cb60a99e09ebe5eef11cf322c35373dbe815378a1f2
-set flags arch
+pkgname = ugrep
+pkgver = 7.8.5
+pkgrel = 1
+pkgdesc = 'ultra fast grep with interactive TUI, fuzzy search, boolean queries, hexdumps and more'
+arch = i486 i686 x86_64 aarch64
+url = https://github.com/Genivia/ugrep
+nvchecker = source=github github=Genivia/ugrep use_latest_release=true prefix=v
+license = BSD-3-Clause
+depends = bzip2 lz4 pcre2 xz zlib zstd
+source = "ugrep-$pkgver.tar.gz::https://github.com/Genivia/ugrep/archive/v$pkgver/ugrep-$pkgver.tar.gz"
+sha256sums = f080ab6cd9d96a5357570cb60a99e09ebe5eef11cf322c35373dbe815378a1f2
+flags = arch
 
-function build
-    cd ugrep-$pkgver; or return
-    set -l simd
-    test $CARCH = i486; and set simd --disable-sse2 --disable-avx2
-    ./configure --prefix /usr $simd; or return
-    make; or return
-end
+build {
+    cd ugrep-$pkgver
+    local simd = ()
+    test $CARCH = i486 && simd = --disable-sse2 --disable-avx2
+    ./configure --prefix /usr $simd
+    make
+}
 
-function package
-    cd ugrep-$pkgver; or return
-    make DESTDIR="$pkgdir" install; or return
-    install -Dm0644 -t "$pkgdir/usr/share/licenses/$pkgname/" LICENSE.txt; or return
-end
+package {
+    cd ugrep-$pkgver
+    make DESTDIR="$pkgdir" install
+    install -Dm0644 -t "$pkgdir/usr/share/licenses/$pkgname/" LICENSE.txt
+}

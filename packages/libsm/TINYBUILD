@@ -1,25 +1,25 @@
-set pkgname libsm
-set pkgver 1.2.6
-set pkgrel 1
-set pkgdesc 'X11 Session Management library'
-set arch i486 i686 x32
-set url https://xorg.freedesktop.org/
-set nvchecker source=gitlab gitlab=xorg/lib/libsm host=gitlab.freedesktop.org 'include_regex=.*libSM-.*' use_max_tag=true prefix=libSM-
-set license MIT MIT-open-group
-set depends libice util-linux-libs xorgproto glibc
-set makedepends xorg-util-macros xtrans
-set source "https://xorg.freedesktop.org//releases/individual/lib/libSM-$pkgver.tar.xz"
-set sha256sums be7c0abdb15cbfd29ac62573c1c82e877f9d4047ad15321e7ea97d1e43d835be
-set flags arch
+pkgname = libsm
+pkgver = 1.2.6
+pkgrel = 1
+pkgdesc = 'X11 Session Management library'
+arch = i486 i686 x32
+url = https://xorg.freedesktop.org/
+nvchecker = source=gitlab gitlab=xorg/lib/libsm host=gitlab.freedesktop.org 'include_regex=.*libSM-.*' use_max_tag=true prefix=libSM-
+license = MIT MIT-open-group
+depends = libice util-linux-libs xorgproto glibc
+makedepends = xorg-util-macros xtrans
+source = "https://xorg.freedesktop.org//releases/individual/lib/libSM-$pkgver.tar.xz"
+sha256sums = be7c0abdb15cbfd29ac62573c1c82e877f9d4047ad15321e7ea97d1e43d835be
+flags = arch
 
-function build
-    cd libSM-$pkgver; or return
-    ./configure --prefix=/usr --sysconfdir=/etc; or return
-    make; or return
-end
+build {
+    cd libSM-$pkgver
+    ./configure --prefix=/usr --sysconfdir=/etc
+    make
+}
 
-function package
-    cd libSM-$pkgver; or return
-    make DESTDIR="$pkgdir" install; or return
-    install -Dm644 COPYING "$pkgdir/usr/share/licenses/$pkgname/COPYING"; or return
-end
+package {
+    cd libSM-$pkgver
+    make DESTDIR="$pkgdir" install
+    install -Dm644 COPYING "$pkgdir/usr/share/licenses/$pkgname/COPYING"
+}

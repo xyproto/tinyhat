@@ -1,34 +1,38 @@
-set pkgname fuzzel
-set pkgver 1.15.0
-set pkgrel 5
-set pkgdesc 'Application launcher for Wayland'
-set arch i486 i686 x32
-set url https://codeberg.org/dnkl/fuzzel
-set nvchecker source=gitea gitea=dnkl/fuzzel host=codeberg.org use_max_tag=true
-set license MIT
-set options sstrip
-set makedepends_build elfkickers
-set depends libcairo.so fcft libpng libutf8proc libxkbcommon pixman wayland
-set makedepends meson ninja scdoc tllist wayland-protocols
-set source "fuzzel-$pkgver.tar.gz::https://codeberg.org/dnkl/fuzzel/archive/$pkgver.tar.gz" \
-    wheel-scroll.patch \
+pkgname = fuzzel
+pkgver = 1.15.0
+pkgrel = 6
+pkgdesc = 'Application launcher for Wayland'
+arch = i486 i686 x32
+url = https://codeberg.org/dnkl/fuzzel
+nvchecker = source=gitea gitea=dnkl/fuzzel host=codeberg.org use_max_tag=true
+license = MIT
+options = sstrip
+makedepends_build = elfkickers
+depends = libcairo.so fcft libpng libutf8proc libxkbcommon pixman wayland
+makedepends = meson ninja scdoc tllist wayland-protocols
+source = (
+    "fuzzel-$pkgver.tar.gz::https://codeberg.org/dnkl/fuzzel/archive/$pkgver.tar.gz"
+    wheel-scroll.patch
     font-low-dpi.patch
-set sha256sums 95b6c022fc1f1c7ab586d47c1594417cc311bf41ea8f5f8b5641478da7b5cf3b \
-    d9235388fba553f2a8d52534824ef9fb32e30cbff22c6ad04d8419dfd596750f \
+)
+sha256sums = (
+    95b6c022fc1f1c7ab586d47c1594417cc311bf41ea8f5f8b5641478da7b5cf3b
+    9e5270e841872e997d2637c69a5afca40462767f81ce0c5b347dc075133b80ef
     49340e3c8451f3e77f52c45dff1bcaf34ec57cd09340fa0feeda0198c3fdf4ed
+)
 
-function prepare
-    cd fuzzel; or return
-    patch -Np1 -i ../wheel-scroll.patch; or return
-    patch -Np1 -i ../font-low-dpi.patch; or return
-end
+prepare {
+    cd fuzzel
+    patch -Np1 -i ../wheel-scroll.patch
+    patch -Np1 -i ../font-low-dpi.patch
+}
 
-function build
-    meson setup build fuzzel --prefix=/usr --buildtype=minsize -Dwerror=false -Denable-cairo=enabled -Dpng-backend=libpng -Dsvg-backend=nanosvg; or return
-    ninja -C build; or return
-end
+build {
+    meson setup build fuzzel --prefix=/usr --buildtype=minsize -Dwerror=false -Denable-cairo=enabled -Dpng-backend=libpng -Dsvg-backend=nanosvg
+    ninja -C build
+}
 
-function package
-    DESTDIR="$pkgdir" ninja -C build install; or return
-    install -Dm644 fuzzel/LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"; or return
-end
+package {
+    DESTDIR="$pkgdir" ninja -C build install
+    install -Dm644 fuzzel/LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

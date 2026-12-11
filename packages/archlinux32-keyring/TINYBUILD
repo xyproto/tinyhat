@@ -1,18 +1,18 @@
-set pkgname archlinux32-keyring
-set pkgver 20261128
-set pkgrel 1
-set pkgdesc 'Arch Linux 32 PGP keyring'
-set arch any
-set url https://archlinux32.org
-set license GPL
-set install $pkgname.install
-set conflicts archlinux32-keyring-transition
-set replaces archlinux32-keyring-transition
-set source "https://sources.archlinux32.org/sources/$pkgname-v$pkgver.tar.gz"
-set sha512sums 67d76fe82e0cc8d03e3a64f26b3b2a5d6e66d7ff03d6699c24b4a739a4d7904506047535fd75103b8263a2cb17956aa6416ad26ac79f3d89d40b2e9d0c37d85b
-set flags arch
+pkgname = archlinux32-keyring
+pkgver = 20261128
+pkgrel = 1
+pkgdesc = 'Arch Linux 32 PGP keyring'
+arch = any
+url = https://archlinux32.org
+license = GPL
+install = $pkgname.install
+conflicts = archlinux32-keyring-transition
+replaces = archlinux32-keyring-transition
+source = "https://sources.archlinux32.org/sources/$pkgname-v$pkgver.tar.gz"
+sha512sums = 67d76fe82e0cc8d03e3a64f26b3b2a5d6e66d7ff03d6699c24b4a739a4d7904506047535fd75103b8263a2cb17956aa6416ad26ac79f3d89d40b2e9d0c37d85b
+flags = arch
 
-function package
-    cd "$srcdir/$pkgname-v$pkgver"; or return
-    make PREFIX=/usr DESTDIR=$pkgdir install; or return
-end
+package {
+    cd "$srcdir/$pkgname-v$pkgver"
+    make PREFIX=/usr DESTDIR=$pkgdir install
+}

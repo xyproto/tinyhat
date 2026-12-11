@@ -1,0 +1,13 @@
+# Paths of the build in the package (like the source directory in a binary, a .pc or a CMake file): they point at a directory
+# that does not exist on Tiny Hat, and make packages differ between builds. Allowed with options leakpath
+makep_check_leakpath {
+    local name = $args[1]
+    local dir = $args[2]
+    local f = ()
+    if makep_has leakpath $options {
+        return 0
+    }
+    for f in $(grep -rlaF -- "$startdir/" $dir 2> /dev/null || true) {
+        makep_problems += "$name: $(string replace -- "$dir/" '' $f) has the build path $startdir/ (use options leakpath if intended)"
+    }
+}

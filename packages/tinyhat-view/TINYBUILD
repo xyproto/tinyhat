@@ -1,18 +1,18 @@
-set pkgname tinyhat-view
-set pkgver 1
-set pkgrel 2
-set pkgdesc 'Tiny Hat image viewer'
-set arch i486 i686 x32
-set url https://github.com/xyproto/tinyhat
-set license BSD-3-Clause
-set depends glibc sdl3 sdl3_image
-set source tinyhat-view.c
-set sha256sums cad5689c7c81153786e654dfb69d91a745674c786045636bae3af6bfdc8e03a2
+pkgname = tinyhat-view
+pkgver = 1
+pkgrel = 2
+pkgdesc = 'Tiny Hat image viewer'
+arch = i486 i686 x32
+url = https://github.com/xyproto/tinyhat
+license = BSD-3-Clause
+depends = glibc sdl3 sdl3_image
+source = tinyhat-view.c
+sha256sums = cad5689c7c81153786e654dfb69d91a745674c786045636bae3af6bfdc8e03a2
 
-function build
-    $CC -std=c23 $CFLAGS -o tinyhat-view tinyhat-view.c $LDFLAGS -lSDL3 -lSDL3_image -lm; or return
-end
+build {
+    $CC -std=c23 $CFLAGS -o tinyhat-view tinyhat-view.c $LDFLAGS -lSDL3 -lSDL3_image -lm
+}
 
-function package
-    install -Dm755 tinyhat-view "$pkgdir/usr/bin/tinyhat-view"; or return
-end
+package {
+    install -Dm755 tinyhat-view "$pkgdir/usr/bin/tinyhat-view"
+}

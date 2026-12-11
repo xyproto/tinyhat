@@ -1,32 +1,37 @@
-set pkgname jomon
-set pkgver 0.6.4
-set pkgrel 2
-set pkgdesc 'Network forensics and sniffer tool'
-set arch i486 i686 x32 x86_64 aarch64
-set url https://github.com/jo-lund/jomon
-set nvchecker source=git git=https://github.com/jo-lund/jomon.git prefix=v
-set license MIT
-set depends geoip glibc libgcc ncurses
-set makedepends git python re2c
-set optdepends 'geoip-database-extra: for extra geolocation data'
-set source "git+$url#tag=v$pkgver" caps.patch
-set b2sums 625b9d568a35e69e41fbd2c486ed70bdef79380c1e1d3aa6f8a32d3d8b5e9dfb1d77e6cf2430e37a21a2639087d4ceb1ab26f372e84b62fd698700a1f9549445 \
+pkgname = jomon
+pkgver = 0.6.4
+pkgrel = 2
+pkgdesc = 'Network forensics and sniffer tool'
+arch = i486 i686 x32 x86_64 aarch64
+url = https://github.com/jo-lund/jomon
+nvchecker = source=git git=https://github.com/jo-lund/jomon.git prefix=v
+license = MIT
+depends = geoip glibc libgcc ncurses
+makedepends = git python re2c
+optdepends = 'geoip-database-extra: for extra geolocation data'
+source = (
+    "git+$url#tag=v$pkgver"
+    caps.patch
+)
+b2sums = (
+    625b9d568a35e69e41fbd2c486ed70bdef79380c1e1d3aa6f8a32d3d8b5e9dfb1d77e6cf2430e37a21a2639087d4ceb1ab26f372e84b62fd698700a1f9549445
     b46419d6d035d6d1f3c881d39e2f64bf6daf0674966fb7b5aa8ee158180d9382de0669cf207953fd603b8f4bb51f552eb0fe7825c09100a14b234bb6bd5d1761
+)
 
-function prepare
-    cd $pkgname; or return
-    patch -Np1 -i ../caps.patch; or return
-end
+prepare {
+    cd $pkgname
+    patch -Np1 -i ../caps.patch
+}
 
-function build
-    cd $pkgname; or return
-    ./configure --prefix /usr; or return
-    make 'CFLAGS+=-Wl,-z,now -w'; or return
-end
+build {
+    cd $pkgname
+    ./configure --prefix /usr
+    make 'CFLAGS+=-Wl,-z,now -w'
+}
 
-function package
-    cd $pkgname; or return
-    sed -i "s,X=/,X=\"$pkgdir/\",g" config.mk; or return
-    make install; or return
-    install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"; or return
-end
+package {
+    cd $pkgname
+    sed -i "s,X=/,X=\"$pkgdir/\",g" config.mk
+    make install
+    install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

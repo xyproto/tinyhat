@@ -1,77 +1,80 @@
 # toolchain build order: linux-api-headers->glibc->binutils->gcc->glibc->binutils->gcc
 
-set pkgname binutils
-set pkgver 2.47
-set -g _commit 6ce87bbc521cf46eaee9a1f7ef61cee2cdfb3e32
-set pkgrel 6
-set pkgdesc 'A set of programs to assemble and manipulate binary and object files'
-set arch i486 i686 x32
-set url https://www.gnu.org/software/binutils/
-set nvchecker source=git git=https://sourceware.org/git/binutils-gdb.git prefix=binutils- 'include_regex=^binutils-[_0-9]+$' from_pattern=_ to_pattern=.
-set license GPL-2.0-or-later GPL-3.0-or-later LGPL-2.0-or-later LGPL-3.0-or-later GFDL-1.3 FSFAP
-set depends \
-    glibc \
-    jansson \
-    libelf \
-    libgcc \
-    libstdc++ \
-    zlib \
+pkgname = binutils
+pkgver = 2.47
+_commit = 6ce87bbc521cf46eaee9a1f7ef61cee2cdfb3e32
+pkgrel = 6
+pkgdesc = 'A set of programs to assemble and manipulate binary and object files'
+arch = i486 i686 x32
+url = https://www.gnu.org/software/binutils/
+nvchecker = source=git git=https://sourceware.org/git/binutils-gdb.git prefix=binutils- 'include_regex=^binutils-[_0-9]+$' from_pattern=_ to_pattern=.
+license = GPL-2.0-or-later GPL-3.0-or-later LGPL-2.0-or-later LGPL-3.0-or-later GFDL-1.3 FSFAP
+depends = (
+    glibc jansson
+    libelf
+    libgcc
+    libstdc++
+    zlib
     zstd
-set makedepends git
-set checkdepends \
-    bc \
-    dejagnu \
+)
+makedepends = git
+checkdepends = (
+    bc dejagnu
     debuginfod
-set optdepends \
-    'debuginfod: for debuginfod server/client functionality' \
-    'perl: for gprofng-display-html'
-set conflicts binutils-multilib
-set replaces binutils-multilib
-set provides \
-    libctf.so \
-    libgprofng.so \
+)
+optdepends = (
+    'debuginfod: for debuginfod server/client functionality' 'perl: for gprofng-display-html'
+)
+conflicts = binutils-multilib
+replaces = binutils-multilib
+provides = (
+    libctf.so libgprofng.so
     libsframe.so
-set backup etc/gprofng.rc
-set options \
-    staticlibs \
-    '!distcc' \
+)
+backup = etc/gprofng.rc
+options = (
+    staticlibs '!distcc'
     '!ccache'
-set source \
-    "binutils-gdb::git+https://forge.sourceware.org/binutils-gdb/binutils-gdb-mirror#commit=$_commit" \
-    gold-warn-unsupported.patch \
+)
+source = (
+    "binutils-gdb::git+https://forge.sourceware.org/binutils-gdb/binutils-gdb-mirror#commit=$_commit"
+    gold-warn-unsupported.patch
     0001-strip-Don-t-treat-fat-IR-objects-as-plugin-object.patch
-set sha256sums 79e580da50b1914cf02f0dd1f293ffdb3d4ee81311d6146ddb17092764b1a3c6 \
-    2d430b66f84a19c154725ec535280c493be1d34f1a90f95208dce02fecd0e4e4 \
+)
+sha256sums = (
+    79e580da50b1914cf02f0dd1f293ffdb3d4ee81311d6146ddb17092764b1a3c6
+    2d430b66f84a19c154725ec535280c493be1d34f1a90f95208dce02fecd0e4e4
     cd1816becb0e992ebc09f2ff66050e4b92fad33f0b7acc833cf513f4e4791d1a
-set flags arch
+)
+flags = arch
 
-function prepare
-    test -d binutils-gdb; or ln -s binutils-$pkgver binutils-gdb; or return
-    mkdir -p binutils-build; or return
+prepare {
+    test -d binutils-gdb || ln -s binutils-$pkgver binutils-gdb
+    mkdir -p binutils-build
 
-    cd binutils-gdb; or return
+    cd binutils-gdb
 
     # Turn off development mode (-Werror, gas run-time checks, date in sonames)
-    sed -i '/^development=/s/true/false/' bfd/development.sh; or return
+    sed -i '/^development=/s/true/false/' bfd/development.sh
 
     # Creds @Fedora
     # Change the gold configuration script to only warn about
     # unsupported targets.  This allows the binutils to be built with
     # BPF support enabled.
-    patch -Np1 <../gold-warn-unsupported.patch; or return
-end
+    patch -Np1 < ../gold-warn-unsupported.patch
+}
 
-function build
-    cd binutils-build; or return
+build {
+    cd binutils-build
 
     # From archlinux32:
     # --enable-64-bit-bfd: BFD for x86_64, otherwise there are problems with cross-compilation or building grub.
     # No --with-debuginfod: "configure: error: debuginfod is missing or unusable".
     # No x86_64-pep target: it belongs in a cross binutils for EFI binaries (https://bugs.archlinux.org/task/42540).
     # --enable-cet=no: no Control Flow instructions (endbr32/endbr64).
-    set -l pgo --enable-pgo-build=lto
-    string match -q -- '*-gcc' $CC; and set pgo
-    string match -q -- '*clang' $CC; and set pgo
+    local pgo = --enable-pgo-build=lto
+    string match -q -- '*-gcc' $CC && pgo = ()
+    string match -q -- '*clang' $CC && pgo = ()
     "$srcdir"/binutils-gdb/configure \
         --prefix=/usr \
         --sysconfdir=/etc \
@@ -101,19 +104,19 @@ function build
         --disable-werror \
         --with-pic \
         --with-system-zlib \
-        --without-debuginfod; or return
+        --without-debuginfod
 
     # The git sources have no generated info manuals, and the build environment has no makeinfo: build none
-    make -O MAKEINFO=true tooldir=/usr; or return
+    make -O MAKEINFO=true tooldir=/usr
 
     # Extract the FSF All Permissive License
     # <https://www.gnu.org/prep/maintain/html_node/License-Notices-for-Other-Files.html>
     # used for some linker scripts.
-    tail -n 5 "$srcdir"/binutils-gdb/ld/scripttempl/README >FSFAP; or return
-end
+    tail -n 5 "$srcdir"/binutils-gdb/ld/scripttempl/README > FSFAP
+}
 
-function check
-    cd binutils-build; or return
+check {
+    cd binutils-build
 
     # Use minimal flags for testsuite
     # ld testsuite uses CFLAGS_FOR_TARGET and requires -g
@@ -123,35 +126,35 @@ function check
         CXXFLAGS="-O2 -no-pie -fno-PIC" \
         CFLAGS="-O2 -no-pie" \
         LDFLAGS="" \
-        check; or true
-end
+        check || true
+}
 
-function package
-    cd binutils-build; or return
-    make DESTDIR="$pkgdir" MAKEINFO=true tooldir=/usr install; or return
+package {
+    cd binutils-build
+    make DESTDIR="$pkgdir" MAKEINFO=true tooldir=/usr install
 
     # Files that clash with gdb (from archlinux32)
-    set -l gdbfiles "$pkgdir"/usr/share/info/{annotate,gdb,stabs}.info* \
-        "$pkgdir"/usr/share/man/man1/{gcore,gdb-add-index,gdb,gdbserver}.1* \
-        "$pkgdir"/usr/share/man/man5/gdbinit.5*
+    local gdbfiles = (
+        "$pkgdir"/usr/share/info/{annotate,gdb,stabs}.info* "$pkgdir"/usr/share/man/man1/{gcore,gdb-add-index,gdb,gdbserver}.1* "$pkgdir"/usr/share/man/man5/gdbinit.5*
+    )
     rm -rf "$pkgdir"/usr/bin/{gcore,gdb,gdb-add-index,gdbserver} \
         "$pkgdir"/usr/include/gdb \
         "$pkgdir"/usr/lib/libinproctrace.so \
         "$pkgdir"/usr/share/gdb/{guile,syscalls,system-gdbinit} \
-        $gdbfiles; or return
+        $gdbfiles
 
     # install PIC version of libiberty
-    install -m644 libiberty/pic/libiberty.a "$pkgdir"/usr/lib; or return
+    install -m644 libiberty/pic/libiberty.a "$pkgdir"/usr/lib
 
     # Remove unwanted files
-    set -l unwanted "$pkgdir"/usr/share/man/man1/{dlltool,windres,windmc}*
-    rm -f $unwanted; or return
+    local unwanted = "$pkgdir"/usr/share/man/man1/{dlltool,windres,windmc}*
+    rm -f $unwanted
 
     # No shared linking to these files outside binutils
-    rm -f "$pkgdir"/usr/lib/lib{bfd,opcodes}.so; or return
-    printf '%s\n' '/* GNU ld script */' '' 'INPUT( /usr/lib/libbfd.a -lsframe -liberty -lz -lzstd -ldl )' >"$pkgdir"/usr/lib/libbfd.so; or return
-    printf '%s\n' '/* GNU ld script */' '' 'INPUT( /usr/lib/libopcodes.a -lbfd )' >"$pkgdir"/usr/lib/libopcodes.so; or return
+    rm -f "$pkgdir"/usr/lib/lib{bfd,opcodes}.so
+    printf '%s\n' '/* GNU ld script */' '' 'INPUT( /usr/lib/libbfd.a -lsframe -liberty -lz -lzstd -ldl )' > "$pkgdir"/usr/lib/libbfd.so
+    printf '%s\n' '/* GNU ld script */' '' 'INPUT( /usr/lib/libopcodes.a -lbfd )' > "$pkgdir"/usr/lib/libopcodes.so
 
     # install FSF All Permissive License
-    install -Dm644 -t "$pkgdir"/usr/share/licenses/$pkgname/ FSFAP; or return
-end
+    install -Dm644 -t "$pkgdir"/usr/share/licenses/$pkgname/ FSFAP
+}

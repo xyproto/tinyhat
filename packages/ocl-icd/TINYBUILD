@@ -1,46 +1,46 @@
-set pkgname ocl-icd
-set pkgver 2.3.5
-set pkgrel 1
-set pkgdesc 'OpenCL ICD Bindings'
-set arch i486 i686 x32
-set url https://github.com/OCL-dev/ocl-icd
-set nvchecker source=git git=https://github.com/OCL-dev/ocl-icd.git prefix=v
-set license BSD-2-Clause
-set depends glibc
+pkgname = ocl-icd
+pkgver = 2.3.5
+pkgrel = 1
+pkgdesc = 'OpenCL ICD Bindings'
+arch = i486 i686 x32
+url = https://github.com/OCL-dev/ocl-icd
+nvchecker = source=git git=https://github.com/OCL-dev/ocl-icd.git prefix=v
+license = BSD-2-Clause
+depends = glibc
 # No man page and HTML documentation (asciidoc, xmlto); configure skips them when the tools are missing
-set makedepends ruby mesa 'opencl-headers>=2.1'
-set checkdepends
-set provides opencl-icd-loader
-set conflicts libcl
-set replaces libcl
-set optdepends 'opencl-driver: packaged opencl driver'
-set source "ocl-icd-$pkgver.tar.gz::https://github.com/OCL-dev/$pkgname/archive/v$pkgver.tar.gz"
-set sha256sums cdd7984425fa92d37273eee4180b5f57b047eda6dd8fd623e58498f844b09b75
-set flags arch
+makedepends = ruby mesa 'opencl-headers>=2.1'
+checkdepends = ()
+provides = opencl-icd-loader
+conflicts = libcl
+replaces = libcl
+optdepends = 'opencl-driver: packaged opencl driver'
+source = "ocl-icd-$pkgver.tar.gz::https://github.com/OCL-dev/$pkgname/archive/v$pkgver.tar.gz"
+sha256sums = cdd7984425fa92d37273eee4180b5f57b047eda6dd8fd623e58498f844b09b75
+flags = arch
 
-function prepare
-    cd "$srcdir/$pkgname-$pkgver"; or return
+prepare {
+    cd "$srcdir/$pkgname-$pkgver"
 
-    autoreconf -fiv; or return
-end
+    autoreconf -fiv
+}
 
-function build
-    cd "$srcdir/$pkgname-$pkgver"; or return
+build {
+    cd "$srcdir/$pkgname-$pkgver"
 
-    ./configure --prefix=/usr; or return
-    make; or return
-end
+    ./configure --prefix=/usr
+    make
+}
 
-function check
-    cd "$srcdir/$pkgname-$pkgver"; or return
+check {
+    cd "$srcdir/$pkgname-$pkgver"
 
-    make -k check; or return
-end
+    make -k check
+}
 
-function package
-    cd "$srcdir/$pkgname-$pkgver"; or return
-    make DESTDIR="$pkgdir/" install; or return
+package {
+    cd "$srcdir/$pkgname-$pkgver"
+    make DESTDIR="$pkgdir/" install
 
-    install -m755 -d "$pkgdir/usr/share/licenses/ocl-icd"; or return
-    install -m644 "$srcdir/$pkgname-$pkgver/COPYING" "$pkgdir/usr/share/licenses/ocl-icd/"; or return
-end
+    install -m755 -d "$pkgdir/usr/share/licenses/ocl-icd"
+    install -m644 "$srcdir/$pkgname-$pkgver/COPYING" "$pkgdir/usr/share/licenses/ocl-icd/"
+}

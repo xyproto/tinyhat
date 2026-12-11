@@ -1,48 +1,54 @@
-set pkgname vim
-set pkgver 9.2.1178
-set pkgrel 1
-set -g _versiondir 92
-set pkgdesc 'Vi Improved, a highly configurable, improved version of the vi text editor'
-set arch i486 i686 x86_64 aarch64
-set url https://www.vim.org
-set nvchecker source=git git=https://github.com/vim/vim.git prefix=v
-set license custom:vim
-set depends acl glibc ncurses
-set makedepends autoconf
-set provides xxd
-set backup etc/vimrc
-set source "vim-$pkgver.tar.gz::https://github.com/vim/vim/archive/refs/tags/v$pkgver.tar.gz" vimrc archlinux.vim
-set sha256sums 62b4a204676f0e2d6c11f1951ac204b1c83d22cd3f383599e7455e96cf87a68a \
-    b16e85e457397ab2043a7ee0a3c84307c6b4eac157fd0b721694761f25b3ed5b \
+pkgname = vim
+pkgver = 9.2.1178
+pkgrel = 1
+_versiondir = 92
+pkgdesc = 'Vi Improved, a highly configurable, improved version of the vi text editor'
+arch = i486 i686 x86_64 aarch64
+url = https://www.vim.org
+nvchecker = source=git git=https://github.com/vim/vim.git prefix=v
+license = custom:vim
+depends = acl glibc ncurses
+makedepends = autoconf
+provides = xxd
+backup = etc/vimrc
+source = (
+    "vim-$pkgver.tar.gz::https://github.com/vim/vim/archive/refs/tags/v$pkgver.tar.gz"
+    vimrc
+    archlinux.vim
+)
+sha256sums = (
+    62b4a204676f0e2d6c11f1951ac204b1c83d22cd3f383599e7455e96cf87a68a
+    b16e85e457397ab2043a7ee0a3c84307c6b4eac157fd0b721694761f25b3ed5b
     cc3d931129854c298eb22e993ec14c2ad86cc1e70a08a64496f5e06559289972
-set flags arch
+)
+flags = arch
 
-function prepare
-    cd vim-$pkgver/src; or return
-    sed -E 's|^.*(#define SYS_.*VIMRC_FILE.*").*$|\1|g' -i feature.h; or return
-    sed -E 's|^.*(#define VIMRC_FILE.*").*$|\1|g' -i feature.h; or return
-    autoconf; or return
-end
+prepare {
+    cd vim-$pkgver/src
+    sed -E 's|^.*(#define SYS_.*VIMRC_FILE.*").*$|\1|g' -i feature.h
+    sed -E 's|^.*(#define VIMRC_FILE.*").*$|\1|g' -i feature.h
+    autoconf
+}
 
-function build
-    cd vim-$pkgver; or return
+build {
+    cd vim-$pkgver
     ./configure --prefix=/usr --localstatedir=/var/lib/vim --with-features=huge --with-compiledby='Tiny Hat' \
         --with-wayland=no --disable-gpm --enable-acl --with-x=no --disable-gui --disable-pixman --enable-multibyte \
-        --disable-netbeans --disable-canberra --disable-libsodium; or return
-    make -C src auto/pathdef.c; or return
-    sed -i -E 's/ ?-ffile-prefix-map=[^ "]*//g' src/auto/pathdef.c; or return
-    not grep -q /startdir src/auto/pathdef.c; or return
-    make; or return
-end
+        --disable-netbeans --disable-canberra --disable-libsodium
+    make -C src auto/pathdef.c
+    sed -i -E 's/ ?-ffile-prefix-map=[^ "]*//g' src/auto/pathdef.c
+    ! grep -q /startdir src/auto/pathdef.c
+    make
+}
 
-function package
-    cd vim-$pkgver; or return
-    make -j1 VIMRCLOC=/etc DESTDIR="$pkgdir" install; or return
+package {
+    cd vim-$pkgver
+    make -j1 VIMRCLOC=/etc DESTDIR="$pkgdir" install
     rm -f "$pkgdir"/usr/bin/{ex,view}
     find "$pkgdir"/usr/share/man -type d -name man1 -exec sh -c 'rm -f "$1"/ex.1 "$1"/view.1 "$1"/evim.1' _ {} \;
     rm -rf "$pkgdir"/usr/share/{applications,icons}
-    install -Dm644 runtime/ftplugin/logtalk.dict "$pkgdir"/usr/share/vim/vim$_versiondir/ftplugin/logtalk.dict; or return
-    install -Dm644 "$srcdir"/vimrc "$pkgdir"/etc/vimrc; or return
-    install -Dm644 "$srcdir"/archlinux.vim "$pkgdir"/usr/share/vim/vimfiles/archlinux.vim; or return
-    install -Dm644 runtime/doc/uganda.txt "$pkgdir"/usr/share/licenses/$pkgname/license.txt; or return
-end
+    install -Dm644 runtime/ftplugin/logtalk.dict "$pkgdir"/usr/share/vim/vim$_versiondir/ftplugin/logtalk.dict
+    install -Dm644 "$srcdir"/vimrc "$pkgdir"/etc/vimrc
+    install -Dm644 "$srcdir"/archlinux.vim "$pkgdir"/usr/share/vim/vimfiles/archlinux.vim
+    install -Dm644 runtime/doc/uganda.txt "$pkgdir"/usr/share/licenses/$pkgname/license.txt
+}

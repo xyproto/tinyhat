@@ -1,0 +1,442 @@
+.TH TINYSHELL 1 2026-12-11 "Tiny Hat" "User Commands"
+.SH NAME
+tinyshell \- a small shell for packaging
+.SH SYNOPSIS
+.B tinyshell
+.I FILE
+.RI [ ARG ...]
+.br
+.B tinyshell \-c
+.I CODE
+.RI [ ARG ...]
+.br
+.B tinyshell \-n
+.IR FILE ...
+.SH DESCRIPTION
+.B tinyshell
+runs scripts, and is the language of TINYBUILD files and of
+.BR makep (1).
+It keeps what worked well in fish and leaves out what got in the way of packaging:
+.IP \(bu 2
+Every variable is a list, and a variable never splits into words or turns into a glob.
+.IP \(bu 2
+A failing command stops the function or script that ran it, and the error names the file, the line and the command.
+There is no need for
+.B "|| return"
+after every command.
+.IP \(bu 2
+Variables that are not set are errors, so a typo does not silently expand to nothing.
+.IP \(bu 2
+Variables are local to the function that first sets them, and blocks do not make scopes.
+.IP \(bu 2
+Exported lists join with spaces, so
+.B "CFLAGS += \-O2"
+works, and path lists such as
+.B PATH
+join with colons.
+.PP
+.B \-n
+only checks the syntax of each
+.IR FILE .
+.SH SYNTAX
+A script is a list of statements, one per line or separated by
+.BR ; .
+A line that ends with
+.B \e
+continues on the next line, and so does a line that ends with
+.BR | ,
+.B &&
+or
+.BR || .
+.B #
+starts a comment at the start of a word.
+.SS Assignments
+.nf
+name = value...
+name += value...
+name = (
+    value      # comments and line breaks are allowed in ( )
+    value
+)
+name = ()
+local name = value...
+global name = value...
+export name = value...
+local export name = value...
+export name
+.fi
+.PP
+The spaces around
+.B =
+are required.
+.B +=
+appends.
+In a function, an assignment changes the function's own variable if there is one, otherwise the global variable if there is one, and otherwise makes a new variable in the function.
+.B local
+always makes a variable in the function, and
+.B global
+always uses the global one.
+.B export
+puts the variable in the environment of commands; on its own it exports a variable that is already set.
+.SS Functions
+.nf
+build {
+    make
+}
+.fi
+.PP
+A name followed by
+.B {
+defines a function.
+The arguments are in
+.BR $args .
+A function succeeds when it reaches its end, and fails when one of its statements fails or when it runs
+.BR "return N" ,
+with N not 0.
+.SS Blocks
+.nf
+if test \-d x {
+    ...
+} else if test \-f x {
+    ...
+} else {
+    ...
+}
+while read line {
+    ...
+}
+for f in *.patch {
+    ...
+}
+match $CARCH {
+    i486 i686 {
+        ...
+    }
+    *64 {
+        ...
+    }
+}
+cd dir {
+    ...
+}
+{
+    ...
+} > file
+.fi
+.PP
+.B match
+runs the first arm with a pattern that matches.
+Patterns use
+.BR * ,
+.B ?
+and
+.BR [...] ;
+quoted text and variables in a pattern are plain text.
+.B "cd dir { ... }"
+runs the block in
+.I dir
+and then goes back.
+Redirections may follow the closing
+.B }
+of any block.
+.SS Words
+.TP
+.B 'text'
+Plain text, nothing is special.
+.TP
+.B """text"""
+Text where
+.BR $name ,
+.B $(...)
+and the escapes
+.BR \e" ,
+.BR \e\e ,
+.B \e$
+work.
+The result is always one word: lists join with spaces.
+.TP
+.B $name
+The values of the variable, each as one word.
+.B $name[1]
+is the first value,
+.B $name[\-1]
+the last,
+.B $name[2..]
+and
+.B $name[2..3]
+are ranges, and the index may be a variable.
+.B ${name}
+separates the name from the text after it.
+.B $#name
+is the number of values.
+.B $$name
+is the variable whose name is the value of
+.BR $name .
+.TP
+.B $(commands)
+The output of the commands, one word per line.
+In double quotes it is one word with the trailing newlines removed.
+If the commands fail, the statement fails.
+.TP
+.B {a,b}
+Each alternative in turn.
+Braces without a comma, such as
+.BR {} ,
+are plain text.
+.TP
+.B *
+A glob, matched against files.
+.B *
+is the only wildcard in words, so
+.B ?
+and
+.B [
+in URLs and in
+.B $x[1]
+need no quotes.
+A glob that matches nothing is an error, except in assignments and in
+.B for
+lists, where it gives no words.
+.TP
+.B \en \et \er \ee
+A newline, a tab, a carriage return and an escape character outside quotes.
+A backslash before any other character makes it plain text.
+.PP
+A word made of several parts gives every combination, so
+.B $names.c
+gives one word for each value of
+.BR $names ,
+and a word with an empty list in it gives no words at all.
+.SS Commands
+.nf
+cmd arg... > file 2> file >> file < file
+cmd 2>&1
+cmd >&2
+cmd &> file
+cmd <<< "text"
+a | b | c
+a && b
+a || b
+! a
+.fi
+.PP
+The last command of a pipeline runs in the shell itself, so
+.B "cmd | while read line { ... }"
+can set variables.
+A pipeline fails when one of its commands fails, except for commands that were stopped by a closed pipe.
+.SS Errors
+A statement fails when its status is not 0, and then the function returns that status, or the script stops with a message such as:
+.PP
+.nf
+tinyshell: TINYBUILD:23: make install failed with status 2
+.fi
+.PP
+A failure does not stop anything when it is the condition of
+.B if
+or
+.BR while ,
+on the left of
+.B &&
+or
+.BR || ,
+or after
+.BR ! .
+An assignment can be a condition:
+.B "if v = $(cmd) {"
+runs the block when
+.I cmd
+succeeded.
+Use
+.B "|| true"
+to ignore a failure.
+.SH VARIABLES
+.TP
+.B args
+The arguments of the script or the function.
+.TP
+.B status
+The status of the last statement.
+.TP
+.B here
+The directory of the file that the running code comes from.
+.TP
+.B script
+The path of that file.
+.TP
+.B failure
+The message of the last failure that a condition handled, such as
+.B "FILE:12: make failed with status 2"
+after
+.BR "make || ..." .
+.TP
+.B PWD
+The current directory.
+.TP
+.B TINYSHELL
+The path of the tinyshell program, exported so that scripts and their commands can run the same tinyshell.
+.SH BUILTINS
+.TP
+.BI "assignments " "function name" ...
+Run only the assignments to the named variables (all of them when no name is given) at the top of a function, and the
+.B if
+and
+.B match
+blocks around them, as local variables of the caller.
+makep uses it to read the metadata of split packages.
+.TP
+.BR cd " [" \fIdir\fR "]"
+Change the directory.
+.TP
+.BI "command " cmd " " arg ...
+Run a command, not a function.
+.B "command \-v"
+.I name
+prints the path of a command.
+.TP
+.BI "contains " value " " list ...
+Succeed if
+.I value
+is in the list.
+.TP
+.BI "count " list ...
+Print the number of values.
+.TP
+.BR defined " [" \-f "] " \fIname\fR ...
+Succeed if the variables, or with
+.B \-f
+the functions, exist.
+.BI defined " name" [ N ]
+succeeds if the variable has at least
+.I N
+values.
+.TP
+.BR echo " [" \-n "] " \fIarg\fR ...
+Print the arguments.
+.TP
+.BI "exec " cmd " " arg ...
+Replace the shell with a command.
+.TP
+.BR exit " [" \fIN\fR "], " return " [" \fIN\fR "], " break ", " continue
+Leave the script, the function or the loop.
+.TP
+.BR functions " [" \fIpattern\fR ...]
+Print the names of the functions.
+.TP
+.BI "glob " pattern ...
+Print the files that match the patterns, which may use
+.BR * ,
+.B ?
+and
+.BR [...] ,
+and fail if none match.
+.TP
+.BI "math " expression
+Print the value of
+.BR + ,
+.BR \- ,
+.BR * ,
+.BR / ,
+.BR % ,
+.BR ^ ,
+parentheses and
+.BR floor ,
+.BR ceil ,
+.BR round ,
+.BR abs ,
+.BR min ,
+.BR max .
+.B \-s0
+truncates to an integer.
+.TP
+.BR read " [" \-a "] " \fIname\fR ...
+Read a line.
+With several names, the words go to each name in turn and the rest to the last;
+.B \-a
+makes a list of the words.
+Fails at the end of the input.
+.TP
+.BR set " [" \-l | \-g "] [" \-x "] " "\fIname value\fR..."
+Assign to a variable whose name is computed.
+.TP
+.BR source " \fIfile\fR [" \fIarg\fR ...]
+Run a file at the top level, so that its assignments are global, also when
+.B source
+runs in a function.
+.TP
+.BR "string " \fIsubcommand\fR " ..."
+Text functions that read their strings from the arguments, or from a pipe or redirection when there are none, and print one result per line.
+Options may come anywhere before
+.BR \-\- :
+.BR "replace " [ \-r "] [" \-a "] [" \-i "] [" \-f "] " "\fIpattern replacement\fR" ,
+.BR "match " [ \-r "] [" \-a "] [" \-g "] [" \-v "] [" \-i "] " \fIpattern\fR ,
+.BR "split " [ \-m
+.IR N ]
+.RB [ \-r "] [" \-n "] [" \-f
+.IR fields ]
+.IR separator ,
+.BI "join " separator ,
+.B sub \-s
+.I start
+.RB [ \-l
+.IR length ],
+.BR length ,
+.BR upper ,
+.BR lower ,
+.B trim
+.RB [ \-c
+.IR chars ],
+.B repeat \-n
+.I N
+and
+.BR escape .
+Patterns are globs, or regular expressions with
+.BR \-r ,
+and
+.B $1
+in a replacement is the first group.
+With
+.B \-q
+nothing is printed, and the status says whether anything matched or was replaced; without
+.BR \-q ,
+string always succeeds.
+.TP
+.BR trace " [" off ]
+Print each line before it runs, or stop doing so.
+Setting
+.B TINYSHELL_TRACE
+does the same from the start.
+.TP
+.BR umask " [" \fImode\fR ]
+Print or set the file mode mask.
+.TP
+.BR test " ..., " [ " ... ]"
+File and string tests, as in
+.BR test (1).
+.TP
+.BR unset " [" \-f "] " \fIname\fR ...
+Remove variables or functions.
+.SH EXAMPLE
+.nf
+pkgname = hello
+pkgver = 2.12
+pkgrel = 1
+pkgdesc = 'Prints a friendly greeting'
+arch = i486 i686 x86_64 aarch64
+url = https://www.gnu.org/software/hello/
+license = GPL\-3.0\-or\-later
+depends = glibc
+source = https://ftp.gnu.org/gnu/hello/hello\-$pkgver.tar.gz
+b2sums = ...
+
+build {
+    cd hello\-$pkgver
+    ./configure \-\-prefix=/usr
+    make
+}
+
+package {
+    make \-C hello\-$pkgver DESTDIR=$pkgdir install
+}
+.fi
+.SH SEE ALSO
+.BR makep (1)

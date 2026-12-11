@@ -1,88 +1,106 @@
-set pkgname tinyhat-freedos tinyhat-dosgames
-set pkgver 1.4.2610
-set pkgrel 2
-set -g _fdt T2610
-set -g _repo 1.4
-set pkgdesc "FreeDOS $_fdt live boot disk with free DOS games, EDIT, NASM and DEBUG, for the GRUB menu"
-set arch any
-set url https://www.freedos.org/
-set license GPL-2.0-or-later GPL-2.0-only BSD-2-Clause BSD-3-Clause MIT GPL-3.0-only LicenseRef-CWSDPMI LicenseRef-Kiloblaster
-set makedepends_build mtools apetoss unzip nasm
-set _games https://www.ibiblio.org/pub/micro/pc-stuff/freedos/files/repositories/$_repo/games
-set _dosgames https://dosgames.com/files
-set source FD$_fdt-FloppyEdition.zip::https://www.ibiblio.org/pub/micro/pc-stuff/freedos/files/distributions/test/FD$_fdt-FloppyEdition.zip \
-    vitetris-$_repo.zip::$_games/vitetris.zip \
-    kiloblas-$_repo.zip::$_games/kiloblas.zip \
-    zmiy-$_repo.zip::$_games/zmiy.zip \
-    flpybird-$_repo.zip::$_games/flpybird.zip \
-    ctmouse-$_repo.zip::https://www.ibiblio.org/pub/micro/pc-stuff/freedos/files/repositories/$_repo/base/ctmouse.zip \
-    edit-$_repo.zip::https://www.ibiblio.org/pub/micro/pc-stuff/freedos/files/repositories/$_repo/base/edit.zip \
-    debug-$_repo.zip::https://www.ibiblio.org/pub/micro/pc-stuff/freedos/files/repositories/$_repo/base/debug.zip \
-    nasm-$_repo.zip::https://www.ibiblio.org/pub/micro/pc-stuff/freedos/files/repositories/$_repo/devel/nasm.zip \
-    $_dosgames/dpacman.zip main.asm flpybird-com.patch
-set noextract FD$_fdt-FloppyEdition.zip vitetris-$_repo.zip kiloblas-$_repo.zip zmiy-$_repo.zip flpybird-$_repo.zip ctmouse-$_repo.zip edit-$_repo.zip debug-$_repo.zip nasm-$_repo.zip dpacman.zip
-set sha256sums fdc037cc4815ec9d302dc24e5edf993329d05d9afd3ef24f1e5b5a143ab1d4be \
-    53a0be1c42ae9f2cb3e501d9cbf5e4b9d1d829b934966e2ca0d6ab0486dd7843 \
-    74b580c38063e21d749e76c0e087d069ce69b8ad68ae3c39d7c4ce2f6ded3da6 \
-    bcfa0602568678a5180787ac19b064e62d131fc586fe67af9b567dddd0f4c464 \
-    a6f5c0c1bf5aa1746c9a335714c58835d4ce1ed90caa8de9072d9fb7f1d08ac9 \
-    fd47069fb3d9559604dcaef34ca4f3705a7f2f2cff3e4b205e361b79f10a8200 \
-    6fc7bb68283f22387d0d5f310bf0cfc40af37324ad6bea7a574b57287bbb9841 \
-    edece56e84709d23c745733bcd1fbd076b8a6ee2aea2e2bd814f9dd1ca9ca479 \
-    f3497ec94f76b508a74904926a479cf33d75f6da332c432dfa72d5aaa2903cbe \
-    a1d48a73ec21c267d032e5f5cf67b761d3147f7a4492fba371304d4f4126e2a7 \
-    be8922a27eecb3023fc5f9f81cec4b3af316ae323c6d51dfe349aa53dac523b0 \
+pkgname = tinyhat-freedos tinyhat-dosgames
+pkgver = 1.4.2610
+pkgrel = 2
+_fdt = T2610
+_repo = 1.4
+pkgdesc = "FreeDOS $_fdt live boot disk with free DOS games, EDIT, NASM and DEBUG, for the GRUB menu"
+arch = any
+url = https://www.freedos.org/
+license = GPL-2.0-or-later GPL-2.0-only BSD-2-Clause BSD-3-Clause MIT GPL-3.0-only LicenseRef-CWSDPMI LicenseRef-Kiloblaster
+makedepends_build = mtools apetoss unzip nasm
+_games = https://www.ibiblio.org/pub/micro/pc-stuff/freedos/files/repositories/$_repo/games
+_dosgames = https://dosgames.com/files
+source = (
+    FD$_fdt-FloppyEdition.zip::https://www.ibiblio.org/pub/micro/pc-stuff/freedos/files/distributions/test/FD$_fdt-FloppyEdition.zip
+    vitetris-$_repo.zip::$_games/vitetris.zip
+    kiloblas-$_repo.zip::$_games/kiloblas.zip
+    zmiy-$_repo.zip::$_games/zmiy.zip
+    flpybird-$_repo.zip::$_games/flpybird.zip
+    ctmouse-$_repo.zip::https://www.ibiblio.org/pub/micro/pc-stuff/freedos/files/repositories/$_repo/base/ctmouse.zip
+    edit-$_repo.zip::https://www.ibiblio.org/pub/micro/pc-stuff/freedos/files/repositories/$_repo/base/edit.zip
+    debug-$_repo.zip::https://www.ibiblio.org/pub/micro/pc-stuff/freedos/files/repositories/$_repo/base/debug.zip
+    nasm-$_repo.zip::https://www.ibiblio.org/pub/micro/pc-stuff/freedos/files/repositories/$_repo/devel/nasm.zip
+    $_dosgames/dpacman.zip
+    main.asm
+    flpybird-com.patch
+)
+noextract = (
+    FD$_fdt-FloppyEdition.zip
+    vitetris-$_repo.zip
+    kiloblas-$_repo.zip
+    zmiy-$_repo.zip
+    flpybird-$_repo.zip
+    ctmouse-$_repo.zip
+    edit-$_repo.zip
+    debug-$_repo.zip
+    nasm-$_repo.zip
+    dpacman.zip
+)
+sha256sums = (
+    fdc037cc4815ec9d302dc24e5edf993329d05d9afd3ef24f1e5b5a143ab1d4be
+    53a0be1c42ae9f2cb3e501d9cbf5e4b9d1d829b934966e2ca0d6ab0486dd7843
+    74b580c38063e21d749e76c0e087d069ce69b8ad68ae3c39d7c4ce2f6ded3da6
+    bcfa0602568678a5180787ac19b064e62d131fc586fe67af9b567dddd0f4c464
+    a6f5c0c1bf5aa1746c9a335714c58835d4ce1ed90caa8de9072d9fb7f1d08ac9
+    fd47069fb3d9559604dcaef34ca4f3705a7f2f2cff3e4b205e361b79f10a8200
+    6fc7bb68283f22387d0d5f310bf0cfc40af37324ad6bea7a574b57287bbb9841
+    edece56e84709d23c745733bcd1fbd076b8a6ee2aea2e2bd814f9dd1ca9ca479
+    f3497ec94f76b508a74904926a479cf33d75f6da332c432dfa72d5aaa2903cbe
+    a1d48a73ec21c267d032e5f5cf67b761d3147f7a4492fba371304d4f4126e2a7
+    be8922a27eecb3023fc5f9f81cec4b3af316ae323c6d51dfe349aa53dac523b0
     de8954942525706aabe08783fb4c01b94a25715658e0e7bca50e12c8ef4442e3
+)
 
-function _dosfile -a path
-    string join \r\n -- $argv[2..] '' >$path
-end
+_dosfile {
+    local path = $args[1]
+    string join \r\n -- $args[2..] '' > $path
+}
 
-function build
-    set -lx MTOOLS_SKIP_CHECK 1
+build {
+    local export MTOOLS_SKIP_CHECK = 1
     rm -rf floppy games
-    mkdir -p floppy games; or return
-    bsdtar -xf FD$_fdt-FloppyEdition.zip -C floppy --strip-components=1 144m/x86BOOT.img; or return
-    set -l img floppy/x86BOOT.img
-    set -l cr \r
-    mtype -i $img ::/FDAUTO.BAT | while read -l line
-        if string match -q 'if exist %DOSDIR%\\BIN\\FDBANNER.COM*' -- $line
+    mkdir -p floppy games
+    bsdtar -xf FD$_fdt-FloppyEdition.zip -C floppy --strip-components=1 144m/x86BOOT.img
+    local img = floppy/x86BOOT.img
+    local cr = \r
+    mtype -i $img ::/FDAUTO.BAT | while read line {
+        if string match -q 'if exist %DOSDIR%\BIN\FDBANNER.COM*' -- $line {
             continue
-        else if string match -q 'if exist SETUP.BAT CALL SETUP.BAT BOOT*' -- $line
+        } else if string match -q 'if exist SETUP.BAT CALL SETUP.BAT BOOT*' -- $line {
             printf '%s\n' "CTMOUSE.EXE >NUL$cr" "set WORKDRV=%DOSDRV%$cr" "if exist C:\\TINYHAT.TAG set WORKDRV=C:$cr" \
                 "if not exist %WORKDRV%\\CODE\\NUL md %WORKDRV%\\CODE$cr" \
                 "if not exist %WORKDRV%\\CODE\\MAIN.ASM copy %DOSDRV%\\CODE\\MAIN.ASM %WORKDRV%\\CODE >NUL$cr" \
                 "alias exit=call MENU.BAT$cr" "call MENU.BAT$cr" "goto Done$cr"
-        else
+        } else {
             printf '%s\n' $line
-        end
-    end >floppy/FDAUTO.BAT
-    grep -q 'call MENU.BAT' floppy/FDAUTO.BAT; or return
+        }
+    } > floppy/FDAUTO.BAT
+    grep -q 'call MENU.BAT' floppy/FDAUTO.BAT
     _dosfile floppy/FDCONFIG.SYS '!COUNTRY=001,858:\FREEDOS\BIN\COUNTRY.SYS' '!LASTDRIVE=Z' '!BUFFERS=20' '!FILES=40' \
         'SHELL=\FREEDOS\BIN\COMMAND.COM \FREEDOS\BIN /E:2048 /P=\FDAUTO.BAT'
-    mcopy -o -i $img floppy/FDCONFIG.SYS ::/FDCONFIG.SYS; or return
-    mcopy -o -i $img floppy/FDAUTO.BAT ::/FDAUTO.BAT; or return
-    mkdir -p games/BATLINKS games/GAMES/DPACMAN; or return
-    bsdtar -xf dpacman.zip -C games/GAMES/DPACMAN --exclude dpacman.bat --exclude dpacman.ico; or return
-    _dosfile games/BATLINKS/DPACMAN.BAT '@echo off' 'cd %DOSDRV%\GAMES\DPACMAN' 'LOADFIX PACMAN.EXE %1 %2 %3' 'cd \\'
-    bsdtar -xf vitetris-$_repo.zip -C games GAMES/VITETRIS/TETRIS.EXE GAMES/VITETRIS/CWSDPMI.EXE GAMES/VITETRIS/CWSDPMI.DOC GAMES/VITETRIS/LICENCE.TXT GAMES/VITETRIS/README.TXT GAMES/VITETRIS/VITETRIS.CFG; or return
-    _dosfile games/BATLINKS/TETRIS.BAT '@echo off' 'cd %DOSDRV%\GAMES\VITETRIS' 'CWSDPMI.EXE -p -s- >NUL' 'vcls /fGray /bBlack' 'TETRIS.EXE %1 %2 %3' 'CWSDPMI.EXE -u >NUL' 'cd \\'
-    bsdtar -xf kiloblas-$_repo.zip -C games GAMES/KILOBLAS; or return
-    bsdtar -xf zmiy-$_repo.zip -C games GAMES/ZMIY; or return
-    _dosfile games/BATLINKS/ZMIY.BAT '@echo off' 'cd %DOSDRV%\GAMES\ZMIY' 'ZMIY.EXE' 'cd \\'
-    bsdtar -xf flpybird-$_repo.zip -C games GAMES/FLPYBIRD/LICENSE GAMES/FLPYBIRD/README.MD; or return
+    mcopy -o -i $img floppy/FDCONFIG.SYS ::/FDCONFIG.SYS
+    mcopy -o -i $img floppy/FDAUTO.BAT ::/FDAUTO.BAT
+    mkdir -p games/BATLINKS games/GAMES/DPACMAN
+    bsdtar -xf dpacman.zip -C games/GAMES/DPACMAN --exclude dpacman.bat --exclude dpacman.ico
+    _dosfile games/BATLINKS/DPACMAN.BAT '@echo off' 'cd %DOSDRV%\GAMES\DPACMAN' 'LOADFIX PACMAN.EXE %1 %2 %3' 'cd \'
+    bsdtar -xf vitetris-$_repo.zip -C games GAMES/VITETRIS/TETRIS.EXE GAMES/VITETRIS/CWSDPMI.EXE GAMES/VITETRIS/CWSDPMI.DOC GAMES/VITETRIS/LICENCE.TXT GAMES/VITETRIS/README.TXT GAMES/VITETRIS/VITETRIS.CFG
+    _dosfile games/BATLINKS/TETRIS.BAT '@echo off' 'cd %DOSDRV%\GAMES\VITETRIS' 'CWSDPMI.EXE -p -s- >NUL' 'vcls /fGray /bBlack' 'TETRIS.EXE %1 %2 %3' 'CWSDPMI.EXE -u >NUL' 'cd \'
+    bsdtar -xf kiloblas-$_repo.zip -C games GAMES/KILOBLAS
+    bsdtar -xf zmiy-$_repo.zip -C games GAMES/ZMIY
+    _dosfile games/BATLINKS/ZMIY.BAT '@echo off' 'cd %DOSDRV%\GAMES\ZMIY' 'ZMIY.EXE' 'cd \'
+    bsdtar -xf flpybird-$_repo.zip -C games GAMES/FLPYBIRD/LICENSE GAMES/FLPYBIRD/README.MD
     rm -rf flpybird-src
-    mkdir flpybird-src; or return
-    bsdtar -xOf flpybird-$_repo.zip SOURCE/FLPYBIRD/SOURCES.ZIP | bsdtar -xf - -C flpybird-src; or return
-    patch -d flpybird-src -Np1 -i $srcdir/flpybird-com.patch; or return
-    env -C flpybird-src nasm -isrc/ -DCOM -f bin -o ../games/GAMES/FLPYBIRD/FLPYBIRD.COM src/com.asm; or return
-    _dosfile games/BATLINKS/FLPYBIRD.BAT '@echo off' 'cd %DOSDRV%\GAMES\FLPYBIRD' 'FLPYBIRD.COM' 'cd \\'
-    mkdir -p games/GAMES/APETOSS; or return
-    cp /usr/share/tinyhat/dos/APETOSS.EXE /usr/share/apetoss/APETOSS.C games/GAMES/APETOSS/; or return
-    _dosfile games/BATLINKS/APETOSS.BAT '@echo off' 'cd %DOSDRV%\GAMES\APETOSS' 'APETOSS.EXE' 'cd \\'
-    bsdtar -xf edit-$_repo.zip -C games BIN/EDIT.EXE BIN/EDIT.HLP DOC/EDIT/COPYING; or return
-    bsdtar -xf debug-$_repo.zip -C games BIN/DEBUG.COM; or return
-    bsdtar -xf nasm-$_repo.zip -C games DEVEL/NASM/nasm.exe DEVEL/NASM/ndisasm.exe DEVEL/NASM/cwsdpmi.exe DEVEL/NASM/LICENSE; or return
+    mkdir flpybird-src
+    bsdtar -xOf flpybird-$_repo.zip SOURCE/FLPYBIRD/SOURCES.ZIP | bsdtar -xf - -C flpybird-src
+    patch -d flpybird-src -Np1 -i $srcdir/flpybird-com.patch
+    env -C flpybird-src nasm -isrc/ -DCOM -f bin -o ../games/GAMES/FLPYBIRD/FLPYBIRD.COM src/com.asm
+    _dosfile games/BATLINKS/FLPYBIRD.BAT '@echo off' 'cd %DOSDRV%\GAMES\FLPYBIRD' 'FLPYBIRD.COM' 'cd \'
+    mkdir -p games/GAMES/APETOSS
+    cp /usr/share/tinyhat/dos/APETOSS.EXE /usr/share/apetoss/APETOSS.C games/GAMES/APETOSS/
+    _dosfile games/BATLINKS/APETOSS.BAT '@echo off' 'cd %DOSDRV%\GAMES\APETOSS' 'APETOSS.EXE' 'cd \'
+    bsdtar -xf edit-$_repo.zip -C games BIN/EDIT.EXE BIN/EDIT.HLP DOC/EDIT/COPYING
+    bsdtar -xf debug-$_repo.zip -C games BIN/DEBUG.COM
+    bsdtar -xf nasm-$_repo.zip -C games DEVEL/NASM/nasm.exe DEVEL/NASM/ndisasm.exe DEVEL/NASM/cwsdpmi.exe DEVEL/NASM/LICENSE
     _dosfile games/BATLINKS/MENU.BAT '@echo off' ':Menu' 'vcursor hide' 'vcls /fRed /bBlack /c0xfa' \
         'vframe /x22 /y1 /w36 /h3 /fWhite /bRed Single Shadow' "vecho /n /fWhite /bRed \"      TinyHat - FreeDOS $_fdt\"" \
         'vgotoxy /x21 /y24' 'vecho /fCyan /bBlack "Use the arrow keys and Enter to choose"' \
@@ -118,70 +136,70 @@ function build
         'if errorlevel 108 if not errorlevel 109 goto System' 'goto Choose' ':System' 'if "%SEL%"=="7" goto SysDown' \
         'set SEL=7' 'goto Choose' ':SysDown' 'set SEL=9' 'goto Choose' \
         ':Run' 'vcls /fGray /bBlack' 'vcursor small' '%DOSDRV%' 'call %GAME%.BAT' 'set GAME=' 'goto Menu' \
-        ':Edit' 'vcls /fGray /bBlack' 'vcursor small' '%WORKDRV%' 'cd %WORKDRV%\\CODE' EDIT '%DOSDRV%' 'goto Menu' \
-        ':Setup' 'vcls /fGray /bBlack' 'vcursor small' 'cd \\' 'if exist %DOSDRV%\SETUP.BAT call %DOSDRV%\SETUP.BAT' 'goto Menu' \
+        ':Edit' 'vcls /fGray /bBlack' 'vcursor small' '%WORKDRV%' 'cd %WORKDRV%\CODE' EDIT '%DOSDRV%' 'goto Menu' \
+        ':Setup' 'vcls /fGray /bBlack' 'vcursor small' 'cd \' 'if exist %DOSDRV%\SETUP.BAT call %DOSDRV%\SETUP.BAT' 'goto Menu' \
         ':Restart' 'vcls /fGray /bBlack' 'fdapm warmboot >NUL' \
         ':Shutdown' 'vcls /fGray /bBlack' 'fdapm poweroff >NUL' \
         ':Prompt' 'vcls /fGray /bBlack' 'vcursor small' 'CWSDPMI.EXE -p -s- >NUL' '%WORKDRV%' 'cd %WORKDRV%\CODE' \
         'echo Type MENU or EXIT to return to the menu.' \
         'echo Programming tools: EDIT (text editor), NASM (assembler) and DEBUG.' \
         'echo Example: edit main.asm, then nasm -f bin -o main.com main.asm, then main'
-    _dosfile games/BATLINKS/KILOBLAS.BAT '@echo off' 'cd %DOSDRV%\GAMES\KILOBLAS' 'call KILO.BAT %1 %2 %3' 'cd \\'
-    bsdtar -xf ctmouse-$_repo.zip -C games BIN/CTMOUSE.EXE; or return
-    mcopy -i $img games/BIN/CTMOUSE.EXE games/BIN/EDIT.EXE games/BIN/EDIT.HLP games/BIN/DEBUG.COM ::/FREEDOS/BIN/; or return
+    _dosfile games/BATLINKS/KILOBLAS.BAT '@echo off' 'cd %DOSDRV%\GAMES\KILOBLAS' 'call KILO.BAT %1 %2 %3' 'cd \'
+    bsdtar -xf ctmouse-$_repo.zip -C games BIN/CTMOUSE.EXE
+    mcopy -i $img games/BIN/CTMOUSE.EXE games/BIN/EDIT.EXE games/BIN/EDIT.HLP games/BIN/DEBUG.COM ::/FREEDOS/BIN/
     rm -rf files
-    mkdir files; or return
-    mcopy -s -n -i $img '::*' files/; or return
-    dd if=$img of=boot.bin bs=512 count=1 status=none; or return
-    set -l disk floppy/freedos.img
+    mkdir files
+    mcopy -s -n -i $img '::*' files/
+    dd if=$img of=boot.bin bs=512 count=1 status=none
+    local disk = floppy/freedos.img
     rm -f $disk
-    mformat -C -i $disk -t 200 -h 2 -s 63 -v FREEDOS -N 54484154 -B boot.bin ::; or return
-    mcopy -i $disk files/KERNEL.SYS ::; or return
-    for f in files/*
-        test (path basename -- $f) = KERNEL.SYS; and continue
-        mcopy -s -i $disk $f ::; or return
-    end
-    mcopy -s -i $disk games/GAMES ::/; or return
-    mmd -i $disk ::/CODE; or return
-    mcopy -t -i $disk main.asm ::/CODE/MAIN.ASM; or return
-    mcopy -i $disk games/BATLINKS/*.BAT ::/FREEDOS/BIN/; or return
-    mcopy -i $disk games/DEVEL/NASM/nasm.exe ::/FREEDOS/BIN/NASM.EXE; or return
-    mcopy -i $disk games/DEVEL/NASM/ndisasm.exe ::/FREEDOS/BIN/NDISASM.EXE; or return
-    mcopy -i $disk games/DEVEL/NASM/cwsdpmi.exe ::/FREEDOS/BIN/CWSDPMI.EXE; or return
-    minfo -i $disk >/dev/null; or return
-    mdir -i $disk ::/GAMES >/dev/null
-end
+    mformat -C -i $disk -t 200 -h 2 -s 63 -v FREEDOS -N 54484154 -B boot.bin ::
+    mcopy -i $disk files/KERNEL.SYS ::
+    for f in files/* {
+        test $(basename -a -- $f) = KERNEL.SYS && continue
+        mcopy -s -i $disk $f ::
+    }
+    mcopy -s -i $disk games/GAMES ::/
+    mmd -i $disk ::/CODE
+    mcopy -t -i $disk main.asm ::/CODE/MAIN.ASM
+    mcopy -i $disk games/BATLINKS/*.BAT ::/FREEDOS/BIN/
+    mcopy -i $disk games/DEVEL/NASM/nasm.exe ::/FREEDOS/BIN/NASM.EXE
+    mcopy -i $disk games/DEVEL/NASM/ndisasm.exe ::/FREEDOS/BIN/NDISASM.EXE
+    mcopy -i $disk games/DEVEL/NASM/cwsdpmi.exe ::/FREEDOS/BIN/CWSDPMI.EXE
+    minfo -i $disk > /dev/null
+    mdir -i $disk ::/GAMES > /dev/null
+}
 
-function package_tinyhat-freedos
-    install -Dm644 floppy/freedos.img $pkgdir/usr/share/tinyhat/freedos.img; or return
-    _doslicenses
-    install -Dm644 games/GAMES/VITETRIS/CWSDPMI.DOC $pkgdir/usr/share/licenses/$pkgname/CWSDPMI; or return
-    install -Dm644 games/DEVEL/NASM/LICENSE $pkgdir/usr/share/licenses/$pkgname/NASM
-end
-
-function package_tinyhat-dosgames
-    set pkgdesc 'Free DOS games and EDIT from the FreeDOS boot disk, with launchers that run them in DOSBox-X'
-    set -l dos $pkgdir/usr/share/tinyhat/dos
-    install -d $dos/GAMES; or return
-    for g in KILOBLAS VITETRIS DPACMAN ZMIY FLPYBIRD
-        cp -r games/GAMES/$g $dos/GAMES/; or return
-    end
-    install -Dm644 -t $dos games/BIN/EDIT.EXE games/BIN/EDIT.HLP; or return
-    install -Dm644 games/GAMES/VITETRIS/CWSDPMI.EXE $dos/CWSDPMI.EXE; or return
-    cp -a $startdir/root/. $pkgdir/; or return
-    find $pkgdir -type d -exec chmod 755 '{}' +; or return
-    find $pkgdir -type f -perm -u+x -exec chmod 755 '{}' +; or return
-    find $pkgdir -type f ! -perm -u+x -exec chmod 644 '{}' +; or return
+package_tinyhat-freedos {
+    install -Dm644 floppy/freedos.img $pkgdir/usr/share/tinyhat/freedos.img
     _doslicenses
     install -Dm644 games/GAMES/VITETRIS/CWSDPMI.DOC $pkgdir/usr/share/licenses/$pkgname/CWSDPMI
-end
+    install -Dm644 games/DEVEL/NASM/LICENSE $pkgdir/usr/share/licenses/$pkgname/NASM
+}
 
-function _doslicenses
-    set -l l $pkgdir/usr/share/licenses/$pkgname
-    install -Dm644 games/GAMES/DPACMAN/gpl-2.0.txt $l/DPACMAN; or return
-    install -Dm644 games/GAMES/VITETRIS/LICENCE.TXT $l/VITETRIS; or return
-    install -Dm644 games/GAMES/KILOBLAS/LICENSE.TXT $l/KILOBLASTER; or return
-    install -Dm644 games/GAMES/ZMIY/ZMIY.TXT $l/ZMIY; or return
-    install -Dm644 games/GAMES/FLPYBIRD/LICENSE $l/FLPYBIRD; or return
+package_tinyhat-dosgames {
+    pkgdesc = 'Free DOS games and EDIT from the FreeDOS boot disk, with launchers that run them in DOSBox-X'
+    local dos = $pkgdir/usr/share/tinyhat/dos
+    install -d $dos/GAMES
+    for g in KILOBLAS VITETRIS DPACMAN ZMIY FLPYBIRD {
+        cp -r games/GAMES/$g $dos/GAMES/
+    }
+    install -Dm644 -t $dos games/BIN/EDIT.EXE games/BIN/EDIT.HLP
+    install -Dm644 games/GAMES/VITETRIS/CWSDPMI.EXE $dos/CWSDPMI.EXE
+    cp -a $startdir/root/. $pkgdir/
+    find $pkgdir -type d -exec chmod 755 '{}' +
+    find $pkgdir -type f -perm -u+x -exec chmod 755 '{}' +
+    find $pkgdir -type f ! -perm -u+x -exec chmod 644 '{}' +
+    _doslicenses
+    install -Dm644 games/GAMES/VITETRIS/CWSDPMI.DOC $pkgdir/usr/share/licenses/$pkgname/CWSDPMI
+}
+
+_doslicenses {
+    local l = $pkgdir/usr/share/licenses/$pkgname
+    install -Dm644 games/GAMES/DPACMAN/gpl-2.0.txt $l/DPACMAN
+    install -Dm644 games/GAMES/VITETRIS/LICENCE.TXT $l/VITETRIS
+    install -Dm644 games/GAMES/KILOBLAS/LICENSE.TXT $l/KILOBLASTER
+    install -Dm644 games/GAMES/ZMIY/ZMIY.TXT $l/ZMIY
+    install -Dm644 games/GAMES/FLPYBIRD/LICENSE $l/FLPYBIRD
     install -Dm644 games/DOC/EDIT/COPYING $l/EDIT
-end
+}

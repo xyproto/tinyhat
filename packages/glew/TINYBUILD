@@ -1,36 +1,40 @@
-set pkgname glew
-set pkgver 2.3.1
-set pkgrel 3
-set pkgdesc 'The OpenGL Extension Wrangler Library'
-set arch i486 i686 x32
-set url https://github.com/nigels-com/glew
-set nvchecker source=github github=nigels-com/glew use_max_tag=true prefix=glew-
-set license LicenseRef-glew
-set depends glibc libegl libglvnd glu
-set provides libGLEW.so
-set source "https://downloads.sourceforge.net/glew/glew-$pkgver.tgz" \
-    glew-2.3.0-install.patch \
+pkgname = glew
+pkgver = 2.3.1
+pkgrel = 3
+pkgdesc = 'The OpenGL Extension Wrangler Library'
+arch = i486 i686 x32
+url = https://github.com/nigels-com/glew
+nvchecker = source=github github=nigels-com/glew use_max_tag=true prefix=glew-
+license = LicenseRef-glew
+depends = glibc libegl libglvnd glu
+provides = libGLEW.so
+source = (
+    "https://downloads.sourceforge.net/glew/glew-$pkgver.tgz"
+    glew-2.3.0-install.patch
     glew-ldflags.patch
-set sha256sums b64790f94b926acd7e8f84c5d6000a86cb43967bd1e688b03089079799c9e889 \
-    2c09632913e21db18576f9677131e63cd78986f08364220d69e8b4a59812d1a9 \
+)
+sha256sums = (
+    b64790f94b926acd7e8f84c5d6000a86cb43967bd1e688b03089079799c9e889
+    2c09632913e21db18576f9677131e63cd78986f08364220d69e8b4a59812d1a9
     92d57a082d0a6cdd2e82ed7e3b9aa86e9d15f5f376d8c60ae7a2f4d1f2570459
-set flags arch
+)
+flags = arch
 
-function prepare
-    cd $pkgname-$pkgver; or return
-    patch -Np1 -i ../glew-2.3.0-install.patch; or return
-    patch -Np1 -i ../glew-ldflags.patch; or return
-end
+prepare {
+    cd $pkgname-$pkgver
+    patch -Np1 -i ../glew-2.3.0-install.patch
+    patch -Np1 -i ../glew-ldflags.patch
+}
 
-function build
-    cd $pkgname-$pkgver; or return
-    make SYSTEM=linux-egl STRIP= CC="$CC" LD="$CC"; or return
-end
+build {
+    cd $pkgname-$pkgver
+    make SYSTEM=linux-egl STRIP= CC="$CC" LD="$CC"
+}
 
-function package
-    cd $pkgname-$pkgver; or return
-    make SYSTEM=linux-egl CC="$CC" LD="$CC" install.all DESTDIR="$pkgdir"; or return
-    sed -i 's/ -lGL$/ -lOpenGL/' "$pkgdir/usr/lib/pkgconfig/glew.pc"; or return
-    grep -q '^Libs: .* -lOpenGL$' "$pkgdir/usr/lib/pkgconfig/glew.pc"; or return
-    install -D -m644 LICENSE.txt "$pkgdir/usr/share/licenses/$pkgname/LICENSE"; or return
-end
+package {
+    cd $pkgname-$pkgver
+    make SYSTEM=linux-egl CC="$CC" LD="$CC" install.all DESTDIR="$pkgdir"
+    sed -i 's/ -lGL$/ -lOpenGL/' "$pkgdir/usr/lib/pkgconfig/glew.pc"
+    grep -q '^Libs: .* -lOpenGL$' "$pkgdir/usr/lib/pkgconfig/glew.pc"
+    install -D -m644 LICENSE.txt "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

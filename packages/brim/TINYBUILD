@@ -1,27 +1,27 @@
-set pkgname brim
-set pkgver 1.1.1
-set pkgrel 1
-set pkgdesc 'Tiny compiler for Brim, a dialect of C with slices, defer, or and run-time bounds checks, forked from TCC'
-set arch i486 i686
-set url https://github.com/xyproto/brim
-set nvchecker source=github github=xyproto/brim prefix=v use_max_tag=true
-set license LGPL-2.1-or-later
-set depends glibc
-set makedepends cmake
-set options docs staticlibs
-set source "$pkgname-$pkgver.tar.gz::https://github.com/xyproto/brim/archive/refs/tags/v$pkgver.tar.gz"
-set sha256sums 88ce128b3f69a00e4dc070331d9c24774898fd2720273856fa674f2d6b277c6f
-set flags arch
-set style cmake
-set cmake_args -DBRIM_ARCH=$CARCH
+pkgname = brim
+pkgver = 1.1.1
+pkgrel = 1
+pkgdesc = 'Tiny compiler for Brim, a dialect of C with slices, defer, or and run-time bounds checks, forked from TCC'
+arch = i486 i686
+url = https://github.com/xyproto/brim
+nvchecker = source=github github=xyproto/brim prefix=v use_max_tag=true
+license = LGPL-2.1-or-later
+depends = glibc
+makedepends = cmake
+options = docs staticlibs
+source = "$pkgname-$pkgver.tar.gz::https://github.com/xyproto/brim/archive/refs/tags/v$pkgver.tar.gz"
+sha256sums = 88ce128b3f69a00e4dc070331d9c24774898fd2720273856fa674f2d6b277c6f
+flags = arch
+style = cmake
+cmake_args = -DBRIM_ARCH=$CARCH
 
-function prepare
-    test $cross -eq 1; or return 0
-    sed -i 's/^#elif defined __aarch64__$/& \&\& defined __TINYC__/' brim-$pkgver/lib/armflush.c; or return
-    grep -q '^#elif defined __aarch64__ && defined __TINYC__$' brim-$pkgver/lib/armflush.c; or return
-end
+prepare {
+    test $cross -eq 1 || return 0
+    sed -i 's/^#elif defined __aarch64__$/& \&\& defined __TINYC__/' brim-$pkgver/lib/armflush.c
+    grep -q '^#elif defined __aarch64__ && defined __TINYC__$' brim-$pkgver/lib/armflush.c
+}
 
-function package
-    style_package; or return
-    find "$pkgdir"/usr/lib/brim \( -name '*.o' -o -name '*.a' \) -exec (set -q OBJCOPY; and echo $OBJCOPY; or echo objcopy) -R .stab -R .stabstr -R .rel.stab -R .rela.stab '{}' \;; or return
-end
+package {
+    style_package
+    find "$pkgdir"/usr/lib/brim \( -name '*.o' -o -name '*.a' \) -exec $(defined OBJCOPY && echo $OBJCOPY || echo objcopy) -R .stab -R .stabstr -R .rel.stab -R .rela.stab '{}' \;
+}

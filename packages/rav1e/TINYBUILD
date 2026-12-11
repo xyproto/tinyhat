@@ -1,57 +1,61 @@
-set pkgname rav1e
-set pkgver 0.8.1
-set pkgrel 4
-set pkgdesc 'An AV1 encoder focused on speed and safety'
-set arch i486 i686
-set url https://github.com/xiph/rav1e/
-set nvchecker source=git git=https://github.com/xiph/rav1e.git 'include_regex=v[\d\.]+' prefix=v
-set license BSD-2-Clause
-set depends glibc libgcc
+pkgname = rav1e
+pkgver = 0.8.1
+pkgrel = 4
+pkgdesc = 'An AV1 encoder focused on speed and safety'
+arch = i486 i686
+url = https://github.com/xiph/rav1e/
+nvchecker = source=git git=https://github.com/xiph/rav1e.git 'include_regex=v[\d\.]+' prefix=v
+license = BSD-2-Clause
+depends = glibc libgcc
 # still using llvm14, openssl-1.1 for rust (archlinux32)
-set makedepends cargo-c git nasm rust llvm14-libs openssl-1.1
-set provides librav1e.so
-set source "git+https://github.com/xiph/rav1e.git#tag=v$pkgver" \
+makedepends = cargo-c git nasm rust llvm14-libs openssl-1.1
+provides = librav1e.so
+source = (
+    "git+https://github.com/xiph/rav1e.git#tag=v$pkgver"
     "Cargo-rav1e-$pkgver.lock::https://github.com/xiph/rav1e/releases/download/v$pkgver/Cargo.lock"
-set b2sums 6d595597ae817653e8da4515c3649e8ad7618ed09f938525a91106ae059a91dba6ba2b7eb556c5abe1fcf99e8a99ba9f1933018669d0f2f85b2340f9a8ecf0af \
+)
+b2sums = (
+    6d595597ae817653e8da4515c3649e8ad7618ed09f938525a91106ae059a91dba6ba2b7eb556c5abe1fcf99e8a99ba9f1933018669d0f2f85b2340f9a8ecf0af
     4c0e7e271f8cd96bf5d47162a0072a7ba4ddb6f40ec03fc6deddd7b3166fffcdc60ddf85829d49359a9d49fe9a3fba1ed4ef2ea8c4303475076eba9ea6ae1cc4
-set flags arch
+)
+flags = arch
 
-set -a options network
+options += network
 
-function prepare
-    cp -f Cargo-rav1e-$pkgver.lock rav1e/Cargo.lock; or return
+prepare {
+    cp -f Cargo-rav1e-$pkgver.lock rav1e/Cargo.lock
     cargo fetch \
         --locked \
-        --manifest-path rav1e/Cargo.toml; or return
-end
+        --manifest-path rav1e/Cargo.toml
+}
 
-function build
+build {
     cargo build \
         --release \
         --frozen \
         --no-default-features \
         --features binaries,asm,threading,signal_support \
-        --manifest-path rav1e/Cargo.toml; or return
+        --manifest-path rav1e/Cargo.toml
     cargo cbuild \
         --release \
         --frozen \
         --no-default-features \
         --features binaries,asm,threading,signal_support \
         --prefix=/usr \
-        --manifest-path rav1e/Cargo.toml; or return
-end
+        --manifest-path rav1e/Cargo.toml
+}
 
-function check
+check {
     cargo test \
         --release \
         --frozen \
         --no-default-features \
         --features binaries,asm,threading,signal_support \
-        --manifest-path rav1e/Cargo.toml; or return
-end
+        --manifest-path rav1e/Cargo.toml
+}
 
-function package
-    cd rav1e; or return
+package {
+    cd rav1e
     cargo install \
         --frozen \
         --no-default-features \
@@ -59,13 +63,13 @@ function package
         --offline \
         --no-track \
         --path . \
-        --root "$pkgdir"/usr; or return
+        --root "$pkgdir"/usr
     cargo cinstall \
         --release \
         --frozen \
         --no-default-features \
         --features binaries,asm,threading,signal_support \
         --prefix /usr \
-        --destdir "$pkgdir"; or return
-    install -Dm 644 LICENSE PATENTS -t "$pkgdir"/usr/share/licenses/rav1e/; or return
-end
+        --destdir "$pkgdir"
+    install -Dm 644 LICENSE PATENTS -t "$pkgdir"/usr/share/licenses/rav1e/
+}

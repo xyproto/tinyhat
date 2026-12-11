@@ -1,0 +1,186 @@
+failures = 0
+same {
+    if test "$args[1]" != "$args[2]" {
+        echo "FAIL: $args[3]: got [$args[1]] want [$args[2]]" >&2
+        global failures = $(math $failures + 1)
+    }
+}
+
+x = 'a b' c
+same $#x 2 'no splitting'
+same "$x" 'a b c' 'quoted join'
+same $x[1] 'a b' 'index'
+same $x[-1] c 'negative index'
+y = $x[2..]
+same "$y" c 'range'
+e = ()
+same "pre$e" pre 'quoted empty'
+z = pre$e
+same $#z 0 'unquoted empty vanishes'
+files = a b
+same "$(echo $files.c)" 'a.c b.c' 'cartesian'
+same "$(echo {x,y}z)" 'xz yz' 'braces'
+same "$(echo {})" '{}' 'literal braces'
+
+l = $(printf 'one two\nthree\n')
+same $#l 2 'substitution splits lines only'
+same $l[1] 'one two' 'substitution keeps spaces'
+
+s = $(string replace -r '^v(\d+)\.(\d+)$' '$1-$2' v12.34)
+same $s 12-34 'regex replace'
+same "$(string replace -a o 0 foo)" f00 'replace all'
+r = $(string split -m1 = key=val=x)
+same "$r" 'key val=x' 'split max'
+same "$(string split -f2 . a.b.c)" b 'split field'
+same "$(string join , a b c)" a,b,c 'join'
+same "$(string sub -s 2 -l 3 abcdef)" bcd 'sub'
+r = $(string match -r 'v(.*?)\.' v1.2.3)
+same "$r" 'v1. 1' 'lazy group'
+if string match -q 'lib*' libfoo {
+    ok = yes
+} else {
+    ok = no
+}
+same $ok yes 'match glob'
+same "$(math 3 + 4 '*' 2)" 11 'math'
+same "$(math 7 / 2)" 3.5 'math float'
+
+fn_scope {
+    local v = inner
+    g = touched
+    newlocal = 1
+}
+g = global
+fn_scope
+same $g touched 'assign reaches existing global'
+if defined newlocal {
+    same leaked notleaked 'new names stay local'
+}
+if defined v {
+    same leaked notleaked 'local stays local'
+}
+
+fails {
+    false
+    echo 'not reached'
+}
+if fails {
+    same reached notreached 'error returns from function'
+}
+same "$(fails || echo handled)" handled 'error handled with ||'
+
+n = 0
+for i in 1 2 3 4 {
+    if test $i = 3 {
+        continue
+    }
+    n = $(math $n + $i)
+}
+same $n 7 'for and continue'
+
+match libfoo.so.1 {
+    '*.a' {
+        kind = static
+    }
+    *.so* {
+        kind = shared
+    }
+}
+same $kind shared 'match arm'
+match '*.a' {
+    '*.a' { kind = literal }
+}
+same $kind literal 'quoted pattern'
+
+count_lines = 0
+printf 'a\nb\nc\n' | while read line {
+    count_lines = $(math $count_lines + 1)
+}
+same $count_lines 3 'last pipeline element runs in the shell'
+
+dir = $(pwd)
+cd / {
+    same "$(pwd)" / 'cd block'
+}
+same "$(pwd)" $dir 'cd block returns'
+
+export TS_TEST = 'x y' z
+same "$(sh -c 'echo $TS_TEST')" 'x y z' 'export joins with spaces'
+export TS_PATH = /a /b
+same "$(sh -c 'echo $TS_PATH')" /a:/b 'path-like joins with colons'
+
+CFLAGS = -O2
+pick {
+    local export CFLAGS = -O0
+    sh -c 'echo $CFLAGS'
+}
+same "$(pick)" -O0 'local export'
+same $CFLAGS -O2 'local export stays local'
+
+same "$(yes | head -n 2 | string join ,)" y,y 'sigpipe is not a failure'
+r = $(echo a; false || echo b)
+same "$r" 'a b' 'or chain'
+st = $(sh -c 'exit 3' || echo $status)
+same $st 3 'status'
+test -f $here/test.tsh || same here-missing here 'here'
+same "$(basename $script)" test.tsh 'script'
+list = (
+    one   # comment
+    'two words'
+    three
+)
+same $#list 3 'multi-line list'
+same "$(test -n '' || echo empty)" empty 'test builtin'
+long = a \
+    b
+same "$long" 'a b' 'continuation'
+str = "tab\there \$x \"q\""
+same $str 'tab\there $x "q"' 'double quote escapes'
+same "$(echo -n \n | od -An -c | string trim)" '\n' 'unquoted escape'
+
+test 1 = 2 && same and-left notfailed 'left of && is a condition'
+soft {
+    test 1 = 2 && echo x
+    echo after
+}
+same "$(soft)" after 'soft failure continues'
+
+e2 = ()
+defined e2[1] && same empty-has-first no 'defined index on empty'
+defined nosuchvar[1] && same unset-has-first no 'defined index on unset'
+defined x[2] || same two-values no 'defined index'
+
+same "$(string replace -a . _ -- 1.2.3)" 1_2_3 'options before --'
+contains -- b a b || same contains-dashdash yes 'contains --'
+same "$(string upper $e2)" '' 'no stdin read without a pipe'
+same "$(printf 'x\n' | string upper)" X 'stdin from a pipe'
+meta {
+    local junk = $(false)
+    depends = a b
+}
+m2 {
+    assignments meta depends
+    echo $depends
+}
+same "$(m2)" 'a b' 'assignments by name'
+ls /nonexistent-tinyshell-test 2> /dev/null || true
+msg = $failure
+string match -q '*test.tsh:*: ls /nonexistent-tinyshell-test failed with status*' "$msg" || same "$msg" 'a message' 'failure'
+cd $here {
+    same "$(glob *.tsh)" test.tsh 'glob builtin'
+}
+same "$(functions 'me*')" meta 'functions'
+if v = $(printf 'ok\n') {
+    same $v ok 'assignment as condition'
+} else {
+    same failed ok 'assignment as condition'
+}
+if v = $(false) {
+    same true false 'failed assignment as condition'
+}
+
+if test $failures -gt 0 {
+    echo "$failures failures" >&2
+    exit 1
+}
+echo 'tinyshell: all tests passed'

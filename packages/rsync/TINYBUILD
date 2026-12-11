@@ -1,52 +1,56 @@
-set pkgname rsync
-set pkgver 3.5.2
-set pkgrel 3
-set pkgdesc 'A fast and versatile file copying tool for remote and local files'
-set arch i486 i686 x32
-set url https://rsync.samba.org/
-set nvchecker source=git git=https://github.com/RsyncProject/rsync.git prefix=v 'exclude_regex=.*pre.*'
-set license GPL-3.0-or-later
-set depends acl libacl.so lz4 openssl popt xxhash libxxhash.so \
-    zlib zstd
-set optdepends 'python: for rrsync'
+pkgname = rsync
+pkgver = 3.5.2
+pkgrel = 3
+pkgdesc = 'A fast and versatile file copying tool for remote and local files'
+arch = i486 i686 x32
+url = https://rsync.samba.org/
+nvchecker = source=git git=https://github.com/RsyncProject/rsync.git prefix=v 'exclude_regex=.*pre.*'
+license = GPL-3.0-or-later
+depends = (
+    acl libacl.so lz4 openssl popt xxhash libxxhash.so zlib zstd
+)
+optdepends = 'python: for rrsync'
 # The man pages are made from Markdown (the git source has no prebuilt ones), with python-commonmark
-set makedepends git python python-commonmark
-set backup etc/rsyncd.conf
-set source "git+https://github.com/RsyncProject/rsync.git?signed#tag=v$pkgver" \
+makedepends = git python python-commonmark
+backup = etc/rsyncd.conf
+source = (
+    "git+https://github.com/RsyncProject/rsync.git?signed#tag=v$pkgver"
     rsyncd.conf
-set sha256sums ecca327979d221f965942f6a052a9a5e821dea6c3353531588a3b374c9cf278a \
+)
+sha256sums = (
+    ecca327979d221f965942f6a052a9a5e821dea6c3353531588a3b374c9cf278a
     733ccb571721433c3a6262c58b658253ca6553bec79c2bdd0011810bb4f2156b
-set flags arch
+)
+flags = arch
 
-set -g _backports \
-    ea645201fefbba7f6b6b22b621856dba3c01cdd3
+_backports = ea645201fefbba7f6b6b22b621856dba3c01cdd3
 # ea64520: syscall: skip unsupported symlink chmod
 
-set -g _reverts
+_reverts = ()
 
-function prepare
-    cd $pkgname; or return
+prepare {
+    cd $pkgname
 
-    for _c in $_backports
-        if string match -q '*..*' -- $_c
-            git log --oneline --reverse "$_c"; or return
-        else
-            git log --oneline -1 "$_c"; or return
-        end
-        git cherry-pick -n -m1 "$_c"; or return
-    end
-    for _c in $_reverts
-        git log --oneline -1 "$_c"; or return
-        git revert -n "$_c"; or return
-    end
+    for _c in $_backports {
+        if string match -q '*..*' -- $_c {
+            git log --oneline --reverse "$_c"
+        } else {
+            git log --oneline -1 "$_c"
+        }
+        git cherry-pick -n -m1 "$_c"
+    }
+    for _c in $_reverts {
+        git log --oneline -1 "$_c"
+        git revert -n "$_c"
+    }
 
     # For historic reasons we install the systemd unit as `rsyncd.*`, instead of
     # just `rsync.*`. Let's make it conflict as expected with these names.
-    sed -i '/^Conflicts=/s|rsync.service|rsyncd.service|' packaging/systemd/rsync.socket; or return
-end
+    sed -i '/^Conflicts=/s|rsync.service|rsyncd.service|' packaging/systemd/rsync.socket
+}
 
-function build
-    cd $pkgname; or return
+build {
+    cd $pkgname
 
     ./configure \
         --prefix=/usr \
@@ -55,38 +59,38 @@ function build
         --with-rrsync \
         --with-included-popt=no \
         --with-included-zlib=no \
-        --disable-idn; or return
-    make; or return
-end
+        --disable-idn
+    make
+}
 
-function check
-    cd $pkgname; or return
+check {
+    cd $pkgname
 
     # check for IPv6 support
     # https://gitlab.archlinux.org/archlinux/packaging/packages/rsync/-/commit/8936e33b245da170e7b5488b4ca35727ac9c4b68
-    if ./rsync -V | grep -q 'no IPv6'
+    if ./rsync -V | grep -q 'no IPv6' {
         echo 'Built without IPv6 support!' >&2
         return 1
-    end
+    }
 
     # partial-protected-regular-retry-linux fails in build chroots
     # ("positive control failed: receiver did not open the existing partial file
     # with O_CREAT") - it traces syscalls, which does not work under nspawn
-    rm -v testsuite/partial-protected-regular-retry-linux.test; or return
-    make test; or return
-end
+    rm -v testsuite/partial-protected-regular-retry-linux.test
+    make test
+}
 
-function package
-    cd $pkgname; or return
+package {
+    cd $pkgname
 
-    make DESTDIR="$pkgdir" install; or return
+    make DESTDIR="$pkgdir" install
     # install support scripts to doc
-    for i in support/*
-        install -Dm0644 "$i" "$pkgdir/usr/share/doc/rsync/$i"; or return
-    end
-    install -Dm0644 tech_report.tex "$pkgdir/usr/share/doc/rsync/tech_report.tex"; or return
-    install -Dm0644 ../rsyncd.conf "$pkgdir/etc/rsyncd.conf"; or return
-    install -Dm0644 packaging/systemd/rsync.service "$pkgdir/usr/lib/systemd/system/rsyncd.service"; or return
-    install -Dm0644 packaging/systemd/rsync.socket "$pkgdir/usr/lib/systemd/system/rsyncd.socket"; or return
-    install -Dm0644 packaging/systemd/rsync@.service "$pkgdir/usr/lib/systemd/system/rsyncd@.service"; or return
-end
+    for i in support/* {
+        install -Dm0644 "$i" "$pkgdir/usr/share/doc/rsync/$i"
+    }
+    install -Dm0644 tech_report.tex "$pkgdir/usr/share/doc/rsync/tech_report.tex"
+    install -Dm0644 ../rsyncd.conf "$pkgdir/etc/rsyncd.conf"
+    install -Dm0644 packaging/systemd/rsync.service "$pkgdir/usr/lib/systemd/system/rsyncd.service"
+    install -Dm0644 packaging/systemd/rsync.socket "$pkgdir/usr/lib/systemd/system/rsyncd.socket"
+    install -Dm0644 packaging/systemd/rsync@.service "$pkgdir/usr/lib/systemd/system/rsyncd@.service"
+}

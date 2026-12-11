@@ -1,33 +1,33 @@
-set pkgname libmpeg2
-set pkgver 0.5.1
-set pkgrel 12
-set pkgdesc 'Library for decoding MPEG-1 and MPEG-2 video streams'
-set arch i486 i686 x32
-set url https://libmpeg2.sourceforge.io/
-set nvchecker source=regex url=https://libmpeg2.sourceforge.io/downloads.html 'regex=libmpeg2-([^"]*).tar.gz'
-set license GPL-2.0-or-later
-set depends glibc
-set flags arch
-set source "https://download.videolan.org/contrib/libmpeg2/$pkgname-$pkgver.tar.gz"
-set b2sums 29b71740fa601c668a8f5b0a43aa763bda2fc66587f5bff847d4bc6d03dd831abe46428616b770aaaabf2d42877daad8c305ab4dd988cc91a4c90decfcc19c9a
+pkgname = libmpeg2
+pkgver = 0.5.1
+pkgrel = 12
+pkgdesc = 'Library for decoding MPEG-1 and MPEG-2 video streams'
+arch = i486 i686 x32
+url = https://libmpeg2.sourceforge.io/
+nvchecker = source=regex url=https://libmpeg2.sourceforge.io/downloads.html 'regex=libmpeg2-([^"]*).tar.gz'
+license = GPL-2.0-or-later
+depends = glibc
+flags = arch
+source = "https://download.videolan.org/contrib/libmpeg2/$pkgname-$pkgver.tar.gz"
+b2sums = 29b71740fa601c668a8f5b0a43aa763bda2fc66587f5bff847d4bc6d03dd831abe46428616b770aaaabf2d42877daad8c305ab4dd988cc91a4c90decfcc19c9a
 
-function prepare
-    cd $pkgname-$pkgver; or return
-    autoreconf -fi; or return
-end
+prepare {
+    cd $pkgname-$pkgver
+    autoreconf -fi
+}
 
-function build
-    cd $pkgname-$pkgver; or return
+build {
+    cd $pkgname-$pkgver
     ./configure \
         --prefix=/usr \
         --sysconfdir=/etc \
         --localstatedir=/var \
         --without-x \
-        --disable-sdl; or return
-    make; or return
-end
+        --disable-sdl
+    make
+}
 
-function package
-    cd $pkgname-$pkgver; or return
-    make DESTDIR="$pkgdir" install; or return
-end
+package {
+    cd $pkgname-$pkgver
+    make DESTDIR="$pkgdir" install
+}

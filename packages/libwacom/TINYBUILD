@@ -1,33 +1,34 @@
-set pkgname libwacom
-set pkgver 2.20.1
-set pkgrel 1
-set pkgdesc 'Library to identify Wacom tablets and their features'
-set arch i486 i686 x32
-set url https://github.com/linuxwacom/libwacom/wiki
-set nvchecker source=github github=linuxwacom/libwacom use_max_tag=true prefix=libwacom-
-set license MIT
-set depends glib2 libevdev libgudev glibc libgcc
+pkgname = libwacom
+pkgver = 2.20.1
+pkgrel = 1
+pkgdesc = 'Library to identify Wacom tablets and their features'
+arch = i486 i686 x32
+url = https://github.com/linuxwacom/libwacom/wiki
+nvchecker = source=github github=linuxwacom/libwacom use_max_tag=true prefix=libwacom-
+license = MIT
+depends = glib2 libevdev libgudev glibc libgcc
 # No tests (python-pytest)
-set makedepends libxml2 meson
-set optdepends 'python-libevdev: for libwacom-show-stylus' \
-    'python-pyudev: for libwacom-show-stylus'
-set source "https://github.com/linuxwacom/libwacom/releases/download/$pkgname-$pkgver/$pkgname-$pkgver.tar.xz"
+makedepends = libxml2 meson
+optdepends = (
+    'python-libevdev: for libwacom-show-stylus' 'python-pyudev: for libwacom-show-stylus'
+)
+source = "https://github.com/linuxwacom/libwacom/releases/download/$pkgname-$pkgver/$pkgname-$pkgver.tar.xz"
 # https://github.com/linuxwacom/libwacom/releases
-set sha256sums 1749b71f2df795ed4823ff42bb1c46bc98a67d82db6450030736e5a404d75c47
-set flags arch
+sha256sums = 1749b71f2df795ed4823ff42bb1c46bc98a67d82db6450030736e5a404d75c47
+flags = arch
 
-function build
-    arch-meson $pkgname-$pkgver build -D tests=disabled; or return
+build {
+    arch-meson $pkgname-$pkgver build -D tests=disabled
     # Print config
-    meson configure build; or return
-    meson compile -C build; or return
-end
+    meson configure build
+    meson compile -C build
+}
 
-function check
-    meson test -C build --print-errorlogs; or return
-end
+check {
+    meson test -C build --print-errorlogs
+}
 
-function package
-    meson install -C build --destdir "$pkgdir"; or return
-    install -D -m644 $pkgname-$pkgver/COPYING "$pkgdir/usr/share/licenses/$pkgname/LICENSE"; or return
-end
+package {
+    meson install -C build --destdir "$pkgdir"
+    install -D -m644 $pkgname-$pkgver/COPYING "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

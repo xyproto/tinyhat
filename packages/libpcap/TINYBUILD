@@ -1,35 +1,35 @@
-set pkgname libpcap
-set pkgver 1.11.1
-set pkgrel 1
-set pkgdesc 'A system-independent interface for user-level packet capture'
-set arch i486 i686 x32
-set url https://www.tcpdump.org/
-set nvchecker source=git git=https://github.com/the-tcpdump-group/libpcap prefix=libpcap-
-set -g _url https://github.com/the-tcpdump-group/libpcap
-set license BSD-3-Clause
-set depends glibc libnl sh
-set makedepends bluez-libs dbus git
-set provides libpcap.so
-set source "git+$_url?signed#tag=$pkgname-$pkgver"
-set sha512sums 8109c1c9998d8861785bb468052f82bc679e805e9bbce54d0c25e6f57d71bfed9a5dcc729f67bad369c6b1304262fbcb12d8638d4b4167038ba057de817970b0
-set b2sums 1a622c8b4110a3c6cf57c3f297767e3262c5e605caae1f95893ad5995d875f1fb3d301a0e907ecf2ea51a420a7b6a7004a47b5896f02f3ba2820310f25d584b6
-set flags arch
+pkgname = libpcap
+pkgver = 1.11.1
+pkgrel = 1
+pkgdesc = 'A system-independent interface for user-level packet capture'
+arch = i486 i686 x32
+url = https://www.tcpdump.org/
+nvchecker = source=git git=https://github.com/the-tcpdump-group/libpcap prefix=libpcap-
+_url = https://github.com/the-tcpdump-group/libpcap
+license = BSD-3-Clause
+depends = glibc libnl sh
+makedepends = bluez-libs dbus git
+provides = libpcap.so
+source = "git+$_url?signed#tag=$pkgname-$pkgver"
+sha512sums = 8109c1c9998d8861785bb468052f82bc679e805e9bbce54d0c25e6f57d71bfed9a5dcc729f67bad369c6b1304262fbcb12d8638d4b4167038ba057de817970b0
+b2sums = 1a622c8b4110a3c6cf57c3f297767e3262c5e605caae1f95893ad5995d875f1fb3d301a0e907ecf2ea51a420a7b6a7004a47b5896f02f3ba2820310f25d584b6
+flags = arch
 
-function prepare
-    cd $pkgname; or return
-    autoreconf -fiv; or return
-end
+prepare {
+    cd $pkgname
+    autoreconf -fiv
+}
 
-function build
-    cd $pkgname; or return
-    ./configure --prefix=/usr --enable-ipv6 --enable-bluetooth --enable-usb --with-libnl; or return
-    make; or return
-end
+build {
+    cd $pkgname
+    ./configure --prefix=/usr --enable-ipv6 --enable-bluetooth --enable-usb --with-libnl
+    make
+}
 
-function package
-    set -a depends libdbus-1.so
-    cd $pkgname; or return
-    make DESTDIR="$pkgdir" install; or return
-    install -vDm 644 LICENSE -t "$pkgdir/usr/share/licenses/$pkgname/"; or return
-    install -vDm 644 {CHANGES,{CONTRIBUTING,README}.md} -t "$pkgdir/usr/share/doc/$pkgname/"; or return
-end
+package {
+    depends += libdbus-1.so
+    cd $pkgname
+    make DESTDIR="$pkgdir" install
+    install -vDm 644 LICENSE -t "$pkgdir/usr/share/licenses/$pkgname/"
+    install -vDm 644 {CHANGES,{CONTRIBUTING,README}.md} -t "$pkgdir/usr/share/doc/$pkgname/"
+}

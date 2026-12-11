@@ -1,24 +1,24 @@
-set pkgbase libgusb
-set pkgname libgusb
-set pkgver 0.4.9
-set pkgrel 2
-set pkgdesc 'GObject wrapper for libusb1'
-set arch i486 i686 x32
-set url https://github.com/hughsie/libgusb
-set nvchecker source=git git=https://github.com/hughsie/libgusb.git
-set license LGPL-2.1-or-later
-set depends glib2 libjson-glib-1.0.so libusb-1.0.so
+pkgbase = libgusb
+pkgname = libgusb
+pkgver = 0.4.9
+pkgrel = 2
+pkgdesc = 'GObject wrapper for libusb1'
+arch = i486 i686 x32
+url = https://github.com/hughsie/libgusb
+nvchecker = source=git git=https://github.com/hughsie/libgusb.git
+license = LGPL-2.1-or-later
+depends = glib2 libjson-glib-1.0.so libusb-1.0.so
 # No documentation (gi-docgen, gtk-doc)
-set makedepends git meson python-setuptools umockdev
-set source "git+https://github.com/hughsie/libgusb.git#tag=$pkgver"
-set sha256sums 27ac4dd41aa0279416bc74f8d195339d439bd9fc0a9f6a0dc9745a07d251c942
-set flags arch
+makedepends = git meson python-setuptools umockdev
+source = "git+https://github.com/hughsie/libgusb.git#tag=$pkgver"
+sha256sums = 27ac4dd41aa0279416bc74f8d195339d439bd9fc0a9f6a0dc9745a07d251c942
+flags = arch
 
-function build
-    arch-meson -D docs=false -D introspection=false -D vapi=false libgusb build; or return
-    ninja -C build; or return
-end
+build {
+    arch-meson -D docs=false -D introspection=false -D vapi=false libgusb build
+    ninja -C build
+}
 
-function package_libgusb
-    DESTDIR="$pkgdir" ninja -C build install; or return
-end
+package_libgusb {
+    DESTDIR="$pkgdir" ninja -C build install
+}

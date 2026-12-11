@@ -53,8 +53,10 @@ AAVMF = "/usr/share/edk2/aarch64/QEMU_EFI.fd"
 
 def kind(img):
     name = os.path.basename(img)
-    if "rpi3" in name or "rpi5" in name:
-        sys.exit(f"qemutest.py: {name}: the Raspberry Pi 3 and 5 images are not tested in QEMU")
+    if "rpi5" in name:
+        sys.exit(f"qemutest.py: {name}: QEMU has no Raspberry Pi 5")
+    if "rpi3" in name:
+        return "rpi3"
     if "rpi4" in name:
         return "rpi4"
     if "aarch64" in name:
@@ -62,10 +64,14 @@ def kind(img):
     return "x32" if "64" in name else "i686"
 
 
-def pi_boot_files(disk):
+PI_DTB = {"rpi3": "bcm2837-rpi-3-b.dtb", "rpi4": "bcm2711-rpi-4-b.dtb"}
+PI_MACHINE = {"rpi3": "raspi3b", "rpi4": "raspi4b"}
+
+
+def pi_boot_files(disk, k):
     """The kernel, device tree, initramfs and command line from the FAT boot partition of a Raspberry Pi image."""
     out = {}
-    for name in ("kernel8.img", "bcm2711-rpi-4-b.dtb", "initramfs.img", "cmdline.txt"):
+    for name in ("kernel8.img", PI_DTB[k], "initramfs.img", "cmdline.txt"):
         dest = disk[:-4] + "-" + name
         subprocess.run(["mcopy", "-o", "-n", "-i", f"{disk}@@1M", f"::{name}", dest], check=True)
         out[name] = dest
@@ -75,16 +81,19 @@ def pi_boot_files(disk):
 def qemu_command(img, disk, uefi, serial, sock):
     k = kind(img)
     common = ["-display", "none", "-serial", f"file:{serial}", "-monitor", f"unix:{sock},server,nowait"]
-    if k == "rpi4":
-        f = pi_boot_files(disk)
-        cmdline = re.sub(r"console=(serial0|ttyS\d+),", "console=ttyAMA0,", open(f["cmdline.txt"]).read().strip()) + " tinyhat.toram=0"
-        dtb = f["bcm2711-rpi-4-b.dtb"]
-        for node in QEMU_RPI4_MISSING:
-            subprocess.run(["fdtput", "-t", "s", dtb, node, "status", "disabled"], check=True)
-        for node, prop in QEMU_RPI4_SUPPLIES:
-            subprocess.run(["fdtput", "-d", dtb, node, prop], stderr=subprocess.DEVNULL)
-        subprocess.run(["fdtput", "-r", dtb, "/soc/mmc@7e300000/wifi@1"], stderr=subprocess.DEVNULL)
-        return ["qemu-system-aarch64", "-M", "raspi4b", "-kernel", f["kernel8.img"], "-dtb", f["bcm2711-rpi-4-b.dtb"],
+    if k in PI_MACHINE:
+        f = pi_boot_files(disk, k)
+        cmdline = open(f["cmdline.txt"]).read().strip()
+        cmdline = re.sub(r" ?console=(serial0|ttyS\d+)(,\S*)?", "", cmdline).replace(" quiet", "")
+        cmdline = re.sub(r"systemd\.show_status=\S+", "systemd.show_status=1", cmdline) + " console=ttyAMA0,115200 tinyhat.toram=0"
+        dtb = f[PI_DTB[k]]
+        if k == "rpi4":
+            for node in QEMU_RPI4_MISSING:
+                subprocess.run(["fdtput", "-t", "s", dtb, node, "status", "disabled"], check=True)
+            for node, prop in QEMU_RPI4_SUPPLIES:
+                subprocess.run(["fdtput", "-d", dtb, node, prop], stderr=subprocess.DEVNULL)
+            subprocess.run(["fdtput", "-r", dtb, "/soc/mmc@7e300000/wifi@1"], stderr=subprocess.DEVNULL)
+        return ["qemu-system-aarch64", "-M", PI_MACHINE[k], "-kernel", f["kernel8.img"], "-dtb", dtb,
                 "-initrd", f["initramfs.img"], "-append", cmdline,
                 "-drive", f"if=sd,file={disk},format=raw"] + common
     if k == "aarch64":
@@ -202,10 +211,10 @@ def main():
         os.environ.setdefault("QEMU_MEM", "2048")
     img = args[0]
     k = kind(img)
-    limit = int(args[1]) if len(args) > 1 else (1200 if k in ("aarch64", "rpi4") else 240)
+    limit = int(args[1]) if len(args) > 1 else (1200 if k in ("aarch64", "rpi3", "rpi4") else 240)
     if uefi and k == "i686":
         sys.exit("qemutest: no 32-bit (ia32) UEFI firmware for QEMU on this host, so only BIOS boot can be tested")
-    boot = "direct kernel" if k == "rpi4" else "UEFI" if uefi or k == "aarch64" else "BIOS"
+    boot = "direct kernel" if k in PI_MACHINE else "UEFI" if uefi or k == "aarch64" else "BIOS"
     label = f"{os.path.basename(img)} ({boot})"
     tag = f"{os.path.basename(img)[:-4]}-{boot.split()[0].lower()}"
     os.makedirs(QMT, exist_ok=True)
@@ -216,7 +225,7 @@ def main():
     web = [os.path.join(QMT, f"{tag}-{name}.ppm") for name in ("search", "lobsters")]
     subprocess.run(["cp", "--sparse=always", "-f", img, disk], check=True)
     os.truncate(disk, (8 if install else 4) << 30)
-    if k != "rpi4":
+    if k not in PI_MACHINE:
         with open(disk, "rb") as f:
             f.seek(446 + 8)
             offset = int.from_bytes(f.read(4), "little") * 512
@@ -240,7 +249,7 @@ def main():
             if not os.path.exists(sock):
                 continue
             monitor(sock, f"screendump {shot}")
-            if k == "rpi4" and os.path.exists(serial) and "login:" in open(serial, errors="replace").read():
+            if k in PI_MACHINE and os.path.exists(serial) and re.search(r"Started .*Session \S+ of User", open(serial, errors="replace").read()):
                 ok = True
                 up = int(time.time() - start)
                 break
@@ -249,7 +258,7 @@ def main():
                 time.sleep(5)
                 monitor(sock, f"screendump {shot}")
                 ok = True
-                if k == "rpi4":
+                if k in PI_MACHINE:
                     break
                 slow = k == "aarch64" or bool(os.environ.get("QEMU_CPU")) or os.getloadavg()[0] > (os.cpu_count() or 1) * 0.75
                 monitor(sock, "sendkey ctrl-alt-r")
@@ -286,10 +295,10 @@ def main():
         if os.path.exists(f) and shutil.which("magick"):
             subprocess.run(["magick", f, f[:-4] + ".png"])
     if ok:
-        reached = "the serial login prompt" if k == "rpi4" else "the desktop"
+        reached = "the autologin session" if k in PI_MACHINE else "the desktop"
         print(f"qemutest: {label} reached {reached} in {up} s (screenshot and serial log in build/qmt)")
-        if k == "rpi4":
-            print("qemutest: the emulated Raspberry Pi 4 has no USB keyboard, so there is no health report")
+        if k in PI_MACHINE:
+            print("qemutest: the emulated Raspberry Pi has no USB keyboard, so there is no health report")
         elif report is None:
             print("qemutest: no health report on the serial port")
         else:

@@ -1,34 +1,34 @@
-set pkgname lz4
-set epoch 1
-set pkgver 1.11.1
-set pkgrel 1
-set pkgdesc 'Extremely fast compression algorithm'
-set arch i486 i686 x32
-set url https://lz4.github.io/lz4/
-set nvchecker source=git git=https://github.com/lz4/lz4.git prefix=v
-set license GPL-2.0-or-later
-set makedepends git meson ninja
-set checkdepends diffutils
-set depends glibc
-set provides liblz4.so
-set source "git+https://github.com/lz4/lz4.git#tag=v$pkgver"
-set sha256sums aa0cfb1377f46ae4697892f16ac6b5ebda4f3ad66cc6db13b45682b20a4a65cf
-set flags arch
+pkgname = lz4
+epoch = 1
+pkgver = 1.11.1
+pkgrel = 1
+pkgdesc = 'Extremely fast compression algorithm'
+arch = i486 i686 x32
+url = https://lz4.github.io/lz4/
+nvchecker = source=git git=https://github.com/lz4/lz4.git prefix=v
+license = GPL-2.0-or-later
+makedepends = git meson ninja
+checkdepends = diffutils
+depends = glibc
+provides = liblz4.so
+source = "git+https://github.com/lz4/lz4.git#tag=v$pkgver"
+sha256sums = aa0cfb1377f46ae4697892f16ac6b5ebda4f3ad66cc6db13b45682b20a4a65cf
+flags = arch
 
-function build
-    meson setup --prefix=/usr --buildtype=plain lz4/build/meson build; or return
-    meson configure build -Dcontrib=true -Dexamples=true -Dprograms=true; or return
-    meson compile -C build; or return
-end
+build {
+    meson setup --prefix=/usr --buildtype=plain lz4/build/meson build
+    meson configure build -Dcontrib=true -Dexamples=true -Dprograms=true
+    meson compile -C build
+}
 
-function check
+check {
     rm -f passwd.lz4
-    build/meson/programs/lz4 /etc/passwd passwd.lz4; or return
-    build/meson/programs/lz4 -d passwd.lz4 passwd; or return
-    diff -q /etc/passwd passwd; or return
-    rm passwd; or return
-end
+    build/meson/programs/lz4 /etc/passwd passwd.lz4
+    build/meson/programs/lz4 -d passwd.lz4 passwd
+    diff -q /etc/passwd passwd
+    rm passwd
+}
 
-function package
-    meson install -C build --destdir "$pkgdir"; or return
-end
+package {
+    meson install -C build --destdir "$pkgdir"
+}

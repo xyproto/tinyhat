@@ -1,27 +1,27 @@
-set pkgname tdb
-set pkgver 1.4.15
-set pkgrel 2
-set pkgdesc 'Trivial Database similar to GDBM but allows simultaneous commits'
-set arch i486 i686 x32
-set url https://tdb.samba.org/
-set nvchecker source=regex url=https://www.samba.org/ftp/tdb/ 'regex=tdb-(\d+\.\d+\.\d+).tar.gz'
-set license GPL-3.0-or-later
-set depends glibc
+pkgname = tdb
+pkgver = 1.4.15
+pkgrel = 2
+pkgdesc = 'Trivial Database similar to GDBM but allows simultaneous commits'
+arch = i486 i686 x32
+url = https://tdb.samba.org/
+nvchecker = source=regex url=https://www.samba.org/ftp/tdb/ 'regex=tdb-(\d+\.\d+\.\d+).tar.gz'
+license = GPL-3.0-or-later
+depends = glibc
 # No man pages (docbook-xsl); waf skips them when the stylesheets are missing
-set makedepends python
-set optdepends 'python: for python bindings'
-set provides libtdb.so
-set source "https://samba.org/ftp/tdb/tdb-$pkgver.tar.gz"
-set sha256sums fba09d8df1f1b9072aeae8e78b2bd43c5afef20b2f6deefa633aa14a377a8dd2
-set flags arch
+makedepends = python
+optdepends = 'python: for python bindings'
+provides = libtdb.so
+source = "https://samba.org/ftp/tdb/tdb-$pkgver.tar.gz"
+sha256sums = fba09d8df1f1b9072aeae8e78b2bd43c5afef20b2f6deefa633aa14a377a8dd2
+flags = arch
 
-function build
-    cd $pkgname-$pkgver; or return
-    ./configure --prefix=/usr --localstatedir=/var --disable-rpath-install --sysconfdir=/etc/samba; or return
-    make; or return
-end
+build {
+    cd $pkgname-$pkgver
+    ./configure --prefix=/usr --localstatedir=/var --disable-rpath-install --sysconfdir=/etc/samba
+    make
+}
 
-function package
-    cd $pkgname-$pkgver; or return
-    make DESTDIR="$pkgdir" install; or return
-end
+package {
+    cd $pkgname-$pkgver
+    make DESTDIR="$pkgdir" install
+}

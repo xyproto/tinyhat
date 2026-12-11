@@ -178,7 +178,7 @@ rootarch=$arch
 # the build machine's 64-bit gconv modules and fail (am_cv_func_iconv_works, gnulib's iconv.m4); without it, gettext's
 # msgfmt cannot convert from ISO-8859-1
 # Builds in the 32-bit build environment (i486 and i686) run what only runs at build time (perl, autoconf, git, pacman,
-# fish...) from the x86_64 build environment at /host (scripts/mkbuildroot.sh)
+# sccache...) from the x86_64 build environment at /host (scripts/mkbuildroot.sh)
 hostenv=
 [ "$seed" != "$top/build/buildroot" ] || hostenv=$top/build/buildroot-x86_64
 mkdir -p "$repo" "$boot" "$dest/.cache" "$top/vendor/src" "$HOME/.ccache" "$HOME/.cache/tinyhat-go" "$HOME/.cache/tinyhat-sccache"
@@ -255,12 +255,12 @@ inputs=$({
   printf '%s\n' "$themeenv"
   (cd "$dir" && find -L . -type f ! -name .SRCINFO | LC_ALL=C sort | while IFS= read -r f; do
     if [ "$f" = ./TINYBUILD ]; then
-      printf '%s  %s\n' "$(grep -Ev '^set (nvchecker|makedepends_optional) ' "$f" | { [ "$arch" = i486 ] && cat || sed '/^set arch /s/ i486//'; } | sha256sum | cut -d' ' -f1)" "$f"
+      printf '%s  %s\n' "$(grep -Ev '^(nvchecker|makedepends_optional) = ' "$f" | { [ "$arch" = i486 ] && cat || sed -E '/^arch = /s/ i486( |$)/\1/'; } | sha256sum | cut -d' ' -f1)" "$f"
     else
       sha256sum "$f"
     fi
   done)
-  env -i PATH="$PATH" MAKEP_CONF="$top/packages/makep/root/etc/makep.conf" fish "$top/packages/makep/root/usr/bin/makep" --print-config -a "$arch"
+  env -i PATH="$PATH" MAKEP_CONF="$top/packages/makep/root/etc/makep.conf" "$top/scripts/tinyshell.sh" "$top/packages/makep/root/usr/bin/makep" --print-config -a "$arch"
   if [ -z "$noclang" ] && [ "$seed" = "$top/build/buildroot" ] && [ -f "$seed/usr/bin/i486-pc-linux-gnu-clang.cfg" ]; then
     echo "clang $(cat "$seed"/usr/bin/i486-pc-linux-gnu-clang*.cfg | sha256sum | cut -d' ' -f1)"
   fi
@@ -278,10 +278,10 @@ share() {
   tmp=$(mktemp -d "$top/build/pkgcache/.new-XXXXXX")
   tail -n +2 "$cache" > "$tmp/files"
   for f in $(cat "$tmp/files"); do
-    cp --reflink=auto "$dest/$f" "$tmp/$f" || return 0
+    cp --reflink=auto "$dest/$f" "$tmp/$f" || { rm -rf -- "$tmp"; return 0; }
   done
   printf '%s\n' "$inputs" > "$tmp/inputs"
-  mv -T "$tmp" "$shared" 2> /dev/null || true
+  mv -T "$tmp" "$shared" 2> /dev/null || rm -rf -- "$tmp"
 }
 recorded() {
   [ -f "$cache.inputs" ] || return 1
@@ -310,7 +310,9 @@ if [ -z "$nobuild" ] && [ ! -f "$shared/files" ] && [ -n "${TINYHAT_CACHE_REMOTE
   mkdir -p "$top/build/pkgcache"
   tmp=$(mktemp -d "$top/build/pkgcache/.new-XXXXXX")
   if rsync -a "$TINYHAT_CACHE_REMOTE/$key/" "$tmp/" 2> /dev/null && [ -f "$tmp/files" ]; then
-    mv -T "$tmp" "$shared" 2> /dev/null || true
+    mv -T "$tmp" "$shared" 2> /dev/null || rm -rf -- "$tmp"
+  else
+    rm -rf -- "$tmp"
   fi
 fi
 if [ -z "$nobuild" ] && [ -f "$shared/files" ]; then
@@ -561,7 +563,7 @@ run() {
     ${dc:+--setenv CCACHE_PREFIX /opt/tinyhat-distcc/distcc --setenv CCACHE_DEPEND 1 --setenv DISTCC_DIR /tmp/distcc} \
     ${dc:+--setenv DISTCC_HOSTS "localhost/4 127.0.0.1:3632/$jobs,lzo" --setenv TINYHAT_DISTCC_RELAY $dc} \
     --chdir /startdir \
-    /bin/sh -c 'exec 2>&9 9>&-; [ -z "${TINYHAT_DISTCC_RELAY-}" ] || { mkdir -p "$DISTCC_DIR"; /opt/tinyhat-distcc/distcc-relay 3632 "/run/distcc/$TINYHAT_DISTCC_RELAY.sock" > /dev/null 2>&1 & }; eval "$TINYHAT_THEMEENV"; exec fish /tinyhat/packages/makep/root/usr/bin/makep '"$ignorearch"' "$@"' sh "$@"
+    /bin/sh -c 'exec 2>&9 9>&-; [ -z "${TINYHAT_DISTCC_RELAY-}" ] || { mkdir -p "$DISTCC_DIR"; /opt/tinyhat-distcc/distcc-relay 3632 "/run/distcc/$TINYHAT_DISTCC_RELAY.sock" > /dev/null 2>&1 & }; eval "$TINYHAT_THEMEENV"; exec /tinyhat/build/tinyshell/tinyshell /tinyhat/packages/makep/root/usr/bin/makep '"$ignorearch"' "$@"' sh "$@"
 }
 
 exec 8> "$top/vendor/src/.lock"
@@ -581,7 +583,7 @@ if [ -z "$nobuild" ]; then
   result=built
   share || true
   # Remove the downloaded sources that only this package uses, unless another arch of it is building
-  if [ "${KEEP_SOURCES:-0}" != 1 ] && [ -z "$(find "$top/build/chroot" -maxdepth 1 \( -name "i486-$base" -o -name "i686-$base" -o -name "x32-$base" -o -name "aarch64-$base" -o -name "x86_64-$base" -o -name "boot-$base" -o -name "cross-$base" \) ! -path "$work")" ]; then
+  if [ "${KEEP_SOURCES:-0}" != 1 ] && [ -z "$(find "$top/build/chroot" -maxdepth 1 \( -name "i486-$base" -o -name "i686-$base" -o -name "x32-$base" -o -name "aarch64-$base" -o -name "x86_64-$base" -o -name "x86_64_v3-$base" -o -name "boot-$base" -o -name "cross-$base" -o -name "cross-aarch64-$base" \) ! -path "$work")" ]; then
     exec 8> "$top/vendor/src/.lock"
     flock 8
     python3 "$top/scripts/pkg.py" prunable "$dir" | while IFS= read -r f; do

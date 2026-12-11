@@ -1,23 +1,23 @@
-set pkgname rfxgen
-set pkgver 5.0
-set pkgrel 2
-set pkgdesc 'Sound effect and chip sound generator'
-set arch i486 i686 x32
-set url https://github.com/raysan5/rfxgen
-set nvchecker source=github github=raysan5/rfxgen use_max_tag=true
-set license Zlib
-set depends raylib
-set source "rfxgen-$pkgver.tar.gz::https://github.com/raysan5/rfxgen/archive/refs/tags/$pkgver.tar.gz"
-set sha256sums 2b47c266c2a995a25da6b64fad44740cee2ec6c348c20c7f1d1e847a51683ef1
+pkgname = rfxgen
+pkgver = 5.0
+pkgrel = 2
+pkgdesc = 'Sound effect and chip sound generator'
+arch = i486 i686 x32
+url = https://github.com/raysan5/rfxgen
+nvchecker = source=github github=raysan5/rfxgen use_max_tag=true
+license = Zlib
+depends = raylib
+source = "rfxgen-$pkgver.tar.gz::https://github.com/raysan5/rfxgen/archive/refs/tags/$pkgver.tar.gz"
+sha256sums = 2b47c266c2a995a25da6b64fad44740cee2ec6c348c20c7f1d1e847a51683ef1
 
-function build
-    cd rfxgen-$pkgver; or return
+build {
+    cd rfxgen-$pkgver
     $CC $CFLAGS -std=gnu99 -DCUSTOM_MODAL_DIALOGS -D_DEFAULT_SOURCE -Isrc/external \
-        -o rfxgen src/rfxgen.c -lraylib -lm $LDFLAGS; or return
-end
+        -o rfxgen src/rfxgen.c -lraylib -lm $LDFLAGS
+}
 
-function package
-    cd rfxgen-$pkgver; or return
-    install -Dm755 rfxgen "$pkgdir/usr/bin/rfxgen"; or return
-    install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"; or return
-end
+package {
+    cd rfxgen-$pkgver
+    install -Dm755 rfxgen "$pkgdir/usr/bin/rfxgen"
+    install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

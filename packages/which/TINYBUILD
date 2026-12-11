@@ -1,23 +1,23 @@
-set pkgname which
-set pkgver 2.25
-set pkgrel 1
-set pkgdesc 'A utility to show the full path of commands'
-set arch i486 i686 x32
-set url https://savannah.gnu.org/projects/which/
-set nvchecker source=regex url=https://ftp.gnu.org/gnu/which/ 'regex=which-([\d.]+).tar'
-set license GPL-3.0-or-later
-set depends bash glibc
-set source "https://ftp.gnu.org/gnu/which/which-$pkgver.tar.gz"
-set sha256sums 1cb83e4f702e60b8211ab5ec4c2afbab1b1dec80209456a7d2faf7584ed225ea
-set flags arch
+pkgname = which
+pkgver = 2.25
+pkgrel = 1
+pkgdesc = 'A utility to show the full path of commands'
+arch = i486 i686 x32
+url = https://savannah.gnu.org/projects/which/
+nvchecker = source=regex url=https://ftp.gnu.org/gnu/which/ 'regex=which-([\d.]+).tar'
+license = GPL-3.0-or-later
+depends = bash glibc
+source = "https://ftp.gnu.org/gnu/which/which-$pkgver.tar.gz"
+sha256sums = 1cb83e4f702e60b8211ab5ec4c2afbab1b1dec80209456a7d2faf7584ed225ea
+flags = arch
 
-function build
-    cd $pkgname-$pkgver; or return
-    ./configure --prefix=/usr; or return
-    make; or return
-end
+build {
+    cd $pkgname-$pkgver
+    ./configure --prefix=/usr
+    make
+}
 
-function package
-    cd $pkgname-$pkgver; or return
-    make DESTDIR="$pkgdir" install; or return
-end
+package {
+    cd $pkgname-$pkgver
+    make DESTDIR="$pkgdir" install
+}

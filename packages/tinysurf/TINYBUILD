@@ -1,45 +1,53 @@
-set pkgname tinysurf
-set pkgver 1.1.19
-set pkgrel 2
-set pkgdesc 'Lightweight and fast web browser, forked from NetSurf'
-set arch i486 i686 x32
-set url https://github.com/xyproto/tinysurf
-set license GPL-2.0-only MIT
-set depends bubblewrap curl expat gtk4 libjpeg-turbo libpng libwebp openssl quickjs-ng zlib
-set makedepends cmake ninja
-set makedepends_build bison flex
-set source "$pkgname-$pkgver.tar.gz::https://github.com/xyproto/tinysurf/archive/refs/tags/v$pkgver.tar.gz" \
+pkgname = tinysurf
+pkgver = 1.1.19
+pkgrel = 2
+pkgdesc = 'Lightweight and fast web browser, forked from NetSurf'
+arch = i486 i686 x32
+url = https://github.com/xyproto/tinysurf
+license = GPL-2.0-only MIT
+depends = bubblewrap curl expat gtk4 libjpeg-turbo libpng libwebp openssl quickjs-ng zlib
+makedepends = cmake ninja
+makedepends_build = bison flex
+source = (
+    "$pkgname-$pkgver.tar.gz::https://github.com/xyproto/tinysurf/archive/refs/tags/v$pkgver.tar.gz"
     tinysurf-sandbox
-set sha256sums 50b6c516853446aeecd3bb41e2060d412ddc952fa1dfd908002c193f72456455 \
+)
+sha256sums = (
+    50b6c516853446aeecd3bb41e2060d412ddc952fa1dfd908002c193f72456455
     b2ba6a73fefaabb47268ebcd195b97585bdd2a94a48f9daf239770666bf15061
-set b2sums 044665cae776a8f7f2ad703937960b7fe2c85bdf934d93f81383b3af4056060766d796a30501bc46e67a790c7ae1341abc52cb355cdc1c55ca7039566080982a \
+)
+b2sums = (
+    044665cae776a8f7f2ad703937960b7fe2c85bdf934d93f81383b3af4056060766d796a30501bc46e67a790c7ae1341abc52cb355cdc1c55ca7039566080982a
     d52fff3a2069e511e86666801b367fc5f5b6d7f45265a0e2b74865d476858e011095276830774cfe0721b1ba5e8df516736960a1c5f449a86bb499bdc568cde8
+)
 
-function build
-    set -l cross
-    set -l clean
-    if string match -q -- '*-gcc' $CC
-        set cross -DCMAKE_TOOLCHAIN_FILE=$CMAKE_TOOLCHAIN_FILE -DTINYSURF_HOST_C_COMPILER=(command -s $CC_FOR_BUILD) \
-            "-DCMAKE_C_FLAGS=$CFLAGS" "-DCMAKE_EXE_LINKER_FLAGS=$LDFLAGS" "-DCMAKE_SHARED_LINKER_FLAGS=$LDFLAGS"
-        set clean -u CMAKE_TOOLCHAIN_FILE -u CC -u CFLAGS -u CPPFLAGS -u LDFLAGS
-    end
+build {
+    local cross = ()
+    local clean = ()
+    if string match -q -- '*-gcc' $CC {
+        cross = (
+            -DCMAKE_TOOLCHAIN_FILE=$CMAKE_TOOLCHAIN_FILE -DTINYSURF_HOST_C_COMPILER=$(command -v $CC_FOR_BUILD) "-DCMAKE_C_FLAGS=$CFLAGS" "-DCMAKE_EXE_LINKER_FLAGS=$LDFLAGS"
+            "-DCMAKE_SHARED_LINKER_FLAGS=$LDFLAGS"
+        )
+        clean = -u CMAKE_TOOLCHAIN_FILE -u CC -u CFLAGS -u CPPFLAGS -u LDFLAGS
+    }
     env $clean cmake -B build -S $pkgname-$pkgver -G Ninja $cross \
         -DCMAKE_INSTALL_PREFIX=/usr \
         -DCMAKE_BUILD_TYPE=None \
         -DBUILD_TESTING=OFF \
         -DTINYSURF_BUILD_HEADLESS=ON \
         -DTINYSURF_FETCH_QUICKJS=OFF \
-        -DTINYSURF_GTK_RES_PATH=/usr/share/tinysurf/; or return
-    env $clean cmake --build build; or return
-end
+        -DTINYSURF_GTK_RES_PATH=/usr/share/tinysurf/
+    env $clean cmake --build build
+}
 
-function package
-    DESTDIR="$pkgdir" cmake --install build; or return
-    install -Dm755 "$pkgdir/usr/bin/$pkgname" "$pkgdir/usr/lib/$pkgname/$pkgname"; or return
-    install -Dm755 tinysurf-sandbox "$pkgdir/usr/bin/$pkgname"; or return
+package {
+    DESTDIR="$pkgdir" cmake --install build
+    install -Dm755 "$pkgdir/usr/bin/$pkgname" "$pkgdir/usr/lib/$pkgname/$pkgname"
+    install -Dm755 tinysurf-sandbox "$pkgdir/usr/bin/$pkgname"
     # tinysurf-headless: the same browser without a window, driven on stdin and stdout (no install rule upstream)
-    install -Dm755 build/tinysurf-headless "$pkgdir/usr/bin/tinysurf-headless"; or return
-    cd $pkgname-$pkgver; or return
-    install -Dm644 src/frontends/gtk/res/$pkgname.desktop "$pkgdir/usr/share/applications/$pkgname.desktop"; or return
-    install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"; or return
-end
+    install -Dm755 build/tinysurf-headless "$pkgdir/usr/bin/tinysurf-headless"
+    cd $pkgname-$pkgver
+    install -Dm644 src/frontends/gtk/res/$pkgname.desktop "$pkgdir/usr/share/applications/$pkgname.desktop"
+    install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

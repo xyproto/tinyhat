@@ -1,30 +1,34 @@
-set pkgname opendoas
-set pkgver 6.8.2
-set pkgrel 4
-set pkgdesc 'Run commands as super user or another user'
-set arch i486 i686 x32
-set url https://github.com/Duncaen/OpenDoas
-set license custom:ISC
-set depends pam
-set makedepends git
-set provides doas
-set replaces doas
-set backup etc/pam.d/doas etc/doas.conf
-set source "opendoas::git+https://github.com/Duncaen/OpenDoas.git?signed#tag=v$pkgver" \
+pkgname = opendoas
+pkgver = 6.8.2
+pkgrel = 4
+pkgdesc = 'Run commands as super user or another user'
+arch = i486 i686 x32
+url = https://github.com/Duncaen/OpenDoas
+license = custom:ISC
+depends = pam
+makedepends = git
+provides = doas
+replaces = doas
+backup = etc/pam.d/doas etc/doas.conf
+source = (
+    "opendoas::git+https://github.com/Duncaen/OpenDoas.git?signed#tag=v$pkgver"
     doas.conf
-set sha256sums 43b4c2de1aaa31aac1d322b98883334b864c606783c4dfb3ddbfa0d88af9332b \
+)
+sha256sums = (
+    43b4c2de1aaa31aac1d322b98883334b864c606783c4dfb3ddbfa0d88af9332b
     072980b6c339ad441268e0653ba0bb5ae721086fc2a414d574f323706bb2d0e4
-set flags arch
+)
+flags = arch
 
-function build
-    cd "$pkgname"; or return
-    ./configure --prefix=/usr --with-timestamp; or return
-    make; or return
-end
+build {
+    cd "$pkgname"
+    ./configure --prefix=/usr --with-timestamp
+    make
+}
 
-function package
-    cd "$pkgname"; or return
-    make DESTDIR="$pkgdir" BINOWN=(id -u) BINGRP=(id -g) install; or return
-    install -Dm644 LICENSE -t "$pkgdir/usr/share/licenses/$pkgname"; or return
-    install -Dm400 ../doas.conf "$pkgdir/etc/doas.conf"; or return
-end
+package {
+    cd "$pkgname"
+    make DESTDIR="$pkgdir" BINOWN=$(id -u) BINGRP=$(id -g) install
+    install -Dm644 LICENSE -t "$pkgdir/usr/share/licenses/$pkgname"
+    install -Dm400 ../doas.conf "$pkgdir/etc/doas.conf"
+}

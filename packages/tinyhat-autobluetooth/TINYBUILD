@@ -1,18 +1,18 @@
-set pkgname tinyhat-autobluetooth
-set pkgver 1.0.0
-set pkgrel 5
-set pkgdesc 'Connect new Bluetooth mice, keyboards, gamepads and headsets automatically when no mouse is found at login'
-set arch i486 i686 x32
-set url https://github.com/xyproto/tinyhat
-set license BSD-3-Clause
-set depends gtk4 bluez wireplumber
-set source tinyhat-autobluetooth.c
-set sha256sums d7ccd3fc04df517660e86bd4a9cd6fcdf7300564a1f4c1451786657e77aa5c8b
+pkgname = tinyhat-autobluetooth
+pkgver = 1.0.0
+pkgrel = 5
+pkgdesc = 'Connect new Bluetooth mice, keyboards, gamepads and headsets automatically when no mouse is found at login'
+arch = i486 i686 x32
+url = https://github.com/xyproto/tinyhat
+license = BSD-3-Clause
+depends = gtk4 bluez wireplumber
+source = tinyhat-autobluetooth.c
+sha256sums = d7ccd3fc04df517660e86bd4a9cd6fcdf7300564a1f4c1451786657e77aa5c8b
 
-function build
-    $CC -std=gnu23 $CFLAGS (pkg-config --cflags gtk4 | string split -n ' ') -o tinyhat-autobluetooth tinyhat-autobluetooth.c $LDFLAGS (pkg-config --libs gtk4 | string split -n ' ') -lm; or return
-end
+build {
+    $CC -std=gnu23 $CFLAGS $(pkg-config --cflags gtk4 | string split -n ' ') -o tinyhat-autobluetooth tinyhat-autobluetooth.c $LDFLAGS $(pkg-config --libs gtk4 | string split -n ' ') -lm
+}
 
-function package
-    install -Dm755 tinyhat-autobluetooth "$pkgdir/usr/bin/tinyhat-autobluetooth"; or return
-end
+package {
+    install -Dm755 tinyhat-autobluetooth "$pkgdir/usr/bin/tinyhat-autobluetooth"
+}

@@ -1,25 +1,25 @@
-set pkgname xcb-util-wm
-set pkgver 0.4.2
-set pkgrel 2
-set pkgdesc 'Utility libraries for XC Binding - client and window-manager helpers for ICCCM'
-set arch i486 i686 x32
-set url https://xcb.freedesktop.org
-set nvchecker source=gitlab gitlab=xorg/lib/libxcb-wm host=gitlab.freedesktop.org 'include_regex=.*xcb-util-wm-.*' use_max_tag=true prefix=xcb-util-wm-
-set license X11-distribute-modifications-variant
-set depends libxcb glibc
-set makedepends xorg-util-macros xorgproto
-set source "https://xorg.freedesktop.org/archive/individual/lib/xcb-util-wm-$pkgver.tar.xz"
-set sha256sums 62c34e21d06264687faea7edbf63632c9f04d55e72114aa4a57bb95e4f888a0b
-set flags arch
+pkgname = xcb-util-wm
+pkgver = 0.4.2
+pkgrel = 2
+pkgdesc = 'Utility libraries for XC Binding - client and window-manager helpers for ICCCM'
+arch = i486 i686 x32
+url = https://xcb.freedesktop.org
+nvchecker = source=gitlab gitlab=xorg/lib/libxcb-wm host=gitlab.freedesktop.org 'include_regex=.*xcb-util-wm-.*' use_max_tag=true prefix=xcb-util-wm-
+license = X11-distribute-modifications-variant
+depends = libxcb glibc
+makedepends = xorg-util-macros xorgproto
+source = "https://xorg.freedesktop.org/archive/individual/lib/xcb-util-wm-$pkgver.tar.xz"
+sha256sums = 62c34e21d06264687faea7edbf63632c9f04d55e72114aa4a57bb95e4f888a0b
+flags = arch
 
-function build
-    cd $pkgname-$pkgver; or return
-    ./configure --prefix=/usr --disable-static; or return
-    make; or return
-end
+build {
+    cd $pkgname-$pkgver
+    ./configure --prefix=/usr --disable-static
+    make
+}
 
-function package
-    cd $pkgname-$pkgver; or return
-    make DESTDIR="$pkgdir" install; or return
-    install -Dm644 COPYING "$pkgdir/usr/share/licenses/$pkgname/LICENSE"; or return
-end
+package {
+    cd $pkgname-$pkgver
+    make DESTDIR="$pkgdir" install
+    install -Dm644 COPYING "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

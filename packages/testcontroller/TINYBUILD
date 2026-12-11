@@ -1,27 +1,27 @@
-set pkgname testcontroller
-set pkgver 3.4.22
-set pkgrel 1
-set pkgdesc 'SDL3 gamepad test program'
-set arch i486 i686 x32
-set url https://libsdl.org/
-set nvchecker source=github github=libsdl-org/SDL prefix=release- use_max_tag=true 'include_regex=release-3\.\d*[02468]\.\d+'
-set license Zlib
-set depends sdl3
-set source "https://github.com/libsdl-org/SDL/releases/download/release-$pkgver/SDL3-$pkgver.tar.gz"
-set noextract "SDL3-$pkgver.tar.gz"
-set sha256sums 60311d7eb782ba4db8dcf29c01c25e04071973a464a31dd96016dcdbe3ec9427
+pkgname = testcontroller
+pkgver = 3.4.22
+pkgrel = 1
+pkgdesc = 'SDL3 gamepad test program'
+arch = i486 i686 x32
+url = https://libsdl.org/
+nvchecker = source=github github=libsdl-org/SDL prefix=release- use_max_tag=true 'include_regex=release-3\.\d*[02468]\.\d+'
+license = Zlib
+depends = sdl3
+source = "https://github.com/libsdl-org/SDL/releases/download/release-$pkgver/SDL3-$pkgver.tar.gz"
+noextract = "SDL3-$pkgver.tar.gz"
+sha256sums = 60311d7eb782ba4db8dcf29c01c25e04071973a464a31dd96016dcdbe3ec9427
 
-function prepare
-    tar --no-same-owner -xf SDL3-$pkgver.tar.gz --strip-components=1 SDL3-$pkgver/test SDL3-$pkgver/LICENSE.txt; or return
-end
+prepare {
+    tar --no-same-owner -xf SDL3-$pkgver.tar.gz --strip-components=1 SDL3-$pkgver/test SDL3-$pkgver/LICENSE.txt
+}
 
-function build
-    set -l unwind
-    nm ($CC -print-file-name=libSDL3_test.a) 2>/dev/null | string match -q '* U _UL*'; and set unwind -lunwind
-    $CC $CFLAGS -Itest -o testcontroller test/testcontroller.c test/gamepadutils.c test/testutils.c -lSDL3_test -lSDL3 -lm $unwind $LDFLAGS; or return
-end
+build {
+    local unwind = ()
+    nm $($CC -print-file-name=libSDL3_test.a) 2> /dev/null | string match -q '* U _UL*' && unwind = -lunwind
+    $CC $CFLAGS -Itest -o testcontroller test/testcontroller.c test/gamepadutils.c test/testutils.c -lSDL3_test -lSDL3 -lm $unwind $LDFLAGS
+}
 
-function package
-    install -Dm755 testcontroller "$pkgdir/usr/bin/testcontroller"; or return
-    install -Dm644 LICENSE.txt "$pkgdir/usr/share/licenses/$pkgname/LICENSE.txt"; or return
-end
+package {
+    install -Dm755 testcontroller "$pkgdir/usr/bin/testcontroller"
+    install -Dm644 LICENSE.txt "$pkgdir/usr/share/licenses/$pkgname/LICENSE.txt"
+}

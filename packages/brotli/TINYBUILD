@@ -1,26 +1,26 @@
 # Ported from Arch's brotli 1.2.0-1. Only the library and the brotli tool: python-brotli and brotli-testdata are not built
-set pkgname brotli
-set pkgver 1.2.1
-set pkgrel 1
-set pkgdesc 'Generic-purpose lossless compression algorithm'
-set arch i486 i686 x32
-set url https://github.com/google/brotli
-set nvchecker source=git git=https://github.com/google/brotli.git prefix=v
-set license MIT
-set depends glibc
-set provides libbrotlicommon.so libbrotlidec.so libbrotlienc.so
-set makedepends cmake
-set source "brotli-$pkgver.tar.gz::https://github.com/google/brotli/archive/refs/tags/v$pkgver.tar.gz"
-set sha256sums 98d35d11a78dc453aebb7d10c3748f3f73ff78c8267c0dc697b8631f67bf7e8f
-set flags arch
-set style cmake
-set cmake_args -DBUILD_SHARED_LIBS=ON
-set install_license LICENSE
+pkgname = brotli
+pkgver = 1.2.1
+pkgrel = 1
+pkgdesc = 'Generic-purpose lossless compression algorithm'
+arch = i486 i686 x32
+url = https://github.com/google/brotli
+nvchecker = source=git git=https://github.com/google/brotli.git prefix=v
+license = MIT
+depends = glibc
+provides = libbrotlicommon.so libbrotlidec.so libbrotlienc.so
+makedepends = cmake
+source = "brotli-$pkgver.tar.gz::https://github.com/google/brotli/archive/refs/tags/v$pkgver.tar.gz"
+sha256sums = 98d35d11a78dc453aebb7d10c3748f3f73ff78c8267c0dc697b8631f67bf7e8f
+flags = arch
+style = cmake
+cmake_args = -DBUILD_SHARED_LIBS=ON
+install_license = LICENSE
 
-function package
-    style_package; or return
-    for man in $srcdir/$builddir/docs/*.?
-        set -l section (string split -r -m1 . -- $man)[2]
-        install -Dm644 -t $pkgdir/usr/share/man/man$section/ -- $man; or return
-    end
-end
+package {
+    style_package
+    for man in $srcdir/$builddir/docs/*.? {
+        local section = $(string split -f2 -r -m1 . -- $man)
+        install -Dm644 -t $pkgdir/usr/share/man/man$section/ -- $man
+    }
+}

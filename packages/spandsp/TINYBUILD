@@ -1,35 +1,35 @@
-set pkgbase spandsp
-set pkgname spandsp
-set pkgver 3.1.2
-set pkgrel 1
-set pkgdesc 'Low-level signal processing library that modulates and demodulates signals commonly used in telephony'
-set arch i486 i686 x32
-set url https://github.com/freeswitch/spandsp
-set nvchecker source=github github=freeswitch/spandsp use_max_tag=true prefix=v
-set license LGPL-2.1-only
-set depends glibc libjpeg-turbo libtiff
+pkgbase = spandsp
+pkgname = spandsp
+pkgver = 3.1.2
+pkgrel = 1
+pkgdesc = 'Low-level signal processing library that modulates and demodulates signals commonly used in telephony'
+arch = i486 i686 x32
+url = https://github.com/freeswitch/spandsp
+nvchecker = source=github github=freeswitch/spandsp use_max_tag=true prefix=v
+license = LGPL-2.1-only
+depends = glibc libjpeg-turbo libtiff
 # No documentation package (docbook-xsl, doxygen)
-set source "$pkgbase-$pkgver.tar.gz::https://github.com/freeswitch/spandsp/archive/refs/tags/v$pkgver.tar.gz"
-set b2sums 06ee7a57c65b31f1a3dacfa4fecc020cd08e2c7f53584d8521673afd2c5102e678b28c8241ebcd416b3328cf9c6f7443d72a9ceb05a9c66285fc5409e0662ac7
-set flags arch
+source = "$pkgbase-$pkgver.tar.gz::https://github.com/freeswitch/spandsp/archive/refs/tags/v$pkgver.tar.gz"
+b2sums = 06ee7a57c65b31f1a3dacfa4fecc020cd08e2c7f53584d8521673afd2c5102e678b28c8241ebcd416b3328cf9c6f7443d72a9ceb05a9c66285fc5409e0662ac7
+flags = arch
 
-function prepare
-    cd $pkgbase-$pkgver; or return
-    autoreconf -fi; or return
-end
+prepare {
+    cd $pkgbase-$pkgver
+    autoreconf -fi
+}
 
-function build
-    cd $pkgbase-$pkgver; or return
+build {
+    cd $pkgbase-$pkgver
     ./configure \
         --prefix=/usr \
         --sysconfdir=/etc \
-        --localstatedir=/var; or return
-    make; or return
-end
+        --localstatedir=/var
+    make
+}
 
-function package_spandsp
-    set provides libspandsp.so
+package_spandsp {
+    provides = libspandsp.so
 
-    cd $pkgbase-$pkgver; or return
-    make DESTDIR="$pkgdir" install; or return
-end
+    cd $pkgbase-$pkgver
+    make DESTDIR="$pkgdir" install
+}

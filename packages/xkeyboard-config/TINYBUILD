@@ -1,34 +1,34 @@
-set pkgname xkeyboard-config
-set pkgver 2.49
-set pkgrel 1
-set pkgdesc 'X keyboard configuration files'
-set arch any
-set license LicenseRef-xkeyboard-config
-set url https://gitlab.freedesktop.org/xkeyboard-config/xkeyboard-config
-set nvchecker source=gitlab gitlab=xkeyboard-config/xkeyboard-config host=gitlab.freedesktop.org use_max_tag=true prefix=xkeyboard-config-
-set makedepends xorg-xkbcomp libxslt python meson git
-set checkdepends python-pytest python-pytest-xdist libxkbcommon
-set provides xkbdata
-set replaces xkbdata
-set conflicts xkbdata
+pkgname = xkeyboard-config
+pkgver = 2.49
+pkgrel = 1
+pkgdesc = 'X keyboard configuration files'
+arch = any
+license = LicenseRef-xkeyboard-config
+url = https://gitlab.freedesktop.org/xkeyboard-config/xkeyboard-config
+nvchecker = source=gitlab gitlab=xkeyboard-config/xkeyboard-config host=gitlab.freedesktop.org use_max_tag=true prefix=xkeyboard-config-
+makedepends = xorg-xkbcomp libxslt python meson git
+checkdepends = python-pytest python-pytest-xdist libxkbcommon
+provides = xkbdata
+replaces = xkbdata
+conflicts = xkbdata
 # https://gitlab.freedesktop.org/xkeyboard-config/xkeyboard-config
-set source "$pkgname::git+https://gitlab.freedesktop.org/xkeyboard-config/xkeyboard-config.git#tag=$pkgname-$pkgver"
-set sha256sums b24c5ecde0e834e60c695925676e2e772aeaaf6e73c88d95914727a988955b6a
-set flags arch
+source = "$pkgname::git+https://gitlab.freedesktop.org/xkeyboard-config/xkeyboard-config.git#tag=$pkgname-$pkgver"
+sha256sums = b24c5ecde0e834e60c695925676e2e772aeaaf6e73c88d95914727a988955b6a
+flags = arch
 
-function build
-    arch-meson $pkgname build -D compat-rules=true -D xorg-rules-symlinks=true; or return
+build {
+    arch-meson $pkgname build -D compat-rules=true -D xorg-rules-symlinks=true
     # Print config
-    meson configure build; or return
-    ninja -C build; or return
-end
+    meson configure build
+    ninja -C build
+}
 
-function check
-    meson test -C build --print-errorlogs; or return
-end
+check {
+    meson test -C build --print-errorlogs
+}
 
-function package
-    DESTDIR="$pkgdir" ninja -C build install; or return
-    install -m755 -d "$pkgdir/var/lib/xkb"; or return
-    install -Dt "$pkgdir/usr/share/licenses/$pkgname" -m644 $pkgname/COPYING; or return
-end
+package {
+    DESTDIR="$pkgdir" ninja -C build install
+    install -m755 -d "$pkgdir/var/lib/xkb"
+    install -Dt "$pkgdir/usr/share/licenses/$pkgname" -m644 $pkgname/COPYING
+}

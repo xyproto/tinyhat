@@ -1,39 +1,46 @@
-set pkgname wine
-set pkgver 11.23
-set pkgrel 4
-set pkgdesc 'A compatibility layer for running Windows programs'
-set arch i486 i686 x86_64
-set url https://www.winehq.org
-set license LGPL-2.1-or-later
-set depends alsa-lib fontconfig freetype2 gcc-libs glibc gnutls libpcap libunwind libxkbcommon mesa systemd-libs wayland
-set makedepends_build bison flex mingw-w64-gcc
-set options !lto
-set source "https://dl.winehq.org/wine/source/11.x/wine-$pkgver.tar.xz" \
-    30-win32-aliases.conf \
-    wine-binfmt.conf \
+pkgname = wine
+pkgver = 11.23
+pkgrel = 4
+pkgdesc = 'A compatibility layer for running Windows programs'
+arch = i486 i686 x86_64
+url = https://www.winehq.org
+nvchecker = source=git git=https://gitlab.winehq.org/wine/wine.git use_max_tag=true include_regex='^wine-[0-9]+\.[0-9]+$' from_pattern='^wine-' to_pattern=
+license = LGPL-2.1-or-later
+depends = alsa-lib fontconfig freetype2 gcc-libs glibc gnutls libpcap libunwind libxkbcommon mesa systemd-libs wayland
+makedepends_build = bison flex mingw-w64-gcc
+options = !lto
+source = (
+    "https://dl.winehq.org/wine/source/11.x/wine-$pkgver.tar.xz"
+    30-win32-aliases.conf
+    wine-binfmt.conf
     tinyhat-update-notice.patch
-set sha256sums b3eeee8837383b3eefb65e5b95851a2568d1dc54702cb100207dd0082b1a227f \
-    9901a5ee619f24662b241672a7358364617227937d5f6d3126f70528ee5111e7 \
-    6dfdefec305024ca11f35ad7536565f5551f09119dda2028f194aee8f77077a4 \
+)
+sha256sums = (
+    b3eeee8837383b3eefb65e5b95851a2568d1dc54702cb100207dd0082b1a227f
+    9901a5ee619f24662b241672a7358364617227937d5f6d3126f70528ee5111e7
+    6dfdefec305024ca11f35ad7536565f5551f09119dda2028f194aee8f77077a4
     19a0e080becfa84e89d7bb1e593804a63327e1c1e3f8e7998a6418efeaa2d870
-set flags arch
+)
+flags = arch
 
-function prepare
-    patch -d wine-$pkgver -Np1 -i "$srcdir/tinyhat-update-notice.patch"; or return
-end
+prepare {
+    patch -d wine-$pkgver -Np1 -i "$srcdir/tinyhat-update-notice.patch"
+}
 
-function build
-    set -l _crossarch -march=pentium4 -mfpmath=sse
-    set -l _archs i386
-    switch $CARCH
-        case i486
-            set _crossarch -march=i586
-        case x86_64
-            set _crossarch
-            set _archs i386,x86_64
-    end
-    mkdir -p build; or return
-    cd build; or return
+build {
+    local _crossarch = -march=pentium4 -mfpmath=sse
+    local _archs = i386
+    match $CARCH {
+        i486 {
+            _crossarch = -march=i586
+        }
+        x86_64 {
+            _crossarch = ()
+            _archs = i386,x86_64
+        }
+    }
+    mkdir -p build
+    cd build
     env CROSSCFLAGS="-O2 -pipe $_crossarch -mtune=generic" CROSSLDFLAGS="-Wl,-O1" \
         ../wine-$pkgver/configure \
         --prefix=/usr \
@@ -44,15 +51,15 @@ function build
         --without-pcsclite \
         --without-pulse \
         --disable-tests \
-        --enable-build-id; or return
-    make; or return
-end
+        --enable-build-id
+    make
+}
 
-function package
-    cd build; or return
-    make prefix="$pkgdir/usr" libdir="$pkgdir/usr/lib" dlldir="$pkgdir/usr/lib/wine" install; or return
-    install -d "$pkgdir"/usr/share/fontconfig/conf.avail "$pkgdir"/usr/share/fontconfig/conf.default; or return
-    install -m644 "$srcdir/30-win32-aliases.conf" "$pkgdir/usr/share/fontconfig/conf.avail"; or return
-    ln -s ../conf.avail/30-win32-aliases.conf "$pkgdir/usr/share/fontconfig/conf.default/30-win32-aliases.conf"; or return
-    install -Dm644 "$srcdir/wine-binfmt.conf" "$pkgdir/usr/lib/binfmt.d/wine.conf"; or return
-end
+package {
+    cd build
+    make prefix="$pkgdir/usr" libdir="$pkgdir/usr/lib" dlldir="$pkgdir/usr/lib/wine" install
+    install -d "$pkgdir"/usr/share/fontconfig/conf.avail "$pkgdir"/usr/share/fontconfig/conf.default
+    install -m644 "$srcdir/30-win32-aliases.conf" "$pkgdir/usr/share/fontconfig/conf.avail"
+    ln -s ../conf.avail/30-win32-aliases.conf "$pkgdir/usr/share/fontconfig/conf.default/30-win32-aliases.conf"
+    install -Dm644 "$srcdir/wine-binfmt.conf" "$pkgdir/usr/lib/binfmt.d/wine.conf"
+}

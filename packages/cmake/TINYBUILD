@@ -1,30 +1,30 @@
-set pkgname cmake
-set pkgver 4.5.1
-set pkgrel 1
-set pkgdesc 'A cross-platform open-source make system'
-set arch i486 i686 x32
-set url https://www.cmake.org/
-set nvchecker source=gitlab gitlab=cmake/cmake host=gitlab.kitware.com use_max_tag=true prefix=v 'exclude_regex=.*rc.*'
-set license BSD-3-Clause MIT
+pkgname = cmake
+pkgver = 4.5.1
+pkgrel = 1
+pkgdesc = 'A cross-platform open-source make system'
+arch = i486 i686 x32
+url = https://www.cmake.org/
+nvchecker = source=gitlab gitlab=cmake/cmake host=gitlab.kitware.com use_max_tag=true prefix=v 'exclude_regex=.*rc.*'
+license = BSD-3-Clause MIT
 # Bundled curl, jsoncpp and librhash (--no-system-curl --no-system-jsoncpp --no-system-librhash): curl is built with
 # cmake, so a cmake that needs curl would be a cycle; no cmake-gui, so no hicolor-icon-theme. jsoncpp and rhash dropped;
 # nlohmann-json is not used by this CMake version (its bundled cppdap uses jsoncpp)
-set depends expat glibc libarchive libgcc libstdc++ libuv ncurses openssl zlib
-set makedepends git expat libarchive libuv ncurses openssl zlib
-set optdepends 'make: for unix Makefile generator' 'ninja: for ninja generator' 'qt6-base: cmake-gui'
-set source "git+https://gitlab.kitware.com/cmake/cmake.git#tag=v$pkgver?signed"
-set sha256sums b1ca83be3015577e834d84f5911121a2eaaef302b117902a9789870f7526799b
-set flags arch
+depends = expat glibc libarchive libgcc libstdc++ libuv ncurses openssl zlib
+makedepends = git expat libarchive libuv ncurses openssl zlib
+optdepends = 'make: for unix Makefile generator' 'ninja: for ninja generator' 'qt6-base: cmake-gui'
+source = "git+https://gitlab.kitware.com/cmake/cmake.git#tag=v$pkgver?signed"
+sha256sums = b1ca83be3015577e834d84f5911121a2eaaef302b117902a9789870f7526799b
+flags = arch
 
-function build
-    cd $pkgname; or return
-    ./bootstrap --prefix=/usr --mandir=/share/man --docdir=/share/doc/cmake --datadir=/share/cmake --system-libs --no-system-curl --no-system-cppdap --no-system-jsoncpp --no-system-librhash --parallel=$(/usr/bin/getconf _NPROCESSORS_ONLN); or return
-    make; or return
-end
+build {
+    cd $pkgname
+    ./bootstrap --prefix=/usr --mandir=/share/man --docdir=/share/doc/cmake --datadir=/share/cmake --system-libs --no-system-curl --no-system-cppdap --no-system-jsoncpp --no-system-librhash --parallel=$(/usr/bin/getconf _NPROCESSORS_ONLN)
+    make
+}
 
-function package
-    cd $pkgname; or return
-    make DESTDIR="$pkgdir" install; or return
-    install -Dm644 LICENSE.rst -t "$pkgdir"/usr/share/licenses/$pkgname; or return
-    install -Dm644 Utilities/cmrapidhash/LICENSE "$pkgdir"/usr/share/licenses/$pkgname/LICENSE.rapidhash; or return
-end
+package {
+    cd $pkgname
+    make DESTDIR="$pkgdir" install
+    install -Dm644 LICENSE.rst -t "$pkgdir"/usr/share/licenses/$pkgname
+    install -Dm644 Utilities/cmrapidhash/LICENSE "$pkgdir"/usr/share/licenses/$pkgname/LICENSE.rapidhash
+}

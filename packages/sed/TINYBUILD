@@ -1,24 +1,24 @@
-set pkgname sed
-set pkgver 4.10
-set pkgrel 2
-set pkgdesc 'GNU stream editor'
-set arch i486 i686 x32
-set url https://www.gnu.org/software/sed/
-set nvchecker source=regex url=https://ftp.gnu.org/gnu/sed/ 'regex=sed-([\d\.]+).tar'
-set license GPL-3.0-or-later
-set depends glibc acl
-set makedepends gettext
-set source "https://ftp.gnu.org/pub/gnu/sed/sed-$pkgver.tar.xz"
-set sha256sums b8e72182b2ec96a3574e2998c47b7aaa64cc20ce000d8e9ac313cc07cecf28c7
-set flags arch
+pkgname = sed
+pkgver = 4.10
+pkgrel = 2
+pkgdesc = 'GNU stream editor'
+arch = i486 i686 x32
+url = https://www.gnu.org/software/sed/
+nvchecker = source=regex url=https://ftp.gnu.org/gnu/sed/ 'regex=sed-([\d\.]+).tar'
+license = GPL-3.0-or-later
+depends = glibc acl
+makedepends = gettext
+source = "https://ftp.gnu.org/pub/gnu/sed/sed-$pkgver.tar.xz"
+sha256sums = b8e72182b2ec96a3574e2998c47b7aaa64cc20ce000d8e9ac313cc07cecf28c7
+flags = arch
 
-function build
-    cd $pkgname-$pkgver; or return
-    ./configure --prefix=/usr; or return
-    make; or return
-end
+build {
+    cd $pkgname-$pkgver
+    ./configure --prefix=/usr
+    make
+}
 
-function package
-    cd $pkgname-$pkgver; or return
-    make DESTDIR="$pkgdir" install; or return
-end
+package {
+    cd $pkgname-$pkgver
+    make DESTDIR="$pkgdir" install
+}

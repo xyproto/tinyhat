@@ -1,26 +1,26 @@
-set pkgname sdl3_image
-set pkgver 3.4.10
-set pkgrel 1
-set pkgdesc 'SDL3 image loading library (PNG, JPEG, GIF, BMP and more)'
-set arch i486 i686 x32
-set url https://github.com/libsdl-org/SDL_image
-set nvchecker source=github github=libsdl-org/SDL_image prefix=release- use_max_tag=true 'include_regex=release-3\.\d*[02468]\.\d+'
-set license Zlib
-set depends sdl3 libtiff libwebp
-set makedepends perl cmake ninja
-set source "https://github.com/libsdl-org/SDL_image/releases/download/release-$pkgver/SDL3_image-$pkgver.tar.gz"
-set sha256sums 081f583c499b34e0b573d84b7e13cdb6f74328eb35510e1a38504f22a20f7ebb
+pkgname = sdl3_image
+pkgver = 3.4.10
+pkgrel = 1
+pkgdesc = 'SDL3 image loading library (PNG, JPEG, GIF, BMP and more)'
+arch = i486 i686 x32
+url = https://github.com/libsdl-org/SDL_image
+nvchecker = source=github github=libsdl-org/SDL_image prefix=release- use_max_tag=true 'include_regex=release-3\.\d*[02468]\.\d+'
+license = Zlib
+depends = sdl3 libtiff libwebp
+makedepends = perl cmake ninja
+source = "https://github.com/libsdl-org/SDL_image/releases/download/release-$pkgver/SDL3_image-$pkgver.tar.gz"
+sha256sums = 081f583c499b34e0b573d84b7e13cdb6f74328eb35510e1a38504f22a20f7ebb
 
-function build
-    cmake -S SDL3_image-$pkgver -B build -G Ninja -DCMAKE_BUILD_TYPE=MinSizeRel -DCMAKE_INSTALL_PREFIX=/usr -DSDLIMAGE_VENDORED=OFF -DSDLIMAGE_BACKEND_STB=ON -DSDLIMAGE_DEPS_SHARED=OFF -DSDLIMAGE_AVIF=OFF -DSDLIMAGE_JXL=OFF -DSDLIMAGE_TIF=ON -DSDLIMAGE_WEBP=ON -DSDLIMAGE_SVG=ON -DSDLIMAGE_PNG_LIBPNG=OFF -DSDLIMAGE_SAMPLES=OFF -DSDLIMAGE_TESTS=OFF -DSDLIMAGE_INSTALL_MAN=OFF; or return
-    ninja -C build; or return
-end
+build {
+    cmake -S SDL3_image-$pkgver -B build -G Ninja -DCMAKE_BUILD_TYPE=MinSizeRel -DCMAKE_INSTALL_PREFIX=/usr -DSDLIMAGE_VENDORED=OFF -DSDLIMAGE_BACKEND_STB=ON -DSDLIMAGE_DEPS_SHARED=OFF -DSDLIMAGE_AVIF=OFF -DSDLIMAGE_JXL=OFF -DSDLIMAGE_TIF=ON -DSDLIMAGE_WEBP=ON -DSDLIMAGE_SVG=ON -DSDLIMAGE_PNG_LIBPNG=OFF -DSDLIMAGE_SAMPLES=OFF -DSDLIMAGE_TESTS=OFF -DSDLIMAGE_INSTALL_MAN=OFF
+    ninja -C build
+}
 
-function package
-    DESTDIR="$pkgdir" ninja -C build install; or return
-    install -Dm644 SDL3_image-$pkgver/LICENSE.txt "$pkgdir/usr/share/licenses/$pkgname/LICENSE.txt"; or return
-    mkdir -p "$srcdir/wiki" "$pkgdir/usr/share/man"; or return
-    cd SDL3_image-$pkgver; or return
-    perl build-scripts/wikiheaders.pl . "$srcdir/wiki" --options=.wikiheaders-options --copy-to-wiki >/dev/null; or return
-    perl build-scripts/wikiheaders.pl . "$srcdir/wiki" --options=.wikiheaders-options --manpath="$pkgdir/usr/share/man" --copy-to-manpages >/dev/null; or return
-end
+package {
+    DESTDIR="$pkgdir" ninja -C build install
+    install -Dm644 SDL3_image-$pkgver/LICENSE.txt "$pkgdir/usr/share/licenses/$pkgname/LICENSE.txt"
+    mkdir -p "$srcdir/wiki" "$pkgdir/usr/share/man"
+    cd SDL3_image-$pkgver
+    perl build-scripts/wikiheaders.pl . "$srcdir/wiki" --options=.wikiheaders-options --copy-to-wiki > /dev/null
+    perl build-scripts/wikiheaders.pl . "$srcdir/wiki" --options=.wikiheaders-options --manpath="$pkgdir/usr/share/man" --copy-to-manpages > /dev/null
+}

@@ -1,40 +1,40 @@
-set pkgbase dbus-python
-set pkgname python-dbus
-set pkgver 1.5.1
-set pkgrel 1
-set pkgdesc 'Python bindings for D-Bus'
-set arch i486 i686 x32
-set url https://www.freedesktop.org/wiki/Software/dbus/
-set nvchecker source=git git=https://gitlab.freedesktop.org/dbus/dbus-python.git prefix=dbus-python-
-set license MIT
-set depends dbus glib2 glibc python
+pkgbase = dbus-python
+pkgname = python-dbus
+pkgver = 1.5.1
+pkgrel = 1
+pkgdesc = 'Python bindings for D-Bus'
+arch = i486 i686 x32
+url = https://www.freedesktop.org/wiki/Software/dbus/
+nvchecker = source=git git=https://gitlab.freedesktop.org/dbus/dbus-python.git prefix=dbus-python-
+license = MIT
+depends = dbus glib2 glibc python
 # No documentation package (python-sphinx, python-sphinx_rtd_theme)
-set makedepends git meson python-gobject python-pyproject-metadata python-tomli
-set makedepends_optional python-tomli
-set optdepends 'python-gobject: D-Bus services via PyGI'
-set source "git+https://gitlab.freedesktop.org/dbus/$pkgbase.git?signed#tag=$pkgbase-$pkgver"
-set b2sums 9f4d26d932cf169fd8368f4eb24b00862c4d093b0ab59815be71d074326aa3d44f48de866dd008ee4075be7c389377170351ef82c6eb3bbba947b2cbef21887f
-set flags arch
+makedepends = git meson python-gobject python-pyproject-metadata python-tomli
+makedepends_optional = python-tomli
+optdepends = 'python-gobject: D-Bus services via PyGI'
+source = "git+https://gitlab.freedesktop.org/dbus/$pkgbase.git?signed#tag=$pkgbase-$pkgver"
+b2sums = 9f4d26d932cf169fd8368f4eb24b00862c4d093b0ab59815be71d074326aa3d44f48de866dd008ee4075be7c389377170351ef82c6eb3bbba947b2cbef21887f
+flags = arch
 
-function build
+build {
     arch-meson $pkgbase build \
-        -D doc=disabled; or return
-    meson compile -C build; or return
+        -D doc=disabled
+    meson compile -C build
     # Generate egg-info
-    python "$pkgbase/tools/generate-pkginfo.py" $pkgver PKG-INFO; or return
-end
+    python "$pkgbase/tools/generate-pkginfo.py" $pkgver PKG-INFO
+}
 
-function check
-    meson test -C build --print-errorlogs; or return
-end
+check {
+    meson test -C build --print-errorlogs
+}
 
-function package_python-dbus
-    set conflicts dbus-python python-dbus-common
-    set provides "dbus-python=$pkgver" "python-dbus-common=$pkgver"
-    set replaces dbus-python python-dbus-common
-    meson install -C build --destdir "$pkgdir"; or return
+package_python-dbus {
+    conflicts = dbus-python python-dbus-common
+    provides = "dbus-python=$pkgver" "python-dbus-common=$pkgver"
+    replaces = dbus-python python-dbus-common
+    meson install -C build --destdir "$pkgdir"
     # Install egg-info and license
-    set -l site (python -c 'import site; print(site.getsitepackages()[0])'); or return
-    install -Dm644 -t "$pkgdir$site/dbus_python.egg-info/" PKG-INFO; or return
-    install -Dm644 -t "$pkgdir/usr/share/licenses/$pkgname/" "$pkgbase/COPYING"; or return
-end
+    local site = $(python -c 'import site; print(site.getsitepackages()[0])')
+    install -Dm644 -t "$pkgdir$site/dbus_python.egg-info/" PKG-INFO
+    install -Dm644 -t "$pkgdir/usr/share/licenses/$pkgname/" "$pkgbase/COPYING"
+}

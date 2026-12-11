@@ -1,30 +1,30 @@
-set pkgname libxrender
-set pkgver 0.9.13
-set pkgrel 1
-set pkgdesc 'X Rendering Extension client library'
-set arch i486 i686 x32
-set url https://xorg.freedesktop.org/
-set nvchecker source=gitlab gitlab=xorg/lib/libXrender host=gitlab.freedesktop.org 'include_regex=.*libXrender-.*' use_max_tag=true prefix=libXrender-
-set license HPND-sell-variant
-set depends libx11 glibc xorgproto
-set makedepends git xorg-util-macros
-set flags arch
-set source "git+https://gitlab.freedesktop.org/xorg/lib/libxrender.git?signed#tag=libXrender-$pkgver"
-set sha512sums 6291d3c95642ed44561991f9900f0f734dddee039be55c1b189700754f64548cd3c27beb71600f7b72e2e795ef58b3fc7407424d06973b19510e4ef7a064ba60
+pkgname = libxrender
+pkgver = 0.9.13
+pkgrel = 1
+pkgdesc = 'X Rendering Extension client library'
+arch = i486 i686 x32
+url = https://xorg.freedesktop.org/
+nvchecker = source=gitlab gitlab=xorg/lib/libXrender host=gitlab.freedesktop.org 'include_regex=.*libXrender-.*' use_max_tag=true prefix=libXrender-
+license = HPND-sell-variant
+depends = libx11 glibc xorgproto
+makedepends = git xorg-util-macros
+flags = arch
+source = "git+https://gitlab.freedesktop.org/xorg/lib/libxrender.git?signed#tag=libXrender-$pkgver"
+sha512sums = 6291d3c95642ed44561991f9900f0f734dddee039be55c1b189700754f64548cd3c27beb71600f7b72e2e795ef58b3fc7407424d06973b19510e4ef7a064ba60
 
-function prepare
-    cd libxrender; or return
-    autoreconf -fiv; or return
-end
+prepare {
+    cd libxrender
+    autoreconf -fiv
+}
 
-function build
-    cd libxrender; or return
-    ./configure --prefix=/usr --disable-static; or return
-    make; or return
-end
+build {
+    cd libxrender
+    ./configure --prefix=/usr --disable-static
+    make
+}
 
-function package
-    cd libxrender; or return
-    make DESTDIR="$pkgdir" install; or return
-    install -Dm644 COPYING "$pkgdir/usr/share/licenses/$pkgname/COPYING"; or return
-end
+package {
+    cd libxrender
+    make DESTDIR="$pkgdir" install
+    install -Dm644 COPYING "$pkgdir/usr/share/licenses/$pkgname/COPYING"
+}

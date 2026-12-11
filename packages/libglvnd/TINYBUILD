@@ -1,32 +1,36 @@
-set pkgname libglvnd-wayland
-set pkgver 1.7.0
-set pkgrel 5
-set pkgdesc 'The GL Vendor-Neutral Dispatch library, for Wayland (EGL, GLES, OpenGL; no GLX)'
-set arch i486 i686 x32
-set url https://gitlab.freedesktop.org/glvnd/libglvnd
-set nvchecker source=git git=https://gitlab.freedesktop.org/glvnd/libglvnd.git prefix=v
-set license custom:BSD-like
-set makedepends python meson
+pkgname = libglvnd-wayland
+pkgver = 1.7.0
+pkgrel = 5
+pkgdesc = 'The GL Vendor-Neutral Dispatch library, for Wayland (EGL, GLES, OpenGL; no GLX)'
+arch = i486 i686 x32
+url = https://gitlab.freedesktop.org/glvnd/libglvnd
+nvchecker = source=git git=https://gitlab.freedesktop.org/glvnd/libglvnd.git prefix=v
+license = custom:BSD-like
+makedepends = python meson
 # mesa (the OpenGL vendor libraries that libglvnd loads) is only needed at run time, and mesa is built with libglvnd
-set bootstrap_without mesa
-set provides "libglvnd=$pkgver" libegl libgles libEGL.so libGLESv2.so libGLdispatch.so libOpenGL.so
-set conflicts libglvnd
-set groups tinyhat-replaceable
-set source "https://gitlab.freedesktop.org/glvnd/libglvnd/-/archive/v$pkgver/libglvnd-v$pkgver.tar.gz" \
+bootstrap_without = mesa
+provides = "libglvnd=$pkgver" libegl libgles libEGL.so libGLESv2.so libGLdispatch.so libOpenGL.so
+conflicts = libglvnd
+groups = tinyhat-replaceable
+source = (
+    "https://gitlab.freedesktop.org/glvnd/libglvnd/-/archive/v$pkgver/libglvnd-v$pkgver.tar.gz"
     license-from-upstream
-set sha256sums 2b6e15b06aafb4c0b6e2348124808cbd9b291c647299eaaba2e3202f51ff2f3d \
+)
+sha256sums = (
+    2b6e15b06aafb4c0b6e2348124808cbd9b291c647299eaaba2e3202f51ff2f3d
     1a99f7487849c41fc3520e0af3dfcf28a0df05e78956d9ec58c2c52b1f20a77d
-set flags arch
+)
+flags = arch
 
-function build
-    arch-meson libglvnd-v$pkgver build -D gles1=false -D x11=disabled -D glx=disabled; or return
-    meson compile -C build; or return
-end
+build {
+    arch-meson libglvnd-v$pkgver build -D gles1=false -D x11=disabled -D glx=disabled
+    meson compile -C build
+}
 
-function package
-    set depends mesa opengl-driver
-    meson install -C build --destdir "$pkgdir"; or return
-    printf 'INPUT(-lOpenGL)\n' >"$pkgdir/usr/lib/libGL.so"; or return
-    sed 's/^Name: .*/Name: gl/' "$pkgdir/usr/lib/pkgconfig/opengl.pc" >"$pkgdir/usr/lib/pkgconfig/gl.pc"; or return
-    install -Dm644 license-from-upstream "$pkgdir"/usr/share/licenses/$pkgname/LICENSE; or return
-end
+package {
+    depends = mesa opengl-driver
+    meson install -C build --destdir "$pkgdir"
+    printf 'INPUT(-lOpenGL)\n' > "$pkgdir/usr/lib/libGL.so"
+    sed 's/^Name: .*/Name: gl/' "$pkgdir/usr/lib/pkgconfig/opengl.pc" > "$pkgdir/usr/lib/pkgconfig/gl.pc"
+    install -Dm644 license-from-upstream "$pkgdir"/usr/share/licenses/$pkgname/LICENSE
+}

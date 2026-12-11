@@ -1,22 +1,27 @@
-set pkgname tinyhat-pipewire-wait
-set pkgver 1
-set pkgrel 2
-set pkgdesc 'Makes PipeWire clients wait for the default sink when PipeWire is started on demand'
-set arch i486 i686 x32 x86_64 aarch64
-set url https://github.com/xyproto/tinyhat
-set license BSD-3-Clause
-set depends pipewire
-set source tinyhat-wait.c tinyhat-wait.conf
-set sha256sums 66a1b079e091315850132fcfd827c57886cd24f635ed8c5961756e3b184c6c0d \
+pkgname = tinyhat-pipewire-wait
+pkgver = 1
+pkgrel = 2
+pkgdesc = 'Makes PipeWire clients wait for the default sink when PipeWire is started on demand'
+arch = i486 i686 x32 x86_64 aarch64
+url = https://github.com/xyproto/tinyhat
+license = BSD-3-Clause
+depends = pipewire
+source = (
+    tinyhat-wait.c
+    tinyhat-wait.conf
+)
+sha256sums = (
+    66a1b079e091315850132fcfd827c57886cd24f635ed8c5961756e3b184c6c0d
     7ec09c896fc58dd29a9ef95b394271270a340917368801b77ae89930d986b28d
+)
 
-function build
-    $CC -std=gnu11 -shared -fPIC $CFLAGS -o libpipewire-module-tinyhat-wait.so tinyhat-wait.c $LDFLAGS (pkg-config --cflags --libs libpipewire-0.3 | string split -n ' '); or return
-end
+build {
+    $CC -std=gnu11 -shared -fPIC $CFLAGS -o libpipewire-module-tinyhat-wait.so tinyhat-wait.c $LDFLAGS $(pkg-config --cflags --libs libpipewire-0.3 | string split -n ' ')
+}
 
-function package
-    install -Dm755 -t "$pkgdir/usr/lib/pipewire-0.3" libpipewire-module-tinyhat-wait.so; or return
-    install -Dm644 tinyhat-wait.conf "$pkgdir/usr/share/pipewire/client.conf.d/tinyhat-wait.conf"; or return
-    install -Dm644 tinyhat-wait.conf "$pkgdir/usr/share/pipewire/client-rt.conf.d/tinyhat-wait.conf"; or return
-    install -Dm644 tinyhat-wait.conf "$pkgdir/usr/share/pipewire/jack.conf.d/tinyhat-wait.conf"; or return
-end
+package {
+    install -Dm755 -t "$pkgdir/usr/lib/pipewire-0.3" libpipewire-module-tinyhat-wait.so
+    install -Dm644 tinyhat-wait.conf "$pkgdir/usr/share/pipewire/client.conf.d/tinyhat-wait.conf"
+    install -Dm644 tinyhat-wait.conf "$pkgdir/usr/share/pipewire/client-rt.conf.d/tinyhat-wait.conf"
+    install -Dm644 tinyhat-wait.conf "$pkgdir/usr/share/pipewire/jack.conf.d/tinyhat-wait.conf"
+}

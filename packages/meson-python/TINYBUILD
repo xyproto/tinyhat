@@ -1,30 +1,30 @@
-set pkgname meson-python
-set pkgver 0.22.1
-set pkgrel 1
-set pkgdesc 'Meson PEP 517 Python build backend'
-set arch any
-set url https://github.com/mesonbuild/meson-python
-set nvchecker source=github github=mesonbuild/meson-python use_max_tag=true
-set license MIT
-set depends meson patchelf python python-packaging python-pyproject-metadata
-set makedepends git ninja python-build python-installer
-set source "git+https://github.com/mesonbuild/meson-python#tag=$pkgver"
-set sha256sums 13dee0e98f80f5c9f4506df161ec708a33f914e722ee906de78b4dfb93af2141
-set flags arch
+pkgname = meson-python
+pkgver = 0.22.1
+pkgrel = 1
+pkgdesc = 'Meson PEP 517 Python build backend'
+arch = any
+url = https://github.com/mesonbuild/meson-python
+nvchecker = source=github github=mesonbuild/meson-python use_max_tag=true
+license = MIT
+depends = meson patchelf python python-packaging python-pyproject-metadata
+makedepends = git ninja python-build python-installer
+source = "git+https://github.com/mesonbuild/meson-python#tag=$pkgver"
+sha256sums = 13dee0e98f80f5c9f4506df161ec708a33f914e722ee906de78b4dfb93af2141
+flags = arch
 
-function prepare
-    cd meson-python; or return
+prepare {
+    cd meson-python
     # ninja is a system package, not a Python one
-    sed -e /ninja/d -i pyproject.toml; or return
-end
+    sed -e /ninja/d -i pyproject.toml
+}
 
-function build
-    cd meson-python; or return
-    python -m build --wheel --no-isolation; or return
-end
+build {
+    cd meson-python
+    python -m build --wheel --no-isolation
+}
 
-function package
-    cd meson-python; or return
-    python -m installer --destdir="$pkgdir" dist/*.whl; or return
-    install -Dm644 LICENSE -t "$pkgdir/usr/share/licenses/$pkgname/"; or return
-end
+package {
+    cd meson-python
+    python -m installer --destdir="$pkgdir" dist/*.whl
+    install -Dm644 LICENSE -t "$pkgdir/usr/share/licenses/$pkgname/"
+}

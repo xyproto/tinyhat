@@ -1,33 +1,33 @@
-set pkgname v4l-utils
-set pkgver 1.32.0
-set pkgrel 2
-set pkgdesc 'Userspace tools and conversion library for Video 4 Linux'
-set arch i486 i686 x32
-set url https://linuxtv.org/
-set nvchecker source=git git=https://git.linuxtv.org/v4l-utils.git prefix=v4l-utils-
-set license LGPL
-set depends hicolor-icon-theme libgcc libbpf libjpeg-turbo systemd-libs json-c
+pkgname = v4l-utils
+pkgver = 1.32.0
+pkgrel = 2
+pkgdesc = 'Userspace tools and conversion library for Video 4 Linux'
+arch = i486 i686 x32
+url = https://linuxtv.org/
+nvchecker = source=git git=https://git.linuxtv.org/v4l-utils.git prefix=v4l-utils-
+license = LGPL
+depends = hicolor-icon-theme libgcc libbpf libjpeg-turbo systemd-libs json-c
 # No documentation (doxygen)
-set makedepends alsa-lib meson clang
-set optdepends 'qt6-base: for qv4l2 and qvidcap' 'qt6-5compat: for qv4l2' 'alsa-lib: for qv4l2'
-set provides libv4l=1.32.0
-set conflicts libv4l
-set replaces libv4l
-set backup etc/rc_maps.cfg
-set source "https://linuxtv.org/downloads/v4l-utils/v4l-utils-$pkgver.tar.xz"
-set sha256sums 6828828a17775526eb93fb258a9294d1d1073d633c344dd71ecd4e7a1ffb7dfc
-set flags arch
+makedepends = alsa-lib meson clang
+optdepends = 'qt6-base: for qv4l2 and qvidcap' 'qt6-5compat: for qv4l2' 'alsa-lib: for qv4l2'
+provides = libv4l=1.32.0
+conflicts = libv4l
+replaces = libv4l
+backup = etc/rc_maps.cfg
+source = "https://linuxtv.org/downloads/v4l-utils/v4l-utils-$pkgver.tar.xz"
+sha256sums = 6828828a17775526eb93fb258a9294d1d1073d633c344dd71ecd4e7a1ffb7dfc
+flags = arch
 
-function prepare
-    cd "$pkgname-$pkgver"; or return
-    sed -i s/sbin/bin/ utils/v4l2-dbg/meson.build; or return
-end
+prepare {
+    cd "$pkgname-$pkgver"
+    sed -i s/sbin/bin/ utils/v4l2-dbg/meson.build
+}
 
-function build
-    arch-meson -Ddoxygen-doc=disabled -Dgconv=disabled -Dqv4l2=disabled -Dqvidcap=disabled "$pkgname-$pkgver" build; or return
-    meson compile -C build; or return
-end
+build {
+    arch-meson -Ddoxygen-doc=disabled -Dgconv=disabled -Dqv4l2=disabled -Dqvidcap=disabled "$pkgname-$pkgver" build
+    meson compile -C build
+}
 
-function package
-    meson install -C build --destdir "$pkgdir"; or return
-end
+package {
+    meson install -C build --destdir "$pkgdir"
+}

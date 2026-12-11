@@ -1,26 +1,26 @@
-set pkgname lhasa
-set pkgver 0.6.0
-set pkgrel 1
-set pkgdesc 'Free LZH/LHA archive tool'
-set arch i486 i686 x32
-set url https://github.com/fragglet/lhasa
-set nvchecker source=git git=https://github.com/fragglet/lhasa.git prefix=v
-set license ISC
-set depends glibc
-set provides lha
-set conflicts lha
-set source "https://github.com/fragglet/lhasa/releases/download/v$pkgver/lhasa-$pkgver.tar.gz"
-set sha256sums 9840154367f73e9d9c3196f944a121ab4d398d84e921c8fe8fca8a931274aed7
-set flags arch
+pkgname = lhasa
+pkgver = 0.6.0
+pkgrel = 1
+pkgdesc = 'Free LZH/LHA archive tool'
+arch = i486 i686 x32
+url = https://github.com/fragglet/lhasa
+nvchecker = source=git git=https://github.com/fragglet/lhasa.git prefix=v
+license = ISC
+depends = glibc
+provides = lha
+conflicts = lha
+source = "https://github.com/fragglet/lhasa/releases/download/v$pkgver/lhasa-$pkgver.tar.gz"
+sha256sums = 9840154367f73e9d9c3196f944a121ab4d398d84e921c8fe8fca8a931274aed7
+flags = arch
 
-function build
-    cd $pkgname-$pkgver; or return
-    ./configure --prefix=/usr; or return
-    make; or return
-end
+build {
+    cd $pkgname-$pkgver
+    ./configure --prefix=/usr
+    make
+}
 
-function package
-    cd $pkgname-$pkgver; or return
-    make DESTDIR="$pkgdir" install; or return
-    install -Dm 644 COPYING.md -t "$pkgdir/usr/share/licenses/$pkgname"; or return
-end
+package {
+    cd $pkgname-$pkgver
+    make DESTDIR="$pkgdir" install
+    install -Dm 644 COPYING.md -t "$pkgdir/usr/share/licenses/$pkgname"
+}

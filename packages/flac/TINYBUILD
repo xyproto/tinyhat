@@ -1,42 +1,44 @@
-set pkgbase flac
-set pkgname flac
-set pkgver 1.5.0
-set pkgrel 1
-set pkgdesc 'Free Lossless Audio Codec'
-set arch i486 i686 x32
-set url https://xiph.org/flac/
-set nvchecker source=github github=xiph/flac use_max_tag=true 'include_regex=\d+(\.\d+)*'
-set license BSD-3-Clause GPL-2.0-or-later
-set depends glibc gcc-libs libogg
+pkgbase = flac
+pkgname = flac
+pkgver = 1.5.0
+pkgrel = 1
+pkgdesc = 'Free Lossless Audio Codec'
+arch = i486 i686 x32
+url = https://xiph.org/flac/
+nvchecker = source=github github=xiph/flac use_max_tag=true 'include_regex=\d+(\.\d+)*'
+license = BSD-3-Clause GPL-2.0-or-later
+depends = glibc gcc-libs libogg
 # No documentation package (doxygen)
-set makedepends cmake git nasm ninja
-set source "git+https://github.com/xiph/flac#tag=$pkgver"
-set sha256sums bea9c521afb6685d1b0708a55371d74e9b70e837419cee73a95706f137de6228
-set flags arch
+makedepends = cmake git nasm ninja
+source = "git+https://github.com/xiph/flac#tag=$pkgver"
+sha256sums = bea9c521afb6685d1b0708a55371d74e9b70e837419cee73a95706f137de6228
+flags = arch
 
-function prepare
-    cd flac; or return
-    sed -i 's/FLAC__TEST_LEVEL=1/FLAC__TEST_LEVEL=0/' test/CMakeLists.txt; or return
-end
+prepare {
+    cd flac
+    sed -i 's/FLAC__TEST_LEVEL=1/FLAC__TEST_LEVEL=0/' test/CMakeLists.txt
+}
 
-switch $CARCH
-    case x32 x86_64 aarch64
-        function build
-            set -l cmake_options -D BUILD_SHARED_LIBS=ON -D CMAKE_BUILD_TYPE=None -D CMAKE_INSTALL_PREFIX=/usr -D NDEBUG=ON -D WITH_FORTIFY_SOURCE=OFF -D WITH_STACK_PROTECTOR=OFF
-            cmake -S flac -DBUILD_DOCS=OFF -DINSTALL_MANPAGES=OFF -B build -G Ninja $cmake_options; or return
-            cmake --build build; or return
-        end
-    case '*'
-        function build
-            set -l cmake_options -D BUILD_SHARED_LIBS=ON -D CMAKE_BUILD_TYPE=None -D CMAKE_INSTALL_PREFIX=/usr -D NDEBUG=ON -D WITH_FORTIFY_SOURCE=OFF -D WITH_STACK_PROTECTOR=OFF
-            cmake -S flac -DBUILD_DOCS=OFF -DINSTALL_MANPAGES=OFF -DWITH_SSE=OFF -B build -G Ninja $cmake_options; or return
-            cmake --build build; or return
-        end
-end
+match $CARCH {
+    x32 x86_64 aarch64 {
+        build {
+            local cmake_options = -D BUILD_SHARED_LIBS=ON -D CMAKE_BUILD_TYPE=None -D CMAKE_INSTALL_PREFIX=/usr -D NDEBUG=ON -D WITH_FORTIFY_SOURCE=OFF -D WITH_STACK_PROTECTOR=OFF
+            cmake -S flac -DBUILD_DOCS=OFF -DINSTALL_MANPAGES=OFF -B build -G Ninja $cmake_options
+            cmake --build build
+        }
+    }
+    * {
+        build {
+            local cmake_options = -D BUILD_SHARED_LIBS=ON -D CMAKE_BUILD_TYPE=None -D CMAKE_INSTALL_PREFIX=/usr -D NDEBUG=ON -D WITH_FORTIFY_SOURCE=OFF -D WITH_STACK_PROTECTOR=OFF
+            cmake -S flac -DBUILD_DOCS=OFF -DINSTALL_MANPAGES=OFF -DWITH_SSE=OFF -B build -G Ninja $cmake_options
+            cmake --build build
+        }
+    }
+}
 
-function package_flac
-    set provides 'libFLAC.so' 'libFLAC++.so'
-    DESTDIR="$pkgdir" cmake --install build; or return
-    install -Dm 644 flac/src/*/*.m4 -t "$pkgdir/usr/share/aclocal"; or return
-    install -Dm 644 flac/COPYING.Xiph -t "$pkgdir/usr/share/licenses/$pkgname"; or return
-end
+package_flac {
+    provides = 'libFLAC.so' 'libFLAC++.so'
+    DESTDIR="$pkgdir" cmake --install build
+    install -Dm 644 flac/src/*/*.m4 -t "$pkgdir/usr/share/aclocal"
+    install -Dm 644 flac/COPYING.Xiph -t "$pkgdir/usr/share/licenses/$pkgname"
+}

@@ -1,38 +1,38 @@
-set pkgname unixodbc
-set pkgver 2.3.14
-set pkgrel 1
-set pkgdesc 'ODBC is an open specification for providing application developers with a predictable API with which to access Data Sources'
-set arch i486 i686 x32
-set license GPL-2.0-or-later LGPL-2.1-or-later
-set url http://www.unixodbc.org/
-set nvchecker source=github github=lurcher/unixODBC use_max_tag=true prefix=v 'exclude_regex=.*(pre|a|alpha|b|beta|rc).*'
-set backup etc/odbc.ini etc/odbcinst.ini
-set depends readline libltdl glibc
-set provides libodbc.so libodbccr.so libodbcinst.so
+pkgname = unixodbc
+pkgver = 2.3.14
+pkgrel = 1
+pkgdesc = 'ODBC is an open specification for providing application developers with a predictable API with which to access Data Sources'
+arch = i486 i686 x32
+license = GPL-2.0-or-later LGPL-2.1-or-later
+url = http://www.unixodbc.org/
+nvchecker = source=github github=lurcher/unixODBC use_max_tag=true prefix=v 'exclude_regex=.*(pre|a|alpha|b|beta|rc).*'
+backup = etc/odbc.ini etc/odbcinst.ini
+depends = readline libltdl glibc
+provides = libodbc.so libodbccr.so libodbcinst.so
 # Also at ftp://ftp.unixodbc.org/pub/unixODBC/unixODBC-$pkgver.tar.gz
-set source "https://github.com/lurcher/unixODBC/releases/download/v$pkgver/unixODBC-$pkgver.tar.gz"
-set sha256sums 4e2814de3e01fc30b0b9f75e83bb5aba91ab0384ee951286504bb70205524771
-set flags arch
+source = "https://github.com/lurcher/unixODBC/releases/download/v$pkgver/unixODBC-$pkgver.tar.gz"
+sha256sums = 4e2814de3e01fc30b0b9f75e83bb5aba91ab0384ee951286504bb70205524771
+flags = arch
 
-function prepare
-    cd unixODBC-$pkgver; or return
-    autoreconf -vfi; or return
-end
+prepare {
+    cd unixODBC-$pkgver
+    autoreconf -vfi
+}
 
-function build
-    cd unixODBC-$pkgver; or return
-    ./configure --prefix=/usr --sysconfdir=/etc; or return
-    sed -i -e 's/ -shared / -Wl,-O1,--as-needed\0/g' libtool; or return
-    make; or return
-end
+build {
+    cd unixODBC-$pkgver
+    ./configure --prefix=/usr --sysconfdir=/etc
+    sed -i -e 's/ -shared / -Wl,-O1,--as-needed\0/g' libtool
+    make
+}
 
-function check
-    cd unixODBC-$pkgver; or return
-    make -k check; or return
-end
+check {
+    cd unixODBC-$pkgver
+    make -k check
+}
 
-function package
-    cd unixODBC-$pkgver; or return
-    make DESTDIR="$pkgdir" install; or return
-    touch "$pkgdir"/etc/{odbc,odbcinst}.ini; or return
-end
+package {
+    cd unixODBC-$pkgver
+    make DESTDIR="$pkgdir" install
+    touch "$pkgdir"/etc/{odbc,odbcinst}.ini
+}

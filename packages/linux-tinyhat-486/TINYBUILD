@@ -1,94 +1,107 @@
-set pkgname linux-tinyhat-486
-set pkgver 7.0.14
-set pkgrel 2
-set -g _kver 7.0.14
-set -g _xpadneo 0.10.5
-set pkgdesc 'The Tiny Hat Linux kernel for 486 and newer CPUs, its modules and the xpadneo driver'
-set arch i486
-set url https://www.kernel.org/
-set nvchecker source=regex url=https://cdn.kernel.org/pub/linux/kernel/v7.x/ 'regex=linux-(7\.0\.\d+)\.tar\.xz'
-set license GPL-2.0-only
-set provides linux-tinyhat NTSYNC-MODULE VIRTUALBOX-GUEST-MODULES
-set conflicts linux-tinyhat
-set makedepends_build bc bison cpio flex kmod libelf python xz zstd
-set options '!clang' '!debug' '!strip'
-set source "https://cdn.kernel.org/pub/linux/kernel/v7.x/linux-$_kver.tar.xz" \
-    "xpadneo-$_xpadneo.tar.gz::https://github.com/atar-axis/xpadneo/archive/refs/tags/v$_xpadneo.tar.gz" \
-    common.fragment x86.fragment i686.fragment i486.fragment panic.patch sched.patch kswapd.patch radeon-fixes.patch kcheck.py
-set sha256sums de9999b784d2293f00d39c62d8f92a08ab8a54bc4e80ffd250a0c09cb07a0f98 \
-    084c1ef57b4567c54cb4e4c01c9ae47b180c59a001457ad1e0ed574fdd09b59b \
-    dc16c0798d9f3a7ba7d4f00aa9275cf708f2323f6bf94bb0a4a6b881332c96b0 \
-    048fe041eea1006345f05f1891850ef9ac8d3389b83e4bb7073f084b5c2a91ed \
-    2b3fb3af3750d7461d22af9e465033f8130ba03ab676f593a92d814340444971 \
-    485dd764c858ac79a53ca2974ba0dffc193e80713e768e93ac6eafbe84218786 \
-    f1213d23b8c39e76816edf47992b3647f9f876fb04c2005078c22a58185d3697 \
-    1c5c8d973ac13445076b0a47db6e28111de7de3e8fb3f6dd8a67547b8abcb717 \
-    06d8fc82deb16f70d72af99bebaa8ac782629efd0017aad0a31c34365342f305 \
-    a8259da80b357b8f6b8e71de303ceb6a9a2b54d2bec9dcd3c888414c0e1602f0 \
+pkgname = linux-tinyhat-486
+pkgver = 7.0.14
+pkgrel = 2
+_kver = 7.0.14
+_xpadneo = 0.10.5
+pkgdesc = 'The Tiny Hat Linux kernel for 486 and newer CPUs, its modules and the xpadneo driver'
+arch = i486
+url = https://www.kernel.org/
+nvchecker = source=regex url=https://cdn.kernel.org/pub/linux/kernel/v7.x/ 'regex=linux-(7\.0\.\d+)\.tar\.xz'
+license = GPL-2.0-only
+provides = linux-tinyhat NTSYNC-MODULE VIRTUALBOX-GUEST-MODULES
+conflicts = linux-tinyhat
+makedepends_build = bc bison cpio flex kmod libelf python xz zstd
+options = '!clang' '!debug' '!strip'
+source = (
+    "https://cdn.kernel.org/pub/linux/kernel/v7.x/linux-$_kver.tar.xz"
+    "xpadneo-$_xpadneo.tar.gz::https://github.com/atar-axis/xpadneo/archive/refs/tags/v$_xpadneo.tar.gz"
+    common.fragment
+    x86.fragment
+    i686.fragment
+    i486.fragment
+    panic.patch
+    sched.patch
+    kswapd.patch
+    radeon-fixes.patch
+    kcheck.py
+)
+sha256sums = (
+    de9999b784d2293f00d39c62d8f92a08ab8a54bc4e80ffd250a0c09cb07a0f98
+    084c1ef57b4567c54cb4e4c01c9ae47b180c59a001457ad1e0ed574fdd09b59b
+    dc16c0798d9f3a7ba7d4f00aa9275cf708f2323f6bf94bb0a4a6b881332c96b0
+    048fe041eea1006345f05f1891850ef9ac8d3389b83e4bb7073f084b5c2a91ed
+    2b3fb3af3750d7461d22af9e465033f8130ba03ab676f593a92d814340444971
+    485dd764c858ac79a53ca2974ba0dffc193e80713e768e93ac6eafbe84218786
+    f1213d23b8c39e76816edf47992b3647f9f876fb04c2005078c22a58185d3697
+    1c5c8d973ac13445076b0a47db6e28111de7de3e8fb3f6dd8a67547b8abcb717
+    06d8fc82deb16f70d72af99bebaa8ac782629efd0017aad0a31c34365342f305
+    a8259da80b357b8f6b8e71de303ceb6a9a2b54d2bec9dcd3c888414c0e1602f0
     32c42d976b23768445c9d05f7826dd8ac9d31ff1275881206d5416bfd56d636a
+)
 
-function _karch
-    switch $CARCH
-        case i486
+_karch {
+    match $CARCH {
+        i486 {
             echo i386
-    end
-end
+        }
+    }
+}
 
-function _kmake
-    set -l args ARCH=(_karch)
-    if option clang; and contains -- $CARCH i486 i686 x86_64
-        if test -x /host/usr/bin/ld.lld
-            set -a args LLVM=/host/usr/bin/ HOSTCC=gcc HOSTCXX=g++
-            contains -- /usr/lib/ccache/bin $PATH; and set -a args "CC=ccache /host/usr/bin/clang"
-        else if command -q ld.lld
-            set -a args LLVM=1
-        end
-    end
-    make $args $argv
-end
+_kmake {
+    local args = ARCH=$(_karch)
+    if option clang && contains -- $CARCH i486 i686 x86_64 {
+        if test -x /host/usr/bin/ld.lld {
+            args += LLVM=/host/usr/bin/ HOSTCC=gcc HOSTCXX=g++
+            contains -- /usr/lib/ccache/bin $PATH && args += "CC=ccache /host/usr/bin/clang"
+        } else if command -v ld.lld > /dev/null {
+            args += LLVM=1
+        }
+    }
+    make $args $args
+}
 
-function _hostenv
-    set -e CFLAGS CXXFLAGS CPPFLAGS LDFLAGS PKG_CONFIG_LIBDIR PKG_CONFIG_SYSROOT_DIR PKG_CONFIG_FDO_SYSROOT_RULES
-    if set -q TINYHAT_CROSS
-        set -gx PATH (string match -v -- /usr/$TINYHAT_CROSS/bin $PATH)
-    end
-end
+_hostenv {
+    unset CFLAGS CXXFLAGS CPPFLAGS LDFLAGS PKG_CONFIG_LIBDIR PKG_CONFIG_SYSROOT_DIR PKG_CONFIG_FDO_SYSROOT_RULES
+    if defined TINYHAT_CROSS {
+        global export PATH = $(string match -v -- /usr/$TINYHAT_CROSS/bin $PATH)
+    }
+}
 
-function prepare
-    cd linux-$_kver; or return
-    for p in panic sched kswapd radeon-fixes
-        patch -Np1 -i ../$p.patch; or return
-    end
-end
+prepare {
+    cd linux-$_kver
+    for p in panic sched kswapd radeon-fixes {
+        patch -Np1 -i ../$p.patch
+    }
+}
 
-function build
+build {
     _hostenv
-    cd linux-$_kver; or return
-    set -l frags ../common.fragment
-    set -l targets bzImage modules
-    set -a frags ../x86.fragment ../i686.fragment ../i486.fragment
-    _kmake -s tinyconfig; or return
-    ./scripts/kconfig/merge_config.sh -m -O . .config $frags; or return
-    _kmake -s olddefconfig; or return
-    python3 ../kcheck.py $frags .config; or return
-    _kmake KBUILD_BUILD_USER=tinyhat KBUILD_BUILD_HOST=tinyhat KBUILD_BUILD_TIMESTAMP=@$SOURCE_DATE_EPOCH $targets; or return
-    _kmake M=$srcdir/xpadneo-$_xpadneo/hid-xpadneo/src VERSION=v$_xpadneo modules; or return
-end
+    cd linux-$_kver
+    local frags = ../common.fragment
+    local targets = bzImage modules
+    frags += ../x86.fragment ../i686.fragment ../i486.fragment
+    _kmake -s tinyconfig
+    ./scripts/kconfig/merge_config.sh -m -O . .config $frags
+    _kmake -s olddefconfig
+    python3 ../kcheck.py $frags .config
+    _kmake KBUILD_BUILD_USER=tinyhat KBUILD_BUILD_HOST=tinyhat KBUILD_BUILD_TIMESTAMP=@$SOURCE_DATE_EPOCH $targets
+    _kmake M=$srcdir/xpadneo-$_xpadneo/hid-xpadneo/src VERSION=v$_xpadneo modules
+}
 
-function package
+package {
     _hostenv
-    cd linux-$_kver; or return
-    set -l kver (_kmake -s kernelrelease); or return
-    set -l modules $pkgdir/usr/lib/modules/$kver
-    _kmake INSTALL_MOD_PATH=$pkgdir/usr INSTALL_MOD_STRIP=1 DEPMOD=/doesnt/exist modules_install; or return
-    _kmake M=$srcdir/xpadneo-$_xpadneo/hid-xpadneo/src INSTALL_MOD_PATH=$pkgdir/usr INSTALL_MOD_STRIP=1 DEPMOD=/doesnt/exist modules_install; or return
+    cd linux-$_kver
+    local kver = $(_kmake -s kernelrelease)
+    local modules = $pkgdir/usr/lib/modules/$kver
+    _kmake INSTALL_MOD_PATH=$pkgdir/usr INSTALL_MOD_STRIP=1 DEPMOD=/doesnt/exist modules_install
+    _kmake M=$srcdir/xpadneo-$_xpadneo/hid-xpadneo/src INSTALL_MOD_PATH=$pkgdir/usr INSTALL_MOD_STRIP=1 DEPMOD=/doesnt/exist modules_install
     rm -f $modules/build
-    depmod -b $pkgdir/usr $kver; or return
-    install -Dm644 (_kmake -s image_name) $modules/vmlinuz; or return
-    set -l xp $srcdir/xpadneo-$_xpadneo/hid-xpadneo
-    install -Dm644 $xp/etc-udev-rules.d/60-xpadneo.rules $xp/etc-udev-rules.d/70-xpadneo-disable-hidraw.rules -t $pkgdir/usr/lib/udev/rules.d/; or return
-    install -Dm644 $xp/etc-modprobe.d/xpadneo.conf -t $pkgdir/usr/lib/modprobe.d/; or return
-    install -Dm644 COPYING LICENSES/preferred/GPL-2.0 LICENSES/exceptions/Linux-syscall-note -t $pkgdir/usr/share/licenses/$pkgname/; or return
-    install -Dm644 $srcdir/xpadneo-$_xpadneo/LICENSE.md $pkgdir/usr/share/licenses/$pkgname/LICENSE.xpadneo.md; or return
-    install -Dm644 $srcdir/xpadneo-$_xpadneo/LICENSES/LICENSE.gpl-2.0.txt $pkgdir/usr/share/licenses/$pkgname/LICENSE.xpadneo.gpl-2.0.txt; or return
-end
+    depmod -b $pkgdir/usr $kver
+    install -Dm644 $(_kmake -s image_name) $modules/vmlinuz
+    local xp = $srcdir/xpadneo-$_xpadneo/hid-xpadneo
+    install -Dm644 $xp/etc-udev-rules.d/60-xpadneo.rules $xp/etc-udev-rules.d/70-xpadneo-disable-hidraw.rules -t $pkgdir/usr/lib/udev/rules.d/
+    install -Dm644 $xp/etc-modprobe.d/xpadneo.conf -t $pkgdir/usr/lib/modprobe.d/
+    install -Dm644 COPYING LICENSES/preferred/GPL-2.0 LICENSES/exceptions/Linux-syscall-note -t $pkgdir/usr/share/licenses/$pkgname/
+    install -Dm644 $srcdir/xpadneo-$_xpadneo/LICENSE.md $pkgdir/usr/share/licenses/$pkgname/LICENSE.xpadneo.md
+    install -Dm644 $srcdir/xpadneo-$_xpadneo/LICENSES/LICENSE.gpl-2.0.txt $pkgdir/usr/share/licenses/$pkgname/LICENSE.xpadneo.gpl-2.0.txt
+}

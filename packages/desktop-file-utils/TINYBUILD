@@ -1,30 +1,34 @@
-set pkgname desktop-file-utils
-set pkgver 0.29
-set pkgrel 1
-set pkgdesc 'Command line utilities for working with desktop entries'
-set arch i486 i686 x32
-set url https://www.freedesktop.org/wiki/Software/desktop-file-utils
-set nvchecker source=git git=https://gitlab.freedesktop.org/xdg/desktop-file-utils.git
-set license GPL-2.0-or-later
-set depends glib2 glibc libgcc
-set makedepends git meson
-set source "git+https://gitlab.freedesktop.org/xdg/desktop-file-utils.git#tag=$pkgver" \
+pkgname = desktop-file-utils
+pkgver = 0.29
+pkgrel = 1
+pkgdesc = 'Command line utilities for working with desktop entries'
+arch = i486 i686 x32
+url = https://www.freedesktop.org/wiki/Software/desktop-file-utils
+nvchecker = source=git git=https://gitlab.freedesktop.org/xdg/desktop-file-utils.git
+license = GPL-2.0-or-later
+depends = glib2 glibc libgcc
+makedepends = git meson
+source = (
+    "git+https://gitlab.freedesktop.org/xdg/desktop-file-utils.git#tag=$pkgver"
     update-desktop-database.hook
-set sha256sums c26c2dc6349ba1e4eaa70c4c79367f2555f9ec88edb52cb8774ee77b2e1c24b6 \
+)
+sha256sums = (
+    c26c2dc6349ba1e4eaa70c4c79367f2555f9ec88edb52cb8774ee77b2e1c24b6
     501f1eb35d9fbbd61666f40302b0ce63425299edf023c075986a24dc3ef18575
-set flags arch
+)
+flags = arch
 
-function prepare
-    cd $pkgname; or return
-end
+prepare {
+    cd $pkgname
+}
 
-function build
-    arch-meson $pkgname build; or return
-    meson compile -C build; or return
-end
+build {
+    arch-meson $pkgname build
+    meson compile -C build
+}
 
-function package
-    set -a depends libglib-2.0.so
-    meson install -C build --destdir "$pkgdir"; or return
-    install -Dt "$pkgdir/usr/share/libalpm/hooks" -m644 *.hook; or return
-end
+package {
+    depends += libglib-2.0.so
+    meson install -C build --destdir "$pkgdir"
+    install -Dt "$pkgdir/usr/share/libalpm/hooks" -m644 *.hook
+}

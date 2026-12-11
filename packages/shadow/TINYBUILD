@@ -1,75 +1,80 @@
-set pkgname shadow
-set pkgver 4.20.4.arch1
-set -g _upstream_tag (string replace -r '\.[^.]*$' '' -- $pkgver)
-set -g _dist_tag $_upstream_tag-arch(string replace -r '^.*?\.arch' '' -- $pkgver)
-set pkgrel 1
-set pkgdesc 'Password and account management tool suite with support for shadow files and PAM'
-set arch i486 i686 x32
-set url https://github.com/shadow-maint/shadow
-set nvchecker source=git git=https://gitlab.archlinux.org/archlinux/packaging/upstream/shadow 'include_regex=^[\d.]+-(arch[\d]+)$' 'from_pattern=([\d.]+)-(arch[\d]+)' 'to_pattern=\1.\2'
-set license \
-    0BSD \
-    BSD-3-Clause
+pkgname = shadow
+pkgver = 4.20.4.arch1
+_upstream_tag = $(string replace -r '\.[^.]*$' '' -- $pkgver)
+_dist_tag = $_upstream_tag-arch$(string replace -r '^.*?\.arch' '' -- $pkgver)
+pkgrel = 1
+pkgdesc = 'Password and account management tool suite with support for shadow files and PAM'
+arch = i486 i686 x32
+url = https://github.com/shadow-maint/shadow
+nvchecker = source=git git=https://gitlab.archlinux.org/archlinux/packaging/upstream/shadow 'include_regex=^[\d.]+-(arch[\d]+)$' 'from_pattern=([\d.]+)-(arch[\d]+)' 'to_pattern=\1.\2'
+license = (
+    0BSD BSD-3-Clause
+)
 # systemd-libs: logind integration (who is logged in, for the account tools)
-set depends glibc systemd-libs
+depends = glibc systemd-libs
 # shadow and systemd need each other (through util-linux)
-set bootstrap_without systemd-libs
+bootstrap_without = systemd-libs
 # No man pages: they need docbook-xsl, itstool and libxslt (itstool needs python with the libxml2 module)
-set makedepends \
-    acl \
-    audit \
-    git \
-    libcap \
-    libxcrypt \
+makedepends = (
+    acl audit
+    git
+    libcap
+    libxcrypt
     pam
-set backup \
-    etc/default/useradd \
-    etc/login.defs \
-    etc/pam.d/chpasswd \
-    etc/pam.d/newusers \
+)
+backup = (
+    etc/default/useradd etc/login.defs
+    etc/pam.d/chpasswd
+    etc/pam.d/newusers
     etc/pam.d/passwd
-set options '!emptydirs'
+)
+options = '!emptydirs'
 # NOTE: distribution patches are taken from https://gitlab.archlinux.org/archlinux/packaging/upstream/shadow/
-set source \
-    "git+$url.git?signed#tag=$_upstream_tag" \
-    "https://gitlab.archlinux.org/archlinux/packaging/upstream/shadow/-/releases/$_dist_tag/downloads/$pkgname-$_dist_tag.patch.zst" \
-    shadow.{timer,service} \
-    useradd.defaults \
+source = (
+    "git+$url.git?signed#tag=$_upstream_tag"
+    "https://gitlab.archlinux.org/archlinux/packaging/upstream/shadow/-/releases/$_dist_tag/downloads/$pkgname-$_dist_tag.patch.zst"
+    shadow.{timer,service}
+    useradd.defaults
     LICENSE
-set sha512sums 5973b590ffea308f722be1fec8485d814afccf9b0f37d48ecc94dcd2e5564fcacf1cf5f5e023bae9f2d7c3bfbd31d7455c981b252f23b36b2a1369372507f2b7 \
-    b1b6124f97dfc676455c308d815aab89d005dabf98245d28b5cd5016cb9efa0166a26d16981e6049c1cb114084d26b2a09bd5f4873d11b4f0d3bb6d7141fcd91 \
-    e4edf705dd04e088c6b561713eaa1afeb92f42ac13722bff037aede6ac5ad7d4d00828cfb677f7b1ff048db8b6788238c1ab6a71dfcfd3e02ef6cb78ae09a621 \
-    2c8689b52029f6aa27d75b8b05b0b36e2fc322cab40fdfbb50cdbe331f61bc84e8db20f012cf9af3de8c4e7fdb10c2d5a4925ca1ba3b70eb5627772b94da84b3 \
-    706ba6e7fa8298475f2605a28daffef421c9fa8d269cbd5cbcf7f7cb795b40a24d52c20e8d0b73e29e6cd35cd7226b3e9738dc513703e87dde04c1d24087a69c \
+)
+sha512sums = (
+    5973b590ffea308f722be1fec8485d814afccf9b0f37d48ecc94dcd2e5564fcacf1cf5f5e023bae9f2d7c3bfbd31d7455c981b252f23b36b2a1369372507f2b7
+    b1b6124f97dfc676455c308d815aab89d005dabf98245d28b5cd5016cb9efa0166a26d16981e6049c1cb114084d26b2a09bd5f4873d11b4f0d3bb6d7141fcd91
+    e4edf705dd04e088c6b561713eaa1afeb92f42ac13722bff037aede6ac5ad7d4d00828cfb677f7b1ff048db8b6788238c1ab6a71dfcfd3e02ef6cb78ae09a621
+    2c8689b52029f6aa27d75b8b05b0b36e2fc322cab40fdfbb50cdbe331f61bc84e8db20f012cf9af3de8c4e7fdb10c2d5a4925ca1ba3b70eb5627772b94da84b3
+    706ba6e7fa8298475f2605a28daffef421c9fa8d269cbd5cbcf7f7cb795b40a24d52c20e8d0b73e29e6cd35cd7226b3e9738dc513703e87dde04c1d24087a69c
     a33658d9271e5c537ccd41bf540b463ad2a5eca4a060c80486ff42a736f0aa042d10436e7177c34d792177cb11285243dee1f31c4df54fb0bfaabbc306406930
-set b2sums d7f38020a1f96c45249a6e5224ed23a45b34bdab3bd91bd1e3df57a10ec598ad4d8d3e513b216396bff265b7bf41db5345f2c64c55401d37661ef7ffa18279a3 \
-    c94e5df2e429e84c51470979155c6126229c48b296b738d16f643e91feb7a020abf17995e1980e8620ed5f73e2721428654dc693ef11e79bd8e7dfa18c021b14 \
-    5cfc936555aa2b2e15f8830ff83764dad6e11a80e2a102c5f2bd3b7c83db22a5457a3afdd182e3648c9d7d5bca90fa550f59576d0ac47a11a31dfb636cb18f2b \
-    a69191ab966f146c35e7e911e7e57c29fffd54436ea014aa8ffe0dd46aaf57c635d0a652b35916745c75d82b3fca7234366ea5f810b622e94730b45ec86f122c \
-    f743922062494fe342036b3acb8b747429eb33b1a13aa150daa4bb71a84e9c570cfcc8527a5f846e3ea7020e6f23c0b10d78cf2ba8363eea0224e4c34ea10161 \
+)
+b2sums = (
+    d7f38020a1f96c45249a6e5224ed23a45b34bdab3bd91bd1e3df57a10ec598ad4d8d3e513b216396bff265b7bf41db5345f2c64c55401d37661ef7ffa18279a3
+    c94e5df2e429e84c51470979155c6126229c48b296b738d16f643e91feb7a020abf17995e1980e8620ed5f73e2721428654dc693ef11e79bd8e7dfa18c021b14
+    5cfc936555aa2b2e15f8830ff83764dad6e11a80e2a102c5f2bd3b7c83db22a5457a3afdd182e3648c9d7d5bca90fa550f59576d0ac47a11a31dfb636cb18f2b
+    a69191ab966f146c35e7e911e7e57c29fffd54436ea014aa8ffe0dd46aaf57c635d0a652b35916745c75d82b3fca7234366ea5f810b622e94730b45ec86f122c
+    f743922062494fe342036b3acb8b747429eb33b1a13aa150daa4bb71a84e9c570cfcc8527a5f846e3ea7020e6f23c0b10d78cf2ba8363eea0224e4c34ea10161
     a29664104e1ee73ca0aee1d633e9095d92a57c92787f8d8740bdb7211ba3205782ed8677f539bdb8cae3dd75a3694be3132e185fa3fc4b3f401e1f88eb776101
-set flags arch
+)
+flags = arch
 
-function prepare
-    cd $pkgname; or return
+prepare {
+    cd $pkgname
 
-    for src in $source
-        set -l name (string replace -r '::.*' '' -- $src | string replace -r '.*/' '')
-        if string match -q '*.patch.zst' -- $name
+    for src in $source {
+        local name = $(string replace -r '::.*' '' -- $src | string replace -r '.*/' '')
+        if string match -q '*.patch.zst' -- $name {
             # makep does not decompress single files
             echo "Applying patch $name..."
-            zstd -dc <"../$name" | patch -Np1; or return
-            grep -q '^ENV_PATH[[:space:]]*PATH=/usr/local/sbin:' etc/login.defs; or return
-        else if string match -q '*.patch' -- $name
+            zstd -dc < "../$name" | patch -Np1
+            grep -q '^ENV_PATH[[:space:]]*PATH=/usr/local/sbin:' etc/login.defs
+        } else if string match -q '*.patch' -- $name {
             echo "Applying patch $name..."
-            patch -Np1 <"../$name"; or return
-        end
-    end
+            patch -Np1 < "../$name"
+        }
+    }
 
-    autoreconf -fiv; or return
-end
+    autoreconf -fiv
+}
 
-function build
+build {
     # --disable-account-tools-setuid: no setuid for chgpasswd, chpasswd, groupadd, groupdel, groupmod, newusers, useradd, userdel, usermod
     # --without-fcaps: newuidmap and newgidmap are setuid root, like the other helpers: the build runs unprivileged and
     # cannot setcap, and the image is unpacked without xattrs (until makep can declare file capabilities)
@@ -77,56 +82,55 @@ function build
     # --without-libbsd: shadow can use internal implementation for getting passphrase
     # --without-nscd: we do not ship nscd anymore
     # --without-su: su is provided by util-linux
-    set -l configure_options \
-        --bindir=/usr/bin \
-        --disable-account-tools-setuid \
-        --disable-man \
-        --libdir=/usr/lib \
-        --mandir=/usr/share/man \
-        --prefix=/usr \
-        --sbindir=/usr/bin \
-        --sysconfdir=/etc \
-        --with-audit \
-        --without-fcaps \
-        --with-group-name-max-length=32 \
-        --with-libpam \
-        --with-yescrypt \
-        --without-bcrypt \
-        --without-libbsd \
-        --without-nscd \
-        --without-selinux \
+    local configure_options = (
+        --bindir=/usr/bin --disable-account-tools-setuid --disable-man
+        --libdir=/usr/lib
+        --mandir=/usr/share/man
+        --prefix=/usr
+        --sbindir=/usr/bin
+        --sysconfdir=/etc
+        --with-audit
+        --without-fcaps
+        --with-group-name-max-length=32
+        --with-libpam
+        --with-yescrypt
+        --without-bcrypt
+        --without-libbsd
+        --without-nscd
+        --without-selinux
         --without-su
+    )
 
-    cd $pkgname; or return
+    cd $pkgname
     # add extra check, preventing accidental deletion of other user's home dirs when using `userdel -r <user with home in />`
-    set -a CFLAGS -DEXTRA_CHECK_HOME_DIR
+    CFLAGS += -DEXTRA_CHECK_HOME_DIR
     # Without libsystemd (the first build in a bootstrap, see bootstrap_without): no logind integration
-    pkg-config --exists libsystemd; or set -a configure_options --disable-logind
-    ./configure $configure_options; or return
+    pkg-config --exists libsystemd || configure_options += --disable-logind
+    ./configure $configure_options
 
     # prevent excessive overlinking due to libtool
-    sed -i -e 's/ -shared / -Wl,-O1,--as-needed\0/g' libtool; or return
-    make; or return
-end
+    sed -i -e 's/ -shared / -Wl,-O1,--as-needed\0/g' libtool
+    make
+}
 
-function package
-    set -a depends acl libacl.so audit libaudit.so libxcrypt libcrypt.so pam libpam.so libpam_misc.so
+package {
+    depends += acl libacl.so audit libaudit.so libxcrypt libcrypt.so pam libpam.so libpam_misc.so
 
-    cd $pkgname; or return
+    cd $pkgname
 
     # usbindir: src/Makefile.am has ${prefix}/sbin, where --sbindir does not reach (usr/sbin is a link to bin)
-    make DESTDIR="$pkgdir" usbindir=/usr/bin install; or return
+    make DESTDIR="$pkgdir" usbindir=/usr/bin install
 
     # license
-    install -vDm 644 COPYING -t "$pkgdir/usr/share/licenses/$pkgname/"; or return
-    install -vDm 644 ../LICENSE "$pkgdir/usr/share/licenses/$pkgname/0BSD.txt"; or return
+    install -vDm 644 COPYING -t "$pkgdir/usr/share/licenses/$pkgname/"
+    install -vDm 644 ../LICENSE "$pkgdir/usr/share/licenses/$pkgname/0BSD.txt"
 
     # custom useradd(8) defaults (not provided by upstream)
-    install -vDm 600 ../useradd.defaults "$pkgdir/etc/default/useradd"; or return
+    install -vDm 600 ../useradd.defaults "$pkgdir/etc/default/useradd"
 
     # systemd units
-    install -vDm 644 ../shadow.timer -t "$pkgdir/usr/lib/systemd/system/"; or return
-    install -vDm 644 ../shadow.service -t "$pkgdir/usr/lib/systemd/system/"; or return
-    install -vdm 755 "$pkgdir/usr/lib/systemd/system/timers.target.wants"; or return
-    ln -s ../shadow.timer "$pkgdir/usr/lib/systemd/system/timers.target.wants/shadow.timer"; or return
-end
+    install -vDm 644 ../shadow.timer -t "$pkgdir/usr/lib/systemd/system/"
+    install -vDm 644 ../shadow.service -t "$pkgdir/usr/lib/systemd/system/"
+    install -vdm 755 "$pkgdir/usr/lib/systemd/system/timers.target.wants"
+    ln -s ../shadow.timer "$pkgdir/usr/lib/systemd/system/timers.target.wants/shadow.timer"
+}

@@ -1,71 +1,77 @@
-set pkgbase libjxl
-set pkgname libjxl
-set pkgver 0.12.0
-set pkgrel 1
-set pkgdesc 'JPEG XL image format reference implementation'
-set arch i486 i686 x32
-set url https://jpeg.org/jpegxl/
-set nvchecker source=git git=https://github.com/libjxl/libjxl.git prefix=v
-set license BSD-3-Clause
+pkgbase = libjxl
+pkgname = libjxl
+pkgver = 0.12.0
+pkgrel = 1
+pkgdesc = 'JPEG XL image format reference implementation'
+arch = i486 i686 x32
+url = https://jpeg.org/jpegxl/
+nvchecker = source=git git=https://github.com/libjxl/libjxl.git prefix=v
+license = BSD-3-Clause
 # No documentation (doxygen, graphviz), no man pages (asciidoc) and no tests (gtest)
-set makedepends add-determinism brotli cmake giflib git gperftools highway \
-    java-environment libjpeg-turbo libpng python xdg-utils
-set source "git+https://github.com/libjxl/libjxl.git#tag=v$pkgver" \
-    git+https://github.com/mm2/Little-CMS.git#commit=5176347635785e53ee5cee92328f76fda766ecc6 \
-    git+https://github.com/webmproject/sjpeg.git#commit=94e0df6d0f8b44228de5be0ff35efb9f946a13c9 \
-    git+https://github.com/google/skcms.git#commit=96d9171c94b937a1b5f0293de7309ac16311b722 \
-    libjxl-testdata::git+https://github.com/libjxl/testdata.git#commit=73695d303670c90e4d506ea89d9901b081385089 \
+makedepends = (
+    add-determinism brotli cmake giflib git gperftools highway java-environment libjpeg-turbo
+    libpng python xdg-utils
+)
+source = (
+    "git+https://github.com/libjxl/libjxl.git#tag=v$pkgver"
+    git+https://github.com/mm2/Little-CMS.git#commit=5176347635785e53ee5cee92328f76fda766ecc6
+    git+https://github.com/webmproject/sjpeg.git#commit=94e0df6d0f8b44228de5be0ff35efb9f946a13c9
+    git+https://github.com/google/skcms.git#commit=96d9171c94b937a1b5f0293de7309ac16311b722
+    libjxl-testdata::git+https://github.com/libjxl/testdata.git#commit=73695d303670c90e4d506ea89d9901b081385089
     git+https://github.com/libjpeg-turbo/libjpeg-turbo.git#commit=8ecba3647edb6dd940463fedf38ca33a8e2a73d1
-set sha256sums 7fcec90284ed317d3649e6a5a586ebb384798e9fd217920a57cc6b34bf535f57 \
-    922bbf435ce143a095c8b03cd401fef30c38451399397ada857574b8240d5c55 \
-    e0dfdd91ee6dc53ea87b9a1ef8d482a34e114134d6128abe988308c911cd7376 \
-    23374b16f7c9d6e10d621c6734b770e7273315ea1b1b14e3b55cedbdb4db01d2 \
-    6566f5b0bb9df9f042863c20ac881ff59a89d549dbfd5fe92560047012f3ea92 \
+)
+sha256sums = (
+    7fcec90284ed317d3649e6a5a586ebb384798e9fd217920a57cc6b34bf535f57
+    922bbf435ce143a095c8b03cd401fef30c38451399397ada857574b8240d5c55
+    e0dfdd91ee6dc53ea87b9a1ef8d482a34e114134d6128abe988308c911cd7376
+    23374b16f7c9d6e10d621c6734b770e7273315ea1b1b14e3b55cedbdb4db01d2
+    6566f5b0bb9df9f042863c20ac881ff59a89d549dbfd5fe92560047012f3ea92
     017f210a6c32b0a3b9855ae1816c58d67ac0690fdf07fc4064d2ee8a19b7bd3f
-set flags arch
+)
+flags = arch
 
-function prepare
-    git -C libjxl submodule init; or return
-    for _submodule in libjpeg-turbo sjpeg skcms
-        git -C libjxl config --local "submodule.third_party/$_submodule.url" "$srcdir/$_submodule"; or return
-    end
-    for _submodule in brotli googletest highway libpng zlib
-        git -C libjxl config --local "submodule.third_party/$_submodule.update" none; or return
-    end
-    git -C libjxl config --local submodule.third_party/lcms.url "$srcdir/Little-CMS"; or return
-    git -C libjxl config --local submodule.third_party/testdata.url "$srcdir/libjxl-testdata"; or return
-    git -C libjxl -c protocol.file.allow=always submodule update; or return
-    if test $CARCH = i486
+prepare {
+    git -C libjxl submodule init
+    for _submodule in libjpeg-turbo sjpeg skcms {
+        git -C libjxl config --local "submodule.third_party/$_submodule.url" "$srcdir/$_submodule"
+    }
+    for _submodule in brotli googletest highway libpng zlib {
+        git -C libjxl config --local "submodule.third_party/$_submodule.update" none
+    }
+    git -C libjxl config --local submodule.third_party/lcms.url "$srcdir/Little-CMS"
+    git -C libjxl config --local submodule.third_party/testdata.url "$srcdir/libjxl-testdata"
+    git -C libjxl -c protocol.file.allow=always submodule update
+    if test $CARCH = i486 {
         # No SSE2
-        sed -i 's/HWY_SSSE3/HWY_SSSE3|HWY_SSE2|HWY_SSE4/' "$srcdir/libjxl/CMakeLists.txt"; or return
-    end
-end
+        sed -i 's/HWY_SSSE3/HWY_SSSE3|HWY_SSE2|HWY_SSE4/' "$srcdir/libjxl/CMakeLists.txt"
+    }
+}
 
-function build
-    set -a CFLAGS -DNDEBUG -ffat-lto-objects
-    set -a CXXFLAGS -DNDEBUG -ffat-lto-objects
-    set -l extra
+build {
+    CFLAGS += -DNDEBUG -ffat-lto-objects
+    CXXFLAGS += -DNDEBUG -ffat-lto-objects
+    local extra = ()
     # No SSE2
-    test $CARCH = i486; and set extra -DSJPEG_ENABLE_SIMD=OFF
+    test $CARCH = i486 && extra = -DSJPEG_ENABLE_SIMD=OFF
     cmake -B build -S libjxl -G 'Unix Makefiles' $extra -DCMAKE_BUILD_TYPE:STRING=None -DCMAKE_INSTALL_PREFIX:PATH=/usr \
         -DBUILD_TESTING:BOOL=OFF -DJPEGXL_ENABLE_DOXYGEN:BOOL=false -DJPEGXL_ENABLE_MANPAGES:BOOL=false \
         -DJPEGXL_BUNDLE_LIBPNG:BOOL=false -DJPEGXL_ENABLE_BENCHMARK:BOOL=false -DJPEGXL_ENABLE_EXAMPLES:BOOL=false \
         -DJPEGXL_ENABLE_FUZZERS:BOOL=false -DJPEGXL_ENABLE_OPENEXR:BOOL=false -DJPEGXL_ENABLE_PLUGINS:BOOL=false \
         -DJPEGXL_ENABLE_VIEWERS:BOOL=false -DJPEGXL_FORCE_SYSTEM_BROTLI:BOOL=true -DJPEGXL_FORCE_SYSTEM_GTEST:BOOL=true \
-        -DJPEGXL_FORCE_SYSTEM_HWY:BOOL=true -DJPEGXL_INSTALL_JARDIR:STRING=/usr/share/java -Wno-dev; or return
-    cmake --build build; or return
-end
+        -DJPEGXL_FORCE_SYSTEM_HWY:BOOL=true -DJPEGXL_INSTALL_JARDIR:STRING=/usr/share/java -Wno-dev
+    cmake --build build
+}
 
 # No check(): the tests fail in various ways
 
-function package_libjxl
-    set depends brotli giflib glibc gperftools libgcc highway libjpeg-turbo libpng libstdc++
-    set optdepends 'java-runtime: for JNI bindings'
-    set provides libjxl.so libjxl_cms.so libjxl_threads.so
-    DESTDIR="$pkgdir" cmake --install build; or return
-    install -D -m644 libjxl/{LICENSE,PATENTS} -t "$pkgdir/usr/share/licenses/$pkgname"; or return
-    mv "$pkgdir/usr/share/java"/{org.jpeg.jpegxl,jpegxl}.jar; or return
+package_libjxl {
+    depends = brotli giflib glibc gperftools libgcc highway libjpeg-turbo libpng libstdc++
+    optdepends = 'java-runtime: for JNI bindings'
+    provides = libjxl.so libjxl_cms.so libjxl_threads.so
+    DESTDIR="$pkgdir" cmake --install build
+    install -D -m644 libjxl/{LICENSE,PATENTS} -t "$pkgdir/usr/share/licenses/$pkgname"
+    mv "$pkgdir/usr/share/java"/{org.jpeg.jpegxl,jpegxl}.jar
     # Clamp timestamps to SOURCE_DATE_EPOCH and strip other metadata, to make
     # the package reproducible.
-    add-det "$pkgdir/usr/share/java"/jpegxl.jar; or return
-end
+    add-det "$pkgdir/usr/share/java"/jpegxl.jar
+}

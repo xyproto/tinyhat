@@ -1,25 +1,25 @@
-set pkgname python-markdown
-set pkgver 3.11.4
-set pkgrel 1
-set pkgdesc "Python implementation of John Gruber's Markdown"
-set arch any
-set url https://python-markdown.github.io/
-set nvchecker source=git git=https://github.com/Python-Markdown/markdown.git
-set license BSD-3-Clause
-set depends python
-set makedepends python-build python-installer python-setuptools python-wheel
-set optdepends 'python-yaml: parse Python in YAML metadata' 'python-pygments: Code highlighting'
-set source "python-markdown-$pkgver.tar.gz::https://github.com/Python-Markdown/markdown/archive/refs/tags/$pkgver.tar.gz"
-set sha256sums f51cd0faa6e0c21b200e4cab80df1b13119c756bec81e7b8886d212daf184941
-set flags arch
+pkgname = python-markdown
+pkgver = 3.11.4
+pkgrel = 1
+pkgdesc = "Python implementation of John Gruber's Markdown"
+arch = any
+url = https://python-markdown.github.io/
+nvchecker = source=git git=https://github.com/Python-Markdown/markdown.git
+license = BSD-3-Clause
+depends = python
+makedepends = python-build python-installer python-setuptools python-wheel
+optdepends = 'python-yaml: parse Python in YAML metadata' 'python-pygments: Code highlighting'
+source = "python-markdown-$pkgver.tar.gz::https://github.com/Python-Markdown/markdown/archive/refs/tags/$pkgver.tar.gz"
+sha256sums = f51cd0faa6e0c21b200e4cab80df1b13119c756bec81e7b8886d212daf184941
+flags = arch
 
-function build
-    cd markdown-$pkgver; or return
-    python -m build --wheel --no-isolation; or return
-end
+build {
+    cd markdown-$pkgver
+    python -m build --wheel --no-isolation
+}
 
-function package
-    cd markdown-$pkgver; or return
-    python -m installer --destdir="$pkgdir" dist/*.whl; or return
-    install -Dm644 LICENSE.md -t "$pkgdir/usr/share/licenses/$pkgname/"; or return
-end
+package {
+    cd markdown-$pkgver
+    python -m installer --destdir="$pkgdir" dist/*.whl
+    install -Dm644 LICENSE.md -t "$pkgdir/usr/share/licenses/$pkgname/"
+}

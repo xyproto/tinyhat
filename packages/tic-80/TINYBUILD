@@ -1,101 +1,105 @@
-set pkgname tic-80
-set pkgver 1.4.1
-set pkgrel 2
-set pkgdesc 'TIC-80 fantasy console with Lua and Fennel'
-set arch i486 i686 x32
-set url https://tic80.com/
-set nvchecker source=github github=nesbox/TIC-80 prefix=v use_latest_release=true
-set license MIT LGPL-2.1-or-later Libpng Zlib Unlicense
-set depends sdl3
-set makedepends cmake ninja
-set -g _vendor argparse-0d5f5d07 blip-buf-330226d9 giflib-1aa11b06 jsmn-25647e69 libpng-ed217e3e lua-75ea9ccb naett-5f695cfa zip-296ff242 zlib-51b7f2ab
-set source "tic80-$pkgver.tar.gz::https://github.com/nesbox/TIC-80/archive/refs/tags/v$pkgver.tar.gz" \
-    "tic80-argparse-0d5f5d07.tar.gz::https://github.com/cofyc/argparse/archive/0d5f5d0745df14a3f373f7eed85bf524714f4524.tar.gz" \
-    "tic80-blip-buf-330226d9.tar.gz::https://github.com/nesbox/blip-buf/archive/330226d9b55ecbeea644e17b5e0f096a165ca07e.tar.gz" \
-    "tic80-giflib-1aa11b06.tar.gz::https://github.com/nesbox/giflib/archive/1aa11b06d0025eda77b56aec8254130654d4397b.tar.gz" \
-    "tic80-jsmn-25647e69.tar.gz::https://github.com/zserge/jsmn/archive/25647e692c7906b96ffd2b05ca54c097948e879c.tar.gz" \
-    "tic80-libpng-ed217e3e.tar.gz::https://github.com/glennrp/libpng/archive/ed217e3e601d8e462f7fd1e04bed43ac42212429.tar.gz" \
-    "tic80-lua-75ea9ccb.tar.gz::https://github.com/lua/lua/archive/75ea9ccbea7c4886f30da147fb67b693b2624c26.tar.gz" \
-    "tic80-naett-5f695cfa.tar.gz::https://github.com/erkkah/naett/archive/5f695cfa9fcbf30668a4d3ac4b4abf1cd89a1302.tar.gz" \
-    "tic80-zip-296ff242.tar.gz::https://github.com/kuba--/zip/archive/296ff2421b6bdb82575dd943fb8b5d7d5d443903.tar.gz" \
-    "tic80-zlib-51b7f2ab.tar.gz::https://github.com/madler/zlib/archive/51b7f2abdade71cd9bb0e7a373ef2610ec6f9daf.tar.gz" \
+pkgname = tic-80
+pkgver = 1.4.1
+pkgrel = 2
+pkgdesc = 'TIC-80 fantasy console with Lua and Fennel'
+arch = i486 i686 x32
+url = https://tic80.com/
+nvchecker = source=github github=nesbox/TIC-80 prefix=v use_latest_release=true
+license = MIT LGPL-2.1-or-later Libpng Zlib Unlicense
+depends = sdl3
+makedepends = cmake ninja
+_vendor = argparse-0d5f5d07 blip-buf-330226d9 giflib-1aa11b06 jsmn-25647e69 libpng-ed217e3e lua-75ea9ccb naett-5f695cfa zip-296ff242 zlib-51b7f2ab
+source = (
+    "tic80-$pkgver.tar.gz::https://github.com/nesbox/TIC-80/archive/refs/tags/v$pkgver.tar.gz"
+    "tic80-argparse-0d5f5d07.tar.gz::https://github.com/cofyc/argparse/archive/0d5f5d0745df14a3f373f7eed85bf524714f4524.tar.gz"
+    "tic80-blip-buf-330226d9.tar.gz::https://github.com/nesbox/blip-buf/archive/330226d9b55ecbeea644e17b5e0f096a165ca07e.tar.gz"
+    "tic80-giflib-1aa11b06.tar.gz::https://github.com/nesbox/giflib/archive/1aa11b06d0025eda77b56aec8254130654d4397b.tar.gz"
+    "tic80-jsmn-25647e69.tar.gz::https://github.com/zserge/jsmn/archive/25647e692c7906b96ffd2b05ca54c097948e879c.tar.gz"
+    "tic80-libpng-ed217e3e.tar.gz::https://github.com/glennrp/libpng/archive/ed217e3e601d8e462f7fd1e04bed43ac42212429.tar.gz"
+    "tic80-lua-75ea9ccb.tar.gz::https://github.com/lua/lua/archive/75ea9ccbea7c4886f30da147fb67b693b2624c26.tar.gz"
+    "tic80-naett-5f695cfa.tar.gz::https://github.com/erkkah/naett/archive/5f695cfa9fcbf30668a4d3ac4b4abf1cd89a1302.tar.gz"
+    "tic80-zip-296ff242.tar.gz::https://github.com/kuba--/zip/archive/296ff2421b6bdb82575dd943fb8b5d7d5d443903.tar.gz"
+    "tic80-zlib-51b7f2ab.tar.gz::https://github.com/madler/zlib/archive/51b7f2abdade71cd9bb0e7a373ef2610ec6f9daf.tar.gz"
     sdl3.patch
-set noextract $source[1..10]
-set sha256sums ba60106a0d6caab99fb0612857ac61f8495cd5cabdab37972c90a48c62107877 \
-    b14cfe4b95a4cd1cf148eeecf0dba94ebf5b4312de12f5f5254e7040017477f1 \
-    e86870ecb4b7c3feac6afbf5ddd0aff809e14b2d16d9bde251b712fd4ecd6d99 \
-    0061d8b362e1edce6d47c2cf6df218c3d7d4494bacae98d2f0552b8bb1ebc319 \
-    02ac62537ea34ee33b55efa41a832b78086548715298a454b6f304e29a7c9d43 \
-    3179215477e554acc3630b8a508488ade049a359c75253e377e136add1252c9d \
-    9f2f625653b8a6ce9e4489385370256831e71fe2fc15801d9b738aadde45e98d \
-    65b68d645290ecd7478747d52feebf73b390021137a10897cc2a692bf6446afe \
-    62d9fde7c175654d9d10f76460aae441b355b37cbec2263ef63dc9d149449269 \
-    d9e270d46252734aa49770fbc544125391617956266f220bd63216c834f3a522 \
+)
+noextract = $source[1..10]
+sha256sums = (
+    ba60106a0d6caab99fb0612857ac61f8495cd5cabdab37972c90a48c62107877
+    b14cfe4b95a4cd1cf148eeecf0dba94ebf5b4312de12f5f5254e7040017477f1
+    e86870ecb4b7c3feac6afbf5ddd0aff809e14b2d16d9bde251b712fd4ecd6d99
+    0061d8b362e1edce6d47c2cf6df218c3d7d4494bacae98d2f0552b8bb1ebc319
+    02ac62537ea34ee33b55efa41a832b78086548715298a454b6f304e29a7c9d43
+    3179215477e554acc3630b8a508488ade049a359c75253e377e136add1252c9d
+    9f2f625653b8a6ce9e4489385370256831e71fe2fc15801d9b738aadde45e98d
+    65b68d645290ecd7478747d52feebf73b390021137a10897cc2a692bf6446afe
+    62d9fde7c175654d9d10f76460aae441b355b37cbec2263ef63dc9d149449269
+    d9e270d46252734aa49770fbc544125391617956266f220bd63216c834f3a522
     dfd31486693636722277e968d14306ab419214702e0e93f0d02eaafcc6508ae2
+)
 
-function prepare
-    rm -rf tic80; or return
-    mkdir tic80; or return
-    tar --no-same-owner -xf tic80-$pkgver.tar.gz -C tic80 --strip-components=1; or return
-    cd tic80; or return
-    sed -i -e 's/ -flto -ffat-lto-objects / /' -e 's/ -flto / /' CMakeLists.txt; or return
-    not grep -q -- -flto CMakeLists.txt; or return
-    set -l v (string split . $pkgver)
+prepare {
+    rm -rf tic80
+    mkdir tic80
+    tar --no-same-owner -xf tic80-$pkgver.tar.gz -C tic80 --strip-components=1
+    cd tic80
+    sed -i -e 's/ -flto -ffat-lto-objects / /' -e 's/ -flto / /' CMakeLists.txt
+    ! grep -q -- -flto CMakeLists.txt
+    local v = $(string split . $pkgver)
     sed -i -e "s/^set(VERSION_MAJOR [0-9]*)/set(VERSION_MAJOR $v[1])/" -e "s/^set(VERSION_MINOR [0-9]*)/set(VERSION_MINOR $v[2])/" \
-        -e "s/^set(VERSION_REVISION [0-9]*)/set(VERSION_REVISION $v[3])/" cmake/version.cmake; or return
-    grep -q "^set(VERSION_REVISION $v[3])" cmake/version.cmake; or return
-    for m in $_vendor
-        set -l dir vendor/(string replace -r -- '-[^-]*$' '' $m)
-        mkdir -p $dir; or return
-        tar --no-same-owner -xf "../tic80-$m.tar.gz" --strip-components=1 -C $dir; or return
-    end
-    patch -p1 -i "$srcdir/sdl3.patch"; or return
-end
+        -e "s/^set(VERSION_REVISION [0-9]*)/set(VERSION_REVISION $v[3])/" cmake/version.cmake
+    grep -q "^set(VERSION_REVISION $v[3])" cmake/version.cmake
+    for m in $_vendor {
+        local dir = vendor/$(string replace -r -- '-[^-]*$' '' $m)
+        mkdir -p $dir
+        tar --no-same-owner -xf "../tic80-$m.tar.gz" --strip-components=1 -C $dir
+    }
+    patch -p1 -i "$srcdir/sdl3.patch"
+}
 
-function build
-    set -a CFLAGS -fno-pie
-    set -a LDFLAGS -no-pie
+build {
+    CFLAGS += -fno-pie
+    LDFLAGS += -no-pie
     cmake -S tic80 -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_STATIC=ON -DCMAKE_POSITION_INDEPENDENT_CODE=OFF -DCMAKE_DISABLE_FIND_PACKAGE_Git=ON \
         -DBUILD_WITH_ALL=OFF -DBUILD_WITH_LUA=ON -DBUILD_WITH_FENNEL=ON -DPREFER_SYSTEM_SDL2=ON \
-        -DBUILD_SDL=ON -DBUILD_SOKOL=OFF -DBUILD_SDLGPU=OFF -DBUILD_SURF=OFF -DBUILD_PLAYER=OFF; or return
-    ninja -C build; or return
-    if string match -q -- '*-gcc' $CC
+        -DBUILD_SDL=ON -DBUILD_SOKOL=OFF -DBUILD_SDLGPU=OFF -DBUILD_SURF=OFF -DBUILD_PLAYER=OFF
+    ninja -C build
+    if string match -q -- '*-gcc' $CC {
         env -u CMAKE_TOOLCHAIN_FILE -u CFLAGS -u CXXFLAGS -u CPPFLAGS -u LDFLAGS -u PKG_CONFIG_LIBDIR -u PKG_CONFIG_SYSROOT_DIR \
             -u PKG_CONFIG_PATH -u PKG_CONFIG_FDO_SYSROOT_RULES CC=$CC_FOR_BUILD CXX=$CXX_FOR_BUILD \
             cmake -S tic80 -B build-native -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_STATIC=ON -DCMAKE_DISABLE_FIND_PACKAGE_Git=ON \
             -DBUILD_WITH_ALL=OFF -DBUILD_WITH_LUA=ON -DBUILD_WITH_FENNEL=ON -DPREFER_SYSTEM_SDL2=ON \
-            -DBUILD_SDL=ON -DBUILD_SOKOL=OFF -DBUILD_SDLGPU=OFF -DBUILD_SURF=OFF -DBUILD_PLAYER=OFF; or return
-        env -u CMAKE_TOOLCHAIN_FILE ninja -C build-native; or return
-    end
-end
+            -DBUILD_SDL=ON -DBUILD_SOKOL=OFF -DBUILD_SDLGPU=OFF -DBUILD_SURF=OFF -DBUILD_PLAYER=OFF
+        env -u CMAKE_TOOLCHAIN_FILE ninja -C build-native
+    }
+}
 
-function package
-    install -Dm755 build/bin/tic80 "$pkgdir/usr/lib/tic80/tic80"; or return
-    rm -rf demos home; or return
-    mkdir -p demos home; or return
-    set -l tic80 build/bin/tic80
-    test -x build-native/bin/tic80; and set tic80 build-native/bin/tic80
+package {
+    install -Dm755 build/bin/tic80 "$pkgdir/usr/lib/tic80/tic80"
+    rm -rf demos home
+    mkdir -p demos home
+    local tic80 = build/bin/tic80
+    test -x build-native/bin/tic80 && tic80 = build-native/bin/tic80
     env HOME=$srcdir/home XDG_DATA_HOME=$srcdir/home SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy \
-        $tic80 --cli --fs $srcdir/demos --cmd 'demo & exit'; or return
-    test -f demos/fire.tic; or return
-    rm -rf demos/.local; or return
-    mkdir -p "$pkgdir/usr/share/tic80"; or return
-    cp -r demos "$pkgdir/usr/share/tic80/demos"; or return
-    mkdir -p "$pkgdir/usr/bin"; or return
+        $tic80 --cli --fs $srcdir/demos --cmd 'demo & exit'
+    test -f demos/fire.tic
+    rm -rf demos/.local
+    mkdir -p "$pkgdir/usr/share/tic80"
+    cp -r demos "$pkgdir/usr/share/tic80/demos"
+    mkdir -p "$pkgdir/usr/bin"
     printf '%s\n' '#!/bin/sh' \
         'd=${XDG_DATA_HOME:-$HOME/.local/share}/com.nesbox.tic/TIC-80' \
         '[ -e "$d" ] || { mkdir -p "$d" && cp -r /usr/share/tic80/demos/. "$d/"; }' \
-        'TINYHAT_GAME=1 exec tinyhat-run -g /usr/lib/tic80/tic80 "$@"' >"$pkgdir/usr/bin/tic80"; or return
-    chmod 755 "$pkgdir/usr/bin/tic80"; or return
-    set -l l "$pkgdir/usr/share/licenses/$pkgname"
-    install -Dm644 tic80/LICENSE "$l/LICENSE"; or return
-    install -Dm644 tic80/vendor/argparse/LICENSE "$l/LICENSE.argparse"; or return
-    install -Dm644 tic80/vendor/blip-buf/license.txt "$l/LICENSE.blip-buf"; or return
-    install -Dm644 tic80/vendor/giflib/COPYING "$l/LICENSE.giflib"; or return
-    install -Dm644 tic80/vendor/jsmn/LICENSE "$l/LICENSE.jsmn"; or return
-    install -Dm644 tic80/vendor/libpng/LICENSE "$l/LICENSE.libpng"; or return
-    install -Dm644 tic80/vendor/lua/lua.h "$l/LICENSE.lua.h"; or return
-    install -Dm644 tic80/vendor/naett/LICENSE "$l/LICENSE.naett"; or return
-    install -Dm644 tic80/vendor/zip/LICENSE.txt "$l/LICENSE.zip"; or return
-    install -Dm644 tic80/vendor/zlib/LICENSE "$l/LICENSE.zlib"; or return
-end
+        'TINYHAT_GAME=1 exec tinyhat-run -g /usr/lib/tic80/tic80 "$@"' > "$pkgdir/usr/bin/tic80"
+    chmod 755 "$pkgdir/usr/bin/tic80"
+    local l = "$pkgdir/usr/share/licenses/$pkgname"
+    install -Dm644 tic80/LICENSE "$l/LICENSE"
+    install -Dm644 tic80/vendor/argparse/LICENSE "$l/LICENSE.argparse"
+    install -Dm644 tic80/vendor/blip-buf/license.txt "$l/LICENSE.blip-buf"
+    install -Dm644 tic80/vendor/giflib/COPYING "$l/LICENSE.giflib"
+    install -Dm644 tic80/vendor/jsmn/LICENSE "$l/LICENSE.jsmn"
+    install -Dm644 tic80/vendor/libpng/LICENSE "$l/LICENSE.libpng"
+    install -Dm644 tic80/vendor/lua/lua.h "$l/LICENSE.lua.h"
+    install -Dm644 tic80/vendor/naett/LICENSE "$l/LICENSE.naett"
+    install -Dm644 tic80/vendor/zip/LICENSE.txt "$l/LICENSE.zip"
+    install -Dm644 tic80/vendor/zlib/LICENSE "$l/LICENSE.zlib"
+}

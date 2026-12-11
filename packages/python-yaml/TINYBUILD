@@ -1,40 +1,40 @@
-set -g _name pyyaml
-set pkgname python-yaml
-set pkgver 6.0.4
-set pkgrel 1
-set pkgdesc 'Python bindings for YAML, using fast libYAML library'
-set arch i486 i686 x32
-set url https://github.com/yaml/pyyaml
-set nvchecker source=pypi pypi=pyyaml
-set license MIT
+_name = pyyaml
+pkgname = python-yaml
+pkgver = 6.0.4
+pkgrel = 1
+pkgdesc = 'Python bindings for YAML, using fast libYAML library'
+arch = i486 i686 x32
+url = https://github.com/yaml/pyyaml
+nvchecker = source=pypi pypi=pyyaml
+license = MIT
 # Pure Python, without the libYAML C extension (cython, libyaml): mesa only needs it while building
-set depends python
-set makedepends python-build python-installer python-setuptools python-wheel
-set checkdepends python-pytest
-set provides python-pyyaml
-set flags arch
-set source "$_name-$pkgver.tar.gz::$url/archive/refs/tags/$pkgver.tar.gz"
-set sha512sums 201f0b4dc59293facd9563ae0d9ceed1d8c379c8b82eb5b2e6109376e5804d18dc0e4b98324b37b28c83959816f2e394f4bd17b73bea4f98f8ac26f056881b89
-set b2sums 0baa724024b8740255708dd452b8215a74e61f00cdc5c78b2604b7c73ba5bb31decf8bc20bb6fe86d05583e513c75c62a42b711668e1234f1e6989e35b5de7a4
+depends = python
+makedepends = python-build python-installer python-setuptools python-wheel
+checkdepends = python-pytest
+provides = python-pyyaml
+flags = arch
+source = "$_name-$pkgver.tar.gz::$url/archive/refs/tags/$pkgver.tar.gz"
+sha512sums = 201f0b4dc59293facd9563ae0d9ceed1d8c379c8b82eb5b2e6109376e5804d18dc0e4b98324b37b28c83959816f2e394f4bd17b73bea4f98f8ac26f056881b89
+b2sums = 0baa724024b8740255708dd452b8215a74e61f00cdc5c78b2604b7c73ba5bb31decf8bc20bb6fe86d05583e513c75c62a42b711668e1234f1e6989e35b5de7a4
 
-function build
-    cd $_name-$pkgver; or return
+build {
+    cd $_name-$pkgver
     # pyproject.toml lists Cython for the C extension, which is not built
-    env PYYAML_FORCE_LIBYAML=0 python -m build --wheel --no-isolation --skip-dependency-check; or return
-end
+    env PYYAML_FORCE_LIBYAML=0 python -m build --wheel --no-isolation --skip-dependency-check
+}
 
-function check
-    set -l site_packages (python -c "import site; print(site.getsitepackages()[0])"); or return
+check {
+    local site_packages = $(python -c "import site; print(site.getsitepackages()[0])")
 
-    cd $_name-$pkgver; or return
+    cd $_name-$pkgver
     # install to temporary location, as importlib is used
-    python -m installer --destdir=test_dir dist/*.whl; or return
-    PYTHONPATH="$PWD/test_dir/$site_packages:$PYTHONPATH" pytest; or return
-end
+    python -m installer --destdir=test_dir dist/*.whl
+    PYTHONPATH="$PWD/test_dir/$site_packages:$PYTHONPATH" pytest
+}
 
-function package
-    cd $_name-$pkgver; or return
-    python -m installer --destdir="$pkgdir" dist/*.whl; or return
-    install -Dm 644 LICENSE -t "$pkgdir/usr/share/licenses/$pkgname/"; or return
-    install -Dm 644 CHANGES README.md -t "$pkgdir/usr/share/doc/$pkgname/"; or return
-end
+package {
+    cd $_name-$pkgver
+    python -m installer --destdir="$pkgdir" dist/*.whl
+    install -Dm 644 LICENSE -t "$pkgdir/usr/share/licenses/$pkgname/"
+    install -Dm 644 CHANGES README.md -t "$pkgdir/usr/share/doc/$pkgname/"
+}

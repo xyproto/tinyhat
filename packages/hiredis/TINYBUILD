@@ -1,24 +1,24 @@
-set pkgname hiredis
-set pkgver 1.4.1
-set pkgrel 1
-set pkgdesc 'Minimalistic C client library for Redis'
-set arch i486 i686 x32
-set url https://github.com/redis/hiredis/
-set nvchecker source=git git=https://github.com/redis/hiredis.git prefix=v
-set license BSD-3-Clause
-set depends glibc
-set checkdepends valkey
-set source "https://github.com/redis/hiredis//archive/v$pkgver/hiredis-$pkgver.tar.gz"
-set sha256sums ca3180359a8b1275838a45415851f8cd5c411e27bdbf18f4823012e45507d2e4
-set flags arch
+pkgname = hiredis
+pkgver = 1.4.1
+pkgrel = 1
+pkgdesc = 'Minimalistic C client library for Redis'
+arch = i486 i686 x32
+url = https://github.com/redis/hiredis/
+nvchecker = source=git git=https://github.com/redis/hiredis.git prefix=v
+license = BSD-3-Clause
+depends = glibc
+checkdepends = valkey
+source = "https://github.com/redis/hiredis//archive/v$pkgver/hiredis-$pkgver.tar.gz"
+sha256sums = ca3180359a8b1275838a45415851f8cd5c411e27bdbf18f4823012e45507d2e4
+flags = arch
 
-function build
-    cd $pkgname-$pkgver; or return
-    make PREFIX=/usr; or return
-end
+build {
+    cd $pkgname-$pkgver
+    make PREFIX=/usr
+}
 
-function package
-    cd $pkgname-$pkgver; or return
-    make DESTDIR="$pkgdir" PREFIX=/usr install; or return
-    install -vDm 644 COPYING "$pkgdir/usr/share/licenses/$pkgname/COPYING"; or return
-end
+package {
+    cd $pkgname-$pkgver
+    make DESTDIR="$pkgdir" PREFIX=/usr install
+    install -vDm 644 COPYING "$pkgdir/usr/share/licenses/$pkgname/COPYING"
+}

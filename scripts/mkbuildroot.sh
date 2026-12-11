@@ -3,7 +3,7 @@
 # what those need at run time, as "make cross" built them. Nothing in it comes from archlinux32.
 #
 # Perl is banned from Tiny Hat, so what only runs at build time (perl, autoconf, automake, help2man) and the
-# tools that fetch and install (git, curl, pacman, fish for makep) are the x86_64 build environment's: it is at
+# tools that fetch and install (git, curl, pacman, bash for the build scripts) are the x86_64 build environment's: it is at
 # /host in every build (scripts/buildpackage.sh), [buildroot] host_tools are linked in /usr/bin and host_dirs at their
 # own paths. x86_64 programs run as on a multilib system: /lib64 has their loader, and ld.so.cache has /host/usr/lib
 # too (32-bit programs skip those 64-bit libraries).

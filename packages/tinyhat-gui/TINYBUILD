@@ -1,40 +1,45 @@
-set pkgname tinyhat-gui
-set pkgver 1
-set pkgrel 11
-set pkgdesc 'Tiny Hat backup, restore, file picker, media player, crash log and help dialogs, and the GL level probe'
-set arch i486 i686 x32
-set url https://github.com/xyproto/tinyhat
-set license BSD-3-Clause
-set depends gtk4 libglvnd
-set makedepends fontconfig tomlc17
-set -g _progs tinyhat-backup tinyhat-restore tinyhat-pick tinyhat-crashlog-viewer
-set source $_progs.c tinyhat-glinfo.c
-set sha256sums 09649e2a956680d0087c033764a3383d168cac618f2c74517efc81c4506a9569 \
-    e947598941978ef52f65a87d19c8721066e0869efb8764311ef9fc1a672d1904 \
-    45bcd0a4ad978650b42c835a904ce1dc4a1fa1a96ed56c5e68f86d5b0f7eecd8 \
-    35c786a6daf43520c869b49042fdabcf918f335240077c55db91348d10c7c8f7 \
+pkgname = tinyhat-gui
+pkgver = 1
+pkgrel = 11
+pkgdesc = 'Tiny Hat backup, restore, file picker, media player, crash log and help dialogs, and the GL level probe'
+arch = i486 i686 x32
+url = https://github.com/xyproto/tinyhat
+license = BSD-3-Clause
+depends = gtk4 libglvnd
+makedepends = fontconfig tomlc17
+_progs = tinyhat-backup tinyhat-restore tinyhat-pick tinyhat-crashlog-viewer
+source = (
+    $_progs.c
+    tinyhat-glinfo.c
+)
+sha256sums = (
+    09649e2a956680d0087c033764a3383d168cac618f2c74517efc81c4506a9569
+    e947598941978ef52f65a87d19c8721066e0869efb8764311ef9fc1a672d1904
+    45bcd0a4ad978650b42c835a904ce1dc4a1fa1a96ed56c5e68f86d5b0f7eecd8
+    35c786a6daf43520c869b49042fdabcf918f335240077c55db91348d10c7c8f7
     b5ab8168cab0365fc1649140dba4c30f1e8586b690436befafc9967273ceb629
+)
 
-function build
-    mkdir -p pc; or return
-    set -l pcdir /usr/lib/pkgconfig
-    set -q SYSROOT[1]; and set pcdir $SYSROOT/usr/lib/pkgconfig
-    for f in pango pangocairo pangoft2 pangoxft
-        test -f $pcdir/$f.pc; and sed 's/>= *[0-9][0-9.]*//g' $pcdir/$f.pc >pc/$f.pc
-    end
-    set -lx PKG_CONFIG_PATH "$srcdir/pc"
-    set -l cflags (pkg-config --cflags gtk4 libtomlc17 | string split -n ' '); or return
-    set -l libs (pkg-config --libs gtk4 libtomlc17 | string split -n ' '); or return
-    for p in $_progs
-        $CC $CFLAGS $cflags -o $p $p.c $LDFLAGS $libs; or return
-    end
-    $CC $CFLAGS -o tinyhat-glinfo tinyhat-glinfo.c $LDFLAGS -lEGL; or return
-end
+build {
+    mkdir -p pc
+    local pcdir = /usr/lib/pkgconfig
+    defined SYSROOT[1] && pcdir = $SYSROOT/usr/lib/pkgconfig
+    for f in pango pangocairo pangoft2 pangoxft {
+        test -f $pcdir/$f.pc && sed 's/>= *[0-9][0-9.]*//g' $pcdir/$f.pc > pc/$f.pc
+    }
+    local export PKG_CONFIG_PATH = "$srcdir/pc"
+    local cflags = $(pkg-config --cflags gtk4 libtomlc17 | string split -n ' ')
+    local libs = $(pkg-config --libs gtk4 libtomlc17 | string split -n ' ')
+    for p in $_progs {
+        $CC $CFLAGS $cflags -o $p $p.c $LDFLAGS $libs
+    }
+    $CC $CFLAGS -o tinyhat-glinfo tinyhat-glinfo.c $LDFLAGS -lEGL
+}
 
-function package
-    for p in $_progs
-        install -Dm755 $p "$pkgdir/usr/bin/$p"; or return
-    end
-    install -Dm755 tinyhat-glinfo "$pkgdir/usr/bin/tinyhat-glinfo"; or return
-    install -Dm644 /usr/share/licenses/tomlc17/LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE.tomlc17"; or return
-end
+package {
+    for p in $_progs {
+        install -Dm755 $p "$pkgdir/usr/bin/$p"
+    }
+    install -Dm755 tinyhat-glinfo "$pkgdir/usr/bin/tinyhat-glinfo"
+    install -Dm644 /usr/share/licenses/tomlc17/LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE.tomlc17"
+}

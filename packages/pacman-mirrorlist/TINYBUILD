@@ -1,22 +1,28 @@
-set pkgname pacman-mirrorlist
-set pkgver 20261124
-set pkgrel 2
-set pkgdesc 'Arch Linux mirror list for use by pacman'
-set arch i486 i686 x32 x86_64 aarch64
-set url https://www.archlinux.org/mirrorlist/
-set license GPL-2.0-or-later
-set backup etc/pacman.d/mirrorlist
-set source mirrorlist.i686 mirrorlist.x86_64 mirrorlist.aarch64
-set sha256sums eb308921375bdf4008944e213f8641af9430238c6bcacfbe7eb336a14129b87b \
-    80b0ab108bfcdf3e8edb4a62408568b635e4daf58169a49030ffbb7cd4334f57 \
+pkgname = pacman-mirrorlist
+pkgver = 20261124
+pkgrel = 2
+pkgdesc = 'Arch Linux mirror list for use by pacman'
+arch = i486 i686 x32 x86_64 aarch64
+url = https://www.archlinux.org/mirrorlist/
+license = GPL-2.0-or-later
+backup = etc/pacman.d/mirrorlist
+source = (
+    mirrorlist.i686
+    mirrorlist.x86_64
+    mirrorlist.aarch64
+)
+sha256sums = (
+    eb308921375bdf4008944e213f8641af9430238c6bcacfbe7eb336a14129b87b
+    80b0ab108bfcdf3e8edb4a62408568b635e4daf58169a49030ffbb7cd4334f57
     f6b8e8a22e6cb5008fe86455c3ae24b2965f210162819dfc663dcf42c5433344
-set flags arch
+)
+flags = arch
 
-function package
-    mkdir -p "$pkgdir/etc/pacman.d"; or return
-    if contains -- $CARCH i486 i686 x86_64 aarch64
-        install -m0644 "$srcdir/mirrorlist.$(string replace i486 i686 $CARCH)" "$pkgdir/etc/pacman.d/mirrorlist"; or return
-    else
-        install -m0644 /dev/null "$pkgdir/etc/pacman.d/mirrorlist"; or return
-    end
-end
+package {
+    mkdir -p "$pkgdir/etc/pacman.d"
+    if contains -- $CARCH i486 i686 x86_64 aarch64 {
+        install -m0644 "$srcdir/mirrorlist.$(string replace i486 i686 $CARCH)" "$pkgdir/etc/pacman.d/mirrorlist"
+    } else {
+        install -m0644 /dev/null "$pkgdir/etc/pacman.d/mirrorlist"
+    }
+}

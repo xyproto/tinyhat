@@ -1,49 +1,53 @@
-set pkgbase gcc
+pkgbase = gcc
 # C and C++ only: no Fortran, D, Go, Modula-2, Objective-C, Rust, COBOL or libgccjit, which nothing in Tiny Hat uses
-set pkgname gcc gcc-libs libasan libatomic libgcc libgomp libhwasan libitm liblsan libquadmath libstdc++ libtsan libubsan lto-dump clang-gcc-support
-set pkgver 16.2.1+r23+gd564253eb6c8
-set pkgrel 3
-set pkgdesc 'The GNU Compiler Collection'
-set arch i486 i686
-set url https://gcc.gnu.org
-set nvchecker source=git git=https://sourceware.org/git/gcc.git prefix=releases/gcc- 'include_regex=^releases/gcc-[.0-9]+$'
-set license 'GPL-3.0-or-later WITH GCC-exception-3.1' GFDL-1.3-or-later
-set makedepends binutils git glibc libisl libmpc python zstd
-set checkdepends dejagnu expect inetutils python-pytest tcl
-set options '!clang' '!emptydirs' '!lto'
-set source 'git+https://forge.sourceware.org/gcc/gcc#commit=d564253eb6c859e266d3cae18e82fb4db9a88316' \
-    c89 \
-    c99 \
-    gcc-ada-repro.patch \
+pkgname = gcc gcc-libs libasan libatomic libgcc libgomp libhwasan libitm liblsan libquadmath libstdc++ libtsan libubsan lto-dump clang-gcc-support
+pkgver = 16.2.1+r23+gd564253eb6c8
+pkgrel = 3
+pkgdesc = 'The GNU Compiler Collection'
+arch = i486 i686
+url = https://gcc.gnu.org
+nvchecker = source=git git=https://sourceware.org/git/gcc.git prefix=releases/gcc- 'include_regex=^releases/gcc-[.0-9]+$'
+license = 'GPL-3.0-or-later WITH GCC-exception-3.1' GFDL-1.3-or-later
+makedepends = binutils git glibc libisl libmpc python zstd
+checkdepends = dejagnu expect inetutils python-pytest tcl
+options = '!clang' '!emptydirs' '!lto'
+source = (
+    'git+https://forge.sourceware.org/gcc/gcc#commit=d564253eb6c859e266d3cae18e82fb4db9a88316'
+    c89
+    c99
+    gcc-ada-repro.patch
     tune_branch_prediction_cost.patch
-set sha256sums c4def1816bc86f2bb981deb958a572ca63eb0ef784418f0414f1071a4efee44d \
-    7b09ec947f90b98315397af675369a1e3dfc527fa70013062e6e85c4be0275ab \
-    44ea973558842f3f4bd666bdaf6e810fd7b7c7bd36b5cc4c69f93d2cd0124fc7 \
-    1773f5137f08ac1f48f0f7297e324d5d868d55201c03068670ee4602babdef2f \
+)
+sha256sums = (
+    c4def1816bc86f2bb981deb958a572ca63eb0ef784418f0414f1071a4efee44d
+    7b09ec947f90b98315397af675369a1e3dfc527fa70013062e6e85c4be0275ab
+    44ea973558842f3f4bd666bdaf6e810fd7b7c7bd36b5cc4c69f93d2cd0124fc7
+    1773f5137f08ac1f48f0f7297e324d5d868d55201c03068670ee4602babdef2f
     838e14d4ef76079107a5373316598025915eaf747a10522ec9f8842125ca9a8e
-set flags arch
-set -g _commit d564253eb6c859e266d3cae18e82fb4db9a88316
+)
+flags = arch
+_commit = d564253eb6c859e266d3cae18e82fb4db9a88316
 
-function prepare
+prepare {
     # gcc's private directory (usr/lib/gcc/TRIPLET/MAJOR), used by the package functions; CHOST is set only now
-    set -g _libdir usr/lib/gcc/$CHOST/(string split -f1 . -- $pkgver)
-    if test ! -d gcc
-        ln -s gcc-$(string replace -- '+' '-' "$pkgver") gcc; or return
-    end
-    cd gcc; or return
-    patch -Np0 <"$srcdir"/gcc-ada-repro.patch; or return
-    patch -Np1 <../tune_branch_prediction_cost.patch; or return
-    sed -i '/m64=/s/lib64/lib/' gcc/config/i386/t-linux64; or return
-    mkdir -p "$srcdir"/gcc-build; or return
-end
+    global _libdir = usr/lib/gcc/$CHOST/$(string split -f1 . -- $pkgver)
+    if test ! -d gcc {
+        ln -s gcc-$(string replace -- '+' '-' "$pkgver") gcc
+    }
+    cd gcc
+    patch -Np0 < "$srcdir"/gcc-ada-repro.patch
+    patch -Np1 < ../tune_branch_prediction_cost.patch
+    sed -i '/m64=/s/lib64/lib/' gcc/config/i386/t-linux64
+    mkdir -p "$srcdir"/gcc-build
+}
 
-function build
+build {
     # Without libcc1 (gdb's "compile" command), which nothing in Tiny Hat uses
-    set -l _confflags --prefix=/usr --libdir=/usr/lib --libexecdir=/usr/lib --mandir=/usr/share/man --infodir=/usr/share/info --with-bugurl=https://bugs.archlinux32.org/ --with-gcc-major-version-only --with-linker-hash-style=gnu --with-system-zlib --disable-cet --enable-checking=release --enable-clocale=gnu --enable-default-pie --enable-default-ssp --enable-gnu-indirect-function --enable-gnu-unique-object --enable-libstdcxx-backtrace --enable-link-serialization=1 --enable-linker-build-id --enable-lto --disable-multilib --enable-plugin --enable-shared --enable-threads=posix --disable-fixincludes --disable-libssp --disable-libstdcxx-pch --disable-werror --disable-libcc1
-    cd gcc-build; or return
-    set CFLAGS $(string replace -- '-Werror=format-security' '' "$CFLAGS")
-    set CXXFLAGS $(string replace -- '-Werror=format-security' '' "$CXXFLAGS")
-    if set -q TINYHAT_CROSS[1]
+    local _confflags = --prefix=/usr --libdir=/usr/lib --libexecdir=/usr/lib --mandir=/usr/share/man --infodir=/usr/share/info --with-bugurl=https://bugs.archlinux32.org/ --with-gcc-major-version-only --with-linker-hash-style=gnu --with-system-zlib --disable-cet --enable-checking=release --enable-clocale=gnu --enable-default-pie --enable-default-ssp --enable-gnu-indirect-function --enable-gnu-unique-object --enable-libstdcxx-backtrace --enable-link-serialization=1 --enable-linker-build-id --enable-lto --disable-multilib --enable-plugin --enable-shared --enable-threads=posix --disable-fixincludes --disable-libssp --disable-libstdcxx-pch --disable-werror --disable-libcc1
+    cd gcc-build
+    CFLAGS = $(string replace -- '-Werror=format-security' '' "$CFLAGS")
+    CXXFLAGS = $(string replace -- '-Werror=format-security' '' "$CXXFLAGS")
+    if defined TINYHAT_CROSS[1] {
         # A cross build (scripts/buildpackage.sh --cross, on x86_64): a cross-native gcc, built on x86_64 for i686 by
         # the i686 cross toolchain, which also builds the target libraries. The cross toolchain's linker and its LTO
         # plugin are x86_64 programs, so they fit together, and the installed gcc uses the i686 ones. Without a
@@ -52,17 +56,17 @@ function build
         # gcc itself (host) and its libraries (target) get them, explicitly
         # The target libraries are built by the cross compiler, with -nostdinc++ for C++: the libstdc++ being built must
         # not find the cross toolchain's own libstdc++ headers (its <fenv.h> wrapper would then never reach glibc's)
-        set -l t $TINYHAT_CROSS
+        local t = $TINYHAT_CROSS
         # As gcc's own build does it: the new libstdc++'s headers instead of the cross toolchain's
-        set -l lib "$srcdir"/gcc-build/$CHOST/libstdc++-v3
-        set -l _stdinc -nostdinc++ -I$lib/include/$CHOST -I$lib/include -I"$srcdir"/gcc/libstdc++-v3/libsupc++
+        local lib = "$srcdir"/gcc-build/$CHOST/libstdc++-v3
+        local _stdinc = -nostdinc++ -I$lib/include/$CHOST -I$lib/include -I"$srcdir"/gcc/libstdc++-v3/libsupc++
         # gcc also hands the host's CXXFLAGS to some of the x86_64 build-machine programs, so leave out -march and -mtune:
         # the i686 cross compiler has them as its defaults (--with-arch=i686 --with-tune=generic), and the other flags
         # suit both machines
-        set -l host_cflags (string replace -ra -- ' ?-m(arch|tune)=[^ ]*' '' "$CFLAGS")
-        set -l host_cxxflags (string replace -ra -- ' ?-m(arch|tune)=[^ ]*' '' "$CXXFLAGS")
-        set -l host_ldflags $LDFLAGS
-        set -e CFLAGS CXXFLAGS LDFLAGS CPPFLAGS
+        local host_cflags = $(string replace -ra -- ' ?-m(arch|tune)=[^ ]*' '' "$CFLAGS")
+        local host_cxxflags = $(string replace -ra -- ' ?-m(arch|tune)=[^ ]*' '' "$CXXFLAGS")
+        local host_ldflags = $LDFLAGS
+        unset CFLAGS CXXFLAGS LDFLAGS CPPFLAGS
         env CFLAGS="$host_cflags" CXXFLAGS="$host_cxxflags" LDFLAGS="$host_ldflags" \
             CFLAGS_FOR_TARGET="$host_cflags" CXXFLAGS_FOR_TARGET="$host_cxxflags" \
             CC=$t-gcc CXX=$t-g++ AR=$t-ar AS=$t-as LD=$t-ld NM=$t-nm RANLIB=$t-ranlib STRIP=$t-strip \
@@ -73,201 +77,198 @@ function build
             READELF_FOR_TARGET=$t-readelf CC_FOR_BUILD=/usr/bin/gcc CXX_FOR_BUILD=/usr/bin/g++ \
             CFLAGS_FOR_BUILD="-O2 -pipe" CXXFLAGS_FOR_BUILD="-O2 -pipe" LDFLAGS_FOR_BUILD= CPPFLAGS_FOR_BUILD= \
             ../gcc/configure --enable-languages=c,c++,lto --disable-bootstrap \
-            --build=x86_64-pc-linux-gnu --host=$CHOST --target=$CHOST $_confflags; or return
-        make -O LDFLAGS_FOR_TARGET="$host_ldflags"; or return
-    else
+            --build=x86_64-pc-linux-gnu --host=$CHOST --target=$CHOST $_confflags
+        make -O LDFLAGS_FOR_TARGET="$host_ldflags"
+    } else {
         ../gcc/configure --enable-languages=c,c++,lto --enable-bootstrap --with-build-config=bootstrap-lto \
-            --build=$CHOST $_confflags; or return
-        make -O STAGE1_CFLAGS="-O2" BOOT_CFLAGS="$CFLAGS" BOOT_LDFLAGS="$LDFLAGS" LDFLAGS_FOR_TARGET="$LDFLAGS" bootstrap; or return
-    end
-end
+            --build=$CHOST $_confflags
+        make -O STAGE1_CFLAGS="-O2" BOOT_CFLAGS="$CFLAGS" BOOT_LDFLAGS="$LDFLAGS" LDFLAGS_FOR_TARGET="$LDFLAGS" bootstrap
+    }
+}
 
-function _install_runtime_library_exception
-    install -Dm644 "$srcdir"/gcc/COPYING.RUNTIME "$pkgdir"/usr/share/licenses/$pkgname/RUNTIME.LIBRARY.EXCEPTION; or return
-end
+_install_runtime_library_exception {
+    install -Dm644 "$srcdir"/gcc/COPYING.RUNTIME "$pkgdir"/usr/share/licenses/$pkgname/RUNTIME.LIBRARY.EXCEPTION
+}
 
-function _pick
-    set -l p "$argv[1]"
-    set -l f
-    set -l d
-    set -e argv[1]
-    for f in $argv
+_pick {
+    local p = "$args[1]"
+    local f = ()
+    local d = ()
+    args = $args[2..]
+    for f in $args {
         # info manuals are not built from the git sources without makeinfo
-        test -e "$f" -o -L "$f"; or continue
-        set d "$srcdir/$p/$(string replace -r -- '^'(string escape --style=regex -- "$pkgdir")'/' '' "$f")"
-        mkdir -vp "$(dirname "$d")"; or return
-        mv -v "$f" "$d"; or return
-        rmdir -vp --ignore-fail-on-non-empty "$(dirname "$f")"; or return
-    end
-end
+        test -e "$f" -o -L "$f" || continue
+        d = "$srcdir/$p/$(string replace -r -- '^'$(string escape --style=regex -- "$pkgdir")'/' '' "$f")"
+        mkdir -vp "$(dirname "$d")"
+        mv -v "$f" "$d"
+        rmdir -vp --ignore-fail-on-non-empty "$(dirname "$f")"
+    }
+}
 
-function package_gcc
-    set pkgdesc "The GNU Compiler Collection - C and C++ frontends"
-    set depends "libasan=$pkgver" "libgcc=$pkgver" "libhwasan=$pkgver" "liblsan=$pkgver" "libstdc++=$pkgver" "libtsan=$pkgver" "libubsan=$pkgver" 'binutils>=2.28' 'glibc>=2.27' gmp libisl.so libmpc mpfr zlib zstd
-    set optdepends 'gcc-libs: for generating code for 32-bit ABI'
-    set provides
-    set replaces
-    set options !emptydirs staticlibs
-    cd gcc-build; or return
-    make DESTDIR="$pkgdir" install; or return
-    if set -q TINYHAT_CROSS[1]
+package_gcc {
+    pkgdesc = "The GNU Compiler Collection - C and C++ frontends"
+    depends = "libasan=$pkgver" "libgcc=$pkgver" "libhwasan=$pkgver" "liblsan=$pkgver" "libstdc++=$pkgver" "libtsan=$pkgver" "libubsan=$pkgver" 'binutils>=2.28' 'glibc>=2.27' gmp libisl.so libmpc mpfr zlib zstd
+    optdepends = 'gcc-libs: for generating code for 32-bit ABI'
+    provides = ()
+    replaces = ()
+    options = !emptydirs staticlibs
+    cd gcc-build
+    make DESTDIR="$pkgdir" install
+    if defined TINYHAT_CROSS[1] {
         # The cross build cannot see glibc's limits.h where gcc looks for it (build != host), so its own limits.h does
         # not include glibc's (MB_LEN_MAX and the rest would be wrong): the limits.h that gcc makes when it does
-        cat ../gcc/gcc/{limitx.h,glimits.h,limity.h} >"$pkgdir/$_libdir/include/limits.h"; or return
-    end
-    begin
-        set -l __subshell_pwd $PWD
-        cd "$pkgdir"; or return
-        for _so in libatomic.so libstdc++.so
-            ln -srv usr/lib/$_so $_libdir/$_so; or return
-        end
-        _pick libasan usr/lib/libasan.{a,so*}; or return
-        _pick libatomic usr/lib/libatomic.so*; or return
-        _pick libatomic $_libdir/libatomic.so; or return
-        _pick libgcc usr/lib/libgcc_s.so.*; or return
-        _pick libgomp usr/lib/libgomp.{a,so*}; or return
-        _pick libgomp usr/share/info/libgomp.info; or return
-        _pick libitm usr/lib/libitm.{a,so*}; or return
-        _pick libitm usr/share/info/libitm.info; or return
-        _pick libquadmath usr/lib/libquadmath.{a,so*}; or return
-        _pick libquadmath usr/share/info/libquadmath.info; or return
-        _pick libstdc++ usr/lib/libstdc++.so*; or return
-        _pick libstdc++ usr/share/locale/{de,fr}/LC_MESSAGES/libstdc++.mo; or return
-        _pick libubsan usr/lib/libubsan.{a,so*}; or return
-        _pick lto-dump usr/bin/lto-dump; or return
-        _pick lto-dump usr/share/man/man1/lto-dump.1; or return
-        mv -v usr/lib/libgcc_s{,_asneeded}.so $_libdir/; or return
-        mv -v usr/lib/libatomic{,_asneeded}.a usr/lib/libatomic_asneeded.so $_libdir/; or return
-        mv -v usr/lib/*_preinit.o $_libdir/; or return
-        mv -v usr/lib/*.spec $_libdir/; or return
-        mv -v usr/lib/libstdc++{,exp,fs}.a $_libdir/; or return
-        mv -v usr/lib/libsupc++.a $_libdir/; or return
-        set -l cgs $srcdir/clang-gcc-support
-        set -l v (path basename -- $_libdir)
-        set -l t (path basename -- (path dirname -- $_libdir))
-        mkdir -p $cgs/usr/lib/clang-gcc/lib/gcc/$t/$v $cgs/usr/lib/clang-gcc/include $cgs/etc/clang; or return
-        for f in $_libdir/crt*.o $_libdir/*.a $_libdir/*.so
-            test -L $f; and continue
-            cp -a $f $cgs/usr/lib/clang-gcc/lib/gcc/$t/$v/; or return
-        end
-        cp -a usr/include/c++ $cgs/usr/lib/clang-gcc/include/; or return
-        for d in clang clang++
-            echo "--gcc-install-dir=/usr/lib/clang-gcc/lib/gcc/$t/$v" >$cgs/etc/clang/$d.cfg; or return
-        end
-        cd $__subshell_pwd
-    end
-    install -d "$pkgdir"/usr/share/gdb/auto-load/usr/lib; or return
-    mv ../libstdc++/usr/lib/libstdc++.so.6.*-gdb.py "$pkgdir"/usr/share/gdb/auto-load/usr/lib/; or return
-    install -dm755 "$pkgdir"/usr/lib/bfd-plugins/; or return
-    ln -s /$_libdir/liblto_plugin.so "$pkgdir"/usr/lib/bfd-plugins/; or return
-    ln -s gcc "$pkgdir"/usr/bin/cc; or return
-    for binary in {c++,g++,gcc,gcc-ar,gcc-nm,gcc-ranlib}
-        ln -s /usr/bin/"$binary" "$pkgdir"/usr/bin/$CARCH-linux-gnu-"$binary"; or return
-    end
-    install -Dm755 "$srcdir"/c89 "$pkgdir"/usr/bin/c89; or return
-    install -Dm755 "$srcdir"/c99 "$pkgdir"/usr/bin/c99; or return
-    python -m compileall -s "$pkgdir" -p / "$pkgdir"/usr/share/gcc-$(string replace -r -- '(.*?)\..*$' '$1' "$pkgver")/; or return
-    python -O -m compileall -s "$pkgdir" -p / "$pkgdir"/usr/share/gcc-$(string replace -r -- '(.*?)\..*$' '$1' "$pkgver")/; or return
-    _install_runtime_library_exception; or return
-end
+        cat ../gcc/gcc/{limitx.h,glimits.h,limity.h} > "$pkgdir/$_libdir/include/limits.h"
+    }
+    cd "$pkgdir" {
+        for _so in libatomic.so libstdc++.so {
+            ln -srv usr/lib/$_so $_libdir/$_so
+        }
+        _pick libasan usr/lib/libasan.{a,so*}
+        _pick libatomic usr/lib/libatomic.so*
+        _pick libatomic $_libdir/libatomic.so
+        _pick libgcc usr/lib/libgcc_s.so.*
+        _pick libgomp usr/lib/libgomp.{a,so*}
+        _pick libgomp usr/share/info/libgomp.info
+        _pick libitm usr/lib/libitm.{a,so*}
+        _pick libitm usr/share/info/libitm.info
+        _pick libquadmath usr/lib/libquadmath.{a,so*}
+        _pick libquadmath usr/share/info/libquadmath.info
+        _pick libstdc++ usr/lib/libstdc++.so*
+        _pick libstdc++ usr/share/locale/{de,fr}/LC_MESSAGES/libstdc++.mo
+        _pick libubsan usr/lib/libubsan.{a,so*}
+        _pick lto-dump usr/bin/lto-dump
+        _pick lto-dump usr/share/man/man1/lto-dump.1
+        mv -v usr/lib/libgcc_s{,_asneeded}.so $_libdir/
+        mv -v usr/lib/libatomic{,_asneeded}.a usr/lib/libatomic_asneeded.so $_libdir/
+        mv -v usr/lib/*_preinit.o $_libdir/
+        mv -v usr/lib/*.spec $_libdir/
+        mv -v usr/lib/libstdc++{,exp,fs}.a $_libdir/
+        mv -v usr/lib/libsupc++.a $_libdir/
+        local cgs = $srcdir/clang-gcc-support
+        local v = $(basename -a -- $_libdir)
+        local t = $(basename -a -- $(dirname -- $_libdir))
+        mkdir -p $cgs/usr/lib/clang-gcc/lib/gcc/$t/$v $cgs/usr/lib/clang-gcc/include $cgs/etc/clang
+        for f in $_libdir/crt*.o $_libdir/*.a $_libdir/*.so {
+            test -L $f && continue
+            cp -a $f $cgs/usr/lib/clang-gcc/lib/gcc/$t/$v/
+        }
+        cp -a usr/include/c++ $cgs/usr/lib/clang-gcc/include/
+        for d in clang clang++ {
+            echo "--gcc-install-dir=/usr/lib/clang-gcc/lib/gcc/$t/$v" > $cgs/etc/clang/$d.cfg
+        }
+    }
+    install -d "$pkgdir"/usr/share/gdb/auto-load/usr/lib
+    mv ../libstdc++/usr/lib/libstdc++.so.6.*-gdb.py "$pkgdir"/usr/share/gdb/auto-load/usr/lib/
+    install -dm755 "$pkgdir"/usr/lib/bfd-plugins/
+    ln -s /$_libdir/liblto_plugin.so "$pkgdir"/usr/lib/bfd-plugins/
+    ln -s gcc "$pkgdir"/usr/bin/cc
+    for binary in {c++,g++,gcc,gcc-ar,gcc-nm,gcc-ranlib} {
+        ln -s /usr/bin/"$binary" "$pkgdir"/usr/bin/$CARCH-linux-gnu-"$binary"
+    }
+    install -Dm755 "$srcdir"/c89 "$pkgdir"/usr/bin/c89
+    install -Dm755 "$srcdir"/c99 "$pkgdir"/usr/bin/c99
+    python -m compileall -s "$pkgdir" -p / "$pkgdir"/usr/share/gcc-$(string replace -r -- '(.*?)\..*$' '$1' "$pkgver")/
+    python -O -m compileall -s "$pkgdir" -p / "$pkgdir"/usr/share/gcc-$(string replace -r -- '(.*?)\..*$' '$1' "$pkgver")/
+    _install_runtime_library_exception
+}
 
-function package_gcc-libs
-    set pkgdesc 'Runtime libraries shipped by GCC'
-    set depends 'glibc>=2.27' libasan libatomic libgcc libgomp libhwasan liblsan libquadmath libstdc++ libtsan libubsan
-    set provides
-end
+package_gcc-libs {
+    pkgdesc = 'Runtime libraries shipped by GCC'
+    depends = 'glibc>=2.27' libasan libatomic libgcc libgomp libhwasan liblsan libquadmath libstdc++ libtsan libubsan
+    provides = ()
+}
 
-function package_libasan
-    set pkgdesc 'Address Sanitizer runtime library shipped by GCC'
-    set depends 'glibc>=2.27' libgcc libstdc++
-    set provides libasan.so
-    mv -v $pkgname/* "$pkgdir"; or return
-    _install_runtime_library_exception; or return
-end
+package_libasan {
+    pkgdesc = 'Address Sanitizer runtime library shipped by GCC'
+    depends = 'glibc>=2.27' libgcc libstdc++
+    provides = libasan.so
+    mv -v $pkgname/* "$pkgdir"
+    _install_runtime_library_exception
+}
 
-function package_libatomic
-    set pkgdesc 'GNU Atomic library shipped by GCC'
-    set depends 'glibc>=2.27'
-    set provides libatomic.so
-    mv -v $pkgname/* "$pkgdir"; or return
-    _install_runtime_library_exception; or return
-end
+package_libatomic {
+    pkgdesc = 'GNU Atomic library shipped by GCC'
+    depends = 'glibc>=2.27'
+    provides = libatomic.so
+    mv -v $pkgname/* "$pkgdir"
+    _install_runtime_library_exception
+}
 
-function package_libgcc
-    set pkgdesc 'Low-level runtime library shipped by GCC'
-    set depends 'glibc>=2.27'
-    set provides libgcc_s.so
-    mv -v $pkgname/* "$pkgdir"; or return
-    _install_runtime_library_exception; or return
-end
+package_libgcc {
+    pkgdesc = 'Low-level runtime library shipped by GCC'
+    depends = 'glibc>=2.27'
+    provides = libgcc_s.so
+    mv -v $pkgname/* "$pkgdir"
+    _install_runtime_library_exception
+}
 
-function package_libgomp
-    set pkgdesc 'OpenMP library shipped by GCC'
-    set depends 'glibc>=2.27'
-    set provides libgomp.so
-    mv -v $pkgname/* "$pkgdir"; or return
-    _install_runtime_library_exception; or return
-end
+package_libgomp {
+    pkgdesc = 'OpenMP library shipped by GCC'
+    depends = 'glibc>=2.27'
+    provides = libgomp.so
+    mv -v $pkgname/* "$pkgdir"
+    _install_runtime_library_exception
+}
 
-function package_libhwasan
-    echo "No HWASAN for 32-bit (yet)."; or return
-end
+package_libhwasan {
+    echo "No HWASAN for 32-bit (yet)."
+}
 
-function package_libitm
-    set pkgdesc 'GNU Transactional Memory library shipped by GCC'
-    set depends 'glibc>=2.27' libgcc
-    set provides libitm.so
-    mv -v $pkgname/* "$pkgdir"; or return
-    _install_runtime_library_exception; or return
-end
+package_libitm {
+    pkgdesc = 'GNU Transactional Memory library shipped by GCC'
+    depends = 'glibc>=2.27' libgcc
+    provides = libitm.so
+    mv -v $pkgname/* "$pkgdir"
+    _install_runtime_library_exception
+}
 
-function package_liblsan
-    touch "$pkgdir/this-is-a-dummy-package"; or return
-end
+package_liblsan {
+    touch "$pkgdir/this-is-a-dummy-package"
+}
 
-function package_libquadmath
-    set pkgdesc 'GCC __float128 library'
-    set depends 'glibc>=2.27' libgcc
-    if count $pkgname/* >/dev/null
-        set provides libquadmath.so
-        mv -v $pkgname/* "$pkgdir"; or return
-        _install_runtime_library_exception; or return
-    else
-        touch "$pkgdir/this-is-a-dummy-package"; or return
-    end
-end
+package_libquadmath {
+    pkgdesc = 'GCC __float128 library'
+    depends = 'glibc>=2.27' libgcc
+    if glob "$pkgname/*" > /dev/null {
+        provides = libquadmath.so
+        mv -v $pkgname/* "$pkgdir"
+        _install_runtime_library_exception
+    } else {
+        touch "$pkgdir/this-is-a-dummy-package"
+    }
+}
 
-function package_libstdc++
-    set pkgdesc 'C++ runtime libraries shipped by GCC'
-    set depends 'glibc>=2.27' libgcc
-    set provides libstdc++.so
-    mv -v $pkgname/* "$pkgdir"; or return
-    _install_runtime_library_exception; or return
-end
+package_libstdc++ {
+    pkgdesc = 'C++ runtime libraries shipped by GCC'
+    depends = 'glibc>=2.27' libgcc
+    provides = libstdc++.so
+    mv -v $pkgname/* "$pkgdir"
+    _install_runtime_library_exception
+}
 
-function package_libtsan
-    echo "No TSAN for 32-bit (yet)."; or return
-end
+package_libtsan {
+    echo "No TSAN for 32-bit (yet)."
+}
 
-function package_libubsan
-    set pkgdesc 'Undefined Behavior Sanitizer runtime library shipped by GCC'
-    set depends 'glibc>=2.27' libgcc libstdc++
-    set provides libubsan.so
-    mv -v $pkgname/* "$pkgdir"; or return
-    _install_runtime_library_exception; or return
-end
+package_libubsan {
+    pkgdesc = 'Undefined Behavior Sanitizer runtime library shipped by GCC'
+    depends = 'glibc>=2.27' libgcc libstdc++
+    provides = libubsan.so
+    mv -v $pkgname/* "$pkgdir"
+    _install_runtime_library_exception
+}
 
-function package_clang-gcc-support
-    set pkgdesc 'What clang compiles and links with from GCC (start files, libgcc, libstdc++ headers), without the GCC compilers'
-    set depends "libgcc=$pkgver" "libstdc++=$pkgver"
-    set options !emptydirs staticlibs
-    mv -v clang-gcc-support/* "$pkgdir"; or return
-    _install_runtime_library_exception; or return
-end
+package_clang-gcc-support {
+    pkgdesc = 'What clang compiles and links with from GCC (start files, libgcc, libstdc++ headers), without the GCC compilers'
+    depends = "libgcc=$pkgver" "libstdc++=$pkgver"
+    options = !emptydirs staticlibs
+    mv -v clang-gcc-support/* "$pkgdir"
+    _install_runtime_library_exception
+}
 
-function package_lto-dump
-    set pkgdesc "Dump link time optimization object files"
-    set depends "gcc=$pkgver" 'glibc>=2.27' gmp libisl.so libmpc mpfr zlib zstd
-    mv -v $pkgname/* "$pkgdir"; or return
-    _install_runtime_library_exception; or return
-end
+package_lto-dump {
+    pkgdesc = "Dump link time optimization object files"
+    depends = "gcc=$pkgver" 'glibc>=2.27' gmp libisl.so libmpc mpfr zlib zstd
+    mv -v $pkgname/* "$pkgdir"
+    _install_runtime_library_exception
+}

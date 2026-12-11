@@ -1,37 +1,37 @@
-set pkgname libisl
-set pkgver 0.28
-set pkgrel 2
-set pkgdesc 'Library for manipulating sets and relations of integer points bounded by linear constraints'
-set arch i486 i686 x32
-set url https://libisl.sourceforge.io
-set nvchecker source=git git=https://repo.or.cz/isl.git prefix=isl-
-set license MIT
-set depends gmp
-set provides isl libisl.so
-set replaces isl
-set options staticlibs
-set flags arch
-set source "https://libisl.sourceforge.io/isl-$pkgver.tar.xz"
-set b2sums 8d14052a11bbba409b163e979652e489000e3ab9a13a70f9c6088757da47079eb79128ae59513727214e2906f82e6416d7f91444f0f80121bfbb5085a9f44647
+pkgname = libisl
+pkgver = 0.28
+pkgrel = 2
+pkgdesc = 'Library for manipulating sets and relations of integer points bounded by linear constraints'
+arch = i486 i686 x32
+url = https://libisl.sourceforge.io
+nvchecker = source=git git=https://repo.or.cz/isl.git prefix=isl-
+license = MIT
+depends = gmp
+provides = isl libisl.so
+replaces = isl
+options = staticlibs
+flags = arch
+source = "https://libisl.sourceforge.io/isl-$pkgver.tar.xz"
+b2sums = 8d14052a11bbba409b163e979652e489000e3ab9a13a70f9c6088757da47079eb79128ae59513727214e2906f82e6416d7f91444f0f80121bfbb5085a9f44647
 
-function build
-    cd "$srcdir/isl-$pkgver"; or return
-    ./configure --prefix=/usr --without-gcc-arch; or return
-    make; or return
-end
+build {
+    cd "$srcdir/isl-$pkgver"
+    ./configure --prefix=/usr --without-gcc-arch
+    make
+}
 
-function check
-    cd "$srcdir/isl-$pkgver"; or return
-    make check; or true
-end
+check {
+    cd "$srcdir/isl-$pkgver"
+    make check || true
+}
 
-function package
-    cd "$srcdir/isl-$pkgver"; or return
+package {
+    cd "$srcdir/isl-$pkgver"
 
-    make DESTDIR="$pkgdir" install; or return
+    make DESTDIR="$pkgdir" install
 
-    install -dm755 "$pkgdir/usr/share/gdb/auto-load/usr/lib/"; or return
-    mv $pkgdir/usr/lib/libisl.so.*-gdb.py "$pkgdir/usr/share/gdb/auto-load/usr/lib/"; or return
+    install -dm755 "$pkgdir/usr/share/gdb/auto-load/usr/lib/"
+    mv $pkgdir/usr/lib/libisl.so.*-gdb.py "$pkgdir/usr/share/gdb/auto-load/usr/lib/"
 
-    install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"; or return
-end
+    install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

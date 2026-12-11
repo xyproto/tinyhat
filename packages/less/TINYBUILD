@@ -1,38 +1,38 @@
-set pkgname less
-set pkgver 710
-set pkgrel 1
-set epoch 1
-set pkgdesc 'A terminal based program for viewing text files'
-set license 'GPL-3.0-or-later OR LicenseRef-Less'
-set arch i486 i686 x32
-set url https://www.greenwoodsoftware.com/less/
-set nvchecker source=regex url=https://www.greenwoodsoftware.com/less/ 'regex=The current released version is less-(\d+).'
-set depends glibc ncurses pcre2
-set makedepends git
-set source https://www.greenwoodsoftware.com/$pkgname/$pkgname-$pkgver.tar.gz
-set b2sums defbc6a019b5d6a598bfbd965cd34ec87777e7ee1dd47025ea84d2a7d474285f2add24b2e5d5aabf7cf9e00f5b2be44c42b1406cb6066d2ac0c5a63b5626917c
-set flags arch
+pkgname = less
+pkgver = 710
+pkgrel = 1
+epoch = 1
+pkgdesc = 'A terminal based program for viewing text files'
+license = 'GPL-3.0-or-later OR LicenseRef-Less'
+arch = i486 i686 x32
+url = https://www.greenwoodsoftware.com/less/
+nvchecker = source=regex url=https://www.greenwoodsoftware.com/less/ 'regex=The current released version is less-(\d+).'
+depends = glibc ncurses pcre2
+makedepends = git
+source = https://www.greenwoodsoftware.com/$pkgname/$pkgname-$pkgver.tar.gz
+b2sums = defbc6a019b5d6a598bfbd965cd34ec87777e7ee1dd47025ea84d2a7d474285f2add24b2e5d5aabf7cf9e00f5b2be44c42b1406cb6066d2ac0c5a63b5626917c
+flags = arch
 
-function prepare
-    cd $pkgname-$pkgver; or return
+prepare {
+    cd $pkgname-$pkgver
     # apply patch from the source array (should be a pacman feature)
-    for src in $source
-        set src (string replace -r '::.*' '' -- $src | string replace -r '.*/' '')
-        string match -q '*.patch' -- $src; or continue
+    for src in $source {
+        src = $(string replace -r '::.*' '' -- $src | string replace -r '.*/' '')
+        string match -q '*.patch' -- $src || continue
         echo "Applying patch $src..."
         # TODO: reactivate when dropping the git exclude patch patch -Np1 < "../$src"
-        git apply --exclude NEWS --exclude version.c "../$src"; or return
-    end
-end
+        git apply --exclude NEWS --exclude version.c "../$src"
+    }
+}
 
-function build
-    cd $pkgname-$pkgver; or return
-    sh configure --prefix=/usr --libexecdir=/usr/lib --sysconfdir=/etc --with-regex=pcre2; or return
-    make; or return
-end
+build {
+    cd $pkgname-$pkgver
+    sh configure --prefix=/usr --libexecdir=/usr/lib --sysconfdir=/etc --with-regex=pcre2
+    make
+}
 
-function package
-    cd $pkgname-$pkgver; or return
-    make DESTDIR="$pkgdir" install; or return
-    install -Dm644 {,"$pkgdir"/usr/share/licenses/$pkgname/}LICENSE; or return
-end
+package {
+    cd $pkgname-$pkgver
+    make DESTDIR="$pkgdir" install
+    install -Dm644 {,"$pkgdir"/usr/share/licenses/$pkgname/}LICENSE
+}

@@ -1,30 +1,30 @@
-set pkgbase wayland
-set pkgname wayland
-set pkgver 1.26.0
-set pkgrel 1
-set pkgdesc 'A computer display server protocol'
-set arch i486 i686 x32
-set url https://wayland.freedesktop.org/
-set nvchecker source=git git=https://gitlab.freedesktop.org/wayland/wayland.git 'exclude_regex=.*\.9\d'
-set license MIT
-set depends glibc libffi expat libxml2 default-cursors
+pkgbase = wayland
+pkgname = wayland
+pkgver = 1.26.0
+pkgrel = 1
+pkgdesc = 'A computer display server protocol'
+arch = i486 i686 x32
+url = https://wayland.freedesktop.org/
+nvchecker = source=git git=https://gitlab.freedesktop.org/wayland/wayland.git 'exclude_regex=.*\.9\d'
+license = MIT
+depends = glibc libffi expat libxml2 default-cursors
 # No documentation (doxygen, xmlto, graphviz, docbook-xsl)
-set makedepends meson
-set source "https://gitlab.freedesktop.org/wayland/wayland/-/releases/$pkgver/downloads/wayland-$pkgver.tar.xz"
-set sha256sums 64176eaa46e4969903e286f8e5ef8331affc17fdf03ac9b58381d2b23162b7a3
-set flags arch
+makedepends = meson
+source = "https://gitlab.freedesktop.org/wayland/wayland/-/releases/$pkgver/downloads/wayland-$pkgver.tar.xz"
+sha256sums = 64176eaa46e4969903e286f8e5ef8331affc17fdf03ac9b58381d2b23162b7a3
+flags = arch
 
-function build
-    arch-meson -D documentation=false $pkgbase-$pkgver build; or return
-    meson compile -C build; or return
-end
+build {
+    arch-meson -D documentation=false $pkgbase-$pkgver build
+    meson compile -C build
+}
 
-function check
-    meson test -C build --print-errorlogs; or return
-end
+check {
+    meson test -C build --print-errorlogs
+}
 
-function package_wayland
-    set provides libwayland-client.so libwayland-cursor.so libwayland-egl.so libwayland-server.so
-    meson install -C build --destdir "$pkgdir"; or return
-    install -Dm 644 $pkgbase-$pkgver/COPYING "$pkgdir/usr/share/licenses/$pkgname/COPYING"; or return
-end
+package_wayland {
+    provides = libwayland-client.so libwayland-cursor.so libwayland-egl.so libwayland-server.so
+    meson install -C build --destdir "$pkgdir"
+    install -Dm 644 $pkgbase-$pkgver/COPYING "$pkgdir/usr/share/licenses/$pkgname/COPYING"
+}

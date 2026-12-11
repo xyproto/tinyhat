@@ -1,49 +1,48 @@
-set pkgbase libgphoto2
-set pkgname libgphoto2
-set pkgver 2.5.34
-set pkgrel 1
-set pkgdesc 'Digital camera access library'
-set url http://www.gphoto.org/
-set nvchecker source=git git=https://github.com/gphoto/libgphoto2.git 'include_regex=v\d+(\.\d+)*' prefix=v
-set arch i486 i686 x32
-set license LGPL-2.1-or-later
-set depends bash curl gd glibc libexif libjpeg-turbo libltdl libtiff libusb libxml2
+pkgbase = libgphoto2
+pkgname = libgphoto2
+pkgver = 2.5.34
+pkgrel = 1
+pkgdesc = 'Digital camera access library'
+url = http://www.gphoto.org/
+nvchecker = source=git git=https://github.com/gphoto/libgphoto2.git 'include_regex=v\d+(\.\d+)*' prefix=v
+arch = i486 i686 x32
+license = LGPL-2.1-or-later
+depends = bash curl gd glibc libexif libjpeg-turbo libltdl libtiff libusb libxml2
 # No API documentation (doxygen, graphviz)
-set makedepends git meson
-set source "git+https://github.com/gphoto/libgphoto2#tag=v$pkgver"
-set b2sums a8d8159e3cda9046c1dbd4a79b88db7a716769d872e5b15241f78727bce5bcab91bd57a09407a0d6653af72ff44d407b08ec505195a7a76f5fe10d17d3bcfd2a
-set flags arch
+makedepends = git meson
+source = "git+https://github.com/gphoto/libgphoto2#tag=v$pkgver"
+b2sums = a8d8159e3cda9046c1dbd4a79b88db7a716769d872e5b15241f78727bce5bcab91bd57a09407a0d6653af72ff44d407b08ec505195a7a76f5fe10d17d3bcfd2a
+flags = arch
 
-function build
-    set -l meson_options \
+build {
+    local meson_options = (
         -D docs=false
+    )
 
-    arch-meson $pkgbase build $meson_options; or return
-    meson compile -C build; or return
-end
+    arch-meson $pkgbase build $meson_options
+    meson compile -C build
+}
 
-function check
-    meson test -C build --print-errorlogs --no-suite no-ci; or return
-end
+check {
+    meson test -C build --print-errorlogs --no-suite no-ci
+}
 
-function package_libgphoto2
-    set provides libgphoto2{,_port}.so
+package_libgphoto2 {
+    provides = libgphoto2{,_port}.so
 
-    meson install -C build --destdir "$pkgdir"; or return
+    meson install -C build --destdir "$pkgdir"
 
-    set -l camlibdir "$pkgdir/usr/lib/libgphoto2/$pkgver"
-    test -d "$camlibdir"; or return
+    local camlibdir = "$pkgdir/usr/lib/libgphoto2/$pkgver"
+    test -d "$camlibdir"
 
     # Remove unused udev helper
-    rm -v "$pkgdir/usr/lib/udev/check-ptp-camera"; or return
+    rm -v "$pkgdir/usr/lib/udev/check-ptp-camera"
 
-    begin
-        set -lx LD_LIBRARY_PATH "$pkgdir/usr/lib"
-        set -lx CAMLIBS "$camlibdir"
+    {
+        local export LD_LIBRARY_PATH = "$pkgdir/usr/lib"
+        local export CAMLIBS = "$camlibdir"
 
-        build/packaging/generic/print-camera-list hwdb \
-            | install -Dm644 /dev/stdin "$pkgdir/usr/lib/udev/hwdb.d/20-gphoto.hwdb"; or return
-        build/packaging/generic/print-camera-list udev-rules version 201 \
-            | install -Dm644 /dev/stdin "$pkgdir/usr/lib/udev/rules.d/40-gphoto.rules"; or return
-    end
-end
+        build/packaging/generic/print-camera-list hwdb | install -Dm644 /dev/stdin "$pkgdir/usr/lib/udev/hwdb.d/20-gphoto.hwdb"
+        build/packaging/generic/print-camera-list udev-rules version 201 | install -Dm644 /dev/stdin "$pkgdir/usr/lib/udev/rules.d/40-gphoto.rules"
+    }
+}

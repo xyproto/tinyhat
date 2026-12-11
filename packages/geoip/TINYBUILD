@@ -1,34 +1,34 @@
-set pkgname geoip
-set pkgver 1.6.12
-set pkgrel 3
-set pkgdesc 'Non-DNS IP-to-country resolver C library & utils'
-set arch i486 i686 x32
-set url https://www.maxmind.com/app/c
-set license GPL
+pkgname = geoip
+pkgver = 1.6.12
+pkgrel = 3
+pkgdesc = 'Non-DNS IP-to-country resolver C library & utils'
+arch = i486 i686 x32
+url = https://www.maxmind.com/app/c
+license = GPL
 # geoip-database is optional (the library and tools work without a database), so it is an optdepend
-set depends zlib
-set optdepends 'geoip-database: GeoIP country database' 'geoip-database-extra: city/ASN databases (not needed for country lookups)'
-set makedepends autoconf libtool
-set options '!emptydirs'
-set source "$pkgname-$pkgver.tar.gz::https://github.com/maxmind/$pkgname-api-c/archive/v$pkgver.tar.gz"
-set sha256sums 99b119f8e21e94f1dfd6d49fbeed29a70df1544896e76cd456f25e397b07d476
-set flags arch
+depends = zlib
+optdepends = 'geoip-database: GeoIP country database' 'geoip-database-extra: city/ASN databases (not needed for country lookups)'
+makedepends = autoconf libtool
+options = '!emptydirs'
+source = "$pkgname-$pkgver.tar.gz::https://github.com/maxmind/$pkgname-api-c/archive/v$pkgver.tar.gz"
+sha256sums = 99b119f8e21e94f1dfd6d49fbeed29a70df1544896e76cd456f25e397b07d476
+flags = arch
 
-function prepare
-    cd geoip-api-c-$pkgver; or return
-    ./bootstrap; or return
-end
+prepare {
+    cd geoip-api-c-$pkgver
+    ./bootstrap
+}
 
-function build
-    cd geoip-api-c-$pkgver; or return
+build {
+    cd geoip-api-c-$pkgver
     ./configure \
         --prefix=/usr \
         --mandir=/usr/share/man \
-        --sysconfdir=/etc/geoip; or return
-    make; or return
-end
+        --sysconfdir=/etc/geoip
+    make
+}
 
-function package
-    cd geoip-api-c-$pkgver; or return
-    make DESTDIR="$pkgdir" install; or return
-end
+package {
+    cd geoip-api-c-$pkgver
+    make DESTDIR="$pkgdir" install
+}

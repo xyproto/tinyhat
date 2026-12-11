@@ -1,34 +1,41 @@
-set pkgname tinyhat-sounds
-set pkgver 1
-set pkgrel 5
-set pkgdesc 'Tiny Hat system sounds: startup and shutdown jingles, typewriter and fart sounds while typing, and beep'
-set arch i486 i686 x32
-set url https://github.com/xyproto/tinyhat
-set license BSD-3-Clause
-set depends gtk4 sdl3 fluidsynth mpg123
-set source tinyhat-sounds.c tinyhat-soundd.c fart(seq 7).mp3 fartkeyboard-LICENSE
-set sha256sums 63d8d37699af1d63e4f09996db25306799161c68e1daa7332366e7a7020a404e \
-    95befbc454bcac7767f872640532e2deb50b0cff59ac566b2336fb1214218b60 \
-    e511e4e242af0010cba8d40b48a06aeea119e86f64fef7890135f8833742969b \
-    ade6e3609bb02dd5591c7cf1b646cebc5d05250e2ce0f5dab8583b2f7cb686e2 \
-    b069918fc04a3bfb58d43d15dcb8a73d28a6def2d1bbf09a32882557c52ac4cb \
-    9c282e7e5d4375a1510c3686e2cdb5231de971cc40d906f1981f255e10fcbe62 \
-    bf969f355e7803bc74a5d23455562a3224e56c5a461df99d0efef359ac666b42 \
-    be4a5efa8e9219d7425cb58e3d73d46bdfd7e9df209890ec407f48b92943d583 \
-    66ea92ccbec6b9d43327851da85b7f6c77076ec4329bb108f27a32c867eac71a \
+pkgname = tinyhat-sounds
+pkgver = 1
+pkgrel = 5
+pkgdesc = 'Tiny Hat system sounds: startup and shutdown jingles, typewriter and fart sounds while typing, and beep'
+arch = i486 i686 x32
+url = https://github.com/xyproto/tinyhat
+license = BSD-3-Clause
+depends = gtk4 sdl3 fluidsynth mpg123
+source = (
+    tinyhat-sounds.c
+    tinyhat-soundd.c
+    fart$(seq 7).mp3
+    fartkeyboard-LICENSE
+)
+sha256sums = (
+    63d8d37699af1d63e4f09996db25306799161c68e1daa7332366e7a7020a404e
+    95befbc454bcac7767f872640532e2deb50b0cff59ac566b2336fb1214218b60
+    e511e4e242af0010cba8d40b48a06aeea119e86f64fef7890135f8833742969b
+    ade6e3609bb02dd5591c7cf1b646cebc5d05250e2ce0f5dab8583b2f7cb686e2
+    b069918fc04a3bfb58d43d15dcb8a73d28a6def2d1bbf09a32882557c52ac4cb
+    9c282e7e5d4375a1510c3686e2cdb5231de971cc40d906f1981f255e10fcbe62
+    bf969f355e7803bc74a5d23455562a3224e56c5a461df99d0efef359ac666b42
+    be4a5efa8e9219d7425cb58e3d73d46bdfd7e9df209890ec407f48b92943d583
+    66ea92ccbec6b9d43327851da85b7f6c77076ec4329bb108f27a32c867eac71a
     a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499
+)
 
-function build
-    $CC -std=c23 $CFLAGS (pkg-config --cflags gtk4 | string split -n ' ') -o tinyhat-sounds tinyhat-sounds.c $LDFLAGS \
-        (pkg-config --libs gtk4 | string split -n ' '); or return
-    $CC -std=c23 $CFLAGS (pkg-config --cflags sdl3 fluidsynth libmpg123 | string split -n ' ') -o tinyhat-soundd tinyhat-soundd.c \
-        $LDFLAGS (pkg-config --libs sdl3 fluidsynth libmpg123 | string split -n ' ') -lm; or return
-end
+build {
+    $CC -std=c23 $CFLAGS $(pkg-config --cflags gtk4 | string split -n ' ') -o tinyhat-sounds tinyhat-sounds.c $LDFLAGS \
+        $(pkg-config --libs gtk4 | string split -n ' ')
+    $CC -std=c23 $CFLAGS $(pkg-config --cflags sdl3 fluidsynth libmpg123 | string split -n ' ') -o tinyhat-soundd tinyhat-soundd.c \
+        $LDFLAGS $(pkg-config --libs sdl3 fluidsynth libmpg123 | string split -n ' ') -lm
+}
 
-function package
-    install -Dm755 tinyhat-sounds "$pkgdir/usr/bin/tinyhat-sounds"; or return
-    install -Dm755 tinyhat-soundd "$pkgdir/usr/bin/tinyhat-soundd"; or return
-    ln -s tinyhat-soundd "$pkgdir/usr/bin/beep"; or return
-    install -Dm644 -t "$pkgdir/usr/share/tinyhat/sounds" fart(seq 7).mp3; or return
-    install -Dm644 fartkeyboard-LICENSE "$pkgdir/usr/share/licenses/$pkgname/fartkeyboard-CC0"; or return
-end
+package {
+    install -Dm755 tinyhat-sounds "$pkgdir/usr/bin/tinyhat-sounds"
+    install -Dm755 tinyhat-soundd "$pkgdir/usr/bin/tinyhat-soundd"
+    ln -s tinyhat-soundd "$pkgdir/usr/bin/beep"
+    install -Dm644 -t "$pkgdir/usr/share/tinyhat/sounds" fart$(seq 7).mp3
+    install -Dm644 fartkeyboard-LICENSE "$pkgdir/usr/share/licenses/$pkgname/fartkeyboard-CC0"
+}

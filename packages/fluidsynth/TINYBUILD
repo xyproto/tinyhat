@@ -1,35 +1,39 @@
-set pkgname fluidsynth
-set pkgver 2.6.3
-set pkgrel 1
-set -g _gcem 012ae73c6d0a2cb09ffe86475f5c6fba3926e200
-set pkgdesc 'SoundFont synthesizer with PipeWire output'
-set arch i486 i686 x32
-set url https://www.fluidsynth.org/
-set nvchecker source=github github=FluidSynth/fluidsynth prefix=v use_latest_release=true
-set license LGPL-2.1-or-later Apache-2.0
-set depends alsa-lib glib2 libsndfile pipewire
-set makedepends cmake ninja
-set provides libfluidsynth.so soundfont-synthesizer
-set source "fluidsynth-$pkgver.tar.gz::https://github.com/FluidSynth/fluidsynth/archive/refs/tags/v$pkgver.tar.gz" \
+pkgname = fluidsynth
+pkgver = 2.6.3
+pkgrel = 1
+_gcem = 012ae73c6d0a2cb09ffe86475f5c6fba3926e200
+pkgdesc = 'SoundFont synthesizer with PipeWire output'
+arch = i486 i686 x32
+url = https://www.fluidsynth.org/
+nvchecker = source=github github=FluidSynth/fluidsynth prefix=v use_latest_release=true
+license = LGPL-2.1-or-later Apache-2.0
+depends = alsa-lib glib2 libsndfile pipewire
+makedepends = cmake ninja
+provides = libfluidsynth.so soundfont-synthesizer
+source = (
+    "fluidsynth-$pkgver.tar.gz::https://github.com/FluidSynth/fluidsynth/archive/refs/tags/v$pkgver.tar.gz"
     "gcem-$_gcem.zip::https://github.com/kthohr/gcem/archive/$_gcem.zip"
-set sha256sums c51ebe04c8a445f4a7dd5a86e09a27b5c5af547756574edc52fc61c88ebe8427 \
+)
+sha256sums = (
+    c51ebe04c8a445f4a7dd5a86e09a27b5c5af547756574edc52fc61c88ebe8427
     28159274c54e9640354852e172d10d88eb159f4e7f2fea42edbcd20105ed3526
+)
 
-function prepare
-    rm -rf fluidsynth-$pkgver/gcem; or return
-    cp -a gcem-$_gcem fluidsynth-$pkgver/gcem; or return
-end
+prepare {
+    rm -rf fluidsynth-$pkgver/gcem
+    cp -a gcem-$_gcem fluidsynth-$pkgver/gcem
+}
 
-function build
+build {
     cmake -S fluidsynth-$pkgver -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr -DLIB_SUFFIX= \
         -Denable-sdl3=OFF -Denable-pulseaudio=OFF -Denable-pipewire=ON -Denable-jack=OFF -Denable-portaudio=OFF \
         -Denable-dbus=OFF -Denable-ladspa=OFF -Denable-network=OFF -Denable-readline=OFF -Denable-oss=OFF \
-        -Denable-systemd=OFF -Denable-openmp=OFF -Denable-alsa=ON -Denable-libsndfile=ON -Denable-threads=ON; or return
-    ninja -C build; or return
-end
+        -Denable-systemd=OFF -Denable-openmp=OFF -Denable-alsa=ON -Denable-libsndfile=ON -Denable-threads=ON
+    ninja -C build
+}
 
-function package
-    DESTDIR="$pkgdir" ninja -C build install; or return
-    install -Dm644 fluidsynth-$pkgver/LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"; or return
-    install -Dm644 gcem-$_gcem/LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE.gcem"; or return
-end
+package {
+    DESTDIR="$pkgdir" ninja -C build install
+    install -Dm644 fluidsynth-$pkgver/LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+    install -Dm644 gcem-$_gcem/LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE.gcem"
+}

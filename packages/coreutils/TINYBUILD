@@ -1,42 +1,46 @@
-set pkgname coreutils
-set pkgver 9.12
-set pkgrel 2
-set pkgdesc 'The basic file, shell and text manipulation utilities of the GNU operating system'
-set arch i486 i686 x32
-set url https://www.gnu.org/software/coreutils/
-set nvchecker source=git git=https://git.savannah.gnu.org/git/coreutils.git prefix=v
-set license GPL-3.0-or-later GFDL-1.3-or-later
+pkgname = coreutils
+pkgver = 9.12
+pkgrel = 2
+pkgdesc = 'The basic file, shell and text manipulation utilities of the GNU operating system'
+arch = i486 i686 x32
+url = https://www.gnu.org/software/coreutils/
+nvchecker = source=git git=https://git.savannah.gnu.org/git/coreutils.git prefix=v
+license = GPL-3.0-or-later GFDL-1.3-or-later
 # Without OpenSSL: md5sum, sha*sum and b2sum use coreutils' own code, so this core package does not need libcrypto
-set depends acl attr glibc gmp libcap
-set makedepends gperf python
-set options '!lto'
-set source "https://ftp.gnu.org/gnu/coreutils/coreutils-$pkgver.tar.gz" \
+depends = acl attr glibc gmp libcap
+makedepends = gperf python
+options = '!lto'
+source = (
+    "https://ftp.gnu.org/gnu/coreutils/coreutils-$pkgver.tar.gz"
     0001-env-printenv-only-quote-when-outputting-to-terminals.patch
-set sha256sums 14cbf5a4de0c7b7fa3b9fa7fada4c58b2defe33336aa8fd83d7622c5c4ebdc13 \
+)
+sha256sums = (
+    14cbf5a4de0c7b7fa3b9fa7fada4c58b2defe33336aa8fd83d7622c5c4ebdc13
     60df76f209ec6022c313d546370fb33045cd62179499c61bef3e3f2e4d82446e
-set flags arch
+)
+flags = arch
 
-function prepare
-    cd "$pkgname-$pkgver"; or return
-    set -l src
-    for src in $source
-        set src "$(string replace -r -- '(.*?)::.*$' '$1' "$src")"
-        set src "$(string replace -r -- '^.*/' '' "$src")"
-        if not string match -q -- '*.patch' $src
+prepare {
+    cd "$pkgname-$pkgver"
+    local src = ()
+    for src in $source {
+        src = "$(string replace -r -- '(.*?)::.*$' '$1' "$src")"
+        src = "$(string replace -r -- '^.*/' '' "$src")"
+        if ! string match -q -- '*.patch' $src {
             continue
-        end
-        echo "Applying patch $src..."; or return
-        patch -Np1 <"../$src"; or return
-    end
-end
+        }
+        echo "Applying patch $src..."
+        patch -Np1 < "../$src"
+    }
+}
 
-function build
-    cd "$pkgname-$pkgver"; or return
-    ./configure --prefix=/usr --libexecdir=/usr/lib --without-openssl; or return
-    make; or return
-end
+build {
+    cd "$pkgname-$pkgver"
+    ./configure --prefix=/usr --libexecdir=/usr/lib --without-openssl
+    make
+}
 
-function package
-    cd "$pkgname-$pkgver"; or return
-    make DESTDIR="$pkgdir" install; or return
-end
+package {
+    cd "$pkgname-$pkgver"
+    make DESTDIR="$pkgdir" install
+}

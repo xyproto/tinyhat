@@ -1,34 +1,38 @@
-set pkgbase libgudev
-set pkgname libgudev
-set pkgver 238
-set pkgrel 4
-set pkgdesc 'GObject bindings for libudev'
-set arch i486 i686 x32
-set url https://gitlab.gnome.org/GNOME/libgudev
-set nvchecker source=git git=https://gitlab.gnome.org/GNOME/libgudev.git
-set license LGPL-2.1-or-later
-set depends glib2 glibc libgcc libsystemd
+pkgbase = libgudev
+pkgname = libgudev
+pkgver = 238
+pkgrel = 4
+pkgdesc = 'GObject bindings for libudev'
+arch = i486 i686 x32
+url = https://gitlab.gnome.org/GNOME/libgudev
+nvchecker = source=git git=https://gitlab.gnome.org/GNOME/libgudev.git
+license = LGPL-2.1-or-later
+depends = glib2 glibc libgcc libsystemd
 # No documentation (gtk-doc) and no tests (-D tests=disabled, so no umockdev)
-set makedepends git glib2-devel glibc-locales meson systemd
-set source "git+https://gitlab.gnome.org/GNOME/libgudev.git#tag=$pkgver" \
+makedepends = git glib2-devel glibc-locales meson systemd
+source = (
+    "git+https://gitlab.gnome.org/GNOME/libgudev.git#tag=$pkgver"
     libgudev-no-export-dynamic.patch
-set sha256sums 89d780bf07ab4ae01deab1b31608c8774cf0ae1730827749ce93f84125293346 \
+)
+sha256sums = (
+    89d780bf07ab4ae01deab1b31608c8774cf0ae1730827749ce93f84125293346
     c9da742dd6cb990e795000532f5c6ae6d0787892ee6b5c38b55b2fc644c31576
-set flags arch
+)
+flags = arch
 
-function prepare
-    cd libgudev; or return
-    patch -Np1 -i ../libgudev-no-export-dynamic.patch; or return
-end
+prepare {
+    cd libgudev
+    patch -Np1 -i ../libgudev-no-export-dynamic.patch
+}
 
-function build
-    set -l meson_options -D gtk_doc=false -D tests=disabled
-    arch-meson -D introspection=disabled -D vapi=disabled libgudev build $meson_options; or return
-    meson compile -C build; or return
-end
+build {
+    local meson_options = -D gtk_doc=false -D tests=disabled
+    arch-meson -D introspection=disabled -D vapi=disabled libgudev build $meson_options
+    meson compile -C build
+}
 
-function package_libgudev
-    set -a depends libg{lib,object}-2.0.so libudev.so
-    set -a provides libgudev-1.0.so
-    meson install -C build --destdir "$pkgdir"; or return
-end
+package_libgudev {
+    depends += libg{lib,object}-2.0.so libudev.so
+    provides += libgudev-1.0.so
+    meson install -C build --destdir "$pkgdir"
+}

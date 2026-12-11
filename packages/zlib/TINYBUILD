@@ -1,76 +1,76 @@
-set pkgbase zlib
-set pkgname zlib zlib-static minizip
-set epoch 1
-set pkgver 1.4
-set pkgrel 2
-set pkgdesc 'Compression library implementing the deflate compression method found in gzip and PKZIP'
-set arch i486 i686 x32
-set license Zlib
-set url https://www.zlib.net/
-set nvchecker source=git git=https://github.com/madler/zlib.git prefix=v ignored=v1.3.1.2
-set source "https://github.com/madler/zlib/releases/download/v$pkgver/$pkgbase-$pkgver.tar.xz"
-set sha512sums c6701ef216f2ea451056466794c520df62af0a7ddf57c907c3263678dc625f3d6466e0187106dec0d7721ad6fc6cf105e0f93a4cac82fbcc2ba919eebd29c0b0
-set b2sums 2564e092d3daf5c727eddab8785cccf64275d8d534cce96ba6d21fa5c891a135ff5c9b21685a5c549f2c1c790b4ec3ed11449f9bc3da7f5df6b930c4b2f45f03
-set flags arch
+pkgbase = zlib
+pkgname = zlib zlib-static minizip
+epoch = 1
+pkgver = 1.4
+pkgrel = 2
+pkgdesc = 'Compression library implementing the deflate compression method found in gzip and PKZIP'
+arch = i486 i686 x32
+license = Zlib
+url = https://www.zlib.net/
+nvchecker = source=git git=https://github.com/madler/zlib.git prefix=v ignored=v1.3.1.2
+source = "https://github.com/madler/zlib/releases/download/v$pkgver/$pkgbase-$pkgver.tar.xz"
+sha512sums = c6701ef216f2ea451056466794c520df62af0a7ddf57c907c3263678dc625f3d6466e0187106dec0d7721ad6fc6cf105e0f93a4cac82fbcc2ba919eebd29c0b0
+b2sums = 2564e092d3daf5c727eddab8785cccf64275d8d534cce96ba6d21fa5c891a135ff5c9b21685a5c549f2c1c790b4ec3ed11449f9bc3da7f5df6b930c4b2f45f03
+flags = arch
 
-function prepare
-    cd $pkgbase-$pkgver/contrib/minizip; or return
-    cp Makefile Makefile.orig; or return
-    cp ../README.contrib readme.txt; or return
-    autoreconf -fiv; or return
+prepare {
+    cd $pkgbase-$pkgver/contrib/minizip
+    cp Makefile Makefile.orig
+    cp ../README.contrib readme.txt
+    autoreconf -fiv
     # NOTE: We are not running autoreconf for the top-level project, because `configure` is a custom script.
-end
+}
 
-function build
-    cd $pkgbase-$pkgver; or return
-    set -a CFLAGS -ffat-lto-objects
-    ./configure --prefix=/usr; or return
-    make; or return
-    cd contrib/minizip; or return
-    ./configure --prefix=/usr --enable-static=no; or return
-    make; or return
-end
+build {
+    cd $pkgbase-$pkgver
+    CFLAGS += -ffat-lto-objects
+    ./configure --prefix=/usr
+    make
+    cd contrib/minizip
+    ./configure --prefix=/usr --enable-static=no
+    make
+}
 
-function check
-    make test -C $pkgbase-$pkgver; or return
-    make -f Makefile.orig test -C $pkgbase-$pkgver/contrib/minizip; or return
-end
+check {
+    make test -C $pkgbase-$pkgver
+    make -f Makefile.orig test -C $pkgbase-$pkgver/contrib/minizip
+}
 
 # Move files (relative to the current directory, or under $pkgdir) to $srcdir/NAME
-function _pick
-    set -l p $argv[1]
-    for f in $argv[2..-1]
-        set -l rel $f
-        string match -q -- "$pkgdir/*" $f; and set rel (string sub -s (math (string length -- $pkgdir) + 2) -- $f)
-        set -l d "$srcdir/$p/$rel"
-        mkdir -p (dirname $d); or return
-        mv $f $d; or return
-        rmdir -p --ignore-fail-on-non-empty (dirname $f); or return
-    end
-end
+_pick {
+    local p = $args[1]
+    for f in $args[2..] {
+        local rel = $f
+        string match -q -- "$pkgdir/*" $f && rel = $(string sub -s $(math $(string length -- $pkgdir) + 2) -- $f)
+        local d = "$srcdir/$p/$rel"
+        mkdir -p $(dirname $d)
+        mv $f $d
+        rmdir -p --ignore-fail-on-non-empty $(dirname $f)
+    }
+}
 
-function package_zlib
-    set depends glibc
-    set provides libz.so
-    make install DESTDIR="$pkgdir" -C $pkgbase-$pkgver; or return
-    install -D -m644 $pkgbase-$pkgver/LICENSE -t "$pkgdir/usr/share/licenses/$pkgname/"; or return
-    cd "$pkgdir"; or return
-    _pick $pkgbase-static usr/lib/libz.a; or return
-end
+package_zlib {
+    depends = glibc
+    provides = libz.so
+    make install DESTDIR="$pkgdir" -C $pkgbase-$pkgver
+    install -D -m644 $pkgbase-$pkgver/LICENSE -t "$pkgdir/usr/share/licenses/$pkgname/"
+    cd "$pkgdir"
+    _pick $pkgbase-static usr/lib/libz.a
+}
 
-function package_zlib-static
-    set pkgdesc "$pkgdesc - static library"
-    set depends glibc zlib
-    set options staticlibs
-    mv -v $pkgbase-static/* "$pkgdir"; or return
-    install -vDm 644 $pkgbase-$pkgver/LICENSE -t "$pkgdir/usr/share/licenses/$pkgname/"; or return
-end
+package_zlib-static {
+    pkgdesc = "$pkgdesc - static library"
+    depends = glibc zlib
+    options = staticlibs
+    mv -v $pkgbase-static/* "$pkgdir"
+    install -vDm 644 $pkgbase-$pkgver/LICENSE -t "$pkgdir/usr/share/licenses/$pkgname/"
+}
 
-function package_minizip
-    set pkgdesc 'Mini zip and unzip based on zlib'
-    set depends glibc zlib
-    make install DESTDIR="$pkgdir" -C $pkgbase-$pkgver/contrib/$pkgname; or return
-    install -D -m644 $pkgbase-$pkgver/LICENSE -t "$pkgdir/usr/share/licenses/$pkgname/"; or return
+package_minizip {
+    pkgdesc = 'Mini zip and unzip based on zlib'
+    depends = glibc zlib
+    make install DESTDIR="$pkgdir" -C $pkgbase-$pkgver/contrib/$pkgname
+    install -D -m644 $pkgbase-$pkgver/LICENSE -t "$pkgdir/usr/share/licenses/$pkgname/"
     # https://github.com/madler/zlib/pull/229
-    rm "$pkgdir/usr/include/minizip/crypt.h"; or return
-end
+    rm "$pkgdir/usr/include/minizip/crypt.h"
+}

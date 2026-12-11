@@ -1,25 +1,25 @@
-set pkgname spirv-headers
-set pkgver 1.4.363.0
-set pkgrel 1
-set epoch 1
-set pkgdesc 'SPIR-V header files and registry'
-set arch any
-set url https://www.khronos.org/spirv/
-set nvchecker source=git git=https://github.com/KhronosGroup/SPIRV-Headers.git 'include_regex=vulkan-sdk-\d+(\.\d+)*' prefix=vulkan-sdk-
-set license MIT
-set groups vulkan-devel
-set makedepends cmake git ninja
-set source "git+https://github.com/KhronosGroup/SPIRV-Headers#tag=vulkan-sdk-$pkgver"
-set sha256sums c44aa584944201e4bb4ea5a301cd735c41b7fedeb717e8625b97cd9d7315a4b8
-set flags arch
+pkgname = spirv-headers
+pkgver = 1.4.363.0
+pkgrel = 1
+epoch = 1
+pkgdesc = 'SPIR-V header files and registry'
+arch = any
+url = https://www.khronos.org/spirv/
+nvchecker = source=git git=https://github.com/KhronosGroup/SPIRV-Headers.git 'include_regex=vulkan-sdk-\d+(\.\d+)*' prefix=vulkan-sdk-
+license = MIT
+groups = vulkan-devel
+makedepends = cmake git ninja
+source = "git+https://github.com/KhronosGroup/SPIRV-Headers#tag=vulkan-sdk-$pkgver"
+sha256sums = c44aa584944201e4bb4ea5a301cd735c41b7fedeb717e8625b97cd9d7315a4b8
+flags = arch
 
-function build
-    set -l cmake_options -D CMAKE_BUILD_TYPE=Release -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_INSTALL_SYSCONFDIR=/etc -D CMAKE_SKIP_INSTALL_RPATH=ON
-    cmake -S SPIRV-Headers -B build -G Ninja $cmake_options; or return
-    cmake --build build; or return
-end
+build {
+    local cmake_options = -D CMAKE_BUILD_TYPE=Release -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_INSTALL_SYSCONFDIR=/etc -D CMAKE_SKIP_INSTALL_RPATH=ON
+    cmake -S SPIRV-Headers -B build -G Ninja $cmake_options
+    cmake --build build
+}
 
-function package
-    DESTDIR="$pkgdir" cmake --install build; or return
-    install -Dm644 SPIRV-Headers/LICENSE -t "$pkgdir/usr/share/licenses/$pkgname"; or return
-end
+package {
+    DESTDIR="$pkgdir" cmake --install build
+    install -Dm644 SPIRV-Headers/LICENSE -t "$pkgdir/usr/share/licenses/$pkgname"
+}

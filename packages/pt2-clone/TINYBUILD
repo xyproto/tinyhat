@@ -1,47 +1,54 @@
-set pkgname pt2-clone
-set pkgver 1.94
-set pkgrel 1
-set pkgdesc 'A highly accurate clone of the classic ProTracker 2.3D software for Amiga'
-set arch i486 i686 x32
-set url https://16-bits.org/pt2.php
-set nvchecker source=git git=https://github.com/8bitbubsy/pt2-clone.git prefix=v
-set license BSD-3-Clause
-set depends glibc alsa-lib sdl3 hicolor-icon-theme
-set makedepends git cmake
-set install pt2-clone.install
-set source "$pkgname::git+https://github.com/8bitbubsy/pt2-clone#tag=v$pkgver" sdl3.patch
-set sha512sums 42c244a3063297342425f5ee6b76d86ba6d3ee400f81d277b373d5152992990b76dfb1dc5c4e939738c7299b9c5d89d2db930b390d97ec585eb71fb034b819c6 \
+pkgname = pt2-clone
+pkgver = 1.94
+pkgrel = 1
+pkgdesc = 'A highly accurate clone of the classic ProTracker 2.3D software for Amiga'
+arch = i486 i686 x32
+url = https://16-bits.org/pt2.php
+nvchecker = source=git git=https://github.com/8bitbubsy/pt2-clone.git prefix=v
+license = BSD-3-Clause
+depends = glibc alsa-lib sdl3 hicolor-icon-theme
+makedepends = git cmake
+install = pt2-clone.install
+source = (
+    "$pkgname::git+https://github.com/8bitbubsy/pt2-clone#tag=v$pkgver"
+    sdl3.patch
+)
+sha512sums = (
+    42c244a3063297342425f5ee6b76d86ba6d3ee400f81d277b373d5152992990b76dfb1dc5c4e939738c7299b9c5d89d2db930b390d97ec585eb71fb034b819c6
     f96a1572865db1cb766256975752657cbe9bc23de0505d22d3c965c46b6130094bcfd7472b3e3ced84d139dbf55002636ec56162593ac1cd9638f68a81fbe9a3
-set b2sums b566f066e9f14a86e93f1474a1ebc3adc8141ac873aaa4b43b08a955e5883862e970f316e648c78f003be35e4a2995fd2cb1dd80f269dbe4c86e0507f9981896 \
+)
+b2sums = (
+    b566f066e9f14a86e93f1474a1ebc3adc8141ac873aaa4b43b08a955e5883862e970f316e648c78f003be35e4a2995fd2cb1dd80f269dbe4c86e0507f9981896
     132a8a602e44a9cf1a0784141477cf0f84533a5e35671deaa170534cab16701103c49fadabcdc17fb1ee0d1604e4a64144e83b7a0c2be816bbeff63d77f64df1
-set flags arch
+)
+flags = arch
 
-function prepare
-    cd $pkgname; or return
-    patch -p1 -i "$srcdir/sdl3.patch"; or return
+prepare {
+    cd $pkgname
+    patch -p1 -i "$srcdir/sdl3.patch"
     # modify desktop file
     sed -e 's/Icon.*/Icon=pt2-clone/' -e 's/Comment.*/Comment = Music Tracker/' \
-        -i "release/other/Freedesktop.org Resources/ProTracker 2 clone.desktop"; or return
-end
+        -i "release/other/Freedesktop.org Resources/ProTracker 2 clone.desktop"
+}
 
-function build
-    cmake -B build -S $pkgname -W no-dev -D CMAKE_BUILD_TYPE=None -D CMAKE_INSTALL_PREFIX=/usr; or return
-    cmake --build build; or return
-end
+build {
+    cmake -B build -S $pkgname -W no-dev -D CMAKE_BUILD_TYPE=None -D CMAKE_INSTALL_PREFIX=/usr
+    cmake --build build
+}
 
-function package
-    DESTDIR="$pkgdir" cmake --install build; or return
-    cd $pkgname; or return
+package {
+    DESTDIR="$pkgdir" cmake --install build
+    cd $pkgname
     # desktop file
     install -vDm644 "release/other/Freedesktop.org Resources/ProTracker 2 clone.desktop" \
-        "$pkgdir/usr/share/applications/$pkgname.desktop"; or return
+        "$pkgdir/usr/share/applications/$pkgname.desktop"
     # application icon
     install -vDm644 "release/other/Freedesktop.org Resources/ProTracker 2 clone.png" \
-        "$pkgdir/usr/share/icons/hicolor/512x512/apps/$pkgname.png"; or return
+        "$pkgdir/usr/share/icons/hicolor/512x512/apps/$pkgname.png"
     # documentation
-    install -vDm644 -t "$pkgdir/usr/share/doc/$pkgname" README.md release/*.txt release/other/protracker.ini; or return
+    install -vDm644 -t "$pkgdir/usr/share/doc/$pkgname" README.md release/*.txt release/other/protracker.ini
     # license
-    install -vDm644 -t "$pkgdir/usr/share/licenses/$pkgname" LICENSE*; or return
+    install -vDm644 -t "$pkgdir/usr/share/licenses/$pkgname" LICENSE*
     install -vDm644 "release/other/Freedesktop.org Resources/LICENSE" \
-        "$pkgdir/usr/share/licenses/$pkgname/LICENSE.freedesktop-resources"; or return
-end
+        "$pkgdir/usr/share/licenses/$pkgname/LICENSE.freedesktop-resources"
+}

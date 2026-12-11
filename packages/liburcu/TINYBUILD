@@ -1,23 +1,23 @@
-set pkgname liburcu
-set pkgver 0.15.7
-set pkgrel 1
-set pkgdesc 'LGPLv2.1 userspace RCU (read-copy-update) library'
-set arch i486 i686 x32
-set url https://lttng.org/urcu
-set nvchecker source=git git=https://git.liburcu.org/userspace-rcu.git prefix=v
-set license LGPL2.1
-set depends glibc
-set source "https://lttng.org/files/urcu/userspace-rcu-$pkgver.tar.bz2"
-set sha256sums 2556b83adc0f9b3ac8024e613e17d014d04c4c49110604ce55fcb14eae32edd3
-set flags arch
+pkgname = liburcu
+pkgver = 0.15.7
+pkgrel = 1
+pkgdesc = 'LGPLv2.1 userspace RCU (read-copy-update) library'
+arch = i486 i686 x32
+url = https://lttng.org/urcu
+nvchecker = source=git git=https://git.liburcu.org/userspace-rcu.git prefix=v
+license = LGPL2.1
+depends = glibc
+source = "https://lttng.org/files/urcu/userspace-rcu-$pkgver.tar.bz2"
+sha256sums = 2556b83adc0f9b3ac8024e613e17d014d04c4c49110604ce55fcb14eae32edd3
+flags = arch
 
-function build
-    cd "$srcdir"/userspace-rcu-$pkgver; or return
-    ./configure --prefix=/usr; or return
-    make; or return
-end
+build {
+    cd "$srcdir"/userspace-rcu-$pkgver
+    ./configure --prefix=/usr
+    make
+}
 
-function package
-    cd "$srcdir"/userspace-rcu-$pkgver; or return
-    make install DESTDIR="$pkgdir"; or return
-end
+package {
+    cd "$srcdir"/userspace-rcu-$pkgver
+    make install DESTDIR="$pkgdir"
+}

@@ -1,38 +1,38 @@
-set pkgname speexdsp
-set pkgver 1.2.1
-set pkgrel 3
-set pkgdesc 'DSP library derived from Speex'
-set url https://www.speex.org/
-set nvchecker source=git git=https://gitlab.xiph.org/xiph/speexdsp.git prefix=SpeexDSP-
-set arch i486 i686 x32
-set license BSD-3-Clause
-set depends glibc
-set makedepends git
-set provides libspeexdsp.so
-set source "git+https://gitlab.xiph.org/xiph/speexdsp.git#tag=SpeexDSP-$pkgver"
-set b2sums f44bb6a7df8606aecfe2333e3191486d77b1ea9c1ef2c0d4763133d8f0c05252429f11562df8b3a5f6e9610f150a9b0d677b92764e45d244458a6bed733b66e8
-set flags arch
+pkgname = speexdsp
+pkgver = 1.2.1
+pkgrel = 3
+pkgdesc = 'DSP library derived from Speex'
+url = https://www.speex.org/
+nvchecker = source=git git=https://gitlab.xiph.org/xiph/speexdsp.git prefix=SpeexDSP-
+arch = i486 i686 x32
+license = BSD-3-Clause
+depends = glibc
+makedepends = git
+provides = libspeexdsp.so
+source = "git+https://gitlab.xiph.org/xiph/speexdsp.git#tag=SpeexDSP-$pkgver"
+b2sums = f44bb6a7df8606aecfe2333e3191486d77b1ea9c1ef2c0d4763133d8f0c05252429f11562df8b3a5f6e9610f150a9b0d677b92764e45d244458a6bed733b66e8
+flags = arch
 
-function prepare
-    cd speexdsp; or return
-    ./autogen.sh; or return
-end
+prepare {
+    cd speexdsp
+    ./autogen.sh
+}
 
-function build
-    cd speexdsp; or return
+build {
+    cd speexdsp
     ./configure --prefix=/usr --sysconfdir=/etc --localstatedir=/var \
-        --disable-static; or return
-    sed -i -e 's/ -shared / -Wl,-O1,--as-needed\0/g' libtool; or return
-    make; or return
-end
+        --disable-static
+    sed -i -e 's/ -shared / -Wl,-O1,--as-needed\0/g' libtool
+    make
+}
 
-function check
-    cd speexdsp; or return
-    make -k check; or return
-end
+check {
+    cd speexdsp
+    make -k check
+}
 
-function package
-    cd speexdsp; or return
-    make DESTDIR="$pkgdir" install; or return
-    install -Dt "$pkgdir/usr/share/licenses/$pkgname" -m644 COPYING; or return
-end
+package {
+    cd speexdsp
+    make DESTDIR="$pkgdir" install
+    install -Dt "$pkgdir/usr/share/licenses/$pkgname" -m644 COPYING
+}

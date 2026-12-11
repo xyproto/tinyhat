@@ -1,94 +1,98 @@
-set pkgbase glib2
-set pkgname glib2 glib2-devel glib2-docs
-set pkgver 2.90.2
-set pkgrel 1
-set pkgdesc 'Low level core library'
-set arch i486 i686 x32
-set url https://gitlab.gnome.org/GNOME/glib
-set nvchecker source=git git=https://gitlab.gnome.org/GNOME/glib.git 'include_regex=\d+\.\d*[02468]\.\d+'
-set license LGPL-2.1-or-later
+pkgbase = glib2
+pkgname = glib2 glib2-devel glib2-docs
+pkgver = 2.90.2
+pkgrel = 1
+pkgdesc = 'Low level core library'
+arch = i486 i686 x32
+url = https://gitlab.gnome.org/GNOME/glib
+nvchecker = source=git git=https://gitlab.gnome.org/GNOME/glib.git 'include_regex=\d+\.\d*[02468]\.\d+'
+license = LGPL-2.1-or-later
 # No sysprof tracing (libsysprof-capture: sysprof needs glib2) and no shared-mime-info (only for tests)
-set depends bash glibc libffi pcre2 util-linux-libs zlib
-set makedepends dbus gettext git libelf meson python python-packaging util-linux
-set checkdepends desktop-file-utils glib2
-set source "git+https://gitlab.gnome.org/GNOME/glib.git?signed#tag=$pkgver" \
-    git+https://gitlab.gnome.org/GNOME/gvdb.git#commit=2b42fc75f09dbe1cd1057580b5782b08f2dcb400 \
-    0001-glib-compile-schemas-Remove-noisy-deprecation-warnin.patch \
-    0002-gdesktopappinfo-Add-more-known-terminals.patch \
-    gio-querymodules.hook \
-    gio-remove-module-cache.hook \
-    glib-compile-schemas.hook \
+depends = bash glibc libffi pcre2 util-linux-libs zlib
+makedepends = dbus gettext git libelf meson python python-packaging util-linux
+checkdepends = desktop-file-utils glib2
+source = (
+    "git+https://gitlab.gnome.org/GNOME/glib.git?signed#tag=$pkgver"
+    git+https://gitlab.gnome.org/GNOME/gvdb.git#commit=2b42fc75f09dbe1cd1057580b5782b08f2dcb400
+    0001-glib-compile-schemas-Remove-noisy-deprecation-warnin.patch
+    0002-gdesktopappinfo-Add-more-known-terminals.patch
+    gio-querymodules.hook
+    gio-remove-module-cache.hook
+    glib-compile-schemas.hook
     glib-remove-compiled-schemas.hook
-set sha256sums 160aac66270d8ac88364f1f7b9638de2d3440053c2677e01053e305909398d45 \
-    66ad468ee325181b7f01b321c6af57372b8f7eb3989196e0e019aa61605b09db \
-    380ff0a41e2efac4ee76e37bfb7bd17551b879dd29b653f59dbc9d38dcdc18b7 \
-    33e7cf921048173ae1eef12d00ed9152f438824685323876dd1519b93731e484 \
-    557c88177f011ced17bdeac1af3f882b2ca33b386a866fdf900b35f927a2bbe8 \
-    60e546b2017b38ca4cf0776b2e1313143f6f2ede05363f67b63b35fa53e3d1b2 \
-    fe31399eb057d24a37062bcae6f88ca0778a91b85737f8110a03baa8bfc64fec \
+)
+sha256sums = (
+    160aac66270d8ac88364f1f7b9638de2d3440053c2677e01053e305909398d45
+    66ad468ee325181b7f01b321c6af57372b8f7eb3989196e0e019aa61605b09db
+    380ff0a41e2efac4ee76e37bfb7bd17551b879dd29b653f59dbc9d38dcdc18b7
+    33e7cf921048173ae1eef12d00ed9152f438824685323876dd1519b93731e484
+    557c88177f011ced17bdeac1af3f882b2ca33b386a866fdf900b35f927a2bbe8
+    60e546b2017b38ca4cf0776b2e1313143f6f2ede05363f67b63b35fa53e3d1b2
+    fe31399eb057d24a37062bcae6f88ca0778a91b85737f8110a03baa8bfc64fec
     374925e9437427ae5e4b3186a4061b2287020604fd5866de0eaa24aeb59a4efd
-set flags arch
-set -g documentation false
+)
+flags = arch
+documentation = false
 
-function prepare
-    cd glib; or return
-    git apply -3 ../0001-glib-compile-schemas-Remove-noisy-deprecation-warnin.patch; or return
-    git apply -3 ../0002-gdesktopappinfo-Add-more-known-terminals.patch; or return
-    git submodule init; or return
-    git submodule set-url subprojects/gvdb "$srcdir/gvdb"; or return
-    git -c protocol.file.allow=always -c protocol.allow=never submodule update; or return
-end
+prepare {
+    cd glib
+    git apply -3 ../0001-glib-compile-schemas-Remove-noisy-deprecation-warnin.patch
+    git apply -3 ../0002-gdesktopappinfo-Add-more-known-terminals.patch
+    git submodule init
+    git submodule set-url subprojects/gvdb "$srcdir/gvdb"
+    git -c protocol.file.allow=always -c protocol.allow=never submodule update
+}
 
-function build
-    set -l meson_options --default-library both -D documentation=false -D dtrace=disabled -D glib_debug=disabled -D man-pages=disabled -D selinux=disabled -D sysprof=disabled -D systemtap=disabled
-    set -a CFLAGS -g3
-    set -a CXXFLAGS -g3
-    set -a CFLAGS -ffat-lto-objects
-    set -a CXXFLAGS -ffat-lto-objects
-    arch-meson -D introspection=disabled glib build $meson_options; or return
-    meson compile -C build; or return
-end
+build {
+    local meson_options = --default-library both -D documentation=false -D dtrace=disabled -D glib_debug=disabled -D man-pages=disabled -D selinux=disabled -D sysprof=disabled -D systemtap=disabled
+    CFLAGS += -g3
+    CXXFLAGS += -g3
+    CFLAGS += -ffat-lto-objects
+    CXXFLAGS += -ffat-lto-objects
+    arch-meson -D introspection=disabled glib build $meson_options
+    meson compile -C build
+}
 
-function _pick
-    set -l p "$argv[1]"
-    set -l f
-    set -l d
-    set -e argv[1]
-    for f in $argv
-        set d "$srcdir/$p/$(string replace -r -- '^'(string escape --style=regex -- "$pkgdir")'/' '' "$f")"
-        mkdir -p "$(dirname "$d")"; or return
-        mv "$f" "$d"; or return
-        rmdir -p --ignore-fail-on-non-empty "$(dirname "$f")"; or return
-    end
-end
+_pick {
+    local p = "$args[1]"
+    local f = ()
+    local d = ()
+    args = $args[2..]
+    for f in $args {
+        d = "$srcdir/$p/$(string replace -r -- '^'$(string escape --style=regex -- "$pkgdir")'/' '' "$f")"
+        mkdir -p "$(dirname "$d")"
+        mv "$f" "$d"
+        rmdir -p --ignore-fail-on-non-empty "$(dirname "$f")"
+    }
+}
 
-function package_glib2
-    set -a depends libffi.so libmount.so
-    set -a provides libg{lib,io,irepository,module,object,thread}-2.0.so
-    set optdepends 'dconf: GSettings storage backend' 'glib2-devel: development tools' 'gvfs: most gio functionality'
-    set -a options staticlibs
-    meson install -C build --no-rebuild --destdir "$pkgdir"; or return
-    install -Dt "$pkgdir/usr/share/libalpm/hooks" -m644 *.hook; or return
-    touch "$pkgdir/usr/lib/gio/modules/.keep"; or return
-    python -m compileall -d /usr/share/glib-2.0/codegen "$pkgdir/usr/share/glib-2.0/codegen"; or return
-    python -O -m compileall -d /usr/share/glib-2.0/codegen "$pkgdir/usr/share/glib-2.0/codegen"; or return
-    cd "$pkgdir"; or return
-    _pick devel usr/bin/gdbus-codegen; or return
-    _pick devel usr/bin/glib-{mkenums,genmarshal}; or return
-    _pick devel usr/bin/gresource; or return
-    _pick devel usr/bin/gtester{,-report}; or return
-    _pick devel usr/share/gdb/; or return
-    _pick devel usr/share/glib-2.0/gdb/; or return
-    _pick devel usr/share/glib-2.0/codegen/; or return
-    _pick devel usr/share/bash-completion/completions/gresource; or return
-end
+package_glib2 {
+    depends += libffi.so libmount.so
+    provides += libg{lib,io,irepository,module,object,thread}-2.0.so
+    optdepends = 'dconf: GSettings storage backend' 'glib2-devel: development tools' 'gvfs: most gio functionality'
+    options += staticlibs
+    meson install -C build --no-rebuild --destdir "$pkgdir"
+    install -Dt "$pkgdir/usr/share/libalpm/hooks" -m644 *.hook
+    touch "$pkgdir/usr/lib/gio/modules/.keep"
+    python -m compileall -d /usr/share/glib-2.0/codegen "$pkgdir/usr/share/glib-2.0/codegen"
+    python -O -m compileall -d /usr/share/glib-2.0/codegen "$pkgdir/usr/share/glib-2.0/codegen"
+    cd "$pkgdir"
+    _pick devel usr/bin/gdbus-codegen
+    _pick devel usr/bin/glib-{mkenums,genmarshal}
+    _pick devel usr/bin/gresource
+    _pick devel usr/bin/gtester{,-report}
+    _pick devel usr/share/gdb/
+    _pick devel usr/share/glib-2.0/gdb/
+    _pick devel usr/share/glib-2.0/codegen/
+    _pick devel usr/share/bash-completion/completions/gresource
+}
 
-function package_glib2-devel
-    set pkgdesc "$pkgdesc - development tools"
-    set depends glib2 glibc libelf python python-packaging
-    mv devel/* "$pkgdir"; or return
-end
+package_glib2-devel {
+    pkgdesc = "$pkgdesc - development tools"
+    depends = glib2 glibc libelf python python-packaging
+    mv devel/* "$pkgdir"
+}
 
-function package_glib2-docs
-    echo "No documentation for now."; or return
-end
+package_glib2-docs {
+    echo "No documentation for now."
+}

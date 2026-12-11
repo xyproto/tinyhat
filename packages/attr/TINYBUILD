@@ -1,38 +1,38 @@
-set pkgname attr
-set pkgver 2.6.0
-set pkgrel 1
-set pkgdesc 'Extended attribute support library for ACL support'
-set arch i486 i686 x32
-set url https://savannah.nongnu.org/projects/attr
-set nvchecker source=git git=https://git.savannah.gnu.org/git/attr.git prefix=v
-set license 'LGPL-2.1-or-later AND GPL-2.0-or-later'
-set depends glibc
+pkgname = attr
+pkgver = 2.6.0
+pkgrel = 1
+pkgdesc = 'Extended attribute support library for ACL support'
+arch = i486 i686 x32
+url = https://savannah.nongnu.org/projects/attr
+nvchecker = source=git git=https://git.savannah.gnu.org/git/attr.git prefix=v
+license = 'LGPL-2.1-or-later AND GPL-2.0-or-later'
+depends = glibc
 # Tools that run during the build (msgfmt), from the build environment
-set makedepends_build git gettext
-set provides libattr.so
-set backup etc/xattr.conf
-set source "git+https://git.savannah.nongnu.org/git/$pkgname.git?signed#tag=v$pkgver"
-set sha256sums ccd84181352d72d01efd1eb72ec99c539f23eb483406100a10747509477cf644
-set flags arch
+makedepends_build = git gettext
+provides = libattr.so
+backup = etc/xattr.conf
+source = "git+https://git.savannah.nongnu.org/git/$pkgname.git?signed#tag=v$pkgver"
+sha256sums = ccd84181352d72d01efd1eb72ec99c539f23eb483406100a10747509477cf644
+flags = arch
 
-function prepare
-    cd $pkgname; or return
+prepare {
+    cd $pkgname
     # remove the nfs entries from /etc/xattr.conf
     # http://lists.gnu.org/archive/html/bug-coreutils/2019-03/msg00008.html
-    sed -i /nfs/d xattr.conf; or return
-    ./autogen.sh; or return
-end
+    sed -i /nfs/d xattr.conf
+    ./autogen.sh
+}
 
-function build
-    cd $pkgname; or return
-    ./configure --libdir=/usr/lib --libexecdir=/usr/lib --prefix=/usr --sysconfdir=/etc; or return
-    make; or return
-end
+build {
+    cd $pkgname
+    ./configure --libdir=/usr/lib --libexecdir=/usr/lib --prefix=/usr --sysconfdir=/etc
+    make
+}
 
-function check
-    make -k check -C $pkgbase; or return
-end
+check {
+    make -k check -C $pkgbase
+}
 
-function package
-    make DESTDIR="$pkgdir" install -C $pkgname; or return
-end
+package {
+    make DESTDIR="$pkgdir" install -C $pkgname
+}

@@ -1,45 +1,49 @@
-set pkgname libnghttp3
-set pkgver 1.19.0
-set pkgrel 1
-set pkgdesc 'HTTP/3 library written in C'
-set url https://github.com/ngtcp2/nghttp3
-set nvchecker source=git git=https://github.com/ngtcp2/nghttp3.git prefix=v
-set arch i486 i686 x32
-set license MIT
-set depends glibc
-set makedepends git
-set provides libnghttp3.so
-set source "git+https://github.com/ngtcp2/nghttp3.git?signed#tag=v$pkgver" \
-    git+https://github.com/ngtcp2/munit.git#commit=11e8e3466b2d6a8bdfd4b05a3d1ee7805c5d3442 \
+pkgname = libnghttp3
+pkgver = 1.19.0
+pkgrel = 1
+pkgdesc = 'HTTP/3 library written in C'
+url = https://github.com/ngtcp2/nghttp3
+nvchecker = source=git git=https://github.com/ngtcp2/nghttp3.git prefix=v
+arch = i486 i686 x32
+license = MIT
+depends = glibc
+makedepends = git
+provides = libnghttp3.so
+source = (
+    "git+https://github.com/ngtcp2/nghttp3.git?signed#tag=v$pkgver"
+    git+https://github.com/ngtcp2/munit.git#commit=11e8e3466b2d6a8bdfd4b05a3d1ee7805c5d3442
     git+https://github.com/ngtcp2/sfparse.git#commit=4b313cfd2e1b389ae632b36dcd50402307289af2
-set sha256sums 4a8781f0338bdffb5a7cc5bd078e317709ae5878c2f7b6dd4756f3dd3bc8baa3 \
-    368aef912d78fce711c761532aaa5dd211fea0a3856b0d52e428e9af395abff8 \
+)
+sha256sums = (
+    4a8781f0338bdffb5a7cc5bd078e317709ae5878c2f7b6dd4756f3dd3bc8baa3
+    368aef912d78fce711c761532aaa5dd211fea0a3856b0d52e428e9af395abff8
     453f60ce638384871bc1bc6a73e899a39df30dd478a872c822cf290bd2b9875d
-set flags arch
+)
+flags = arch
 
-function prepare
-    cd nghttp3/; or return
-    git config --file=.gitmodules submodule.tests/munit.url ../munit/; or return
-    git config --file=.gitmodules submodule.lib/sfparse.url ../sfparse/; or return
-    git submodule init; or return
-    git -c protocol.file.allow=always submodule update; or return
-    autoreconf -i; or return
-end
+prepare {
+    cd nghttp3/
+    git config --file=.gitmodules submodule.tests/munit.url ../munit/
+    git config --file=.gitmodules submodule.lib/sfparse.url ../sfparse/
+    git submodule init
+    git -c protocol.file.allow=always submodule update
+    autoreconf -i
+}
 
-function build
-    cd nghttp3/; or return
+build {
+    cd nghttp3/
     ./configure \
-        --prefix=/usr; or return
-    make; or return
-end
+        --prefix=/usr
+    make
+}
 
-function check
-    cd nghttp3/; or return
-    make check; or return
-end
+check {
+    cd nghttp3/
+    make check
+}
 
-function package
-    cd nghttp3/; or return
-    make DESTDIR="$pkgdir" install; or return
-    install -D -m0644 COPYING -t "$pkgdir/usr/share/licenses/$pkgname"; or return
-end
+package {
+    cd nghttp3/
+    make DESTDIR="$pkgdir" install
+    install -D -m0644 COPYING -t "$pkgdir/usr/share/licenses/$pkgname"
+}

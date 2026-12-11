@@ -1,39 +1,43 @@
-set pkgname mpdecimal
-set pkgver 4.0.1
-set pkgrel 3
-set pkgdesc 'Package for correctly-rounded arbitrary precision decimal floating point arithmetic'
-set arch i486 i686 x32
-set url https://www.bytereef.org/mpdecimal/index.html
-set nvchecker source=regex url=https://www.bytereef.org/mpdecimal/download.html 'regex=>mpdecimal-(.*)\.tar.gz<'
-set license BSD-2-Clause
-set depends glibc libgcc libstdc++
-set noextract dectest.zip
-set flags arch
-set source "https://www.bytereef.org/software/$pkgname/releases/$pkgname-$pkgver.tar.gz" \
+pkgname = mpdecimal
+pkgver = 4.0.1
+pkgrel = 3
+pkgdesc = 'Package for correctly-rounded arbitrary precision decimal floating point arithmetic'
+arch = i486 i686 x32
+url = https://www.bytereef.org/mpdecimal/index.html
+nvchecker = source=regex url=https://www.bytereef.org/mpdecimal/download.html 'regex=>mpdecimal-(.*)\.tar.gz<'
+license = BSD-2-Clause
+depends = glibc libgcc libstdc++
+noextract = dectest.zip
+flags = arch
+source = (
+    "https://www.bytereef.org/software/$pkgname/releases/$pkgname-$pkgver.tar.gz"
     https://speleotrove.com/decimal/dectest.zip
-set sha512sums 431fa8ab90d6b8cdecc38b1618fd89d040185dec3c1150203e20f40f10a16160058f6b8abddd000f6ecb74f4dc42d9fef8111444f1496ab34c34f6b814ed32b7 \
+)
+sha512sums = (
+    431fa8ab90d6b8cdecc38b1618fd89d040185dec3c1150203e20f40f10a16160058f6b8abddd000f6ecb74f4dc42d9fef8111444f1496ab34c34f6b814ed32b7
     05f9d12aec1ebfc9ca211b01705b41c5cd1bbc54d9aa6c4799b40fb3ab1835433fd1a277735d26d2530c3793c58b107b3abb1c31f64340e5e9d7856d92c821cf
+)
 
-function prepare
-    cd $pkgname-$pkgver; or return
-    bsdunzip -od tests/testdata "$srcdir/dectest.zip"; or return
-end
+prepare {
+    cd $pkgname-$pkgver
+    bsdunzip -od tests/testdata "$srcdir/dectest.zip"
+}
 
-function build
-    cd $pkgname-$pkgver; or return
+build {
+    cd $pkgname-$pkgver
 
-    ./configure --prefix=/usr; or return
-    LDXXFLAGS="$LDFLAGS" make; or return
-end
+    ./configure --prefix=/usr
+    LDXXFLAGS="$LDFLAGS" make
+}
 
-function check
-    cd $pkgname-$pkgver; or return
-    LDXXFLAGS="$LDFLAGS" make check; or return
-end
+check {
+    cd $pkgname-$pkgver
+    LDXXFLAGS="$LDFLAGS" make check
+}
 
-function package
-    cd $pkgname-$pkgver; or return
-    make DESTDIR="$pkgdir" install; or return
+package {
+    cd $pkgname-$pkgver
+    make DESTDIR="$pkgdir" install
 
-    install -Dm644 COPYRIGHT.txt -t "$pkgdir/usr/share/licenses/$pkgname/"; or return
-end
+    install -Dm644 COPYRIGHT.txt -t "$pkgdir/usr/share/licenses/$pkgname/"
+}

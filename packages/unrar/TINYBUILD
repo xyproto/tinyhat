@@ -1,42 +1,44 @@
-set pkgbase unrar
-set pkgname libunrar unrar
-set pkgver 7.3.2
-set pkgrel 1
-set epoch 1
-set arch i486 i686 x32
-set url https://www.rarlab.com/rar_add.htm
-set nvchecker source=regex url=https://www.rarlab.com/rar_add.htm 'regex=rar/unrarsrc-([\d.]+).tar.gz'
-set depends glibc libgcc libstdc++
-set license LicenseRef-UnRAR
-set source "https://www.rarlab.com/rar/unrarsrc-$pkgver.tar.gz"
-set sha256sums f61a1160d6e2ebbda2ad353c8e82f62ab4312f97fde23c6c2c982d25e0014f99
-set flags arch
+pkgbase = unrar
+pkgname = libunrar unrar
+pkgver = 7.3.2
+pkgrel = 1
+epoch = 1
+arch = i486 i686 x32
+url = https://www.rarlab.com/rar_add.htm
+nvchecker = source=regex url=https://www.rarlab.com/rar_add.htm 'regex=rar/unrarsrc-([\d.]+).tar.gz'
+depends = glibc libgcc libstdc++
+license = LicenseRef-UnRAR
+source = "https://www.rarlab.com/rar/unrarsrc-$pkgver.tar.gz"
+sha256sums = f61a1160d6e2ebbda2ad353c8e82f62ab4312f97fde23c6c2c982d25e0014f99
+flags = arch
 
-function prepare
+prepare {
     # Use system build flags
-    sed -e '/CXXFLAGS=/d' -e '/LDFLAGS=/d' -i unrar/makefile; or return
-end
+    sed -e '/CXXFLAGS=/d' -e '/LDFLAGS=/d' -i unrar/makefile
+}
 
-function build
-    cp -a unrar libunrar; or return
-    set -a LDFLAGS -pthread
-    make -C libunrar CXX=$CXX AR=$AR STRIP=$STRIP lib; or return
-    make -C unrar -j1 CXX=$CXX AR=$AR STRIP=$STRIP; or return
-end
+build {
+    cp -a unrar libunrar
+    LDFLAGS += -pthread
+    local tools = CXX=$CXX STRIP=$STRIP
+    defined AR && tools += AR=$AR
+    make -C libunrar $tools lib
+    make -C unrar -j1 $tools
+}
 
-function package_unrar
-    set pkgdesc 'The RAR uncompression program'
-    cd unrar; or return
-    install -Dm755 unrar -t "$pkgdir"/usr/bin/; or return
+package_unrar {
+    pkgdesc = 'The RAR uncompression program'
+    cd unrar
+    install -Dm755 unrar -t "$pkgdir"/usr/bin/
     # install license
-    install -Dm644 license.txt "$pkgdir"/usr/share/licenses/$pkgname/LICENSE; or return
-end
+    install -Dm644 license.txt "$pkgdir"/usr/share/licenses/$pkgname/LICENSE
+}
 
-function package_libunrar
-    set pkgdesc 'Library and header file for applications that use libunrar'
-    cd libunrar; or return
-    install -Dm755 libunrar.so -t "$pkgdir"/usr/lib/; or return
-    install -Dm644 dll.hpp -t "$pkgdir"/usr/include/unrar/; or return
+package_libunrar {
+    pkgdesc = 'Library and header file for applications that use libunrar'
+    cd libunrar
+    install -Dm755 libunrar.so -t "$pkgdir"/usr/lib/
+    install -Dm644 dll.hpp -t "$pkgdir"/usr/include/unrar/
     # install license
-    install -Dm644 license.txt "$pkgdir"/usr/share/licenses/$pkgname/LICENSE; or return
-end
+    install -Dm644 license.txt "$pkgdir"/usr/share/licenses/$pkgname/LICENSE
+}

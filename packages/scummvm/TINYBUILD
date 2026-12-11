@@ -1,60 +1,65 @@
-set pkgname scummvm
-set pkgver 2026.4.0
-set pkgrel 7
-set pkgdesc 'Engine for classic adventure games'
-set arch i486 i686 x32
-set url https://www.scummvm.org/
-set nvchecker source=github github=scummvm/scummvm prefix=v use_latest_release=true
-set license GPL-3.0-or-later
-set options sstrip
-set makedepends_build elfkickers
-set depends sdl3 fluidsynth a52dec faad2 flac freetype2 fribidi giflib libjpeg-turbo libmad libmikmod libmpeg2 libpng libtheora libvorbis zlib
-set source "https://downloads.scummvm.org/frs/scummvm/$pkgver/scummvm-$pkgver.tar.xz" \
-    sdl3-palette.patch \
+pkgname = scummvm
+pkgver = 2026.4.0
+pkgrel = 7
+pkgdesc = 'Engine for classic adventure games'
+arch = i486 i686 x32
+url = https://www.scummvm.org/
+nvchecker = source=github github=scummvm/scummvm prefix=v use_latest_release=true
+license = GPL-3.0-or-later
+options = sstrip
+makedepends_build = elfkickers
+depends = sdl3 fluidsynth a52dec faad2 flac freetype2 fribidi giflib libjpeg-turbo libmad libmikmod libmpeg2 libpng libtheora libvorbis zlib
+source = (
+    "https://downloads.scummvm.org/frs/scummvm/$pkgver/scummvm-$pkgver.tar.xz"
+    sdl3-palette.patch
     sdl3-net-and-prefer-sdl3.patch
-set sha256sums cd660b34104da7f85ed0a11b7c6c2320c629bb87ee297935711ebc1e09731f12 \
-    638110b4f4eef5c2608ebd4102a2311abd55f08d8f628ac9eb8bc3dbc45a0a3c \
+)
+sha256sums = (
+    cd660b34104da7f85ed0a11b7c6c2320c629bb87ee297935711ebc1e09731f12
+    638110b4f4eef5c2608ebd4102a2311abd55f08d8f628ac9eb8bc3dbc45a0a3c
     876aae152bcb1c6c1234d001fd5ce6a9d5ed25c7a8abad89c528f78026fdb94d
+)
 
-function prepare
-    cd scummvm-$pkgver; or return
-    for p in ../*.patch
-        patch -Np1 -i "$p"; or return
-    end
-end
+prepare {
+    cd scummvm-$pkgver
+    for p in ../*.patch {
+        patch -Np1 -i "$p"
+    }
+}
 
-function build
-    cd scummvm-$pkgver; or return
-    set -a CFLAGS -O3
-    set -a CXXFLAGS -O3
-    set LDFLAGS (string replace -- ,--gc-sections '' $LDFLAGS)
-    set -l sysroot
-    set -l host
-    if test "$cross" = 1
-        set sysroot $SYSROOT
-        set host --host=$CHOST
-    end
-    mkdir -p pc; or return
-    for f in "$sysroot"/usr/lib/pkgconfig/*.pc "$sysroot"/usr/share/pkgconfig/*.pc
-        switch (path basename -- $f)
-            case sdl.pc sdl2.pc 'SDL2_*.pc' sdl2-compat.pc
+build {
+    cd scummvm-$pkgver
+    CFLAGS += -O3
+    CXXFLAGS += -O3
+    LDFLAGS = $(string replace -- ,--gc-sections '' $LDFLAGS)
+    local sysroot = ()
+    local host = ()
+    if test "$cross" = 1 {
+        sysroot = $SYSROOT
+        host = --host=$CHOST
+    }
+    mkdir -p pc
+    for f in "$sysroot"/usr/lib/pkgconfig/*.pc "$sysroot"/usr/share/pkgconfig/*.pc {
+        match $(basename -a -- $f) {
+            sdl.pc sdl2.pc SDL2_*.pc sdl2-compat.pc {
                 continue
-        end
-        ln -sf "$f" pc/; or return
-    end
-    set -lx PKG_CONFIG_LIBDIR "$PWD/pc"
+            }
+        }
+        ln -sf "$f" pc/
+    }
+    local export PKG_CONFIG_LIBDIR = "$PWD/pc"
     STRINGS=strings ./configure --prefix=/usr $host --backend=sdl --enable-release-mode --disable-optimizations --disable-debug \
         --disable-tts --disable-cloud --disable-libcurl --disable-discord --disable-eventrecorder \
         --disable-gtk --disable-sndio --disable-updates --disable-vpx --disable-taskbar --disable-text-console \
         --disable-sdlnet --disable-all-engines \
-        --enable-engine=scumm,scumm_7_8,sci,sci32,agi,agos,kyra,lol,eob,queen,sky,sword1,sword2,lure,drascula,gob,saga,ihnm,saga2,cine,cruise,made,tinsel,touche,tucker,parallaction,groovie,tsage,access,mads,sherlock,cge,cge2,hugo,dreamweb,lab,mortevielle,teenagent,draci,chewy,supernova,voyeur,mm,xeen,mm1,zvision,twine,dgds,freescape,m4,trecision,darkseed,hopkins,awe,toltecs,lastexpress,glk,efh,got; or return
-    make; or return
-end
+        --enable-engine=scumm,scumm_7_8,sci,sci32,agi,agos,kyra,lol,eob,queen,sky,sword1,sword2,lure,drascula,gob,saga,ihnm,saga2,cine,cruise,made,tinsel,touche,tucker,parallaction,groovie,tsage,access,mads,sherlock,cge,cge2,hugo,dreamweb,lab,mortevielle,teenagent,draci,chewy,supernova,voyeur,mm,xeen,mm1,zvision,twine,dgds,freescape,m4,trecision,darkseed,hopkins,awe,toltecs,lastexpress,glk,efh,got
+    make
+}
 
-function package
-    cd scummvm-$pkgver; or return
-    make install DESTDIR="$pkgdir"; or return
+package {
+    cd scummvm-$pkgver
+    make install DESTDIR="$pkgdir"
     rm -f "$pkgdir/usr/share/applications/org.scummvm.scummvm.desktop"
-    rm "$pkgdir/usr/share/scummvm/fonts-cjk.dat"; or return
-    install -Dm644 COPYING COPYRIGHT AUTHORS LICENSES/* -t "$pkgdir/usr/share/licenses/$pkgname/"; or return
-end
+    rm "$pkgdir/usr/share/scummvm/fonts-cjk.dat"
+    install -Dm644 COPYING COPYRIGHT AUTHORS LICENSES/* -t "$pkgdir/usr/share/licenses/$pkgname/"
+}

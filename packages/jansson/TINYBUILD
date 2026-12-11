@@ -1,25 +1,25 @@
-set pkgname jansson
-set pkgver 2.15.1
-set pkgrel 1
-set pkgdesc 'C library for encoding, decoding and manipulating JSON data'
-set arch i486 i686 x32
-set url https://www.digip.org/jansson/
-set nvchecker source=git git=https://github.com/akheron/jansson.git prefix=v
-set depends glibc
-set license MIT
-set options staticlibs
-set flags arch
-set source "https://github.com/akheron/jansson/releases/download/v$pkgver/$pkgname-$pkgver.tar.gz"
-set sha256sums 0c7114dc0b2d22a670724a1f95922029d7077c19dbf79a584cb8084d2f267f2f
+pkgname = jansson
+pkgver = 2.15.1
+pkgrel = 1
+pkgdesc = 'C library for encoding, decoding and manipulating JSON data'
+arch = i486 i686 x32
+url = https://www.digip.org/jansson/
+nvchecker = source=git git=https://github.com/akheron/jansson.git prefix=v
+depends = glibc
+license = MIT
+options = staticlibs
+flags = arch
+source = "https://github.com/akheron/jansson/releases/download/v$pkgver/$pkgname-$pkgver.tar.gz"
+sha256sums = 0c7114dc0b2d22a670724a1f95922029d7077c19dbf79a584cb8084d2f267f2f
 
-function build
-    cd "$srcdir/$pkgname-$pkgver"; or return
-    CFLAGS="$CFLAGS -ffat-lto-objects" ./configure --prefix=/usr; or return
-    make; or return
-end
+build {
+    cd "$srcdir/$pkgname-$pkgver"
+    CFLAGS="$CFLAGS -ffat-lto-objects" ./configure --prefix=/usr
+    make
+}
 
-function package
-    cd "$srcdir/$pkgname-$pkgver"; or return
-    make DESTDIR="$pkgdir" install; or return
-    install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"; or return
-end
+package {
+    cd "$srcdir/$pkgname-$pkgver"
+    make DESTDIR="$pkgdir" install
+    install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

@@ -1,39 +1,43 @@
-set pkgname grub-efi64
-set pkgver 2.14
-set pkgrel 5
-set pkgdesc 'GRUB for 64-bit UEFI, used to build the x32 image'
-set arch i486 i686
-set url https://www.gnu.org/software/grub/
-set license GPL-3.0-or-later
-set makedepends x32-gcc-stage1 flex bison python
-set options '!buildflags' '!strip' '!elfcheck'
-set source "https://ftp.gnu.org/gnu/grub/grub-$pkgver.tar.xz" \
+pkgname = grub-efi64
+pkgver = 2.14
+pkgrel = 5
+pkgdesc = 'GRUB for 64-bit UEFI, used to build the x32 image'
+arch = i486 i686
+url = https://www.gnu.org/software/grub/
+license = GPL-3.0-or-later
+makedepends = x32-gcc-stage1 flex bison python
+options = '!buildflags' '!strip' '!elfcheck'
+source = (
+    "https://ftp.gnu.org/gnu/grub/grub-$pkgver.tar.xz"
     cpuid-features.patch
-set sha256sums bc8d3c73535b8838d8c8e2654d73edc4e6ae8c8acdb45d5df5dc9a1547446d43 \
+)
+sha256sums = (
+    bc8d3c73535b8838d8c8e2654d73edc4e6ae8c8acdb45d5df5dc9a1547446d43
     4afa4674d65db9657a91252475adfd756c84b542673fb99707248cd1b915d697
+)
 
-function prepare
-    cd grub-$pkgver; or return
-    echo 'depends bli part_gpt' >grub-core/extra_deps.lst; or return
-    patch -Np1 -i "$srcdir/cpuid-features.patch"; or return
-end
+prepare {
+    cd grub-$pkgver
+    echo 'depends bli part_gpt' > grub-core/extra_deps.lst
+    patch -Np1 -i "$srcdir/cpuid-features.patch"
+}
 
-function build
-    cd grub-$pkgver; or return
-    set -e CFLAGS CXXFLAGS LDFLAGS
+build {
+    cd grub-$pkgver
+    unset CFLAGS CXXFLAGS LDFLAGS
     ./configure --prefix=/usr --with-platform=efi --target=x86_64 \
         TARGET_CC=x86_64-pc-linux-gnux32-gcc TARGET_OBJCOPY=x86_64-pc-linux-gnux32-objcopy TARGET_STRIP=x86_64-pc-linux-gnux32-strip \
         TARGET_NM=x86_64-pc-linux-gnux32-nm TARGET_RANLIB=x86_64-pc-linux-gnux32-ranlib \
         --disable-werror --disable-nls --disable-efiemu --disable-grub-mkfont --disable-grub-themes \
-        --disable-grub-mount --disable-device-mapper --disable-libzfs --disable-liblzma; or return
-    make; or return
-end
+        --disable-grub-mount --disable-device-mapper --disable-libzfs --disable-liblzma
+    make
+}
 
-function package
-    cd grub-$pkgver; or return
-    make DESTDIR="$pkgdir/opt/grub-efi64" install; or return
-    set -l d "$pkgdir"/opt/grub-efi64/usr/lib/grub/x86_64-efi
-    set -l debug $d/*.module $d/*.image
-    rm -f $debug $d/kernel.exec $d/gdb_grub $d/gmodule.pl; or return
-    install -Dm644 COPYING "$pkgdir/usr/share/licenses/$pkgname/COPYING"; or return
-end
+package {
+    cd grub-$pkgver
+    make DESTDIR="$pkgdir/opt/grub-efi64" install
+    local d = "$pkgdir"/opt/grub-efi64/usr/lib/grub/x86_64-efi
+    local debug = $d/*.module $d/*.image
+    rm -f $debug $d/kernel.exec $d/gdb_grub $d/gmodule.pl
+    install -Dm644 COPYING "$pkgdir/usr/share/licenses/$pkgname/COPYING"
+}

@@ -1,24 +1,29 @@
-set pkgname tinyhat-games
-set pkgver 1
-set pkgrel 12
-set pkgdesc 'Explore, install and play games: Windows games in sandboxed Wine folders, plus DOS, retro console, ScummVM and Linux games'
-set arch i486 i686 x32
-set url https://github.com/xyproto/tinyhat
-set license BSD-3-Clause
-set depends gtk4 bubblewrap curl libarchive
-set optdepends 'wine: Windows games' 'winetricks: core fonts and Visual C++ runtimes' 'dosbox-x: DOS games' 'scummvm: adventure games'
-set source tinyhat-games.c tinyhat-games.desktop
-set sha256sums 9a9a220ac6136515cd35fb27f82fd7c81a7b95769b53932038906fa5caeff42e \
+pkgname = tinyhat-games
+pkgver = 1
+pkgrel = 12
+pkgdesc = 'Explore, install and play games: Windows games in sandboxed Wine folders, plus DOS, retro console, ScummVM and Linux games'
+arch = i486 i686 x32
+url = https://github.com/xyproto/tinyhat
+license = BSD-3-Clause
+depends = gtk4 bubblewrap curl libarchive
+optdepends = 'wine: Windows games' 'winetricks: core fonts and Visual C++ runtimes' 'dosbox-x: DOS games' 'scummvm: adventure games'
+source = (
+    tinyhat-games.c
+    tinyhat-games.desktop
+)
+sha256sums = (
+    9a9a220ac6136515cd35fb27f82fd7c81a7b95769b53932038906fa5caeff42e
     e642463f59d7728ebaf98385e6cbfdda5656859d6da13fb2a1ef7c84361bb944
+)
 
-function build
-    $CC -std=gnu23 $CFLAGS (pkg-config --cflags gtk4 | string split -n ' ') -o tinyhat-games tinyhat-games.c $LDFLAGS (pkg-config --libs gtk4 | string split -n ' '); or return
-end
+build {
+    $CC -std=gnu23 $CFLAGS $(pkg-config --cflags gtk4 | string split -n ' ') -o tinyhat-games tinyhat-games.c $LDFLAGS $(pkg-config --libs gtk4 | string split -n ' ')
+}
 
-function package
-    install -Dm755 tinyhat-games "$pkgdir/usr/bin/tinyhat-games"; or return
-    install -Dm644 tinyhat-games.desktop "$pkgdir/usr/share/applications/tinyhat-games.desktop"; or return
-    cp -a $startdir/root/. $pkgdir/; or return
-    find $pkgdir/usr/share -type f -exec chmod 644 '{}' +; or return
-    chmod 755 $pkgdir/usr/bin/tinyhat-getgame; or return
-end
+package {
+    install -Dm755 tinyhat-games "$pkgdir/usr/bin/tinyhat-games"
+    install -Dm644 tinyhat-games.desktop "$pkgdir/usr/share/applications/tinyhat-games.desktop"
+    cp -a $startdir/root/. $pkgdir/
+    find $pkgdir/usr/share -type f -exec chmod 644 '{}' +
+    chmod 755 $pkgdir/usr/bin/tinyhat-getgame
+}

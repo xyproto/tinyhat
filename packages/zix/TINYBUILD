@@ -1,34 +1,34 @@
-set pkgbase zix
-set pkgname zix
-set pkgver 0.8.2
-set pkgrel 1
-set pkgdesc 'A lightweight C99 portability and data structure library'
-set arch i486 i686 x32
-set url https://gitlab.com/drobilla/zix
-set nvchecker source=git git=https://github.com/drobilla/zix.git prefix=v
-set license '0BSD OR ISC'
+pkgbase = zix
+pkgname = zix
+pkgver = 0.8.2
+pkgrel = 1
+pkgdesc = 'A lightweight C99 portability and data structure library'
+arch = i486 i686 x32
+url = https://gitlab.com/drobilla/zix
+nvchecker = source=git git=https://github.com/drobilla/zix.git prefix=v
+license = '0BSD OR ISC'
 # No documentation (doxygen, python-sphinx)
-set makedepends glibc meson
-set source https://download.drobilla.net/$pkgbase-$pkgver.tar.xz
-set sha512sums 0a6f4044b58013e00da97b6767d33bcb75e530a1337e70112a2e4c8e51433bf65518a7c01cb401575aec71e5b767758e1c04e895eec95cb71fcb767d3a1fdb82
-set b2sums d821ce3dcf8748770b92da1060a34c462222d0b190127d2f18e25de2d1bac63cf171a73531ae58efbbeacebcb6451f267620947384f9822384050e4731f10642
-set flags arch
+makedepends = glibc meson
+source = https://download.drobilla.net/$pkgbase-$pkgver.tar.xz
+sha512sums = 0a6f4044b58013e00da97b6767d33bcb75e530a1337e70112a2e4c8e51433bf65518a7c01cb401575aec71e5b767758e1c04e895eec95cb71fcb767d3a1fdb82
+b2sums = d821ce3dcf8748770b92da1060a34c462222d0b190127d2f18e25de2d1bac63cf171a73531ae58efbbeacebcb6451f267620947384f9822384050e4731f10642
+flags = arch
 
-function build
-    arch-meson -D docs=disabled $pkgbase-$pkgver build; or return
-    meson compile -C build; or return
-end
+build {
+    arch-meson -D docs=disabled $pkgbase-$pkgver build
+    meson compile -C build
+}
 
-function check
+check {
     # ignore entire test suite, because of failing tests:
     # https://gitlab.com/drobilla/zix/-/issues/2
-    meson test -C build --no-suite 'zix:unit'; or return
-end
+    meson test -C build --no-suite 'zix:unit'
+}
 
-function package_zix
-    set depends glibc
-    set provides libzix-0.so
-    meson install -C build --destdir "$pkgdir"; or return
-    install -vDm 644 $pkgname-$pkgver/LICENSES/* -t "$pkgdir/usr/share/licenses/$pkgname/"; or return
-    install -vDm 644 $pkgname-$pkgver/{NEWS,README.md} -t "$pkgdir/usr/share/doc/$pkgname/"; or return
-end
+package_zix {
+    depends = glibc
+    provides = libzix-0.so
+    meson install -C build --destdir "$pkgdir"
+    install -vDm 644 $pkgname-$pkgver/LICENSES/* -t "$pkgdir/usr/share/licenses/$pkgname/"
+    install -vDm 644 $pkgname-$pkgver/{NEWS,README.md} -t "$pkgdir/usr/share/doc/$pkgname/"
+}

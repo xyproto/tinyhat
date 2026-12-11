@@ -1,78 +1,75 @@
-set pkgbase harfbuzz
-set pkgname harfbuzz harfbuzz-cairo
-set pkgver 15.2.0
-set pkgrel 1
-set pkgdesc 'OpenType text shaping engine'
-set arch i486 i686 x32
-set url https://harfbuzz.github.io/
-set nvchecker source=git git=https://github.com/harfbuzz/harfbuzz.git
-set license MIT
+pkgbase = harfbuzz
+pkgname = harfbuzz harfbuzz-cairo
+pkgver = 15.2.0
+pkgrel = 1
+pkgdesc = 'OpenType text shaping engine'
+arch = i486 i686 x32
+url = https://harfbuzz.github.io/
+nvchecker = source=git git=https://github.com/harfbuzz/harfbuzz.git
+license = MIT
 # No ragel: the generated *-machine.hh shaper sources are in git and meson only regenerates them when ragel is found
-set makedepends cairo freetype2 git glib2 glib2-devel glibc gobject-introspection graphite libpng libstdc++ meson python zlib
-set makedepends_build glib2-introspection
-set checkdepends python-fonttools python-setuptools
-set source "git+https://github.com/harfbuzz/harfbuzz?signed#tag=$pkgver"
-set sha256sums d55eaa4311d18df5024b8537aedb1ea16757f34ccda2d79508d54113344cbb56
-set flags arch
+makedepends = cairo freetype2 git glib2 glib2-devel glibc gobject-introspection graphite libpng libstdc++ meson python zlib
+makedepends_build = glib2-introspection
+checkdepends = python-fonttools python-setuptools
+source = "git+https://github.com/harfbuzz/harfbuzz?signed#tag=$pkgver"
+sha256sums = d55eaa4311d18df5024b8537aedb1ea16757f34ccda2d79508d54113344cbb56
+flags = arch
 
-function prepare
-    cd harfbuzz; or return
-end
+prepare {
+    cd harfbuzz
+}
 
-function build
+build {
     # No ICU (harfbuzz-icu): ICU is large, and Tiny Hat's image leaves it out
-    set -l meson_options -D cpp_std=c++17 -D graphite2=enabled -D icu=disabled
-    set CFLAGS "$(string replace -- '-fexceptions' '' "$CFLAGS")"
-    set CXXFLAGS "$(string replace -- '-fexceptions' '' "$CXXFLAGS")"
-    arch-meson -D chafa=disabled -D gpu_demo=disabled -D docs=disabled -D utilities=disabled harfbuzz build $meson_options; or return
-    meson compile -C build; or return
-end
+    local meson_options = -D cpp_std=c++17 -D graphite2=enabled -D icu=disabled
+    CFLAGS = "$(string replace -- '-fexceptions' '' "$CFLAGS")"
+    CXXFLAGS = "$(string replace -- '-fexceptions' '' "$CXXFLAGS")"
+    arch-meson -D chafa=disabled -D gpu_demo=disabled -D docs=disabled -D utilities=disabled harfbuzz build $meson_options
+    meson compile -C build
+}
 
-function _pick
-    set -l p "$argv[1]"
-    set -l f
-    set -l d
-    set -e argv[1]
-    for f in $argv
-        set d "$srcdir/$p/$(string replace -r -- '^'(string escape --style=regex -- "$pkgdir")'/' '' "$f")"
-        mkdir -p "$(dirname "$d")"; or return
-        mv "$f" "$d"; or return
-        rmdir -p --ignore-fail-on-non-empty "$(dirname "$f")"; or return
-    end
-end
+_pick {
+    local p = "$args[1]"
+    local f = ()
+    local d = ()
+    args = $args[2..]
+    for f in $args {
+        d = "$srcdir/$p/$(string replace -r -- '^'$(string escape --style=regex -- "$pkgdir")'/' '' "$f")"
+        mkdir -p "$(dirname "$d")"
+        mv "$f" "$d"
+        rmdir -p --ignore-fail-on-non-empty "$(dirname "$f")"
+    }
+}
 
-function package_harfbuzz
-    set depends freetype2 libfreetype.so glib2 libg{lib,object}-2.0.so glibc graphite libgraphite2.so libpng libpng16.so zlib libz.so
-    set provides libharfbuzz{,-{subset,gobject,raster,vector}}.so
-    meson install -C build --destdir "$pkgdir" --no-rebuild; or return
-    begin
-        set -l __subshell_pwd $PWD
-        cd "$pkgdir"; or return
-        _pick hb-cairo usr/lib/libharfbuzz-cairo*; or return
-        _pick hb-cairo usr/lib/pkgconfig/harfbuzz-cairo.pc; or return
-        _pick hb-cairo usr/include/harfbuzz/hb-cairo.h; or return
-        cd $__subshell_pwd
-    end
-    install -Dt "$pkgdir/usr/share/licenses/$pkgname" -m644 harfbuzz/COPYING; or return
-end
+package_harfbuzz {
+    depends = freetype2 libfreetype.so glib2 libg{lib,object}-2.0.so glibc graphite libgraphite2.so libpng libpng16.so zlib libz.so
+    provides = libharfbuzz{,-{subset,gobject,raster,vector}}.so
+    meson install -C build --destdir "$pkgdir" --no-rebuild
+    cd "$pkgdir" {
+        _pick hb-cairo usr/lib/libharfbuzz-cairo*
+        _pick hb-cairo usr/lib/pkgconfig/harfbuzz-cairo.pc
+        _pick hb-cairo usr/include/harfbuzz/hb-cairo.h
+    }
+    install -Dt "$pkgdir/usr/share/licenses/$pkgname" -m644 harfbuzz/COPYING
+}
 
-function package_harfbuzz-cairo
-    set pkgdesc "$pkgdesc - Cairo integration"
-    set depends cairo libcairo.so freetype2 glib2 glibc graphite harfbuzz libharfbuzz.so
-    set provides libharfbuzz-cairo.so
-    mv hb-cairo/* "$pkgdir"; or return
-    install -Dt "$pkgdir/usr/share/licenses/$pkgname" -m644 harfbuzz/COPYING; or return
-end
+package_harfbuzz-cairo {
+    pkgdesc = "$pkgdesc - Cairo integration"
+    depends = cairo libcairo.so freetype2 glib2 glibc graphite harfbuzz libharfbuzz.so
+    provides = libharfbuzz-cairo.so
+    mv hb-cairo/* "$pkgdir"
+    install -Dt "$pkgdir/usr/share/licenses/$pkgname" -m644 harfbuzz/COPYING
+}
 
-function package_harfbuzz-docs
-    set pkgdesc "$pkgdesc - Documentation"
-    mv hb-docs/* "$pkgdir"; or return
-    install -Dt "$pkgdir/usr/share/licenses/$pkgname" -m644 harfbuzz/COPYING; or return
-end
+package_harfbuzz-docs {
+    pkgdesc = "$pkgdesc - Documentation"
+    mv hb-docs/* "$pkgdir"
+    install -Dt "$pkgdir/usr/share/licenses/$pkgname" -m644 harfbuzz/COPYING
+}
 
-function package_harfbuzz-utils
-    set pkgdesc "$pkgdesc - Utilities"
-    set depends cairo libcairo.so chafa libchafa.so freetype2 libfreetype.so glew libGLEW.so glfw glib2 libg{lib,object}-2.0.so glibc harfbuzz libharfbuzz{,-gobject,-subset}.so harfbuzz-cairo libharfbuzz-cairo.so libgl libGL.so libstdc++ libstdc++.so
-    mv hb-utils/* "$pkgdir"; or return
-    install -Dt "$pkgdir/usr/share/licenses/$pkgname" -m644 harfbuzz/COPYING; or return
-end
+package_harfbuzz-utils {
+    pkgdesc = "$pkgdesc - Utilities"
+    depends = cairo libcairo.so chafa libchafa.so freetype2 libfreetype.so glew libGLEW.so glfw glib2 libg{lib,object}-2.0.so glibc harfbuzz libharfbuzz{,-gobject,-subset}.so harfbuzz-cairo libharfbuzz-cairo.so libgl libGL.so libstdc++ libstdc++.so
+    mv hb-utils/* "$pkgdir"
+    install -Dt "$pkgdir/usr/share/licenses/$pkgname" -m644 harfbuzz/COPYING
+}

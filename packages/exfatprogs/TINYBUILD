@@ -1,34 +1,34 @@
-set pkgname exfatprogs
-set pkgver 1.4.5
-set pkgrel 1
-set pkgdesc 'exFAT filesystem userspace utilities for the Linux Kernel exfat driver'
-set arch i486 i686 x32
-set url https://github.com/exfatprogs/exfatprogs
-set nvchecker source=git git=https://github.com/exfatprogs/exfatprogs.git
-set license GPL-2.0-or-later
-set depends glibc util-linux-libs
-set provides exfat-utils
-set conflicts exfat-utils
-set source "https://github.com/exfatprogs/exfatprogs/archive/$pkgver/$pkgname-$pkgver.tar.gz"
-set b2sums 8a2515800ffa5181421ffb44fb082d8a4098b4386e2c0ada6d6af9ef30069f9e87f3ffc732a036a5175cc55611ac3698f5cffa8316face19d82fb21a1ca8ccd6
-set flags arch
+pkgname = exfatprogs
+pkgver = 1.4.5
+pkgrel = 1
+pkgdesc = 'exFAT filesystem userspace utilities for the Linux Kernel exfat driver'
+arch = i486 i686 x32
+url = https://github.com/exfatprogs/exfatprogs
+nvchecker = source=git git=https://github.com/exfatprogs/exfatprogs.git
+license = GPL-2.0-or-later
+depends = glibc util-linux-libs
+provides = exfat-utils
+conflicts = exfat-utils
+source = "https://github.com/exfatprogs/exfatprogs/archive/$pkgver/$pkgname-$pkgver.tar.gz"
+b2sums = 8a2515800ffa5181421ffb44fb082d8a4098b4386e2c0ada6d6af9ef30069f9e87f3ffc732a036a5175cc55611ac3698f5cffa8316face19d82fb21a1ca8ccd6
+flags = arch
 
-function prepare
-    cd exfatprogs-$pkgver; or return
-    ./autogen.sh; or return
-end
+prepare {
+    cd exfatprogs-$pkgver
+    ./autogen.sh
+}
 
-function build
-    cd exfatprogs-$pkgver; or return
+build {
+    cd exfatprogs-$pkgver
     ./configure \
         --prefix=/usr \
         --sbindir=/usr/bin \
-        --libexecdir=/usr/lib/$pkgname; or return
-    make; or return
-end
+        --libexecdir=/usr/lib/$pkgname
+    make
+}
 
-function package
-    cd exfatprogs-$pkgver; or return
-    make DESTDIR="$pkgdir" install; or return
-    install -Dm644 -t "$pkgdir"/usr/share/man/man8 */*.8; or return
-end
+package {
+    cd exfatprogs-$pkgver
+    make DESTDIR="$pkgdir" install
+    install -Dm644 -t "$pkgdir"/usr/share/man/man8 */*.8
+}

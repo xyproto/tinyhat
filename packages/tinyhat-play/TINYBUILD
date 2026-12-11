@@ -1,34 +1,40 @@
-set pkgname tinyhat-play
-set -g _commit ce1d361c7d908ac77d8609d71befc945733b29fd
-set pkgver 1.3.8.r9.gce1d361
-set pkgrel 2
-set pkgdesc 'Search for, download and launch homebrew games for classic gaming platforms'
-set arch i486 i686 x32
-set url https://github.com/xyproto/tinyhat-play
-set nvchecker source=github github=xyproto/tinyhat-play prefix=v use_max_tag=true
-set license BSD-3-Clause
-set depends gtk4 curl libglvnd sdl3 libarchive
-set makedepends fontconfig
-set provides tinyhat-retro
-set conflicts tinyhat-retro
-set replaces tinyhat-retro
-set source "tinyhat-play-$_commit.tar.gz::https://github.com/xyproto/tinyhat-play/archive/$_commit.tar.gz" windows.patch achievement.patch
-set sha256sums 0f30454c247c73c5d346f223e81c2272bf6ad78c39a72c40cc0808270f660287 \
-    fe675833c7a74936552a699f879bf44728e1488abc91c354d5e13e95c5e196e8 \
+pkgname = tinyhat-play
+_commit = ce1d361c7d908ac77d8609d71befc945733b29fd
+pkgver = 1.3.8.r9.gce1d361
+pkgrel = 2
+pkgdesc = 'Search for, download and launch homebrew games for classic gaming platforms'
+arch = i486 i686 x32
+url = https://github.com/xyproto/tinyhat-play
+nvchecker = source=github github=xyproto/tinyhat-play prefix=v use_max_tag=true
+license = BSD-3-Clause
+depends = gtk4 curl libglvnd sdl3 libarchive
+makedepends = fontconfig
+provides = tinyhat-retro
+conflicts = tinyhat-retro
+replaces = tinyhat-retro
+source = (
+    "tinyhat-play-$_commit.tar.gz::https://github.com/xyproto/tinyhat-play/archive/$_commit.tar.gz"
+    windows.patch
+    achievement.patch
+)
+sha256sums = (
+    0f30454c247c73c5d346f223e81c2272bf6ad78c39a72c40cc0808270f660287
+    fe675833c7a74936552a699f879bf44728e1488abc91c354d5e13e95c5e196e8
     e280e669c08b886df148b5e22d43ed5e34ed594e357d2baa29debd2fc1f8439d
+)
 
-function prepare
-    patch -d tinyhat-play-$_commit -Np1 -i "$srcdir"/windows.patch; or return
-    patch -d tinyhat-play-$_commit -Np1 -i "$srcdir"/achievement.patch; or return
-end
+prepare {
+    patch -d tinyhat-play-$_commit -Np1 -i "$srcdir"/windows.patch
+    patch -d tinyhat-play-$_commit -Np1 -i "$srcdir"/achievement.patch
+}
 
-function build
-    make -C tinyhat-play-$_commit; or return
-end
+build {
+    make -C tinyhat-play-$_commit
+}
 
-function package
-    make -C tinyhat-play-$_commit DESTDIR="$pkgdir" PREFIX=/usr install; or return
-    sed -i -e 's/^Name=.*/Name=Homebrew Search/' -e 's/^Comment=.*/Comment=Search for freeware and homebrew games by name, then download and play them/' "$pkgdir/usr/share/applications/tinyhat-play.desktop"; or return
-    grep -qx 'Name=Homebrew Search' "$pkgdir/usr/share/applications/tinyhat-play.desktop"; or return
-    grep -qx 'export TINYHAT_GAME=1' "$pkgdir/usr/bin/tinyhat-emulate"; or return
-end
+package {
+    make -C tinyhat-play-$_commit DESTDIR="$pkgdir" PREFIX=/usr install
+    sed -i -e 's/^Name=.*/Name=Homebrew Search/' -e 's/^Comment=.*/Comment=Search for freeware and homebrew games by name, then download and play them/' "$pkgdir/usr/share/applications/tinyhat-play.desktop"
+    grep -qx 'Name=Homebrew Search' "$pkgdir/usr/share/applications/tinyhat-play.desktop"
+    grep -qx 'export TINYHAT_GAME=1' "$pkgdir/usr/bin/tinyhat-emulate"
+}

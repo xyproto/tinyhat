@@ -1,27 +1,27 @@
-set pkgbase e2fsprogs
-set pkgname e2fsprogs
-set pkgver 1.47.4
-set pkgrel 1
-set pkgdesc 'Ext2/3/4 filesystem utilities'
-set arch i486 i686 x32
-set license GPL LGPL MIT
-set url http://e2fsprogs.sourceforge.net
-set nvchecker source=git git=https://git.kernel.org/pub/scm/fs/ext2/e2fsprogs.git prefix=v
+pkgbase = e2fsprogs
+pkgname = e2fsprogs
+pkgver = 1.47.4
+pkgrel = 1
+pkgdesc = 'Ext2/3/4 filesystem utilities'
+arch = i486 i686 x32
+license = GPL LGPL MIT
+url = http://e2fsprogs.sourceforge.net
+nvchecker = source=git git=https://git.kernel.org/pub/scm/fs/ext2/e2fsprogs.git prefix=v
 # No fuse2fs (mounting ext2/3/4 images through FUSE): no fuse3
-set makedepends git systemd util-linux
-set flags arch
-set source "git+https://git.kernel.org/pub/scm/fs/ext2/e2fsprogs.git#tag=v$pkgver?signed"
-set sha256sums e738cbd6e437988248a5ed143458e33cdbfe17ebfa3818b7f6a6a66264895a66
+makedepends = git systemd util-linux
+flags = arch
+source = "git+https://git.kernel.org/pub/scm/fs/ext2/e2fsprogs.git#tag=v$pkgver?signed"
+sha256sums = e738cbd6e437988248a5ed143458e33cdbfe17ebfa3818b7f6a6a66264895a66
 
-function prepare
-    cd "$srcdir/$pkgbase"; or return
+prepare {
+    cd "$srcdir/$pkgbase"
 
     # Remove unnecessary init.d directory
-    sed -i '/init\.d/s|^|#|' misc/Makefile.in; or return
-end
+    sed -i '/init\.d/s|^|#|' misc/Makefile.in
+}
 
-function build
-    cd "$srcdir/$pkgbase"; or return
+build {
+    cd "$srcdir/$pkgbase"
 
     ./configure \
         --prefix=/usr \
@@ -34,33 +34,33 @@ function build
         --disable-uuidd \
         --disable-libuuid \
         --disable-libblkid \
-        --disable-fuse2fs; or return
-    make; or return
+        --disable-fuse2fs
+    make
 
     # regenerate locale files
-    find po/ -name '*.gmo' -delete; or return
-    make -C po update-gmo; or return
-end
+    find po/ -name '*.gmo' -delete
+    make -C po update-gmo
+}
 
-function package_e2fsprogs
-    set depends sh util-linux-libs
-    set optdepends 'lvm2: for e2scrub' 'util-linux: for e2scrub' 'smtp-forwarder: for e2scrub_fail script'
-    set provides libcom_err.so libe2p.so libext2fs.so libss.so
-    set backup etc/mke2fs.conf etc/e2scrub.conf
+package_e2fsprogs {
+    depends = sh util-linux-libs
+    optdepends = 'lvm2: for e2scrub' 'util-linux: for e2scrub' 'smtp-forwarder: for e2scrub_fail script'
+    provides = libcom_err.so libe2p.so libext2fs.so libss.so
+    backup = etc/mke2fs.conf etc/e2scrub.conf
 
-    set -e MAKEFLAGS
+    unset MAKEFLAGS
 
-    cd "$srcdir/$pkgbase"; or return
+    cd "$srcdir/$pkgbase"
 
-    make DESTDIR="$pkgdir" install install-libs; or return
+    make DESTDIR="$pkgdir" install install-libs
 
-    sed -i -e 's/^AWK=.*/AWK=awk/' "$pkgdir/usr/bin/compile_et"; or return
+    sed -i -e 's/^AWK=.*/AWK=awk/' "$pkgdir/usr/bin/compile_et"
 
     # remove references to build directory
-    sed -i -e 's#^DIR=.*#DIR="/usr/share/ss"#' "$pkgdir/usr/bin/mk_cmds"; or return
-    sed -i -e 's#^DIR=.*#DIR="/usr/share/et"#' "$pkgdir/usr/bin/compile_et"; or return
+    sed -i -e 's#^DIR=.*#DIR="/usr/share/ss"#' "$pkgdir/usr/bin/mk_cmds"
+    sed -i -e 's#^DIR=.*#DIR="/usr/share/et"#' "$pkgdir/usr/bin/compile_et"
 
     # remove static libraries with a shared counterpart
-    rm $pkgdir/usr/lib/lib{com_err,e2p,ext2fs,ss}.a; or return
+    rm $pkgdir/usr/lib/lib{com_err,e2p,ext2fs,ss}.a
 
-end
+}

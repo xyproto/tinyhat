@@ -1,59 +1,65 @@
-set pkgname fish
-set pkgver 4.9.3
-set pkgrel 4
-set pkgdesc 'Smart and user friendly shell intended mostly for interactive use'
-set url https://fishshell.com/
-set nvchecker source=git git=https://github.com/fish-shell/fish-shell.git 'exclude_regex=.*(pre|release|weekly|rc|alpha|beta|dev).*'
-set arch i486 i686
-set license 'GPL-2.0-only AND BSD-3-Clause AND ISC AND MIT AND PSF-2.0'
-set depends glibc libgcc pcre2
+pkgname = fish
+pkgver = 4.9.3
+pkgrel = 4
+pkgdesc = 'Smart and user friendly shell intended mostly for interactive use'
+url = https://fishshell.com/
+nvchecker = source=git git=https://github.com/fish-shell/fish-shell.git 'exclude_regex=.*(pre|release|weekly|rc|alpha|beta|dev).*'
+arch = i486 i686
+license = 'GPL-2.0-only AND BSD-3-Clause AND ISC AND MIT AND PSF-2.0'
+depends = glibc libgcc pcre2
 # The help pages (man pages, used by `cmd --help`) are made with the build environment's sphinx-build (x86_64, at
 # /host: [buildroot] host_python_tools), so python-sphinx is not a dependency
-set makedepends cmake git jq rust
-set checkdepends expect procps-ng python-pexpect
-set optdepends 'python: man page completion parser / web config tool' \
-    'pkgfile: command-not-found hook' \
-    'groff: --help for built-in commmands' \
-    'mandoc: --help for built-in commmands (alternative)' \
-    'xsel: X11 clipboard integration' \
-    'xclip: X11 clipboard integration (alternative)' \
+makedepends = cmake git jq rust
+checkdepends = expect procps-ng python-pexpect
+optdepends = (
+    'python: man page completion parser / web config tool' 'pkgfile: command-not-found hook' 'groff: --help for built-in commmands'
+    'mandoc: --help for built-in commmands (alternative)'
+    'xsel: X11 clipboard integration'
+    'xclip: X11 clipboard integration (alternative)'
     'wl-clipboard: Wayland clipboard integration'
-set install fish.install
-set backup etc/fish/config.fish
-set source "$pkgname::git+https://github.com/fish-shell/fish-shell#tag=$pkgver" \
+)
+install = fish.install
+backup = etc/fish/config.fish
+source = (
+    "$pkgname::git+https://github.com/fish-shell/fish-shell#tag=$pkgver"
     cmake-install-code.patch
-set sha512sums 017388b8776fb86563cf475fa280d07b3e3016c00b48f1141dbd6596e041e98ad614ecdb85e2cda92699179caebee64d95193f3a9d9653769de05cdf8d38d9cc \
+)
+sha512sums = (
+    017388b8776fb86563cf475fa280d07b3e3016c00b48f1141dbd6596e041e98ad614ecdb85e2cda92699179caebee64d95193f3a9d9653769de05cdf8d38d9cc
     32438242eb08215664ebc693e12bf50440d5cc3042a4966a43b1f69a35af841040ca50f1eaf999c2c49ee4c212763a14c36a1e6241e7568d6a495f523cba5d42
-set b2sums 223586c51e69adbf5ba00df84b3d2f23cc730d989f22afab0e29064bf2d94e9bbbf746f3c46146fb1c696d7c4a3b6008d5c89d15bda0cede6a618472a159b6e8 \
+)
+b2sums = (
+    223586c51e69adbf5ba00df84b3d2f23cc730d989f22afab0e29064bf2d94e9bbbf746f3c46146fb1c696d7c4a3b6008d5c89d15bda0cede6a618472a159b6e8
     537b0bbacb3d3e396236db7d16c661d800b2f81877771195ea398d07fbf873ad502239df493f6e255e33e62dc965d6f1ddee7641779e098ef97befe5500cf28a
-set flags arch
+)
+flags = arch
 # network: cargo (through CMake) downloads its crates while building (builds have no network access otherwise)
-set -a options network
-set -a options leakpath
+options += network
+options += leakpath
 
-function prepare
-    cd $pkgname; or return
-    patch -Np1 -i ../cmake-install-code.patch; or return
-    cargo update -p chacha20 --precise 0.10.2; or return
-    git update-index --assume-unchanged Cargo.lock; or return
-end
+prepare {
+    cd $pkgname
+    patch -Np1 -i ../cmake-install-code.patch
+    cargo update -p chacha20 --precise 0.10.2
+    git update-index --assume-unchanged Cargo.lock
+}
 
-function build
-    cd $pkgname; or return
-    set -a CXXFLAGS $CPPFLAGS
-    set -l indent
-    string match -q -- '*-gcc' $CC; and set indent -D FISH_INDENT_FOR_BUILDING_DOCS=/usr/bin/fish_indent
+build {
+    cd $pkgname
+    CXXFLAGS += $CPPFLAGS
+    local indent = ()
+    string match -q -- '*-gcc' $CC && indent = -D FISH_INDENT_FOR_BUILDING_DOCS=/usr/bin/fish_indent
     cmake -B build -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_INSTALL_SYSCONFDIR=/etc -D CMAKE_BUILD_TYPE=Release \
-        -D WITH_DOCS=ON -D FISH_USE_SYSTEM_PCRE2=ON -D WITH_MESSAGE_LOCALIZATION=ON -W no-dev $indent; or return
-    make -C build VERBOSE=1; or return
-end
+        -D WITH_DOCS=ON -D FISH_USE_SYSTEM_PCRE2=ON -D WITH_MESSAGE_LOCALIZATION=ON -W no-dev $indent
+    make -C build VERBOSE=1
+}
 
-function check
-    cd $pkgname; or return
-    cmake --build build --target fish_run_tests; or return
-end
+check {
+    cd $pkgname
+    cmake --build build --target fish_run_tests
+}
 
-function package
-    cd $pkgname; or return
-    DESTDIR="$pkgdir" cmake --install build; or return
-end
+package {
+    cd $pkgname
+    DESTDIR="$pkgdir" cmake --install build
+}

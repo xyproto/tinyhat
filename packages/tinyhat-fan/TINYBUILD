@@ -1,28 +1,38 @@
-set pkgname tinyhat-fan
-set pkgver 1
-set pkgrel 4
-set pkgdesc 'Tiny Hat fan and CPU power modes: full, medium and chill'
-set arch i486 i686 x32
-set url https://github.com/xyproto/tinyhat
-set license BSD-3-Clause
-set depends glibc
-set source tinyhat-fand.c tinyhat-fan tinyhat-fan.service tinyhat-fan.preset fan-full.desktop fan-medium.desktop fan-chill.desktop
-set sha256sums 8b54972fc7dea4948373cc5a0038e37c9bec5d784a8cf189f6c7f0762bc97cc9 \
-    099bd46fd8a0011c4fc63624d6b61a771a6070d595ac52dcc5947b4c069a95c1 \
-    c331dcbd9bb121b8558db5571016b54b919ab0665459f2ea16d8217d5cd26506 \
-    59855610f59d60ca93e15272fb07d39247ad8d9edf91a7d62060682543379463 \
-    680d2acb6dba4eced112cee1176c2a94a5c54362457d156681fe8ad2497fdd35 \
-    0d7063c254d5e5b326c2f5f4a2f182df26f0d8644146690b70b55e5801502d57 \
+pkgname = tinyhat-fan
+pkgver = 1
+pkgrel = 5
+pkgdesc = 'Tiny Hat fan and CPU power modes: full, medium and chill'
+arch = i486 i686 x32
+url = https://github.com/xyproto/tinyhat
+license = BSD-3-Clause
+depends = glibc
+source = (
+    tinyhat-fand.c
+    tinyhat-fan
+    tinyhat-fan.service
+    tinyhat-fan.preset
+    fan-full.desktop
+    fan-medium.desktop
+    fan-chill.desktop
+)
+sha256sums = (
+    9b18ad5904476a7b817154d517f97b2a93072b8f3c04fd48fb636d002e616c68
+    099bd46fd8a0011c4fc63624d6b61a771a6070d595ac52dcc5947b4c069a95c1
+    c331dcbd9bb121b8558db5571016b54b919ab0665459f2ea16d8217d5cd26506
+    59855610f59d60ca93e15272fb07d39247ad8d9edf91a7d62060682543379463
+    680d2acb6dba4eced112cee1176c2a94a5c54362457d156681fe8ad2497fdd35
+    0d7063c254d5e5b326c2f5f4a2f182df26f0d8644146690b70b55e5801502d57
     4c614710b04b89cab74785ce7a3d0040a2431b44fada79dd5748c8c3cd2cbac3
+)
 
-function build
-    $CC -std=c23 $CFLAGS -o tinyhat-fand tinyhat-fand.c $LDFLAGS; or return
-end
+build {
+    $CC -std=c23 $CFLAGS -o tinyhat-fand tinyhat-fand.c $LDFLAGS
+}
 
-function package
-    install -Dm755 tinyhat-fand "$pkgdir/usr/bin/tinyhat-fand"; or return
-    install -Dm755 tinyhat-fan "$pkgdir/usr/bin/tinyhat-fan"; or return
-    install -Dm644 tinyhat-fan.service "$pkgdir/usr/lib/systemd/system/tinyhat-fan.service"; or return
-    install -Dm644 tinyhat-fan.preset "$pkgdir/usr/lib/systemd/system-preset/80-tinyhat-fan.preset"; or return
-    install -Dm644 fan-full.desktop fan-medium.desktop fan-chill.desktop -t "$pkgdir/usr/share/applications/"; or return
-end
+package {
+    install -Dm755 tinyhat-fand "$pkgdir/usr/bin/tinyhat-fand"
+    install -Dm755 tinyhat-fan "$pkgdir/usr/bin/tinyhat-fan"
+    install -Dm644 tinyhat-fan.service "$pkgdir/usr/lib/systemd/system/tinyhat-fan.service"
+    install -Dm644 tinyhat-fan.preset "$pkgdir/usr/lib/systemd/system-preset/80-tinyhat-fan.preset"
+    install -Dm644 fan-full.desktop fan-medium.desktop fan-chill.desktop -t "$pkgdir/usr/share/applications/"
+}

@@ -1,30 +1,34 @@
-set pkgname dosfstools
-set pkgver 4.2
-set pkgrel 5
-set pkgdesc 'DOS filesystem utilities'
-set arch i486 i686 x32
-set url https://github.com/dosfstools/dosfstools
-set nvchecker source=git git=https://github.com/dosfstools/dosfstools.git prefix=v
-set license GPL-3.0-or-later
-set depends glibc
-set source "https://github.com/dosfstools/dosfstools/releases/download/v$pkgver/dosfstools-$pkgver.tar.gz" \
+pkgname = dosfstools
+pkgver = 4.2
+pkgrel = 5
+pkgdesc = 'DOS filesystem utilities'
+arch = i486 i686 x32
+url = https://github.com/dosfstools/dosfstools
+nvchecker = source=git git=https://github.com/dosfstools/dosfstools.git prefix=v
+license = GPL-3.0-or-later
+depends = glibc
+source = (
+    "https://github.com/dosfstools/dosfstools/releases/download/v$pkgver/dosfstools-$pkgver.tar.gz"
     'dosfstools-reproducible-mkfs.patch'
-set sha256sums 64926eebf90092dca21b14259a5301b7b98e7b1943e8a201c7d726084809b527 \
+)
+sha256sums = (
+    64926eebf90092dca21b14259a5301b7b98e7b1943e8a201c7d726084809b527
     ec957db356d596d6393dba05768dafecbd0825a3b4dd30e0a93dc84c8e8b74e9
-set flags arch
+)
+flags = arch
 
-function prepare
-    cd $pkgname-$pkgver; or return
-    patch -Np1 -i $srcdir/$pkgname-reproducible-mkfs.patch; or return
-end
+prepare {
+    cd $pkgname-$pkgver
+    patch -Np1 -i $srcdir/$pkgname-reproducible-mkfs.patch
+}
 
-function build
-    cd $pkgname-$pkgver; or return
-    ./configure --prefix=/usr --libexecdir=/usr/lib --sbindir=/usr/bin --mandir=/usr/share/man --docdir=/usr/share/doc/dosfstools --enable-compat-symlinks; or return
-    make; or return
-end
+build {
+    cd $pkgname-$pkgver
+    ./configure --prefix=/usr --libexecdir=/usr/lib --sbindir=/usr/bin --mandir=/usr/share/man --docdir=/usr/share/doc/dosfstools --enable-compat-symlinks
+    make
+}
 
-function package
-    cd $pkgname-$pkgver; or return
-    make DESTDIR="$pkgdir" install; or return
-end
+package {
+    cd $pkgname-$pkgver
+    make DESTDIR="$pkgdir" install
+}

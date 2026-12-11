@@ -1,37 +1,37 @@
-set pkgname wayland-protocols
-set pkgver 1.50
-set pkgrel 1
-set pkgdesc 'Specifications of extended Wayland protocols'
-set arch any
-set url https://wayland.freedesktop.org/
-set nvchecker source=git git=https://gitlab.freedesktop.org/wayland/wayland-protocols.git
-set license MIT
-set makedepends wayland meson
-set source "https://gitlab.freedesktop.org/wayland/$pkgname/-/releases/$pkgver/downloads/$pkgname-$pkgver.tar.xz"
-set sha256sums 4460c20cfcf68b994a5ee206ed15fc19ad312f16c96075186e83b0e3f4aa48a5
-set flags arch
+pkgname = wayland-protocols
+pkgver = 1.50
+pkgrel = 1
+pkgdesc = 'Specifications of extended Wayland protocols'
+arch = any
+url = https://wayland.freedesktop.org/
+nvchecker = source=git git=https://gitlab.freedesktop.org/wayland/wayland-protocols.git
+license = MIT
+makedepends = wayland meson
+source = "https://gitlab.freedesktop.org/wayland/$pkgname/-/releases/$pkgver/downloads/$pkgname-$pkgver.tar.xz"
+sha256sums = 4460c20cfcf68b994a5ee206ed15fc19ad312f16c96075186e83b0e3f4aa48a5
+flags = arch
 
-function prepare
-    cd $pkgname-$pkgver; or return
+prepare {
+    cd $pkgname-$pkgver
     # apply patch from the source array (should be a pacman feature)
-    for src in $source
-        set src (string replace -r '::.*' '' -- $src | string replace -r '.*/' '')
-        string match -q '*.patch' -- $src; or continue
+    for src in $source {
+        src = $(string replace -r '::.*' '' -- $src | string replace -r '.*/' '')
+        string match -q '*.patch' -- $src || continue
         echo "Applying patch $src..."
-        patch -Np1 <"../$src"; or return
-    end
-end
+        patch -Np1 < "../$src"
+    }
+}
 
-function build
-    arch-meson $pkgname-$pkgver build; or return
-    meson compile -C build; or return
-end
+build {
+    arch-meson $pkgname-$pkgver build
+    meson compile -C build
+}
 
-function check
-    meson test -C build --print-errorlogs; or return
-end
+check {
+    meson test -C build --print-errorlogs
+}
 
-function package
-    meson install -C build --destdir "$pkgdir"; or return
-    install -Dt "$pkgdir/usr/share/licenses/$pkgname" -m 644 "$pkgname-$pkgver/COPYING"; or return
-end
+package {
+    meson install -C build --destdir "$pkgdir"
+    install -Dt "$pkgdir/usr/share/licenses/$pkgname" -m 644 "$pkgname-$pkgver/COPYING"
+}

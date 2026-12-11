@@ -1,0 +1,135 @@
+pkgver = 7.4rc6
+_kver = 7.4-rc6
+_xpadneo = 0.10.5
+defined _variant[1] || _variant = generic
+
+_karch {
+    match $CARCH {
+        i486 i686 {
+            echo i386
+        }
+        x86_64 x86_64_v3 {
+            echo x86_64
+        }
+        aarch64 {
+            echo arm64
+        }
+    }
+}
+
+_kcflags {
+    local a = $CARCH
+    defined MAKEP_ARCH[1] && a = $MAKEP_ARCH
+    match $a-$_variant {
+        x86_64_v3-generic {
+            echo -march=x86-64-v3
+        }
+        aarch64-rpi3 {
+            echo -mcpu=cortex-a53
+        }
+        aarch64-rpi4 {
+            echo -mcpu=cortex-a72
+        }
+        aarch64-rpi5 {
+            echo -mcpu=cortex-a76
+        }
+    }
+}
+
+_kmake {
+    local args = ARCH=$(_karch)
+    local kcflags = $(_kcflags)
+    defined kcflags[1] && args += "KCFLAGS=$kcflags"
+    if option clang && contains -- $CARCH i486 i686 x86_64 x86_64_v3 {
+        if test -x /host/usr/bin/ld.lld {
+            args += LLVM=/host/usr/bin/ HOSTCC=gcc HOSTCXX=g++
+            contains -- /usr/lib/ccache/bin $PATH && args += "CC=ccache /host/usr/bin/clang"
+        } else if command -v ld.lld > /dev/null {
+            args += LLVM=1
+        }
+        string match -q -- 'x86_64*' $CARCH && args += OBJCOPY=objcopy
+    }
+    make $args $args
+}
+
+_hostenv {
+    unset CFLAGS CXXFLAGS CPPFLAGS LDFLAGS PKG_CONFIG_LIBDIR PKG_CONFIG_SYSROOT_DIR PKG_CONFIG_FDO_SYSROOT_RULES
+    if defined TINYHAT_CROSS {
+        global export PATH = $(string match -v -- /usr/$TINYHAT_CROSS/bin $PATH)
+        if test $CARCH = aarch64 {
+            global export CROSS_COMPILE = $TINYHAT_CROSS-
+        }
+    }
+}
+
+_dtbs {
+    match $_variant {
+        rpi3 {
+            printf 'broadcom/%s.dtb\n' bcm2837-rpi-3-b bcm2837-rpi-3-b-plus bcm2837-rpi-3-a-plus bcm2837-rpi-zero-2-w bcm2837-rpi-cm3-io3
+        }
+        rpi4 {
+            printf 'broadcom/%s.dtb\n' bcm2711-rpi-4-b bcm2711-rpi-400 bcm2711-rpi-cm4-io
+        }
+        rpi5 {
+            printf 'broadcom/%s.dtb\n' bcm2712-rpi-5-b bcm2712-d-rpi-5-b
+        }
+    }
+}
+
+prepare {
+    cd linux-$_kver
+    for p in panic sched kswapd slab_tiny {
+        patch -Np1 -i ../$p.patch
+    }
+}
+
+build {
+    _hostenv
+    cd linux-$_kver
+    local frags = ../common.fragment ../slab_tiny.fragment
+    local targets = bzImage modules
+    match $CARCH {
+        i686 {
+            frags += ../x86.fragment ../i686.fragment
+        }
+        x86_64 x86_64_v3 {
+            frags += ../x86.fragment ../x86_64.fragment
+        }
+        aarch64 {
+            frags += ../arm64.fragment
+            string match -q 'rpi*' $_variant && frags += ../rpi.fragment ../$_variant.fragment
+            targets = Image modules $(_dtbs)
+        }
+    }
+    _kmake -s tinyconfig
+    ./scripts/kconfig/merge_config.sh -m -O . .config $frags
+    _kmake -s olddefconfig
+    python3 ../kcheck.py $frags .config
+    _kmake KBUILD_BUILD_USER=tinyhat KBUILD_BUILD_HOST=tinyhat KBUILD_BUILD_TIMESTAMP=@$SOURCE_DATE_EPOCH $targets
+    _kmake M=$srcdir/xpadneo-$_xpadneo/hid-xpadneo/src VERSION=v$_xpadneo modules
+}
+
+package {
+    _hostenv
+    cd linux-$_kver
+    local kver = $(_kmake -s kernelrelease)
+    local modules = $pkgdir/usr/lib/modules/$kver
+    _kmake INSTALL_MOD_PATH=$pkgdir/usr INSTALL_MOD_STRIP=1 DEPMOD=/doesnt/exist modules_install
+    _kmake M=$srcdir/xpadneo-$_xpadneo/hid-xpadneo/src INSTALL_MOD_PATH=$pkgdir/usr INSTALL_MOD_STRIP=1 DEPMOD=/doesnt/exist modules_install
+    rm -f $modules/build
+    depmod -b $pkgdir/usr $kver
+    if test $CARCH = aarch64 {
+        install -Dm644 arch/arm64/boot/Image $modules/vmlinuz
+    } else {
+        install -Dm644 $(_kmake -s image_name) $modules/vmlinuz
+    }
+    for d in $(_dtbs) {
+        install -Dm644 arch/arm64/boot/dts/$d -t $modules/dtbs/
+    }
+    local xp = $srcdir/xpadneo-$_xpadneo/hid-xpadneo
+    install -Dm644 $xp/etc-udev-rules.d/60-xpadneo.rules $xp/etc-udev-rules.d/70-xpadneo-disable-hidraw.rules -t $pkgdir/usr/lib/udev/rules.d/
+    install -Dm644 $xp/etc-modprobe.d/xpadneo.conf -t $pkgdir/usr/lib/modprobe.d/
+    install -Dm644 COPYING LICENSES/preferred/GPL-2.0 LICENSES/exceptions/Linux-syscall-note -t $pkgdir/usr/share/licenses/$pkgname/
+    install -Dm644 $srcdir/xpadneo-$_xpadneo/LICENSE.md $pkgdir/usr/share/licenses/$pkgname/LICENSE.xpadneo.md
+    install -Dm644 $srcdir/xpadneo-$_xpadneo/LICENSES/LICENSE.gpl-2.0.txt $pkgdir/usr/share/licenses/$pkgname/LICENSE.xpadneo.gpl-2.0.txt
+}

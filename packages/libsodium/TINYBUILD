@@ -1,33 +1,33 @@
-set pkgname libsodium
-set pkgver 1.0.22
-set pkgrel 1
-set pkgdesc 'A modern, portable, easy to use crypto library'
-set arch i486 i686 x32
-set url https://github.com/jedisct1/libsodium
-set nvchecker source=git git=https://github.com/jedisct1/libsodium.git
-set license custom:ISC
-set depends glibc
-set makedepends git
-set provides libsodium.so
-set source "git+$url.git?signed#tag=$pkgver-RELEASE"
-set sha512sums d7329ac93a33a5d231432c3a7d05f66089a0eb4e5c7c1924e41f8da7f611e93930559eb42f59d3541d7b4a4039c2a5fb625ac1c9297c5530736fde1a40712b72
-set flags arch
+pkgname = libsodium
+pkgver = 1.0.22
+pkgrel = 1
+pkgdesc = 'A modern, portable, easy to use crypto library'
+arch = i486 i686 x32
+url = https://github.com/jedisct1/libsodium
+nvchecker = source=git git=https://github.com/jedisct1/libsodium.git
+license = custom:ISC
+depends = glibc
+makedepends = git
+provides = libsodium.so
+source = "git+$url.git?signed#tag=$pkgver-RELEASE"
+sha512sums = d7329ac93a33a5d231432c3a7d05f66089a0eb4e5c7c1924e41f8da7f611e93930559eb42f59d3541d7b4a4039c2a5fb625ac1c9297c5530736fde1a40712b72
+flags = arch
 
-function build
-    cd $pkgname; or return
-    ./configure --prefix=/usr; or return
-    make; or return
-end
+build {
+    cd $pkgname
+    ./configure --prefix=/usr
+    make
+}
 
-function check
-    cd $pkgname; or return
-    make check; or return
-end
+check {
+    cd $pkgname
+    make check
+}
 
-function package
-    cd $pkgname; or return
-    make DESTDIR="$pkgdir" install; or return
+package {
+    cd $pkgname
+    make DESTDIR="$pkgdir" install
     # install license
-    install -d -m 755 "$pkgdir/usr/share/licenses/$pkgname"; or return
-    install -m 644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"; or return
-end
+    install -d -m 755 "$pkgdir/usr/share/licenses/$pkgname"
+    install -m 644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

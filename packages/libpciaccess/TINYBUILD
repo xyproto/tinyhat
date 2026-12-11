@@ -1,31 +1,31 @@
-set pkgname libpciaccess
-set pkgver 0.19
-set pkgrel 1
-set pkgdesc 'X11 PCI access library'
-set arch i486 i686 x32
-set license LicenseRef-libpciaccess
-set url https://gitlab.freedesktop.org/xorg/lib/libpciaccess
-set nvchecker source=gitlab gitlab=xorg/lib/libpciaccess host=gitlab.freedesktop.org 'include_regex=.*libpciaccess-.*' use_max_tag=true prefix=libpciaccess-
-set depends glibc zlib
-set makedepends xorg-util-macros meson
-set source "https://xorg.freedesktop.org/releases/individual/lib/$pkgname-$pkgver.tar.xz"
-set sha512sums a20ea0ef3d650e2cdc18423ea4770780ce273c35115eece85dbbb59e5f2e24bdbaf88e53b1648f2c5d4fa34b015a3fe8318721bf5655a86a835db323e6ecd4f7
-set flags arch
+pkgname = libpciaccess
+pkgver = 0.19
+pkgrel = 1
+pkgdesc = 'X11 PCI access library'
+arch = i486 i686 x32
+license = LicenseRef-libpciaccess
+url = https://gitlab.freedesktop.org/xorg/lib/libpciaccess
+nvchecker = source=gitlab gitlab=xorg/lib/libpciaccess host=gitlab.freedesktop.org 'include_regex=.*libpciaccess-.*' use_max_tag=true prefix=libpciaccess-
+depends = glibc zlib
+makedepends = xorg-util-macros meson
+source = "https://xorg.freedesktop.org/releases/individual/lib/$pkgname-$pkgver.tar.xz"
+sha512sums = a20ea0ef3d650e2cdc18423ea4770780ce273c35115eece85dbbb59e5f2e24bdbaf88e53b1648f2c5d4fa34b015a3fe8318721bf5655a86a835db323e6ecd4f7
+flags = arch
 
-function prepare
-    mkdir build; or return
-end
+prepare {
+    mkdir build
+}
 
-function build
-    arch-meson $pkgname-$pkgver build; or return
-    ninja -C build; or return
-end
+build {
+    arch-meson $pkgname-$pkgver build
+    ninja -C build
+}
 
-function check
-    meson test -C build; or return
-end
+check {
+    meson test -C build
+}
 
-function package
-    DESTDIR="$pkgdir" ninja -C build install; or return
-    install -Dm644 $pkgname-$pkgver/COPYING -t "$pkgdir/usr/share/licenses/$pkgname/"; or return
-end
+package {
+    DESTDIR="$pkgdir" ninja -C build install
+    install -Dm644 $pkgname-$pkgver/COPYING -t "$pkgdir/usr/share/licenses/$pkgname/"
+}

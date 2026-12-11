@@ -1,32 +1,38 @@
-set pkgname sdl3
-set pkgver 3.4.22
-set pkgrel 1
-set pkgdesc 'Simple DirectMedia Layer 3 with the Tiny Hat Wayland framebuffer patch'
-set arch i486 i686 x32
-set url https://libsdl.org/
-set nvchecker source=github github=libsdl-org/SDL prefix=release- use_max_tag=true 'include_regex=release-3\.\d*[02468]\.\d+'
-set license Zlib
-set depends glibc
-set replaces sdl3-man
-set conflicts sdl3-man
-set makedepends perl cmake ninja wayland wayland-protocols libxkbcommon libdrm mesa libglvnd alsa-lib pipewire dbus \
-    libusb systemd-libs vulkan-headers
-set source "https://github.com/libsdl-org/SDL/releases/download/release-$pkgver/SDL3-$pkgver.tar.gz" \
-    wayland-framebuffer.patch \
+pkgname = sdl3
+pkgver = 3.4.22
+pkgrel = 1
+pkgdesc = 'Simple DirectMedia Layer 3 with the Tiny Hat Wayland framebuffer patch'
+arch = i486 i686 x32
+url = https://libsdl.org/
+nvchecker = source=github github=libsdl-org/SDL prefix=release- use_max_tag=true 'include_regex=release-3\.\d*[02468]\.\d+'
+license = Zlib
+depends = glibc
+replaces = sdl3-man
+conflicts = sdl3-man
+makedepends = (
+    perl cmake ninja wayland wayland-protocols libxkbcommon libdrm mesa libglvnd alsa-lib pipewire dbus libusb systemd-libs
+    vulkan-headers
+)
+source = (
+    "https://github.com/libsdl-org/SDL/releases/download/release-$pkgver/SDL3-$pkgver.tar.gz"
+    wayland-framebuffer.patch
     dos-modes.patch
-set sha256sums 60311d7eb782ba4db8dcf29c01c25e04071973a464a31dd96016dcdbe3ec9427 \
-    d6f2235848907955c57745cd59848b40ffb40563966de497f586604606712876 \
+)
+sha256sums = (
+    60311d7eb782ba4db8dcf29c01c25e04071973a464a31dd96016dcdbe3ec9427
+    d6f2235848907955c57745cd59848b40ffb40563966de497f586604606712876
     a61ac3d2888a06e707ca7b95d04957e06606a360923aade06fcdfefc94ed8136
+)
 
-function prepare
-    cd SDL3-$pkgver; or return
-    patch -Np1 -i ../wayland-framebuffer.patch; or return
-    patch -Np1 -i ../dos-modes.patch; or return
-end
+prepare {
+    cd SDL3-$pkgver
+    patch -Np1 -i ../wayland-framebuffer.patch
+    patch -Np1 -i ../dos-modes.patch
+}
 
-function build
-    set CFLAGS (string replace -- -Os -O3 $CFLAGS)
-    set CXXFLAGS (string replace -- -Os -O3 $CXXFLAGS)
+build {
+    CFLAGS = $(string replace -- -Os -O3 $CFLAGS)
+    CXXFLAGS = $(string replace -- -Os -O3 $CXXFLAGS)
     cmake -S SDL3-$pkgver -B build -G Ninja \
         -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr \
         -DSDL_STATIC=OFF -DSDL_TESTS=OFF -DSDL_EXAMPLES=OFF -DSDL_TEST_LIBRARY=ON \
@@ -34,15 +40,15 @@ function build
         -DSDL_KMSDRM=ON -DSDL_JACK=OFF -DSDL_SNDIO=OFF -DSDL_LIBURING=OFF -DSDL_DBUS=ON -DSDL_IBUS=OFF \
         -DSDL_X11=OFF -DSDL_OPENGL=ON -DSDL_OPENGLES=ON -DSDL_ALSA=ON -DSDL_PIPEWIRE=ON -DSDL_PULSEAUDIO=OFF \
         -DSDL_HIDAPI=ON -DSDL_HIDAPI_LIBUSB=OFF -DSDL_CAMERA=ON -DSDL_RPATH=OFF \
-        -DLIBC_HAS_WORKING_LIBUNWIND=OFF -DLIBUNWIND_HAS_WORKINGLIBUNWIND=OFF -DPC_LIBUNWIND_HAS_WORKING_LIBUNWIND=OFF; or return
-    ninja -C build; or return
-end
+        -DLIBC_HAS_WORKING_LIBUNWIND=OFF -DLIBUNWIND_HAS_WORKINGLIBUNWIND=OFF -DPC_LIBUNWIND_HAS_WORKING_LIBUNWIND=OFF
+    ninja -C build
+}
 
-function package
-    DESTDIR="$pkgdir" ninja -C build install; or return
-    install -Dm644 SDL3-$pkgver/LICENSE.txt "$pkgdir/usr/share/licenses/$pkgname/LICENSE.txt"; or return
-    mkdir -p "$srcdir/wiki" "$pkgdir/usr/share/man"; or return
-    cd SDL3-$pkgver; or return
-    perl build-scripts/wikiheaders.pl . "$srcdir/wiki" --options=.wikiheaders-options --copy-to-wiki >/dev/null; or return
-    perl build-scripts/wikiheaders.pl . "$srcdir/wiki" --options=.wikiheaders-options --manpath="$pkgdir/usr/share/man" --copy-to-manpages >/dev/null; or return
-end
+package {
+    DESTDIR="$pkgdir" ninja -C build install
+    install -Dm644 SDL3-$pkgver/LICENSE.txt "$pkgdir/usr/share/licenses/$pkgname/LICENSE.txt"
+    mkdir -p "$srcdir/wiki" "$pkgdir/usr/share/man"
+    cd SDL3-$pkgver
+    perl build-scripts/wikiheaders.pl . "$srcdir/wiki" --options=.wikiheaders-options --copy-to-wiki > /dev/null
+    perl build-scripts/wikiheaders.pl . "$srcdir/wiki" --options=.wikiheaders-options --manpath="$pkgdir/usr/share/man" --copy-to-manpages > /dev/null
+}

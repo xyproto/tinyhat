@@ -1,23 +1,23 @@
-set pkgname wlroots0.20
-set pkgver 0.20.2
-set pkgrel 1
-set pkgdesc 'Modular Wayland compositor library'
-set arch i486 i686 x32
-set url https://gitlab.freedesktop.org/wlroots/wlroots
-set nvchecker source=gitlab gitlab=wlroots/wlroots host=gitlab.freedesktop.org use_max_tag=true 'include_regex=0\.20\.\d+'
-set license MIT
+pkgname = wlroots0.20
+pkgver = 0.20.2
+pkgrel = 1
+pkgdesc = 'Modular Wayland compositor library'
+arch = i486 i686 x32
+url = https://gitlab.freedesktop.org/wlroots/wlroots
+nvchecker = source=gitlab gitlab=wlroots/wlroots host=gitlab.freedesktop.org use_max_tag=true 'include_regex=0\.20\.\d+'
+license = MIT
 # No XWayland support (Tiny Hat has no Xwayland binary): xorg-xwayland, libxcb and xcb-util-wm are dropped
-set depends libdisplay-info libdrm libinput libxkbcommon mesa pixman seatd systemd-libs wayland
-set makedepends meson ninja wayland-protocols hwdata
-set source "https://gitlab.freedesktop.org/wlroots/wlroots/-/archive/$pkgver/wlroots-$pkgver.tar.gz"
-set sha256sums 972c7ac44b17828f4702bfae7cd8347346a3fb5b2c1076cfa2c3fcedac5ec343
+depends = libdisplay-info libdrm libinput libxkbcommon mesa pixman seatd systemd-libs wayland
+makedepends = meson ninja wayland-protocols hwdata
+source = "https://gitlab.freedesktop.org/wlroots/wlroots/-/archive/$pkgver/wlroots-$pkgver.tar.gz"
+sha256sums = 972c7ac44b17828f4702bfae7cd8347346a3fb5b2c1076cfa2c3fcedac5ec343
 
-function build
-    meson setup build wlroots-$pkgver --prefix=/usr --buildtype=minsize -Dbackends=drm,libinput -Drenderers=gles2 -Dallocators=gbm -Dsession=enabled -Dxwayland=disabled -Dxcb-errors=disabled -Dexamples=false -Dcolor-management=disabled -Dlibliftoff=disabled; or return
-    ninja -C build; or return
-end
+build {
+    meson setup build wlroots-$pkgver --prefix=/usr --buildtype=minsize -Dbackends=drm,libinput -Drenderers=gles2 -Dallocators=gbm -Dsession=enabled -Dxwayland=disabled -Dxcb-errors=disabled -Dexamples=false -Dcolor-management=disabled -Dlibliftoff=disabled
+    ninja -C build
+}
 
-function package
-    DESTDIR="$pkgdir" ninja -C build install; or return
-    install -Dm644 wlroots-$pkgver/LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"; or return
-end
+package {
+    DESTDIR="$pkgdir" ninja -C build install
+    install -Dm644 wlroots-$pkgver/LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

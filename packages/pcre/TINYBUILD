@@ -1,48 +1,52 @@
-set pkgname pcre
-set pkgver 8.45
-set pkgrel 5
-set pkgdesc 'A deprecated library that implements Perl 5-style regular expressions'
-set arch i486 i686 x32
-set url https://www.pcre.org/
-set nvchecker source=regex url=https://sourceforge.net/projects/pcre/best_release.json 'regex=pcre-([\d.]+).tar'
-set license BSD
-set depends glibc libgcc libstdc++ readline zlib bzip2 bash
-set provides libpcre{,16,32,posix,cpp}.so
-set source "https://sourceforge.net/projects/pcre/files/$pkgname/$pkgver/$pkgname-$pkgver.tar.bz2" \
-    0001-pcre-JIT-compiler-update-for-Intel-CET.patch \
+pkgname = pcre
+pkgver = 8.45
+pkgrel = 5
+pkgdesc = 'A deprecated library that implements Perl 5-style regular expressions'
+arch = i486 i686 x32
+url = https://www.pcre.org/
+nvchecker = source=regex url=https://sourceforge.net/projects/pcre/best_release.json 'regex=pcre-([\d.]+).tar'
+license = BSD
+depends = glibc libgcc libstdc++ readline zlib bzip2 bash
+provides = libpcre{,16,32,posix,cpp}.so
+source = (
+    "https://sourceforge.net/projects/pcre/files/$pkgname/$pkgver/$pkgname-$pkgver.tar.bz2"
+    0001-pcre-JIT-compiler-update-for-Intel-CET.patch
     0002-pcre-Pass-mshstk-to-the-compiler-when-Intel-CET-is-enable.patch
-set sha256sums 4dae6fdcd2bb0bb6c37b5f97c33c2be954da743985369cddac3546e3218bffb8 \
-    86e2fe1193f2dfaa5e3f3866c6be42a9cd0dddc5623f1658203a4dc73a4526f7 \
+)
+sha256sums = (
+    4dae6fdcd2bb0bb6c37b5f97c33c2be954da743985369cddac3546e3218bffb8
+    86e2fe1193f2dfaa5e3f3866c6be42a9cd0dddc5623f1658203a4dc73a4526f7
     a44ffb942d585c2c95036f91529063738b1c373fcd26a3e2dc95ae76b1f3c3db
-set flags arch
+)
+flags = arch
 
-function prepare
-    cd $pkgname-$pkgver; or return
+prepare {
+    cd $pkgname-$pkgver
     # apply patch from the source array (should be a pacman feature)
-    for src in $source
-        set src (string replace -r '::.*' '' -- $src | string replace -r '.*/' '')
-        string match -q '*.patch' -- $src; or continue
+    for src in $source {
+        src = $(string replace -r '::.*' '' -- $src | string replace -r '.*/' '')
+        string match -q '*.patch' -- $src || continue
         echo "Applying patch $src..."
-        patch -Np1 <"../$src"; or return
-    end
-    autoreconf -fi; or return
-end
+        patch -Np1 < "../$src"
+    }
+    autoreconf -fi
+}
 
-function build
-    cd $pkgname-$pkgver; or return
+build {
+    cd $pkgname-$pkgver
     ./configure --prefix=/usr --enable-unicode-properties --enable-pcre16 --enable-pcre32 --enable-jit \
-        --enable-pcregrep-libz --enable-pcregrep-libbz2 --enable-pcretest-libreadline; or return
-    sed -i -e 's/ -shared / -Wl,-O1,--as-needed\0/g' libtool; or return
-    make; or return
-end
+        --enable-pcregrep-libz --enable-pcregrep-libbz2 --enable-pcretest-libreadline
+    sed -i -e 's/ -shared / -Wl,-O1,--as-needed\0/g' libtool
+    make
+}
 
-function check
-    cd $pkgname-$pkgver; or return
-    make -j1 check; or return
-end
+check {
+    cd $pkgname-$pkgver
+    make -j1 check
+}
 
-function package
-    cd $pkgname-$pkgver; or return
-    make DESTDIR="$pkgdir" install; or return
-    install -Dm644 LICENCE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"; or return
-end
+package {
+    cd $pkgname-$pkgver
+    make DESTDIR="$pkgdir" install
+    install -Dm644 LICENCE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

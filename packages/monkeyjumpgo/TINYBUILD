@@ -1,57 +1,63 @@
-set pkgname monkeyjumpgo
-set pkgver 1.0.4
-set pkgrel 6
-set pkgdesc 'Minimalistic GUI for playing Go against GNU Go (the Go port of Monkeyjump)'
-set arch i486 i686
-set url https://github.com/xyproto/monkeyjumpgo
-set nvchecker source=github github=xyproto/monkeyjumpgo prefix=v use_max_tag=true
-set license GPL-2.0-only
-set depends glibc gnugo sdl3 sdl3_image
-set makedepends_build go-tinyhat
-set options '!buildflags'
-set source "$pkgname-$pkgver.tar.gz::https://github.com/xyproto/monkeyjumpgo/archive/refs/tags/v$pkgver.tar.gz" \
-    hotkeys.patch \
-    bigboard.patch \
-    achievement.patch \
+pkgname = monkeyjumpgo
+pkgver = 1.0.4
+pkgrel = 6
+pkgdesc = 'Minimalistic GUI for playing Go against GNU Go (the Go port of Monkeyjump)'
+arch = i486 i686
+url = https://github.com/xyproto/monkeyjumpgo
+nvchecker = source=github github=xyproto/monkeyjumpgo prefix=v use_max_tag=true
+license = GPL-2.0-only
+depends = glibc gnugo sdl3 sdl3_image
+makedepends_build = go-tinyhat
+options = '!buildflags'
+source = (
+    "$pkgname-$pkgver.tar.gz::https://github.com/xyproto/monkeyjumpgo/archive/refs/tags/v$pkgver.tar.gz"
+    hotkeys.patch
+    bigboard.patch
+    achievement.patch
     scorewait.patch
-set sha256sums 74d263e593bdc442a631d7211f552bcf05c7cba4ca0a3ca4afb883c8efd5cb7c \
-    f3052f172c7a5cac167d861b9012a7da5d986826a9c9c8279b51c9b9e5e12a12 \
-    c45705b38a49f82acda890277faf5aacca6455b30f735921d3feb1a2e44459ed \
-    71e8585333a9a8bb26b878ece39032ec6f66c95a32650ddc0eec9e1f4856326f \
+)
+sha256sums = (
+    74d263e593bdc442a631d7211f552bcf05c7cba4ca0a3ca4afb883c8efd5cb7c
+    f3052f172c7a5cac167d861b9012a7da5d986826a9c9c8279b51c9b9e5e12a12
+    c45705b38a49f82acda890277faf5aacca6455b30f735921d3feb1a2e44459ed
+    71e8585333a9a8bb26b878ece39032ec6f66c95a32650ddc0eec9e1f4856326f
     4c69ffa73a15a90f4507ae202d82e6423ad040e26496dd7ee0653cff2a445486
+)
 # network: go build downloads its Go modules (builds have no network access otherwise)
-set -a options network
+options += network
 
-function prepare
-    patch -d $pkgname-$pkgver -Np1 -i "$srcdir/hotkeys.patch"; or return
-    patch -d $pkgname-$pkgver -Np1 -i "$srcdir/bigboard.patch"; or return
-    patch -d $pkgname-$pkgver -Np1 -i "$srcdir/achievement.patch"; or return
-    patch -d $pkgname-$pkgver -Np1 -i "$srcdir/scorewait.patch"; or return
-end
+prepare {
+    patch -d $pkgname-$pkgver -Np1 -i "$srcdir/hotkeys.patch"
+    patch -d $pkgname-$pkgver -Np1 -i "$srcdir/bigboard.patch"
+    patch -d $pkgname-$pkgver -Np1 -i "$srcdir/achievement.patch"
+    patch -d $pkgname-$pkgver -Np1 -i "$srcdir/scorewait.patch"
+}
 
-function build
-    cd $pkgname-$pkgver; or return
-    set -lx GOROOT /usr/lib/go-tinyhat
+build {
+    cd $pkgname-$pkgver
+    local export GOROOT = /usr/lib/go-tinyhat
     # A cross build on x86_64 has no go-tinyhat: the build environment's Go builds the same 386 binaries
-    test -d $GOROOT; or set GOROOT /usr/lib/go
-    set -lx GOPATH "$srcdir/gopath"
-    set -lx GOTOOLCHAIN local
-    set -lx CGO_ENABLED 1
-    set -lx GOARCH 386
-    set -lx GO386 (test $CARCH = i686; and echo sse2; or echo softfloat)
-    switch $CARCH
-        case aarch64
-            set GOROOT /usr/lib/go
-            set GOARCH arm64
-        case x86_64
-            set GOROOT /usr/lib/go
-            set GOARCH amd64
-    end
-    set -lx PATH "$GOROOT/bin" $PATH
-    go build -trimpath -buildvcs=false -ldflags "-s -w" -o monkeyjump; or return
-end
+    test -d $GOROOT || GOROOT = /usr/lib/go
+    local export GOPATH = "$srcdir/gopath"
+    local export GOTOOLCHAIN = local
+    local export CGO_ENABLED = 1
+    local export GOARCH = 386
+    local export GO386 = $(test $CARCH = i686 && echo sse2 || echo softfloat)
+    match $CARCH {
+        aarch64 {
+            GOROOT = /usr/lib/go
+            GOARCH = arm64
+        }
+        x86_64 {
+            GOROOT = /usr/lib/go
+            GOARCH = amd64
+        }
+    }
+    local export PATH = "$GOROOT/bin" $PATH
+    go build -trimpath -buildvcs=false -ldflags "-s -w" -o monkeyjump
+}
 
-function package
-    cd $pkgname-$pkgver; or return
-    make DESTDIR="$pkgdir" install; or return
-end
+package {
+    cd $pkgname-$pkgver
+    make DESTDIR="$pkgdir" install
+}

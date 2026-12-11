@@ -1,52 +1,59 @@
-set pkgname ft2-clone
-set pkgver 2.30
-set pkgrel 1
-set pkgdesc 'Portable Fasttracker II clone'
-set arch i486 i686 x32
-set url https://16-bits.org/ft2.php
-set nvchecker source=git git=https://github.com/8bitbubsy/ft2-clone.git prefix=v
-set license BSD-3-Clause MIT CC-BY-NC-SA-4.0
-set depends glibc libgcc libstdc++ alsa-lib sdl3 hicolor-icon-theme
+pkgname = ft2-clone
+pkgver = 2.30
+pkgrel = 1
+pkgdesc = 'Portable Fasttracker II clone'
+arch = i486 i686 x32
+url = https://16-bits.org/ft2.php
+nvchecker = source=git git=https://github.com/8bitbubsy/ft2-clone.git prefix=v
+license = BSD-3-Clause MIT CC-BY-NC-SA-4.0
+depends = glibc libgcc libstdc++ alsa-lib sdl3 hicolor-icon-theme
 # No libicns or gendesk: the .desktop file and 512x512 icon shipped in release/other/Freedesktop.org Resources are used
-set makedepends git cmake ninja
-set source "$pkgname::git+https://github.com/8bitbubsy/ft2-clone#tag=v$pkgver" \
+makedepends = git cmake ninja
+source = (
+    "$pkgname::git+https://github.com/8bitbubsy/ft2-clone#tag=v$pkgver"
     sdl3.patch
-set sha512sums fa85bbdb16a616e2817f4e87cfaddc712449f0acf84d3af479d1ef5940fc8b3ceac05f1c0877e4eb6c5d0672b731ec050605f62af8f24c8b0fc6c9957da6b4ae \
+)
+sha512sums = (
+    fa85bbdb16a616e2817f4e87cfaddc712449f0acf84d3af479d1ef5940fc8b3ceac05f1c0877e4eb6c5d0672b731ec050605f62af8f24c8b0fc6c9957da6b4ae
     aedf554233699296243a98dc7cce32511b257c1183006dab4b303e366d75e2544e833a1bb3d83a12bc1ef28d21049ab8daac4a27917cbdf8909cccab89b7c65e
-set b2sums e79910b0e3464c8e69648c0ca37f37ebba157265bcd0ac55fdb2298cb19e626f6749c820a5d78f561b3871fa861e48d83f4f7c1c4407f9a7be8db3e141f4a610 \
+)
+b2sums = (
+    e79910b0e3464c8e69648c0ca37f37ebba157265bcd0ac55fdb2298cb19e626f6749c820a5d78f561b3871fa861e48d83f4f7c1c4407f9a7be8db3e141f4a610
     1b9d108081fe87028a94cc3f16421fc8657ef528b87a1f403756774493de4acc1f4e1f227ab6db90bd85df9abf3e69b2916ae24d6e505b9e5336a4f9379e37a5
-set flags arch
+)
+flags = arch
 
-function prepare
-    cd $pkgname; or return
+prepare {
+    cd $pkgname
     # attempt repro build by using commit date as build date
-    set -l commit_date (git show --no-patch --format=%cd --date=format:'%d %B %Y'); or return
-    patch -p1 -i "$srcdir/sdl3.patch"; or return
-    sed -e "s/__DATE__/\"$commit_date\"/" -i src/ft2_about.c; or return
-end
+    local commit_date = $(git show --no-patch --format=%cd --date=format:'%d %B %Y')
+    patch -p1 -i "$srcdir/sdl3.patch"
+    sed -e "s/__DATE__/\"$commit_date\"/" -i src/ft2_about.c
+}
 
-function build
-    set -l cmake_options \
-        -B build \
-        -S $pkgname \
-        -G Ninja \
-        -W no-author \
-        -D CMAKE_BUILD_TYPE=None \
-        -D CMAKE_INSTALL_PREFIX=/usr
-    cmake $cmake_options; or return
-    cmake --build build; or return
-end
+build {
+    local cmake_options = (
+        -B build -S
+        $pkgname -G
+        Ninja -W
+        no-author -D
+        CMAKE_BUILD_TYPE=None -D
+        CMAKE_INSTALL_PREFIX=/usr
+    )
+    cmake $cmake_options
+    cmake --build build
+}
 
-function package
-    DESTDIR="$pkgdir" cmake --install build; or return
-    cd $pkgname; or return
+package {
+    DESTDIR="$pkgdir" cmake --install build
+    cd $pkgname
     # application icon and desktop file, as shipped upstream (the icon is renamed to $pkgname)
-    set -l res 'release/other/Freedesktop.org Resources'
-    install -vDm644 "$res/Fasttracker II clone.png" "$pkgdir/usr/share/icons/hicolor/512x512/apps/$pkgname.png"; or return
-    sed -e "s/^Icon=.*/Icon=$pkgname/" "$res/Fasttracker II clone.desktop" | install -vDm644 /dev/stdin "$pkgdir/usr/share/applications/$pkgname.desktop"; or return
-    install -vDm644 "$res/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE.freedesktop-resources"; or return
+    local res = 'release/other/Freedesktop.org Resources'
+    install -vDm644 "$res/Fasttracker II clone.png" "$pkgdir/usr/share/icons/hicolor/512x512/apps/$pkgname.png"
+    sed -e "s/^Icon=.*/Icon=$pkgname/" "$res/Fasttracker II clone.desktop" | install -vDm644 /dev/stdin "$pkgdir/usr/share/applications/$pkgname.desktop"
+    install -vDm644 "$res/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE.freedesktop-resources"
     # documentation
-    install -vDm644 -t "$pkgdir/usr/share/doc/$pkgname" README.md; or return
+    install -vDm644 -t "$pkgdir/usr/share/doc/$pkgname" README.md
     # licensing
-    install -vDm644 -t "$pkgdir/usr/share/licenses/$pkgname" LICENSE*; or return
-end
+    install -vDm644 -t "$pkgdir/usr/share/licenses/$pkgname" LICENSE*
+}

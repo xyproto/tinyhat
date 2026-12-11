@@ -1,23 +1,24 @@
-set pkgbase llvm
-set pkgname llvm-libs llvm clang lld
-set pkgver 23.1.5
-set pkgrel 2
-set arch i486 i686 x32
-set url https://llvm.org/
-set license 'Apache-2.0 WITH LLVM-exception'
-set makedepends cmake ninja python libffi zlib zstd libxml2 ncurses
-set source "https://github.com/llvm/llvm-project/releases/download/llvmorg-$pkgver/llvm-project-$pkgver.src.tar.xz"
-set -a options leakpath
-set sha256sums fb50b1eac93ddeb3aa8dab4cfe324dff74f4a9c2bdee6160c9e36188f8d06a6e
+pkgbase = llvm
+pkgname = llvm-libs llvm clang lld
+pkgver = 23.1.5
+pkgrel = 2
+arch = i486 i686 x32
+url = https://llvm.org/
+license = 'Apache-2.0 WITH LLVM-exception'
+makedepends = cmake ninja python libffi zlib zstd libxml2 ncurses
+source = "https://github.com/llvm/llvm-project/releases/download/llvmorg-$pkgver/llvm-project-$pkgver.src.tar.xz"
+options += leakpath
+sha256sums = fb50b1eac93ddeb3aa8dab4cfe324dff74f4a9c2bdee6160c9e36188f8d06a6e
 
-function build
-    set -l targets X86 AMDGPU
-    set -l cross
-    if string match -q -- '*-gcc' $CC
-        set targets AArch64 AMDGPU
-        set cross -DLLVM_HOST_TRIPLE=$CHOST \
-            "-DCROSS_TOOLCHAIN_FLAGS_NATIVE=-DCMAKE_TOOLCHAIN_FILE=;-DCMAKE_C_COMPILER=$CC_FOR_BUILD;-DCMAKE_CXX_COMPILER=$CXX_FOR_BUILD;-DCMAKE_C_FLAGS=-O2;-DCMAKE_CXX_FLAGS=-O2;-DLLVM_ENABLE_LIBXML2=OFF;-DLLVM_ENABLE_ZLIB=OFF;-DLLVM_ENABLE_ZSTD=OFF;-DLLVM_ENABLE_LIBEDIT=OFF;-DLLVM_ENABLE_FFI=OFF"
-    end
+build {
+    local targets = X86 AMDGPU
+    local cross = ()
+    if string match -q -- '*-gcc' $CC {
+        targets = AArch64 AMDGPU
+        cross = (
+            -DLLVM_HOST_TRIPLE=$CHOST "-DCROSS_TOOLCHAIN_FLAGS_NATIVE=-DCMAKE_TOOLCHAIN_FILE=;-DCMAKE_C_COMPILER=$CC_FOR_BUILD;-DCMAKE_CXX_COMPILER=$CXX_FOR_BUILD;-DCMAKE_C_FLAGS=-O2;-DCMAKE_CXX_FLAGS=-O2;-DLLVM_ENABLE_LIBXML2=OFF;-DLLVM_ENABLE_ZLIB=OFF;-DLLVM_ENABLE_ZSTD=OFF;-DLLVM_ENABLE_LIBEDIT=OFF;-DLLVM_ENABLE_FFI=OFF"
+        )
+    }
     cmake -S llvm-project-$pkgver.src/llvm -B build -G Ninja $cross \
         -DCMAKE_BUILD_TYPE=Release \
         -DCMAKE_C_FLAGS_RELEASE="-Os -DNDEBUG" \
@@ -25,7 +26,7 @@ function build
         -DCMAKE_INSTALL_PREFIX=/usr \
         -DCMAKE_SKIP_INSTALL_RPATH=ON \
         -DCMAKE_BUILD_RPATH='$ORIGIN/../lib' \
-        -DLLVM_TARGETS_TO_BUILD=(string join ';' $targets) \
+        -DLLVM_TARGETS_TO_BUILD=$(string join ';' $targets) \
         -DLLVM_ENABLE_PROJECTS="clang;clang-tools-extra;lld" \
         -DCLANG_CONFIG_FILE_SYSTEM_DIR=/etc/clang \
         -DLLVM_BUILD_LLVM_DYLIB=ON \
@@ -36,75 +37,77 @@ function build
         -DLLVM_INCLUDE_EXAMPLES=OFF \
         -DLLVM_INCLUDE_BENCHMARKS=OFF \
         -DLLVM_INCLUDE_DOCS=OFF \
-        -DLLVM_PARALLEL_LINK_JOBS=2; or return
-    env -u CMAKE_TOOLCHAIN_FILE ninja $NINJAFLAGS -C build; or return
-end
+        -DLLVM_PARALLEL_LINK_JOBS=2
+    env -u CMAKE_TOOLCHAIN_FILE ninja $NINJAFLAGS -C build
+}
 
-function package_llvm-libs
-    set pkgdesc 'LLVM runtime libraries, built for X86 and AMDGPU (AArch64 and AMDGPU on aarch64)'
-    set depends gcc-libs zlib zstd libffi libxml2 ncurses
-    set provides libLLVM.so
-    set -l major (string split -f1 . -- $pkgver)
-    mkdir -p "$pkgdir/usr/lib"; or return
-    cp -a build/lib/libLLVM*.so* build/lib/libLTO*.so* build/lib/libRemarks*.so* "$pkgdir/usr/lib/"; or return
-    cd "$pkgdir/usr/lib"; or return
-    set -l real (ls -S libLLVM*.so* | head -1)
-    test -e "libLLVM-$major.so"; or ln -sf "$real" "libLLVM-$major.so"; or return
-    test -e libLLVM.so; or ln -sf "$real" libLLVM.so; or return
-    install -Dm644 "$srcdir/llvm-project-$pkgver.src/llvm/LICENSE.TXT" "$pkgdir/usr/share/licenses/$pkgname/LICENSE.TXT"; or return
-end
+package_llvm-libs {
+    pkgdesc = 'LLVM runtime libraries, built for X86 and AMDGPU (AArch64 and AMDGPU on aarch64)'
+    depends = gcc-libs zlib zstd libffi libxml2 ncurses
+    provides = libLLVM.so
+    local major = $(string split -f1 . -- $pkgver)
+    mkdir -p "$pkgdir/usr/lib"
+    cp -a build/lib/libLLVM*.so* build/lib/libLTO*.so* build/lib/libRemarks*.so* "$pkgdir/usr/lib/"
+    cd "$pkgdir/usr/lib"
+    local real = $(ls -S libLLVM*.so* | head -1)
+    test -e "libLLVM-$major.so" || ln -sf "$real" "libLLVM-$major.so"
+    test -e libLLVM.so || ln -sf "$real" libLLVM.so
+    install -Dm644 "$srcdir/llvm-project-$pkgver.src/llvm/LICENSE.TXT" "$pkgdir/usr/share/licenses/$pkgname/LICENSE.TXT"
+}
 
-function package_llvm
-    set pkgdesc 'LLVM development files and tools'
-    set depends "llvm-libs=$pkgver"
-    set -l major (string split -f1 . -- $pkgver)
-    DESTDIR="$pkgdir" cmake --install build; or return
-    set -l files "$pkgdir"/usr/lib/lib{LLVM,LTO,Remarks,clang-cpp}*.so* "$pkgdir"/usr/lib/liblld*.a
+package_llvm {
+    pkgdesc = 'LLVM development files and tools'
+    depends = "llvm-libs=$pkgver"
+    local major = $(string split -f1 . -- $pkgver)
+    DESTDIR="$pkgdir" cmake --install build
+    local files = "$pkgdir"/usr/lib/lib{LLVM,LTO,Remarks,clang-cpp}*.so* "$pkgdir"/usr/lib/liblld*.a
     rm -f $files
     rm -rf "$pkgdir/usr/lib/clang"
     rm -f "$pkgdir"/usr/bin/{clang,"clang-$major",clang++,clangd,clang-format}
     rm -f "$pkgdir"/usr/bin/{lld,ld.lld,ld64.lld,lld-link,wasm-ld}
     rm -rf "$pkgdir"/usr/include/lld "$pkgdir"/usr/lib/cmake/lld
-    install -Dm644 "$srcdir/llvm-project-$pkgver.src/llvm/LICENSE.TXT" "$pkgdir/usr/share/licenses/$pkgname/LICENSE.TXT"; or return
-end
+    install -Dm644 "$srcdir/llvm-project-$pkgver.src/llvm/LICENSE.TXT" "$pkgdir/usr/share/licenses/$pkgname/LICENSE.TXT"
+}
 
-function package_clang
-    set pkgdesc 'C and C++ compiler with clangd and clang-format, built for X86 and AMDGPU (AArch64 and AMDGPU on aarch64)'
-    set depends "llvm-libs=$pkgver" clang-gcc-support
-    set -l major (string split -f1 . -- $pkgver)
-    mkdir -p "$pkgdir/usr/bin" "$pkgdir/usr/lib"; or return
-    cp -a build/lib/libclang-cpp*.so* "$pkgdir/usr/lib/"; or return
-    cp -a build/lib/clang "$pkgdir/usr/lib/"; or return
-    for b in clang "clang-$major" clang++ clangd clang-format
-        if test -e "build/bin/$b"
-            cp -a "build/bin/$b" "$pkgdir/usr/bin/"; or return
-        end
-    end
-    cd "$pkgdir/usr/lib/clang"; or return
+package_clang {
+    pkgdesc = 'C and C++ compiler with clangd and clang-format, built for X86 and AMDGPU (AArch64 and AMDGPU on aarch64)'
+    depends = "llvm-libs=$pkgver" clang-gcc-support
+    local major = $(string split -f1 . -- $pkgver)
+    mkdir -p "$pkgdir/usr/bin" "$pkgdir/usr/lib"
+    cp -a build/lib/libclang-cpp*.so* "$pkgdir/usr/lib/"
+    cp -a build/lib/clang "$pkgdir/usr/lib/"
+    for b in clang "clang-$major" clang++ clangd clang-format {
+        if test -e "build/bin/$b" {
+            cp -a "build/bin/$b" "$pkgdir/usr/bin/"
+        }
+    }
+    cd "$pkgdir/usr/lib/clang"
     rm -rf analyze-c++ analyze-cc ccc-analyzer intercept-cc
-    set -l files */include/arm* */include/riscv* */include/hexagon* */include/hvx* \
-        */include/msa.h */include/htm* */include/vecintrin.h */include/s390intrin.h */include/velintrin* \
-        */include/wasm* */include/__clang_cuda* */include/__clang_hip* */include/cuda_wrappers \
-        */include/openmp_wrappers */include/ppc_wrappers */include/llvm_libc_wrappers */include/altivec.h
+    local files = (
+        */include/arm* */include/riscv* */include/hexagon* */include/hvx* */include/msa.h */include/htm* */include/vecintrin.h
+        */include/s390intrin.h */include/velintrin* */include/wasm* */include/__clang_cuda* */include/__clang_hip*
+        */include/cuda_wrappers */include/openmp_wrappers */include/ppc_wrappers */include/llvm_libc_wrappers
+        */include/altivec.h
+    )
     rm -rf $files
-    install -Dm644 "$srcdir/llvm-project-$pkgver.src/clang/LICENSE.TXT" "$pkgdir/usr/share/licenses/$pkgname/LICENSE.TXT"; or return
-end
+    install -Dm644 "$srcdir/llvm-project-$pkgver.src/clang/LICENSE.TXT" "$pkgdir/usr/share/licenses/$pkgname/LICENSE.TXT"
+}
 
-function package_lld
-    set pkgdesc 'Linker from the LLVM project, with its static libraries for programs that embed it'
-    set depends "llvm-libs=$pkgver"
-    set -l root "$srcdir/lld-install"
+package_lld {
+    pkgdesc = 'Linker from the LLVM project, with its static libraries for programs that embed it'
+    depends = "llvm-libs=$pkgver"
+    local root = "$srcdir/lld-install"
     rm -rf "$root"
-    DESTDIR="$root" cmake --install build; or return
-    mkdir -p "$pkgdir/usr/bin" "$pkgdir/usr/lib/cmake" "$pkgdir/usr/include"; or return
-    for b in lld ld.lld ld64.lld lld-link wasm-ld
-        if test -e "$root/usr/bin/$b"; or test -L "$root/usr/bin/$b"
-            cp -a "$root/usr/bin/$b" "$pkgdir/usr/bin/"; or return
-        end
-    end
-    cp -a "$root"/usr/lib/liblld*.a "$pkgdir/usr/lib/"; or return
-    cp -a "$root/usr/lib/cmake/lld" "$pkgdir/usr/lib/cmake/"; or return
-    cp -a "$root/usr/include/lld" "$pkgdir/usr/include/"; or return
+    DESTDIR="$root" cmake --install build
+    mkdir -p "$pkgdir/usr/bin" "$pkgdir/usr/lib/cmake" "$pkgdir/usr/include"
+    for b in lld ld.lld ld64.lld lld-link wasm-ld {
+        if test -e "$root/usr/bin/$b" || test -L "$root/usr/bin/$b" {
+            cp -a "$root/usr/bin/$b" "$pkgdir/usr/bin/"
+        }
+    }
+    cp -a "$root"/usr/lib/liblld*.a "$pkgdir/usr/lib/"
+    cp -a "$root/usr/lib/cmake/lld" "$pkgdir/usr/lib/cmake/"
+    cp -a "$root/usr/include/lld" "$pkgdir/usr/include/"
     rm -rf "$root"
-    install -Dm644 "$srcdir/llvm-project-$pkgver.src/lld/LICENSE.TXT" "$pkgdir/usr/share/licenses/$pkgname/LICENSE.TXT"; or return
-end
+    install -Dm644 "$srcdir/llvm-project-$pkgver.src/lld/LICENSE.TXT" "$pkgdir/usr/share/licenses/$pkgname/LICENSE.TXT"
+}

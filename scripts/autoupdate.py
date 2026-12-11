@@ -4,7 +4,7 @@
 1. TINYBUILDs ported from Arch PKGBUILDs whose upstream version is newer in the Arch Linux package databases (core and extra)
    get their pkgver/pkgrel bumped to Arch's version, with checksums regenerated from the upstream sources.
    Releases that only repackage the same upstream version are reported, not applied.
-2. Tiny Hat's own TINYBUILDs that have 'set nvchecker' settings move to the latest upstream release.
+2. Tiny Hat's own TINYBUILDs that have nvchecker = ... settings move to the latest upstream release.
 3. TINYBUILDs ported from Arch where upstream (nvchecker) is ahead of Arch are only reported.
 4. The prebuilt package locks of the x86_64 and aarch64 images and build environments are refreshed
    (like "make lock-x86_64 lock-aarch64" with REFRESH=1).
@@ -176,7 +176,7 @@ def arch_updates(report, only):
 
 
 def nvchecker_entries():
-    """nvchecker settings per package directory, from 'set nvchecker' in its TINYBUILD."""
+    """nvchecker settings per package directory, from the nvchecker = ... line in its TINYBUILD."""
     out = {}
     for base in distro.packages():
         conf = distro.nvchecker(base)
@@ -229,7 +229,7 @@ def run_nvchecker(entries):
 def bump(base, new, pkgrel="1"):
     """Move a TINYBUILD to a new upstream version and regenerate its checksums from the upstream sources."""
     d = os.path.join(TOP, "packages", base)
-    if re.search(r"^set (-g )?_(commit|tag|rev) ", open(os.path.join(d, "TINYBUILD")).read(), re.M):
+    if re.search(r"^_(commit|tag|rev) = ", open(os.path.join(d, "TINYBUILD")).read(), re.M):
         raise ManualUpdate("the TINYBUILD pins a commit")
     if FORBIDDEN_HOST in open(os.path.join(d, ".SRCINFO")).read():
         raise ManualUpdate(f"sources on {FORBIDDEN_HOST}")
@@ -264,7 +264,7 @@ def upstream_updates(report, only, apply_bumps):
             continue
         if e.get("source") == "sources":
             tinybuild = os.path.join(TOP, "packages", base, "TINYBUILD")
-            m = re.search(r"^set pkgver ['\"]?([^'\"\s#]+)", open(tinybuild).read(), re.M)
+            m = re.search(r"^pkgver = ['\"]?([^'\"\s#]+)", open(tinybuild).read(), re.M)
             old = m.group(1) if m else ""
             if not old or pkg.vercmp(new, old) <= 0:
                 continue

@@ -1,32 +1,32 @@
-set pkgname libfdk-aac
-set pkgver 3.0.0
-set pkgrel 3
-set pkgdesc 'Fraunhofer FDK AAC codec library'
-set arch i486 i686 x32
-set url https://sourceforge.net/projects/opencore-amr/
-set nvchecker source=git git=https://github.com/mstorsjo/fdk-aac.git prefix=v
-set license LicenseRef-Fraunhofer
-set depends glibc
-set makedepends git
-set provides libfdk-aac.so
-set source "git+https://github.com/mstorsjo/fdk-aac.git#tag=v$pkgver"
-set sha256sums bb97dce7e1492fe9c1373896e3bcae221ad5f2b76f95b5ee568b90499461212e
-set flags arch
+pkgname = libfdk-aac
+pkgver = 3.0.0
+pkgrel = 3
+pkgdesc = 'Fraunhofer FDK AAC codec library'
+arch = i486 i686 x32
+url = https://sourceforge.net/projects/opencore-amr/
+nvchecker = source=git git=https://github.com/mstorsjo/fdk-aac.git prefix=v
+license = LicenseRef-Fraunhofer
+depends = glibc
+makedepends = git
+provides = libfdk-aac.so
+source = "git+https://github.com/mstorsjo/fdk-aac.git#tag=v$pkgver"
+sha256sums = bb97dce7e1492fe9c1373896e3bcae221ad5f2b76f95b5ee568b90499461212e
+flags = arch
 
-function prepare
-    cd fdk-aac; or return
-    ./autogen.sh; or return
-    sed -i "s/^static unsigned int fpuctrl_\(get\|set\)SSE_mxcsr/__attribute__((target(\"sse\"))) &/" xhe-aac/mathlib/src/opt/fpucontrol_opt.h; or return
-end
+prepare {
+    cd fdk-aac
+    ./autogen.sh
+    sed -i "s/^static unsigned int fpuctrl_\(get\|set\)SSE_mxcsr/__attribute__((target(\"sse\"))) &/" xhe-aac/mathlib/src/opt/fpucontrol_opt.h
+}
 
-function build
-    cd fdk-aac; or return
-    ./configure --prefix=/usr --disable-static LIBS=-lstdc++; or return
-    make; or return
-end
+build {
+    cd fdk-aac
+    ./configure --prefix=/usr --disable-static LIBS=-lstdc++
+    make
+}
 
-function package
-    cd fdk-aac; or return
-    make DESTDIR="$pkgdir" install; or return
-    install -Dm 644 NOTICE -t "$pkgdir"/usr/share/licenses/$pkgname/; or return
-end
+package {
+    cd fdk-aac
+    make DESTDIR="$pkgdir" install
+    install -Dm 644 NOTICE -t "$pkgdir"/usr/share/licenses/$pkgname/
+}
