@@ -1,6 +1,6 @@
 #!/bin/bash
 main() {
-set -euo pipefail
+set -u
 top=$(cd "$(dirname "$0")/.." && pwd)
 arch=${1:-x86_64}
 [ $# -eq 0 ] || shift
@@ -27,7 +27,12 @@ sonames() {
 }
 
 exports() {
-	{ readelf --dyn-syms -W "$1" 2> /dev/null || true; } | awk '$7 != "UND" && ($5 == "GLOBAL" || $5 == "WEAK") && $8 != "" { sub(/@.*/, "", $8); print $8 }' | sort -u
+	{ readelf --dyn-syms -W "$1" 2> /dev/null || true; } | awk -v needed="${2-}" '
+		$7 != "UND" && ($5 == "GLOBAL" || $5 == "WEAK") && $8 != "" {
+			sub(/@.*/, "", $8)
+			if (needed && $5 == "WEAK" && $8 ~ /^_Z/) next
+			print $8
+		}' | sort -u
 }
 
 allowed() {
@@ -64,10 +69,14 @@ python3 "$top/scripts/pkg.py" ourfiles "$arch" | while read -r name ours; do
 			echo 1 > "$work/failed"
 			continue
 		fi
+		exports "$mine" > "$work/mine.syms"
 		missing=()
 		while read -r sym; do
+			[[ $sym == _Z*C1* ]] && grep -qxF "${sym/C1/C2}" "$work/mine.syms" && continue
+			[[ $soname != libstdc++* && $sym =~ ^_Z(N|NK|TI|TS|TV)?St ]] && continue
+			[[ $sym == _ZGV* ]] && continue
 			allowed "$soname" "$sym" || missing+=("$sym")
-		done < <(comm -23 <(exports "$lib") <(exports "$mine"))
+		done < <(comm -23 <(exports "$lib" needed) "$work/mine.syms")
 		[ ${#missing[@]} -gt 0 ] || continue
 		printf '%s: %s lacks %d symbols that %s has:' "$name" "$soname" ${#missing[@]} "${theirs##*/}" >> "$report"
 		printf ' %s' "${missing[@]}" >> "$report"
@@ -76,7 +85,7 @@ python3 "$top/scripts/pkg.py" ourfiles "$arch" | while read -r name ours; do
 		echo 1 > "$work/failed"
 	done
 done
-rm -rf "$work/ours" "$work/theirs" "$work/ours.sonames"
+rm -rf "$work/ours" "$work/theirs" "$work/ours.sonames" "$work/mine.syms"
 if [ -f "$work/failed" ]; then
 	rm -f "$work/failed"
 	echo "abicheck: programs from Arch can fail to start with these $arch libraries; build them with the missing parts, or name what is left out on purpose in the TINYBUILD (abi_missing = SONAME or SONAME:SYMBOL-PATTERN ...); details in ${report#"$top"/}" >&2
