@@ -65,6 +65,23 @@ The goals for this distro are:
 
 Its boot menu also has MemTest86+ and a FreeDOS live image with a couple of games. Note that the FreeDOS image is not persistent (yet)!
 
+### Emulators and compilers
+
+Emulators and game engines:
+
+* DOSBox-X (DOS), ScummVM (adventure games), ZSNES (SNES), mGBA (Game Boy Advance), VICE (Commodore 64 and other Commodore computers)
+* Nestopia (NES), BlastEm (Mega Drive / Genesis) and Fuse (ZX Spectrum), as libretro cores run by `tinyhat-play`
+* TIC-80 (fantasy console) and Octo (CHIP-8)
+* Wine (Windows programs, x86 editions only)
+
+Compilers and languages:
+
+* C and C++: clang and lld (the default compiler), tcc, Brim, gdb, make and ccache
+* Assembly: nasm
+* Retro targets: cc65 (6502: NES, C64 and others), pvsneslib (SNES), arm-none-eabi-gcc with gba-dev (GBA), z88dk (Z80, ZX Spectrum) and Open Watcom (DOS)
+* Windows: `winegcc` builds Win32 and Win64 programs (x86 editions, see `~/cprojects/win32` and `~/cprojects/win64`)
+* Scripting: Python (with Pyxel and turtle), LÖVE with Lua and Fennel, bwBASIC, fish and bash
+
 ### Reproducible builds
 
 * Each release has a `SHA256SUMS` file with the SHA256 hash sum, as well as a detached GPG signature for the hash sum named `SHA256SUMS.asc`.
@@ -79,7 +96,12 @@ missing.
 
 For `make i486`, `make i686`, `make x86_64`, `make x86_64_v3`, `make aarch64`, `make rpi3`, `make rpi4` and `make rpi5`:
 
-    bubblewrap cpio fish git ninja python
+    bash bubblewrap cpio git ninja python rust
+
+Every package is built from source, from a `TINYBUILD` file in `packages/`. `makep` builds them, in a bubblewrap
+sandbox, and both are written in [tinyshell](packages/tinyshell/tinyshell.1), a small shell for packaging. clang is
+the default compiler. There are three build environments: x86_64 (for the x86_64 and x86_64_v3 editions), i486 (for
+the i486 and i686 editions, bootstrapped from x86_64) and aarch64 (for the ARM editions, cross-compiled from x86_64).
 
 `make dist` also needs a GnuPG secret key, for signing `SHA256SUMS`.
 
@@ -87,7 +109,7 @@ For `make run`, `make qemutest` and `make boottest`, these packages are also nee
 
     edk2-aarch64 imagemagick qemu-system-aarch64 qemu-system-x86
 
-For `make autoupdate`, these packages are needed along with `fish`, `git` and `python`:
+For `make autoupdate`, these packages are needed along with `git` and `python`:
 
     nvchecker pacman-contrib python-jq python-lxml
 
