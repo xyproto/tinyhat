@@ -112,7 +112,7 @@ if [ -n "$bootstrap" ]; then
   dest=$boot
   work=$top/build/chroot/boot-$base
 fi
-epoch=${SOURCE_DATE_EPOCH:-$(git -C "$top" log -1 --format=%ct 2> /dev/null || echo 315532800)}
+epoch=${SOURCE_DATE_EPOCH:?is not set; make, build.sh and scripts/rebuild.sh set it}
 tc=x86_64-pc-linux-gnux32
 path=/usr/bin:/usr/bin/site_perl:/usr/bin/vendor_perl:/usr/bin/core_perl
 libpath=

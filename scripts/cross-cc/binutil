@@ -1,4 +1,5 @@
 #!/bin/sh
+main() {
 unset LD_PRELOAD
 export LD_LIBRARY_PATH=/host/usr/lib
 n=${0##*/}
@@ -10,3 +11,5 @@ ar | nm | ranlib)
 	;;
 esac
 exec /host/usr/bin/aarch64-linux-gnu-"$n" "$@"
+}
+main "$@"; exit

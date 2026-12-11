@@ -16,14 +16,7 @@ if [ "$arch" = aarch64 ]; then
 fi
 rm -rf "$work"
 mkdir -p "$work/bin" "$work/dev" "$work/proc" "$work/sys" "$work/run" "$work/newroot"
-# With TINYHAT_OWN=1, only packages that our TINYBUILDs build, in the versions they give, never prebuilt ones
-pkgfile() {
-  if [ -n "${TINYHAT_OWN-}" ]; then
-    python3 "$top/scripts/build_planner.py" pkgfile "$1" "$arch" "$2"
-  else
-    python3 "$top/scripts/pkg.py" repofile "$1" "$arch" "$2"
-  fi
-}
+pkgfile() { python3 "$top/scripts/pkg.py" repofile "$1" "$arch" "$2"; }
 x() {
   p=$1
   shift
@@ -52,7 +45,7 @@ missing=$(find "$work" -type f -exec sh -c 'readelf -d "$1" 2>/dev/null' sh {} \
     [ -e "$work/usr/lib/$lib" ] || echo "$lib"
   done)
 [ -z "$missing" ] || { echo "mkinitramfs.sh: libraries needed but not in the initramfs:" $missing >&2; exit 1; }
-find "$work" -exec touch -h -d "@${SOURCE_DATE_EPOCH:-315532800}" {} +
+find "$work" -exec touch -h -d "@${SOURCE_DATE_EPOCH:?is not set; make, build.sh and scripts/rebuild.sh set it}" {} +
 (cd "$work" && find . -mindepth 1 | LC_ALL=C sort | cpio --quiet --reproducible -o -H newc -R 0:0) | zstd -q -19 -T0 -f -o "$out"
 }
 main "$@"; exit

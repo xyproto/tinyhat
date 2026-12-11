@@ -25,27 +25,24 @@ ENV_ONLY = {"python", "perl", "ruby", "nodejs", "lua", "tcl", "glibc", "gcc", "g
 
 
 def parse(path):
-    base, pkgs, cur, constraints = {}, {}, None, {}
-    with open(path) as f:
-        for line in f:
-            line = line.rstrip("\n")
-            if not line.strip():
-                continue
-            k, _, v = line.strip().partition(" =")
-            v = v.strip()
-            if not line.startswith("\t"):
-                if k == "pkgname":
-                    cur = pkgs.setdefault(v, {})
-                elif k == "pkgbase":
-                    base["pkgbase"] = v
-                continue
-            target = base if cur is None else cur
-            target.setdefault(k, [])
-            if v:
-                target[k].append(pkg.strip_ver(v))
-                m = re.fullmatch(r"([^<>=]+)(>=|<=|=|>|<)(.+)", v)
-                if m and k in ("depends", "depends_i486", "makedepends", "makedepends_i486"):
-                    constraints.setdefault(m.group(1), []).append((m.group(2), m.group(3)))
+    raw_base, raw_pkgs = pkg.read_srcinfo(path)
+    constraints = {}
+
+    def stripped(fields):
+        out = {}
+        for k, vals in fields.items():
+            out[k] = [pkg.strip_ver(v) for v in vals]
+            if k in ("depends", "depends_i486", "makedepends", "makedepends_i486"):
+                for v in vals:
+                    m = re.fullmatch(r"([^<>=]+)(>=|<=|=|>|<)(.+)", v)
+                    if m:
+                        constraints.setdefault(m.group(1), []).append((m.group(2), m.group(3)))
+        return out
+
+    base = stripped({k: v for k, v in raw_base.items() if k != "pkgbase"})
+    if "pkgbase" in raw_base:
+        base["pkgbase"] = raw_base["pkgbase"][0]
+    pkgs = {name: stripped(fields) for name, fields in raw_pkgs.items()}
 
     def get(fields, key):
         return fields.get(key, base.get(key, [])) + fields.get(key + "_i486", base.get(key + "_i486", []))

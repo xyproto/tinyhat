@@ -566,7 +566,7 @@ NAMES = {
 INDEX = """[Icon Theme]
 Name=Tiny Hat
 Comment=Chunky pixel art icons for Tiny Hat
-Inherits=hicolor
+Inherits=pixelitos-dark,hicolor
 Directories=32x32/apps,16x16/apps
 Example=applications-games
 

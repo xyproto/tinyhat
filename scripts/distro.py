@@ -243,8 +243,6 @@ def main():
         write_if_changed(args[1], view(args[0]))
     elif cmd == "lockfile":
         write_if_changed(args[1], lock_lines(args[0]))
-    elif cmd == "source":
-        print(packages().get(args[0], {}).get("source", "arch"))
     elif cmd == "mirrors":
         for prefix, urls in section("mirrors").items():
             print(prefix, " ".join(urls))
@@ -258,8 +256,6 @@ def main():
         print(" ".join(section(args[0]).get(args[1] if len(args) > 1 else "packages", [])))
     elif cmd == "get":
         print(section(args[0])[args[1]])
-    elif cmd == "local":
-        print(" ".join(section(args[0]).get("local", [])))
     elif cmd == "platforms":
         print(" ".join(section("platform")))
     elif cmd == "platform":

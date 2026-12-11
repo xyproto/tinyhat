@@ -9,39 +9,20 @@ sfs=${3:?}
 lock=$(readlink -f "$4")
 licdir=$(readlink -f "$5")
 repo=$top/build/repo
-section=image
-arch=i686
 strip=strip
 bcj=x86
-userland() { awk '$2 != "linux-tinyhat"' "$lock"; }
-pacarch="pentium4 i686"
+epoch=2026-10-05T00:00:00Z
 platform=${root##*/rootfs-}
-if python3 "$top/scripts/distro.py" platform "$platform" arch > /dev/null 2>&1; then
-  arch=$(python3 "$top/scripts/distro.py" platform "$platform" arch)
-  section=$(python3 "$top/scripts/distro.py" platform "$platform" packages)
-  pacarch=$(python3 "$top/scripts/distro.py" platform "$platform" pacman_arch)
-  [ "$(python3 "$top/scripts/distro.py" platform "$platform" build_env)" = i486 ] || repo=$top/build/repo-$arch
-  if [ "$arch" = aarch64 ]; then
-    strip=llvm-strip
-    bcj=arm64
-  fi
-elif userland | grep -q -- '-i486\.pkg\.tar'; then
-  arch=i486
-  section=image-i486
-  pacarch=i486
-elif userland | grep -q -- '-x32\.pkg\.tar'; then
-  arch=x32
-elif userland | grep -q -- '-aarch64\.pkg\.tar'; then
-  arch=aarch64
-  repo=$top/build/repo-aarch64
-  section=image-aarch64
+arch=$(python3 "$top/scripts/distro.py" platform "$platform" arch) || {
+  echo "mkrootfs.sh: $platform is not a [platform.*] table in distro.toml" >&2
+  exit 1
+}
+section=$(python3 "$top/scripts/distro.py" platform "$platform" packages)
+pacarch=$(python3 "$top/scripts/distro.py" platform "$platform" pacman_arch)
+[ "$(python3 "$top/scripts/distro.py" platform "$platform" build_env)" = i486 ] || repo=$top/build/repo-$arch
+if [ "$arch" = aarch64 ]; then
   strip=llvm-strip
   bcj=arm64
-elif userland | grep -q -- '-x86_64\.pkg\.tar'; then
-  arch=x86_64
-  repo=$top/build/repo-x86_64
-  section=image-x86_64
-  pacarch=x86_64
 fi
 like=$arch
 [ "$arch" != x86_64_v3 ] || like=x86_64
@@ -81,12 +62,6 @@ case $mode in
       b=${b%%.*}
       case " $(echo $boost) " in *" $b "*) ;; *) rm -f "$f" ;; esac
     done
-    if [ "$arch" = x32 ]; then
-      ln -sfn usr/lib "$root/libx32"
-      ln -sfn lib "$root/usr/libx32"
-      mkdir -p "$root/etc/ld.so.conf.d"
-      echo /usr/lib32 > "$root/etc/ld.so.conf.d/lib32.conf"
-    fi
     for p in $(python3 scripts/distro.py packages image strip_unneeded); do
       for f in "$root"/$p; do
         [ ! -e "$f" ] || scripts/x86_64-tool.sh "$strip" --strip-unneeded "$f"
@@ -104,19 +79,15 @@ case $mode in
     for lib in "$root"/usr/lib/python3.*; do
       [ -d "$lib" ] || continue
       v=${lib##*/python}
-      [ "$(python3 -c 'import sys; print("%d.%d" % sys.version_info[:2])')" = "$v" ] || continue
+      if [ "$(python3 -c 'import sys; print("%d.%d" % sys.version_info[:2])')" != "$v" ]; then
+        echo "mkrootfs.sh: the host has no Python $v, so the image gets no compiled Python modules" >&2
+        continue
+      fi
       python3 -m compileall -q -b -j 0 -d "/usr/lib/python$v" -x '/site-packages/' --invalidation-mode unchecked-hash "$lib" > /dev/null || true
       find "$lib" -path "$lib/site-packages" -prune -o -name '*.py' -type f -exec sh -c 'for f; do [ ! -f "${f}c" ] || rm -f "$f"; done' sh {} +
       find "$lib" -path '*/__pycache__/*.pyc' -not -path "$lib/site-packages/*" -type f -delete
       find "$lib" -depth -type d -name __pycache__ -empty -not -path "$lib/site-packages/*" -delete
     done
-    python3 - "$root"/usr/lib/systemd/libsystemd-core-*.so << 'EOF'
-import sys
-d = open(sys.argv[1], "rb").read()
-old = b"\0\x1b[0;32m\0"
-assert d.count(old) == 1, "systemd OK colour not found"
-open(sys.argv[1], "wb").write(d.replace(old, b"\0\x1b[0;36m\0"))
-EOF
 
     case $arch in
       i486 | i686)
@@ -124,11 +95,6 @@ EOF
         grep -q '^Server' "$root/etc/pacman.d/mirrorlist"
         sed -i 's|^HoldPkg .*|&\nInclude = /etc/pacman.d/source-built.conf|' "$root/etc/pacman.conf"
         grep -q '^Include = /etc/pacman.d/source-built.conf$' "$root/etc/pacman.conf"
-        ;;
-      x32)
-        awk '/^\[/ { skip = ($0 ~ /^\[(core|extra|community|compat)\]$/) } !skip' "$root/etc/pacman.conf" > "$root/etc/pacman.conf.new"
-        mv "$root/etc/pacman.conf.new" "$root/etc/pacman.conf"
-        ! grep -qE '^\[(core|extra|community|compat)\]' "$root/etc/pacman.conf"
         ;;
       x86_64 | x86_64_v3)
         sed -i -E 's@^#(Server = https://(geo\.mirror\.pkgbuild\.com|mirrors\.kernel\.org/archlinux)/)@\1@' "$root/etc/pacman.d/mirrorlist"
@@ -147,16 +113,18 @@ EOF
       case $upgradable in *" $p "*) continue ;; esac
       inlock "$p" && ignorepkgs="$ignorepkgs $p"
     done
-    printf '%s\n' $ignorepkgs glfw-x11 glfw-wayland | xargs -n 16 | sed 's/^/IgnorePkg = /' >"$root/etc/pacman.conf.ignore"
+    [ -n "$ignorepkgs" ] || { echo "mkrootfs.sh: no packages for IgnorePkg" >&2; exit 1; }
+    replaced=$(for p in $ignorepkgs; do
+      awk '/^%/ { on = ($0 == "%REPLACES%"); next } on && NF' "$root"/var/lib/pacman/local/"$p"-[0-9]*/desc 2> /dev/null || true
+    done | sed 's/[<>=].*//')
+    printf '%s\n' $ignorepkgs $replaced | awk '!seen[$0]++' | xargs -n 16 | sed 's/^/IgnorePkg = /' >"$root/etc/pacman.conf.ignore"
     sed -i -e "/^#IgnorePkg *=/{r $root/etc/pacman.conf.ignore" -e 'd}' "$root/etc/pacman.conf"
     rm -f "$root/etc/pacman.conf.ignore"
-    grep '^IgnorePkg = ' "$root/etc/pacman.conf" | grep -qw pt2-clone
     sed -i 's|^CheckSpace$|&\nILoveCandy|' "$root/etc/pacman.conf"
     grep -qx ILoveCandy "$root/etc/pacman.conf"
     sed -i 's|^#Color$|Color|' "$root/etc/pacman.conf"
     grep -qx Color "$root/etc/pacman.conf"
-    grep '^IgnorePkg = ' "$root/etc/pacman.conf" | grep -qw sdl3
-    case $arch in aarch64 | x32) pacarch=$arch ;; esac
+    grep -q '^IgnorePkg = ' "$root/etc/pacman.conf"
     sed -i "s|^Architecture = auto$|Architecture = $pacarch|" "$root/etc/pacman.conf"
     grep -q "^Architecture = $pacarch$" "$root/etc/pacman.conf"
     ;;
@@ -187,11 +155,11 @@ EOF
     mkdir -p "$root/usr/share/licenses/tinyhat"
     cp -a "$licdir/." "$root/usr/share/licenses/tinyhat/"
 
-    if [ "${SOURCE_DATE_EPOCH:-0}" -lt "$(date -u -d 2026-10-05T00:00:00Z +%s)" ]; then
-      echo "mkrootfs.sh: SOURCE_DATE_EPOCH ($SOURCE_DATE_EPOCH) is before 2026-10-05; mksquashfs stamps /usr/lib/clock-epoch with it, and systemd would then reset a correct clock to it" >&2
+    if [ "${SOURCE_DATE_EPOCH:-0}" -lt "$(date -u -d "$epoch" +%s)" ]; then
+      echo "mkrootfs.sh: SOURCE_DATE_EPOCH ($SOURCE_DATE_EPOCH) is before $epoch; mksquashfs stamps /usr/lib/clock-epoch with it, and systemd would then reset a correct clock to it" >&2
       exit 1
     fi
-    touch -d 2026-10-05T00:00:00Z "$root/usr/lib/clock-epoch"
+    touch -d "$epoch" "$root/usr/lib/clock-epoch"
     [ ! -x "$root/usr/bin/fish" ] || grep -qx /usr/bin/fish "$root/etc/shells" || printf '/bin/fish\n/usr/bin/fish\n' >> "$root/etc/shells"
     term=$(sed -n 's/^term=//p' "$root/etc/xdg/foot/foot.ini")
     [ -f "$root/usr/share/terminfo/${term%"${term#?}"}/$term" ]

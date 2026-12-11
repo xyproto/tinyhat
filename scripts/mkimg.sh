@@ -3,7 +3,7 @@ main() {
 set -eu
 umask 022
 top=$(dirname "$(dirname "$(readlink -f "$0")")")
-: "${SOURCE_DATE_EPOCH:=$(git -C "$top" log -1 --format=%ct 2> /dev/null || echo 315532800)}"
+: "${SOURCE_DATE_EPOCH:?is not set; make, build.sh and scripts/rebuild.sh set it}"
 export SOURCE_DATE_EPOCH
 out=$1
 kernel=$2
@@ -16,14 +16,7 @@ work=$top/build/img/$(basename "$out" .img)
 br=${TINYHAT_BR:-$top/build/buildroot}
 esp_mib=16
 efi_modules="fat part_msdos xfs search search_label normal linux echo test sleep reboot halt configfile cpuid efi_gop font gfxterm gfxmenu png loadenv smbios regexp"
-# With TINYHAT_OWN=1, only packages that our TINYBUILDs build, in the versions they give, never prebuilt ones
-pkg() {
-  if [ -n "${TINYHAT_OWN-}" ]; then
-    python3 "$top/scripts/build_planner.py" pkgfile "$top/build/repo" i486 "$1"
-  else
-    python3 "$top/scripts/pkg.py" repofile "$top/build/repo" i486 "$1"
-  fi
-}
+pkg() { python3 "$top/scripts/pkg.py" repofile "$top/build/repo" i486 "$1"; }
 rm -rf "$work"
 mkdir -p "$work/root/boot/grub" "$work/root/tinyhat" "$work/grub" "$work/kbd"
 cp "$kernel" "$work/root/boot/vmlinuz"

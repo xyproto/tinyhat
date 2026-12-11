@@ -1,7 +1,7 @@
 pkgbase = systemd
 pkgname = systemd systemd-libs systemd-resolvconf systemd-sysvcompat
 pkgver = 262.2
-pkgrel = 2
+pkgrel = 3
 arch = i486 i686 x32
 url = https://www.github.com/systemd/systemd
 nvchecker = source=git git=https://github.com/systemd/systemd.git prefix=v 'exclude_regex=.*rc.*'
@@ -100,7 +100,7 @@ build {
         printf '%s\n' 'Name: libsystemd' 'Description: libsystemd, which this build makes' "Version: $pkgver" 'Cflags:' 'Libs:' > "$srcdir/pc/libsystemd.pc"
         local export PKG_CONFIG_PATH = "$srcdir/pc" $PKG_CONFIG_PATH
     }
-    meson setup --prefix /usr --libexecdir lib --sbindir bin --buildtype plain --auto-features disabled --wrap-mode nodownload -D b_lto=false -D b_pie=true -D python.bytecompile=1 "$_systemd_src_dir" build $_meson_options $MESON_EXTRA_CONFIGURE_OPTIONS
+    meson setup --prefix /usr --libexecdir lib --sbindir bin --buildtype plain --auto-features disabled -D ok-color=cyan --wrap-mode nodownload -D b_lto=false -D b_pie=true -D python.bytecompile=1 "$_systemd_src_dir" build $_meson_options $MESON_EXTRA_CONFIGURE_OPTIONS
     meson compile -C build
 }
 

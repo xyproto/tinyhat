@@ -8,7 +8,7 @@ ostype=$3
 version=$4
 size=$5
 [ -f "$img" ] && [ -n "$out" ] || exit 2
-epoch=${SOURCE_DATE_EPOCH:-$(git -C "$top" log -1 --format=%ct 2> /dev/null || echo 315532800)}
+epoch=${SOURCE_DATE_EPOCH:?is not set; make, build.sh and scripts/rebuild.sh set it}
 
 base=$(basename "$img" .img)
 name="Tiny Hat $version ($base)"

@@ -336,6 +336,28 @@ _PLANNED = None
 _PLANNED_ARCHES = {}
 
 
+def read_srcinfo(path):
+    """The fields of a .SRCINFO: those of the pkgbase section and those of each pkgname section, as dicts of
+    key -> list of values (a key with an empty value gets an empty list)."""
+    base, pkgs, cur = {}, {}, None
+    with open(path) as f:
+        for line in f:
+            if not line.strip():
+                continue
+            k, _, v = line.strip().partition(" =")
+            v = v.strip()
+            if not line.startswith("\t"):
+                if k == "pkgname":
+                    cur = pkgs.setdefault(v, {})
+                elif k == "pkgbase":
+                    base["pkgbase"] = [v]
+                continue
+            fields = (base if cur is None else cur).setdefault(k, [])
+            if v:
+                fields.append(v)
+    return base, pkgs
+
+
 def planned_versions():
     """The version of each package that its TINYBUILD makes, by name, as in package file names."""
     global _PLANNED
@@ -345,22 +367,14 @@ def planned_versions():
             path = os.path.join(TOP, "packages", d, ".SRCINFO")
             if not os.path.exists(path):
                 continue
-            base, names, arches = {}, [], set()
-            with open(path) as f:
-                for line in f:
-                    k, _, v = line.strip().partition(" = ")
-                    if k == "pkgname":
-                        names.append(v)
-                    elif not names and k in ("pkgver", "pkgrel", "epoch"):
-                        base[k] = v
-                    elif not names and k == "arch":
-                        arches.add(v)
-            if "pkgver" in base and "pkgrel" in base:
-                ver = (base["epoch"] + ":" if base.get("epoch") else "") + f"{base['pkgver']}-{base['pkgrel']}"
-                for n in names:
+            base, pkgs = read_srcinfo(path)
+            first = {k: v[0] for k, v in base.items() if v}
+            if "pkgver" in first and "pkgrel" in first:
+                ver = (first["epoch"] + ":" if first.get("epoch") else "") + f"{first['pkgver']}-{first['pkgrel']}"
+                for n in pkgs:
                     _PLANNED[n] = ver
-                    if arches:
-                        _PLANNED_ARCHES[n] = arches
+                    if base.get("arch"):
+                        _PLANNED_ARCHES[n] = set(base["arch"])
     return _PLANNED
 
 
@@ -634,6 +648,11 @@ def cmd_keyfiles(repodir, arch, *names):
 
 
 def cmd_repofile(repodir, arch, name):
+    """The package file for NAME in repodir; with TINYHAT_OWN=1 only what our TINYBUILDs build, in the versions
+    they give, never prebuilt packages."""
+    if os.environ.get("TINYHAT_OWN"):
+        import build_planner
+        return build_planner.cmd_pkgfile(repodir, arch, name)
     files = arch_files(repodir, arch)
     if name not in files:
         die(f"package {name} ({arch}) was not found in {repodir}")
@@ -684,29 +703,49 @@ def fetch_pkg(p, pkgdir, arch):
     link(vendored, dest)
 
 
+VCS = ("bzr", "fossil", "git", "hg", "svn")
+
+
+def source_name(v):
+    """The file name of a source entry, as makepkg's get_filename() names it: in SRCDEST for a download, in the
+    package directory for a local file."""
+    if "::" in v:
+        return v.split("::", 1)[0]
+    if "://" not in v:
+        return v
+    proto = v.split("://", 1)[0].split("+", 1)[0]
+    if proto not in VCS:
+        return v.rsplit("/", 1)[-1]
+    name = v.split("#", 1)[0].split("?", 1)[0].removesuffix("/").rsplit("/", 1)[-1]
+    if proto == "bzr":
+        return name.split("lp:", 1)[-1]
+    if proto == "fossil":
+        return name + ".fossil"
+    if proto == "git":
+        return name.split(".git", 1)[0]
+    return name
+
+
 def srcdest_names(srcinfo):
-    """The names that downloaded sources get in SRCDEST, as makepkg's get_filename() names them."""
-    out = set()
-    with open(srcinfo) as f:
-        for line in f:
-            k, _, v = line.strip().partition(" = ")
-            if not re.fullmatch(r"source(_\w+)?", k) or "://" not in v:
-                continue
-            if "::" in v:
-                out.add(v.split("::", 1)[0])
-                continue
-            proto = v.split("://", 1)[0].split("+", 1)[0]
-            name = v.rsplit("/", 1)[-1]
-            if proto in ("bzr", "fossil", "git", "hg", "svn"):
-                name = v.split("#", 1)[0].split("?", 1)[0].removesuffix("/").rsplit("/", 1)[-1]
-                if proto == "bzr":
-                    name = name.split("lp:", 1)[-1]
-                elif proto == "fossil":
-                    name += ".fossil"
-                elif proto == "git":
-                    name = name.split(".git", 1)[0]
-            out.add(name)
-    return out
+    """The names that downloaded sources get in SRCDEST."""
+    base, _ = read_srcinfo(srcinfo)
+    return {source_name(v) for k, vals in base.items() if re.fullmatch(r"source(_\w+)?", k) for v in vals if "://" in v}
+
+
+def cmd_sums(srcinfo):
+    """Print KIND|NAME|SHA256|SHA512|B2 for each source of a .SRCINFO: KIND is vcs, remote (NAME is in SRCDEST) or
+    local (NAME is in the package directory)."""
+    base, _ = read_srcinfo(srcinfo)
+    for key, sources in base.items():
+        m = re.fullmatch(r"source(_\w+)?", key)
+        if not m:
+            continue
+        suffix = m.group(1) or ""
+        sums = [base.get(f"{kind}sums{suffix}", []) for kind in ("sha256", "sha512", "b2")]
+        for i, v in enumerate(sources):
+            url = v.split("::", 1)[-1]
+            kind = "local" if "://" not in url else "vcs" if url.split("://", 1)[0].split("+", 1)[0] in VCS else "remote"
+            print("|".join([kind, source_name(v)] + [s[i] if i < len(s) else "" for s in sums]))
 
 
 def cmd_prunable(pkgdir):
@@ -924,6 +963,8 @@ def main():
         cmd_keyfiles(*args)
     elif cmd == "repofile":
         cmd_repofile(*args)
+    elif cmd == "sums":
+        cmd_sums(*args)
     elif cmd == "fetch":
         cmd_fetch(*args)
     elif cmd == "archrepo":
