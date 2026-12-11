@@ -2,16 +2,16 @@ VERSION := 1.0.10
 
 UNAME := $(shell uname -s)
 
-.PHONY: help all img iso ova up sumcheck $(PLATFORMS) $(addsuffix _iso,$(PLATFORMS)) 486 686 64 64v3 arm64 dist dist_nosign dist86 dist86_nosign dist_full dist_full_nosign sign packages cross orbiton aarch64packages x86_64packages fetch sources licenses lock lock-aarch64 lock-x86_64 lock-check vendor-release autoupdate latest import srcinfo test compilers patchcheck sourcecheck fuzzelcheck fishcheck run boottest qemutest $(addprefix boottest-,$(PLATFORMS)) status cleantest cleanchroot clean distclean FORCE
+.PHONY: help all img iso ova up sumcheck $(PLATFORMS) $(addsuffix _iso,$(PLATFORMS)) 486 686 64 64v3 arm64 dist dist_nosign dist86 dist86_nosign dist_full dist_full_nosign sign packages cross orbiton aarch64packages x86_64packages fetch sources licenses lock lock-aarch64 lock-x86_64 lock-check vendor-release autoupdate latest import srcinfo test compilers patchcheck sourcecheck fuzzelcheck tinyshellcheck run boottest qemutest $(addprefix boottest-,$(PLATFORMS)) status cleantest cleanchroot clean distclean FORCE
 
 ifeq ($(UNAME),Darwin)
 include mac/mac.mk
 else
 ifeq ($(MAKELEVEL),0)
-TOOL_GOALS := autoupdate latest import srcinfo lock lock-aarch64 lock-x86_64 lock-check sumcheck fishcheck sourcecheck
+TOOL_GOALS := autoupdate latest import srcinfo lock lock-aarch64 lock-x86_64 lock-check sumcheck tinyshellcheck sourcecheck
 CHECK_GOALS := $(filter-out help status clean distclean cleantest cleanchroot,$(or $(MAKECMDGOALS),help))
 ifneq ($(CHECK_GOALS),)
-HOST_DEPS := fish git python
+HOST_DEPS := bash git python rust
 HOST_DEPS += $(if $(filter-out $(TOOL_GOALS),$(CHECK_GOALS)),bubblewrap cpio ninja)
 HOST_DEPS += $(if $(filter autoupdate latest,$(CHECK_GOALS)),nvchecker pacman-contrib python-jq python-lxml)
 HOST_DEPS += $(if $(filter run qemutest boottest%,$(CHECK_GOALS)),qemu-system-x86 qemu-system-aarch64 edk2-aarch64 imagemagick)
@@ -251,14 +251,15 @@ sourcecheck:
 fuzzelcheck:
 	scripts/fuzzelcheck.sh
 
-FISH_FILES := packages/makep/root/usr/bin/makep packages/makep/root/etc/makep.conf $(wildcard packages/makep/root/etc/makep.d/*.fish) $(wildcard packages/*/TINYBUILD)
+TINYSHELL_FILES := packages/makep/root/usr/bin/makep packages/makep/root/etc/makep.conf $(wildcard packages/makep/root/etc/makep.d/*.tsh) $(wildcard packages/*/TINYBUILD) $(wildcard packages/tinyhat-tinybuilds/*/TINYBUILD) packages/linux-tinyhat/kernel.tsh
 
-fishcheck:
-	@for f in $(FISH_FILES); do fish -n "$$f" && fish_indent --check "$$f" || { echo "$$f: run fish_indent -w $$f" >&2; exit 1; }; done
-	@echo "fish files: ok"
+tinyshellcheck:
+	@scripts/tinyshell.sh -n $(TINYSHELL_FILES)
+	@build/tinyshell/tinyshell packages/tinyshell/test.tsh
+	@echo "tinyshell files: ok"
 
-test: patchcheck sourcecheck fuzzelcheck fishcheck
-	@for f in packages/tinyhat-*/root/usr/bin/* scripts/*.sh; do head -1 "$$f" | grep -q fish || sh -n "$$f" || exit 1; done
+test: patchcheck sourcecheck fuzzelcheck tinyshellcheck
+	@for f in packages/tinyhat-*/root/usr/bin/* scripts/*.sh; do head -1 "$$f" | grep -qE 'fish|tinyshell' || sh -n "$$f" || exit 1; done
 	@for f in *.sh scripts/*.sh scripts/rust-cross/* scripts/makeinfo-stub; do grep -qx 'main() {' "$$f" && [ "$$(tail -n 1 "$$f")" = 'main "$$@"; exit' ] || { echo "$$f: put the script body in main() { ... } and end with: main \"\$$@\"; exit (so that editing it cannot break a running build)" >&2; exit 1; }; done
 	@echo "shell scripts: ok"
 	@mkdir -p $(B)/qmt/gsc && bsdtar -xf "$$(python3 scripts/pkg.py repofile $(B)/repo i486 grub)" -C $(B)/qmt/gsc usr/bin/grub-script-check
