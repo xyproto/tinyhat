@@ -1,8 +1,182 @@
 #!/bin/sh
-if [ -z "$(ls /sys/class/ieee80211 2>/dev/null)" ]; then
-	tinyhat-notice "No Wi-Fi adapter was found" 6
+main() {
+	if [ -z "$(ls /sys/class/ieee80211 2>/dev/null)" ]; then
+		tinyhat-notice "No Wi-Fi adapter was found" 6
+		exit 1
+	fi
+	systemctl -q is-active iwd.service || doas systemctl start iwd.service
+	if [ "${1-}" = --more ]; then
+		command -v impala >/dev/null || exec tinyhat-term iwctl
+		exec tinyhat-term impala
+	fi
+	station=
+	for _ in 1 2 3 4 5 6 7 8 9 10; do
+		station=$(stations | head -n 1)
+		[ -n "$station" ] && break
+		sleep 0.5
+	done
+	[ -n "$station" ] || { tinyhat-notice "The Wi-Fi adapter is not ready (is it switched off?)" 6; exit 1; }
+	scan
+	menu
+}
+
+stations() {
+	busctl --system --list tree net.connman.iwd 2>/dev/null | grep -E '^/net/connman/iwd/[0-9]+/[0-9]+$' | while read -r p; do
+		busctl --system get-property net.connman.iwd "$p" net.connman.iwd.Station State >/dev/null 2>&1 && echo "$p"
+	done
+}
+
+prop() {
+	busctl --system get-property net.connman.iwd "$1" "$2" "$3" 2>/dev/null | sed -e 's/^[a-z]* //' -e 's/^"//' -e 's/"$//'
+}
+
+scan() {
+	busctl --system call net.connman.iwd "$station" net.connman.iwd.Station Scan >/dev/null 2>&1 || return 0
+	for _ in $(seq 20); do
+		sleep 0.4
+		[ "$(prop "$station" net.connman.iwd.Station Scanning)" = true ] || return 0
+	done
+}
+
+ssid() {
+	printf '%b' "$(printf '%s' "$1" | sed 's/../\\x&/g')"
+}
+
+bars() {
+	if [ "$1" -ge -6000 ]; then
+		echo "▂▄▆█"
+	elif [ "$1" -ge -6700 ]; then
+		echo "▂▄▆ "
+	elif [ "$1" -ge -7500 ]; then
+		echo "▂▄  "
+	else
+		echo "▂   "
+	fi
+}
+
+networks() {
+	busctl --system call net.connman.iwd "$station" net.connman.iwd.Station GetOrderedNetworks 2>/dev/null |
+		tr ' ' '\n' | sed -n '3,$p' | paste - - | tr -d '"'
+}
+
+menu() {
+	connected=$(prop "$station" net.connman.iwd.Station ConnectedNetwork)
+	paths=
+	lines=
+	n=0
+	tab=$(printf '\t')
+	while IFS=$tab read -r path signal; do
+		last=${path##*/}
+		hex=${last%_*}
+		kind=${last##*_}
+		name=$(ssid "$hex")
+		case $name in *[[:cntrl:]]* | "") continue ;; esac
+		case $kind in
+		psk) what="password" ;;
+		open) what="open, not encrypted" ;;
+		8021x) what="enterprise (right click the Wi-Fi icon)" ;;
+		*) what=$kind ;;
+		esac
+		mark=" "
+		[ "$path" = "$connected" ] && mark="✓"
+		lines="$lines$mark $(bars "$signal")  $name  ($what)
+"
+		paths="$paths$path
+"
+		n=$((n + 1))
+	done <<EOF
+$(networks)
+EOF
+	if [ "$n" = 0 ]; then
+		tinyhat-notice "No Wi-Fi networks were found" 6
+		exit 1
+	fi
+	i=$(printf '%s' "$lines" | fuzzel --dmenu --index --only-match --minimal-lines --lines 12 --prompt "Wi-Fi ❯ ") || exit 0
+	path=$(printf '%s' "$paths" | sed -n "$((i + 1))p")
+	[ -n "$path" ] || exit 0
+	if [ "$path" = "$connected" ]; then
+		connected_menu "$path"
+	else
+		join_network "$path"
+	fi
+}
+
+connected_menu() {
+	name=$(prop "$1" net.connman.iwd.Network Name)
+	case $(printf 'Disconnect\nForget %s\n' "$name" | fuzzel --dmenu --index --only-match --minimal-lines --prompt "$name ❯ ") in
+	0) busctl --system call net.connman.iwd "$station" net.connman.iwd.Station Disconnect >/dev/null ;;
+	1)
+		known=$(prop "$1" net.connman.iwd.Network KnownNetwork)
+		[ -z "$known" ] || [ "$known" = / ] || busctl --system call net.connman.iwd "$known" net.connman.iwd.KnownNetwork Forget >/dev/null
+		;;
+	esac
+	tinyhat-status --refresh 2>/dev/null
+}
+
+known() {
+	k=$(prop "$1" net.connman.iwd.Network KnownNetwork)
+	[ -n "$k" ] && [ "$k" != / ]
+}
+
+savefile() {
+	last=${1##*/}
+	hex=${last%_*}
+	name=$(ssid "$hex")
+	case $name in
+	*[!A-Za-z0-9\ _-]*) echo "/var/lib/iwd/=$hex.psk" ;;
+	*) echo "/var/lib/iwd/$name.psk" ;;
+	esac
+}
+
+connect() {
+	busctl --system --timeout=60 call net.connman.iwd "$1" net.connman.iwd.Network Connect 2>&1 >/dev/null
+}
+
+join_network() {
+	path=$1
+	last=${path##*/}
+	kind=${last##*_}
+	name=$(ssid "${last%_*}")
+	case $kind in
+	psk | open) ;;
+	*)
+		tinyhat-notice "$name needs a user name too; right click the Wi-Fi icon to connect" 8
+		exit 1
+		;;
+	esac
+	if [ "$kind" = open ] || known "$path"; then
+		connect "$path" >/dev/null && connected_ok "$name" && return
+		[ "$kind" = psk ] || { tinyhat-notice "Could not connect to $name" 6; exit 1; }
+	fi
+	file=$(savefile "$path")
+	for try in 1 2 3; do
+		prompt="Password for $name ❯ "
+		[ "$try" = 1 ] || prompt="Wrong password? Try again ❯ "
+		pw=$(fuzzel --dmenu --prompt-only "$prompt" --password) || exit 0
+		[ -n "$pw" ] || exit 0
+		case ${#pw} in
+		[0-7]) tinyhat-notice "Wi-Fi passwords are at least 8 characters long" 5; continue ;;
+		esac
+		printf '[Security]\nPassphrase=%s\n' "$pw" | doas sh -c 'umask 077; cat > "$1"' sh "$file" || exit 1
+		pw=
+		for _ in $(seq 10); do
+			known "$path" && break
+			sleep 0.3
+		done
+		if connect "$path" >/dev/null; then
+			connected_ok "$name"
+			return
+		fi
+		doas rm -f -- "$file"
+	done
+	tinyhat-notice "Could not connect to $name" 6
 	exit 1
-fi
-systemctl -q is-active iwd.service || doas systemctl start iwd.service
-command -v impala >/dev/null || exec tinyhat-term iwctl
-exec tinyhat-term impala
+}
+
+connected_ok() {
+	tinyhat-notice "Connected to $1" 4
+	tinyhat-status --refresh 2>/dev/null
+	return 0
+}
+
+main "$@"; exit

@@ -191,6 +191,34 @@ static void wifi(char *out, size_t size)
 	globfree(&g);
 }
 
+static bool online(void)
+{
+	char line[256], iface[64], dest[64];
+	bool found = false;
+	auto f = fopen("/proc/net/route", "r");
+	if (f) {
+		while (!found && fgets(line, sizeof line, f))
+			found = sscanf(line, "%63s %63s", iface, dest) == 2 && !strcmp(dest, "00000000");
+		fclose(f);
+	}
+	f = found ? nullptr : fopen("/proc/net/ipv6_route", "r");
+	if (f) {
+		while (!found && fgets(line, sizeof line, f))
+			found = !strncmp(line, "00000000000000000000000000000000 00 ", 36) && !strstr(line, " lo\n");
+		fclose(f);
+	}
+	return found;
+}
+
+static bool wifi_hardware(void)
+{
+	glob_t g;
+	if (glob("/sys/class/ieee80211/*", 0, nullptr, &g))
+		return false;
+	globfree(&g);
+	return true;
+}
+
 static void volumefile(char *path, size_t size)
 {
 	auto state = getenv("XDG_STATE_HOME");
@@ -393,6 +421,8 @@ static void status(char *line, size_t size, const char *rundir, bool cachedvolum
 	if (*text) {
 		snprintf(item, sizeof item, "W %s", text);
 		add(line, size, item);
+	} else if (wifi_hardware() && !online()) {
+		add(line, size, "W");
 	}
 	glob_t g;
 	if (!glob("/sys/class/power_supply/BAT*/capacity", 0, nullptr, &g)) {
@@ -456,25 +486,6 @@ static int refresh(int sig)
 	fclose(f);
 	cmdline[n] = '\0';
 	return strstr(cmdline, "tinyhat-status") && !kill(pid, sig) ? 0 : 1;
-}
-
-static bool online(void)
-{
-	char line[256], iface[64], dest[64];
-	bool found = false;
-	auto f = fopen("/proc/net/route", "r");
-	if (f) {
-		while (!found && fgets(line, sizeof line, f))
-			found = sscanf(line, "%63s %63s", iface, dest) == 2 && !strcmp(dest, "00000000");
-		fclose(f);
-	}
-	f = found ? nullptr : fopen("/proc/net/ipv6_route", "r");
-	if (f) {
-		while (!found && fgets(line, sizeof line, f))
-			found = !strncmp(line, "00000000000000000000000000000000 00 ", 36) && !strstr(line, " lo\n");
-		fclose(f);
-	}
-	return found;
 }
 
 static void ntpsync(const char *rundir)

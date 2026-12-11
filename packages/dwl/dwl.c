@@ -281,6 +281,7 @@ struct Monitor {
 	int taskx[33], ntasks, taskhover, titlex0, titlex1;
 	int volx0, volx1;
 	int btx0, btx1;
+	int wifix0, wifix1;
 	int padx0, padx1;
 	int clockx0, clockx1;
 	int fanx0, fanx1;
@@ -2216,6 +2217,11 @@ buttonpress(struct wl_listener *listener, void *data)
 					spawn(&(Arg){.v = (const char *[]){ "tiny-tooth", "--toggle", NULL }});
 					return;
 				}
+				if (selmon->wifix1 > selmon->wifix0 && cx >= selmon->wifix0 && cx < selmon->wifix1
+						&& (event->button == BTN_LEFT || event->button == BTN_RIGHT)) {
+					spawn(&(Arg){.v = (const char *[]){ "tinyhat-wifi", event->button == BTN_RIGHT ? "--more" : NULL, NULL }});
+					return;
+				}
 				if (event->button == BTN_LEFT && selmon->fanx1 > selmon->fanx0 && cx >= selmon->fanx0 && cx < selmon->fanx1) {
 					spawn(&(Arg){.v = (const char *[]){ "tinyhat-fan", "next", NULL }});
 					return;
@@ -3397,8 +3403,8 @@ iconpixel(int kind, int arg, double x, double y)
 		dy = 0.86 - y;
 		d = hypot(dx, dy);
 		if (d < 0.1)
-			return fg;
-		return dy > 0 && fabs(dx) <= dy * 1.05 && (fabs(d - 0.42) < 0.075 || fabs(d - 0.74) < 0.075) ? fg : 0;
+			return arg ? fg : 0x565f89ff;
+		return dy > 0 && fabs(dx) <= dy * 1.05 && (fabs(d - 0.42) < 0.075 || fabs(d - 0.74) < 0.075) ? (arg ? fg : 0x565f89ff) : 0;
 	case 'S':
 		dx = x - 0.5;
 		dy = y - 0.5;
@@ -3851,12 +3857,19 @@ statusitems(Monitor *m, int x, char *s, int draw)
 				m->fanx0 = x;
 			if (draw && kind == 'T')
 				m->btx0 = x;
+			if (draw && kind == 'W')
+				m->wifix0 = x;
 			if (draw)
-				drawicon(m, x, kind, kind == 'F' ? text[0] : atoi(text));
+				drawicon(m, x, kind, kind == 'F' ? text[0] : kind == 'W' ? *text != '\0' : atoi(text));
 			if (draw && m->ntips < (int)LENGTH(m->tips)) {
 				char *t = m->tips[m->ntips];
 				switch (kind) {
-				case 'W': snprintf(t, sizeof(m->tips[0]), "Wi-Fi: %s", text); break;
+				case 'W':
+					if (*text)
+						snprintf(t, sizeof(m->tips[0]), "Wi-Fi: %s (click for networks, right click for more)", text);
+					else
+						snprintf(t, sizeof(m->tips[0]), "Wi-Fi: not connected (click to connect)");
+					break;
 				case 'V': snprintf(t, sizeof(m->tips[0]), "%s volume (right click to configure)", text); break;
 				case 'M': snprintf(t, sizeof(m->tips[0]), "%s volume, muted (right click to configure)", text); break;
 				case 'B': snprintf(t, sizeof(m->tips[0]), "Battery %s", text); break;
@@ -3887,6 +3900,8 @@ statusitems(Monitor *m, int x, char *s, int draw)
 				m->fanx1 = x;
 			if (draw && kind == 'T')
 				m->btx1 = x;
+			if (draw && kind == 'W')
+				m->wifix1 = x;
 			if (pad && kind == 'T') {
 				x += gap;
 				if (draw) {
@@ -5389,7 +5404,7 @@ drawbar(Monitor *m)
 	if (m == selmon) { /* status is only drawn on selected monitor */
 		drwl_setscheme(m->drw, colors[SchemeStatus]);
 		tw = statusw(m);
-		m->volx0 = m->volx1 = m->btx0 = m->btx1 = m->padx0 = m->padx1 = m->fanx0 = m->fanx1 = m->clockx0 = m->clockx1 = m->nlaunch = m->ntray = 0;
+		m->volx0 = m->volx1 = m->btx0 = m->btx1 = m->wifix0 = m->wifix1 = m->padx0 = m->padx1 = m->fanx0 = m->fanx1 = m->clockx0 = m->clockx1 = m->nlaunch = m->ntray = 0;
 		drwl_rect(m->drw, m->b.width - tw, 0, tw, m->b.height, 1, 1);
 		drawstext(m, m->b.width - tw, stext);
 	}
