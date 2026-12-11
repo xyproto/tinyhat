@@ -37,19 +37,19 @@ _kcflags {
 }
 
 _kmake {
-    local args = ARCH=$(_karch)
+    local kargs = ARCH=$(_karch)
     local kcflags = $(_kcflags)
-    defined kcflags[1] && args += "KCFLAGS=$kcflags"
+    defined kcflags[1] && kargs += "KCFLAGS=$kcflags"
     if option clang && contains -- $CARCH i486 i686 x86_64 x86_64_v3 {
         if test -x /host/usr/bin/ld.lld {
-            args += LLVM=/host/usr/bin/ HOSTCC=gcc HOSTCXX=g++
-            contains -- /usr/lib/ccache/bin $PATH && args += "CC=ccache /host/usr/bin/clang"
+            kargs += LLVM=/host/usr/bin/ HOSTCC=gcc HOSTCXX=g++
+            contains -- /usr/lib/ccache/bin $PATH && kargs += "CC=ccache /host/usr/bin/clang"
         } else if command -v ld.lld > /dev/null {
-            args += LLVM=1
+            kargs += LLVM=1
         }
-        string match -q -- 'x86_64*' $CARCH && args += OBJCOPY=objcopy
+        string match -q -- 'x86_64*' $CARCH && kargs += OBJCOPY=objcopy
     }
-    make $args $args
+    make $kargs $args
 }
 
 _hostenv {
