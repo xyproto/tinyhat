@@ -253,6 +253,13 @@ to ignore a failure.
 .TP
 .B args
 The arguments of the script or the function.
+.BR "local args" ,
+.B "global args"
+and
+.B "export args"
+are errors, so that a variable cannot hide the arguments by accident;
+.B "args = $args[2..]"
+still drops the first argument.
 .TP
 .B status
 The status of the last statement.

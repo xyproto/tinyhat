@@ -508,6 +508,9 @@ impl Parser {
                 if !is_var_name(&w) {
                     return self.err("expected a variable name");
                 }
+                if w == "args" && (scope != Scope::Auto || export) {
+                    return self.err("args holds the arguments of the function; give this variable another name");
+                }
                 self.take_plain(&w);
                 self.skip_ws();
                 let op = self.peek_plain_word();
