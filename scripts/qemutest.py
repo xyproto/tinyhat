@@ -77,7 +77,7 @@ def qemu_command(img, disk, uefi, serial, sock):
     common = ["-display", "none", "-serial", f"file:{serial}", "-monitor", f"unix:{sock},server,nowait"]
     if k == "rpi4":
         f = pi_boot_files(disk)
-        cmdline = re.sub(r"console=(serial0|ttyS\d+),", "console=ttyAMA0,", open(f["cmdline.txt"]).read().strip())
+        cmdline = re.sub(r"console=(serial0|ttyS\d+),", "console=ttyAMA0,", open(f["cmdline.txt"]).read().strip()) + " tinyhat.toram=0"
         dtb = f["bcm2711-rpi-4-b.dtb"]
         for node in QEMU_RPI4_MISSING:
             subprocess.run(["fdtput", "-t", "s", dtb, node, "status", "disabled"], check=True)

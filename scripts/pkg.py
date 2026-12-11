@@ -382,6 +382,8 @@ def repo_files(repodir):
             continue
         key = (parts[0], parts[2])
         path = os.path.join(repodir, fn)
+        if not os.path.exists(path):
+            continue
         old = chosen.get(key)
         if old is None or (want is None and os.path.getmtime(path) > os.path.getmtime(old)):
             chosen[key] = path
