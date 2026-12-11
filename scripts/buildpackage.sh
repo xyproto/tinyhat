@@ -117,7 +117,6 @@ tc=x86_64-pc-linux-gnux32
 path=/usr/bin:/usr/bin/site_perl:/usr/bin/vendor_perl:/usr/bin/core_perl
 libpath=
 personality=i686
-ignorearch=
 rustcross=
 hostloader=
 crosscc=
@@ -130,7 +129,6 @@ case $arch in
   aarch64)
     seed=$top/build/buildroot-aarch64
     personality=
-    ignorearch=--ignorearch
     case $(uname -m) in x86_64) rustcross=1 hostloader=1 path=/opt/tinyhat-rust/bin:$path ;; esac
     if [ -n "$rustcross" ] && command -v aarch64-linux-gnu-gcc > /dev/null; then
       crosscc=1
@@ -140,7 +138,6 @@ case $arch in
   x86_64 | x86_64_v3)
     seed=$top/build/buildroot-x86_64
     personality=
-    ignorearch=--ignorearch
     ;;
 esac
 if [ -n "$cross" ]; then
@@ -153,15 +150,13 @@ if [ -n "$cross" ]; then
       # programs skip those libraries, since they are 32-bit
       libpath=/usr/$tc/sysroot/usr/lib
       personality=i686
-      ignorearch=
       ;;
     aarch64)
       tc=aarch64-unknown-linux-gnu
       path=/opt/tinyhat-rust/bin:/usr/bin:/usr/bin/site_perl:/usr/bin/vendor_perl:/usr/bin/core_perl
       libpath=
       personality=
-      ignorearch=--ignorearch
-      crosscc=
+        crosscc=
       rustcross=1
       hostloader=
       ;;
@@ -255,7 +250,7 @@ inputs=$({
   printf '%s\n' "$themeenv"
   (cd "$dir" && find -L . -type f ! -name .SRCINFO | LC_ALL=C sort | while IFS= read -r f; do
     if [ "$f" = ./TINYBUILD ]; then
-      printf '%s  %s\n' "$(grep -Ev '^(nvchecker|makedepends_optional|abi_missing) = ' "$f" | { [ "$arch" = i486 ] && cat || sed -E '/^arch = /s/ i486( |$)/\1/'; } | sha256sum | cut -d' ' -f1)" "$f"
+      printf '%s  %s\n' "$(grep -Ev '^(nvchecker|makedepends_optional|abi_missing|arch) = ' "$f" | sha256sum | cut -d' ' -f1)" "$f"
     else
       sha256sum "$f"
     fi
@@ -563,7 +558,7 @@ run() {
     ${dc:+--setenv CCACHE_PREFIX /opt/tinyhat-distcc/distcc --setenv CCACHE_DEPEND 1 --setenv DISTCC_DIR /tmp/distcc} \
     ${dc:+--setenv DISTCC_HOSTS "localhost/4 127.0.0.1:3632/$jobs,lzo" --setenv TINYHAT_DISTCC_RELAY $dc} \
     --chdir /startdir \
-    /bin/sh -c 'exec 2>&9 9>&-; [ -z "${TINYHAT_DISTCC_RELAY-}" ] || { mkdir -p "$DISTCC_DIR"; /opt/tinyhat-distcc/distcc-relay 3632 "/run/distcc/$TINYHAT_DISTCC_RELAY.sock" > /dev/null 2>&1 & }; eval "$TINYHAT_THEMEENV"; exec /tinyhat/build/tinyshell/tinyshell /tinyhat/packages/makep/root/usr/bin/makep '"$ignorearch"' "$@"' sh "$@"
+    /bin/sh -c 'exec 2>&9 9>&-; [ -z "${TINYHAT_DISTCC_RELAY-}" ] || { mkdir -p "$DISTCC_DIR"; /opt/tinyhat-distcc/distcc-relay 3632 "/run/distcc/$TINYHAT_DISTCC_RELAY.sock" > /dev/null 2>&1 & }; eval "$TINYHAT_THEMEENV"; exec /tinyhat/build/tinyshell/tinyshell /tinyhat/packages/makep/root/usr/bin/makep "$@"' sh "$@"
 }
 
 exec 8> "$top/vendor/src/.lock"

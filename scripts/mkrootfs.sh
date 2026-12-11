@@ -165,7 +165,11 @@ case $mode in
     [ -f "$root/usr/share/terminfo/${term%"${term#?}"}/$term" ]
 
     scripts/inrootfs.sh "$root" /bin/sh -eu -c '
-ldconfig
+if [ -z "${TINYHAT_CROSS-}" ]; then
+  ldconfig
+else
+  rm -f /etc/ld.so.cache
+fi
 for d in /usr/lib/modules/*/; do
   [ ! -d "$d" ] || [ -f "${d}modules.dep" ] || depmod "$(basename "$d")"
 done
@@ -174,8 +178,15 @@ systemd-hwdb update --usr
 fc-cache -s -f
 update-ca-trust
 if command -v glib-compile-schemas >/dev/null; then glib-compile-schemas /usr/share/glib-2.0/schemas; fi
-if command -v gdk-pixbuf-query-loaders >/dev/null && [ -d /usr/lib/gdk-pixbuf-2.0/2.10.0 ]; then gdk-pixbuf-query-loaders --update-cache; fi
-if command -v gio-querymodules >/dev/null; then gio-querymodules /usr/lib/gio/modules; fi
+if command -v gdk-pixbuf-query-loaders >/dev/null && [ -d /usr/lib/gdk-pixbuf-2.0/2.10.0 ]; then
+  [ -z "${TINYHAT_CROSS-}" ] || { echo "mkrootfs.sh: the gdk-pixbuf loaders of another architecture can not be listed" >&2; exit 1; }
+  gdk-pixbuf-query-loaders --update-cache
+fi
+if [ -n "${TINYHAT_CROSS-}" ]; then
+  rm -f /usr/lib/gio/modules/giomodule.cache
+elif command -v gio-querymodules >/dev/null; then
+  gio-querymodules /usr/lib/gio/modules
+fi
 makewhatis /usr/share/man
 if command -v update-mime-database >/dev/null; then update-mime-database /usr/share/mime; fi
 if command -v update-desktop-database >/dev/null; then update-desktop-database -q /usr/share/applications; fi
@@ -192,8 +203,13 @@ mkdir -p /home/tinyhat/downloads
 cp -a /etc/skel/. /home/tinyhat/
 chown -R tinyhat:tinyhat /home/tinyhat
 chown tinyhat:tinyhat /home/tinyhat/downloads
-echo tinyhat:tinyhat | chpasswd
-passwd -l root >/dev/null
+if [ -z "${TINYHAT_CROSS-}" ]; then
+  echo tinyhat:tinyhat | chpasswd
+  passwd -l root >/dev/null
+else
+  usermod -p "$(openssl passwd -6 tinyhat)" tinyhat
+  usermod -L root
+fi
 systemctl preset-all >/dev/null 2>&1
 systemctl --global preset-all >/dev/null 2>&1
 ln -sf /usr/lib/systemd/system/bluetooth.service /etc/systemd/system/dbus-org.bluez.service
