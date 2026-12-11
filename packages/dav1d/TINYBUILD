@@ -2,7 +2,7 @@ pkgname = dav1d
 pkgver = 1.5.4
 pkgrel = 1
 pkgdesc = 'AV1 cross-platform decoder focused on speed and correctness'
-arch = i486 i686 x32
+arch = i486 i686 x86_64 x86_64_v3 aarch64
 url = https://code.videolan.org/videolan/dav1d
 nvchecker = source=git git=https://code.videolan.org/videolan/dav1d.git
 license = BSD-2-Clause
@@ -21,7 +21,7 @@ sha256sums = (
 flags = arch
 
 match $CARCH {
-    x32 x86_64 aarch64 {
+    x86_64 aarch64 {
         prepare {
             cd "$pkgbase-$pkgver"
             ln -s "$srcdir/dav1d-test-data-$pkgver" tests/dav1d-test-data
@@ -37,7 +37,7 @@ match $CARCH {
 }
 
 match $CARCH {
-    x32 x86_64 aarch64 {
+    x86_64 aarch64 {
         build {
             cd $pkgbase-$pkgver
             arch-meson -Dtestdata_tests='false' -Denable_docs='false' build

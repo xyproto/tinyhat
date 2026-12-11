@@ -14,6 +14,9 @@ unsafe extern "C" {
     fn read(fd: c_int, buf: *mut c_void, count: usize) -> isize;
     fn write(fd: c_int, buf: *const c_void, count: usize) -> isize;
     fn signal(sig: c_int, handler: usize) -> usize;
+    fn memfd_create(name: *const c_char, flags: u32) -> c_int;
+    fn lseek(fd: c_int, offset: i64, whence: c_int) -> i64;
+    fn umask(mask: u32) -> u32;
 }
 
 pub const O_RDONLY: c_int = 0;
@@ -103,6 +106,28 @@ pub fn write_all(fd: i32, mut data: &[u8]) -> bool {
         data = &data[n as usize..];
     }
     true
+}
+
+pub fn mem_file() -> i32 {
+    unsafe { memfd_create(c"tinyshell".as_ptr(), 1) }
+}
+
+pub fn rewind(fd: i32) -> bool {
+    unsafe { lseek(fd, 0, 0) == 0 }
+}
+
+pub fn get_umask() -> u32 {
+    unsafe {
+        let m = umask(0o22);
+        umask(m);
+        m
+    }
+}
+
+pub fn set_umask(m: u32) {
+    unsafe {
+        umask(m);
+    }
 }
 
 pub fn default_sigpipe() {

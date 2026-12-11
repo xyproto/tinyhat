@@ -2,8 +2,19 @@
 [ "$1" = --run ] || exec foot -T "Install Firefox" "$0" --run
 . /usr/lib/tinyhat/installer
 
+ram=$(awk '/^MemTotal:/ { print int($2 / 1024) }' /proc/meminfo)
+[ "${ram:-0}" -ge 750 ] ||
+    fail "Firefox needs at least 750 MiB of memory (RAM), and this PC has $ram MiB, so Firefox can not run well on this PC.
+TinySurf is the web browser for this PC."
+
 case $(uname -m) in
-i?86)
+i?86 | x86_64)
+    os=win
+    bits=32
+    if [ "$(uname -m)" = x86_64 ]; then
+        os=win64
+        bits=64
+    fi
     grep -qw sse2 /proc/cpuinfo ||
         fail "Firefox needs a CPU with SSE2, and this CPU has none, so Firefox can not run on this PC.
 TinySurf is the web browser for this PC."
@@ -21,9 +32,9 @@ TinySurf is the web browser for this PC."
         fi
         tmp=$(mktemp -d /var/tmp/tinyhat-firefox.XXXXXX) || fail "Could not make a temporary directory."
         trap 'rm -rf "$tmp"' EXIT
-        printf '\nDownloading Firefox for Windows (32-bit)...\n'
+        printf '\nDownloading Firefox for Windows (%s-bit)...\n' "$bits"
         curl -fL --max-time 1800 -o "$tmp/setup.exe" \
-            "https://download.mozilla.org/?product=firefox-latest-ssl&os=win&lang=en-US" || fail "Could not download Firefox."
+            "https://download.mozilla.org/?product=firefox-latest-ssl&os=$os&lang=en-US" || fail "Could not download Firefox."
         printf '\nInstalling Firefox...\n'
         WINEDLLOVERRIDES="winemenubuilder.exe=d" wine "$tmp/setup.exe" /S >/dev/null 2>&1
         wineserver -w

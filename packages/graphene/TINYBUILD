@@ -3,7 +3,7 @@ pkgname = graphene
 pkgver = 1.10.8
 pkgrel = 2
 pkgdesc = 'Thin layer of graphic data types'
-arch = i486 i686 x32
+arch = i486 i686 x86_64 x86_64_v3 aarch64
 url = https://ebassi.github.io/graphene/
 nvchecker = source=github github=ebassi/graphene use_max_tag=true
 license = MIT
@@ -30,7 +30,7 @@ prepare {
 }
 
 match $CARCH {
-    x32 x86_64 aarch64 {
+    x86_64 aarch64 {
         build {
             local meson_options = -D gtk_doc=false -D installed_tests=false
             arch-meson -D introspection=disabled graphene build $meson_options

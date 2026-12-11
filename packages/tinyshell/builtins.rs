@@ -197,6 +197,10 @@ pub fn run(sh: &mut Shell, argv: &[String]) -> R<i32> {
                 eprintln!("tinyshell: {}: {}: command not found", sh.loc(), args[0]);
                 return Err(Ctl::Exit(127));
             };
+            if sh.capturing > 0 {
+                let st = sh.spawn_external(args, &[]);
+                return Err(Ctl::Exit(st));
+            }
             let env = sh.env();
             let e = sys::exec(&path, args, &env);
             eprintln!("tinyshell: {}: {}: {}", sh.loc(), args[0], std::io::Error::from_raw_os_error(e));

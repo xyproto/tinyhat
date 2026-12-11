@@ -4,7 +4,7 @@ _upstream_tag = $(string replace -r '\.[^.]*$' '' -- $pkgver)
 _dist_tag = $_upstream_tag-arch$(string replace -r '^.*?\.arch' '' -- $pkgver)
 pkgrel = 1
 pkgdesc = 'Password and account management tool suite with support for shadow files and PAM'
-arch = i486 i686 x32
+arch = i486 i686 x86_64 x86_64_v3 aarch64
 url = https://github.com/shadow-maint/shadow
 nvchecker = source=git git=https://gitlab.archlinux.org/archlinux/packaging/upstream/shadow 'include_regex=^[\d.]+-(arch[\d]+)$' 'from_pattern=([\d.]+)-(arch[\d]+)' 'to_pattern=\1.\2'
 license = (

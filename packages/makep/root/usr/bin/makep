@@ -489,7 +489,7 @@ print_field {
 
 
 print_srcinfo {
-    local arches = i486 i686 x32 x86_64 aarch64
+    local arches = i486 i686 x86_64 aarch64
     local common = $makedepends $makedepends_build $makedepends_host
     local common_depends = $depends
     local a = ()
@@ -755,7 +755,6 @@ setup_build {
         family = $carch
         match $carch {
             i486 i686 { family = x86 }
-            x32 { family = x86_64 }
         }
         printf '%s\n' '[binaries]' "c = '$CC'" "cpp = '$CXX'" "ar = '$AR'" "strip = '$STRIP'" "pkg-config = 'pkg-config'" \
             "cmake = 'cmake'" '[properties]' "sys_root = '$SYSROOT'" "pkg_config_libdir = '$PKG_CONFIG_LIBDIR'" \

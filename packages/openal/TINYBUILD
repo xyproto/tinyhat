@@ -2,7 +2,7 @@ pkgname = openal
 pkgver = 1.25.2
 pkgrel = 2
 pkgdesc = 'Cross-platform 3D audio library, software implementation'
-arch = i486 i686 x32
+arch = i486 i686 x86_64 x86_64_v3 aarch64
 url = https://github.com/kcat/openal-soft
 nvchecker = source=git git=https://github.com/kcat/openal-soft.git
 license = LGPL-2.0-or-later
@@ -18,7 +18,7 @@ prepare {
 }
 
 match $CARCH {
-    x32 x86_64 aarch64 {
+    x86_64 aarch64 {
         build {
             local cmake_options = -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_BUILD_TYPE=None -DCMAKE_INSTALL_LIBDIR=lib
             cmake -S openal-soft -DALSOFT_EXAMPLES=OFF -DALSOFT_NO_CONFIG_UTIL=ON -DALSOFT_BACKEND_PULSEAUDIO=OFF -DALSOFT_BACKEND_PORTAUDIO=OFF -B build -G Ninja $cmake_options

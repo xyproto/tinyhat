@@ -2,13 +2,13 @@ pkgname = hwloc
 pkgver = 2.15.0
 pkgrel = 1
 pkgdesc = 'Portable Hardware Locality is a portable abstraction of hierarchical architectures'
-arch = i486 i686 x32
+arch = i486 i686 x86_64 x86_64_v3 aarch64
 url = https://www.open-mpi.org/projects/hwloc/
 nvchecker = source=git git=https://github.com/open-mpi/hwloc.git prefix=hwloc- 'include_regex=^hwloc-\d+\.\d+(\.\d+)?$'
 license = BSD-3-Clause
 depends = glibc libpciaccess ncurses systemd-libs
 match $CARCH {
-    x32 x86_64 aarch64 {
+    x86_64 aarch64 {
         makedepends = libx11 libxml2 systemd
     }
     * {

@@ -3,7 +3,7 @@ pkgname = git
 pkgver = 2.56.1
 pkgrel = 1
 pkgdesc = 'the fast distributed version control system'
-arch = i486 i686 x32
+arch = i486 i686 x86_64 x86_64_v3 aarch64
 url = https://git-scm.com/
 nvchecker = source=git git=https://github.com/git/git.git prefix=v 'exclude_regex=v.*(pre|rc|alpha|beta).*'
 license = GPL-2.0-only
@@ -14,7 +14,7 @@ makedepends = curl expat openssl pcre2 zlib-ng
 # The man pages come from upstream's git-manpages tarball (built with asciidoc and xmlto, which Tiny Hat does not
 # build). No keyring credential helpers (libgnome-keyring, libsecret): Tiny Hat has no keyring service
 match $CARCH {
-    x32 i486 i686 {
+    i486 i686 {
         makedepends = python git
     }
     * {
@@ -55,7 +55,7 @@ _cross {
 }
 
 match $CARCH {
-    x32 i486 i686 {
+    i486 i686 {
         _make {
             local make_options = prefix='/usr' gitexecdir='/usr/lib/git-core' CFLAGS="$CFLAGS" LDFLAGS="$LDFLAGS" INSTALL_SYMLINKS=1 MAN_BOLD_LITERAL=1 NO_PERL=YesPlease NO_TCLTK=YesPlease NO_RUST=1 USE_LIBPCRE2=1 ZLIB_NG=1
             make $make_options $(_cross) $args

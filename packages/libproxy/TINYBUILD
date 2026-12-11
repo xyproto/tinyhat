@@ -3,14 +3,14 @@ pkgname = libproxy
 pkgver = 0.5.12
 pkgrel = 1
 pkgdesc = 'Automatic proxy configuration management library'
-arch = i486 i686 x32
+arch = i486 i686 x86_64 x86_64_v3 aarch64
 url = https://libproxy.github.io/libproxy/
 nvchecker = source=git git=https://github.com/libproxy/libproxy.git
 license = LGPL-2.1-or-later
 depends = curl duktape gcc-libs glib2 glibc
 # No documentation (gi-docgen)
 match $CARCH {
-    x32 aarch64 {
+    aarch64 {
         makedepends = git gsettings-desktop-schemas meson
     }
     * {
@@ -18,7 +18,7 @@ match $CARCH {
     }
 }
 match $CARCH {
-    x32 aarch64 {
+    aarch64 {
         optdepends = ()
     }
     * {

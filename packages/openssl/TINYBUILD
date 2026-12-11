@@ -2,7 +2,7 @@ pkgname = openssl
 pkgver = 4.1.1
 pkgrel = 1
 pkgdesc = 'The Open Source toolkit for cryptography and Transport Layer Security'
-arch = i486 i686 x32
+arch = i486 i686 x86_64 x86_64_v3 aarch64
 url = https://www.openssl.org
 nvchecker = source=git git=https://github.com/openssl/openssl.git prefix=openssl- 'include_regex=openssl-[0-9]+\.[0-9]+\.[0-9]+'
 license = Apache-2.0
@@ -34,9 +34,6 @@ build {
     cd "$srcdir/$pkgname-$pkgver"
     local platform = linux-generic32 no-sse2
     match $CARCH {
-        x32 {
-            platform = linux-x32
-        }
         x86_64 aarch64 {
             platform = linux-$CARCH enable-ec_nistp_64_gcc_128
         }

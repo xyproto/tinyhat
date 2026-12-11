@@ -27,6 +27,7 @@ pub enum Ctl {
 
 pub type R<T> = Result<T, Ctl>;
 
+#[derive(Clone)]
 pub struct Frame {
     pub vars: HashMap<String, Var>,
     pub file: Rc<str>,
@@ -46,6 +47,7 @@ pub struct Shell {
     pub stdin_redirected: bool,
     pub trace: bool,
     pub failure: Option<String>,
+    pub capturing: u32,
 }
 
 pub fn path_like(name: &str) -> bool {
@@ -76,7 +78,7 @@ impl Shell {
             vars.insert("PWD".into(), Var { vals: vec![cwd.to_string_lossy().into_owned()], export: true });
         }
         let here: Rc<str> = dir_of(file).into();
-        Shell { frames: vec![Frame { vars, file: file.into(), here }], funcs: HashMap::new(), status: 0, line: 0, fail_msg: None, last_cmd: String::new(), child: false, loops: 0, soft: false, stdin_redirected: false, trace: std::env::var_os("TINYSHELL_TRACE").is_some_and(|v| !v.is_empty()), failure: None }
+        Shell { frames: vec![Frame { vars, file: file.into(), here }], funcs: HashMap::new(), status: 0, line: 0, fail_msg: None, last_cmd: String::new(), child: false, loops: 0, soft: false, stdin_redirected: false, trace: std::env::var_os("TINYSHELL_TRACE").is_some_and(|v| !v.is_empty()), failure: None, capturing: 0 }
     }
 
     pub fn loc(&self) -> String {
@@ -301,6 +303,15 @@ impl Shell {
     }
 
     pub fn capture(&mut self, body: &Rc<Block>, text: &str) -> R<String> {
+        if let Some(out) = self.capture_here(body) {
+            let (st, out) = out;
+            if st != 0 {
+                self.last_cmd = text.to_string();
+                self.status = st;
+                return Err(Ctl::Fail(st));
+            }
+            return Ok(out);
+        }
         let Some((r, w)) = sys::make_pipe() else { return self.error("pipe failed") };
         let pid = sys::spawn();
         if pid < 0 {
@@ -332,6 +343,55 @@ impl Shell {
             return Err(Ctl::Fail(st));
         }
         Ok(String::from_utf8_lossy(&out).into_owned())
+    }
+
+    fn capture_here(&mut self, body: &Block) -> Option<(i32, String)> {
+        let saved_out = sys::dup_fd(1);
+        if saved_out < 0 {
+            return None;
+        }
+        let mem = sys::mem_file();
+        if mem < 0 || !sys::dup_to(mem, 1) {
+            sys::close_fd(saved_out);
+            if mem >= 0 {
+                sys::close_fd(mem);
+            }
+            return None;
+        }
+        let frames = self.frames.clone();
+        let funcs = self.funcs.clone();
+        let (status, line, loops, soft, stdin_redirected, trace) = (self.status, self.line, self.loops, self.soft, self.stdin_redirected, self.trace);
+        let (fail_msg, last_cmd, failure) = (self.fail_msg.take(), std::mem::take(&mut self.last_cmd), self.failure.clone());
+        let cwd = std::env::current_dir().ok();
+        let mask = sys::get_umask();
+        self.capturing += 1;
+        let st = self.run_child(body);
+        self.capturing -= 1;
+        sys::dup_to(saved_out, 1);
+        sys::close_fd(saved_out);
+        self.frames = frames;
+        self.funcs = funcs;
+        (self.status, self.line, self.loops, self.soft, self.stdin_redirected, self.trace) = (status, line, loops, soft, stdin_redirected, trace);
+        (self.fail_msg, self.last_cmd, self.failure) = (fail_msg, last_cmd, failure);
+        if let Some(c) = cwd {
+            if std::env::current_dir().ok().as_ref() != Some(&c) {
+                let _ = std::env::set_current_dir(&c);
+            }
+        }
+        sys::set_umask(mask);
+        let mut out = Vec::new();
+        if sys::rewind(mem) {
+            let mut buf = [0u8; 65536];
+            loop {
+                let n = sys::read_fd(mem, &mut buf);
+                if n <= 0 {
+                    break;
+                }
+                out.extend_from_slice(&buf[..n as usize]);
+            }
+        }
+        sys::close_fd(mem);
+        Some((st, String::from_utf8_lossy(&out).into_owned()))
     }
 
     pub fn run_child(&mut self, body: &Block) -> i32 {

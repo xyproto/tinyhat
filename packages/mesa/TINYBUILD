@@ -4,7 +4,7 @@ pkgver = 26.3.1
 pkgrel = 3
 epoch = 1
 pkgdesc = 'Open-source OpenGL drivers'
-arch = i486 i686 x32
+arch = i486 i686 x86_64 x86_64_v3 aarch64
 url = https://www.mesa3d.org/
 nvchecker = source=git git=https://gitlab.freedesktop.org/mesa/mesa.git 'include_regex=mesa-\d+\.\d+\.[1-9]\d*' prefix=mesa- 'from_pattern=-([a-z])' 'to_pattern=\1'
 license = 'MIT AND BSD-3-Clause AND SGI-B-2.0'
@@ -142,7 +142,7 @@ _native_clc {
 }
 
 match $CARCH {
-    x32 x86_64 {
+    x86_64 {
         build {
             local meson_options = --optimization 2 -D amdgpu-virtio=true -D android-libbacktrace=disabled -D b_ndebug=true -D freedreno-kmds=msm,virtio -D gallium-drivers=r300,r600,radeonsi,crocus,i915,iris,nouveau,svga,virgl,llvmpipe,softpipe -D gallium-extra-hud=true -D gallium-va=disabled -D gallium-mediafoundation=disabled -D gallium-rusticl=false -D gles1=disabled -D platforms=wayland -D glx=disabled -D xlib-lease=disabled -D html-docs=disabled -D intel-rt=disabled -D intel-virtio-experimental=true -D libunwind=disabled -D microsoft-clc=disabled -D valgrind=disabled -D video-codecs=all -D vulkan-drivers=amd,intel,intel_hasvk,swrast,freedreno,panfrost,virtio,broadcom,imagination,asahi,gfxstream -D vulkan-layers=device-select,intel-nullhw,overlay,screenshot,vram-report-limit -D vulkan-loader-rpath= -D vulkan-manifest-per-architecture=false
             global export MESON_PACKAGE_CACHE_DIR = "$srcdir"

@@ -1,7 +1,7 @@
 pkgbase = b3sum
-# x32, and the i686 cross builds (for ccache in the build environment; there is no i686 Rust there), only build the C
-# library. libblake3 is built without oneTBB: TBB only hashes huge inputs in parallel, which ccache does not do
-if test $CARCH = x32 || defined TINYHAT_CROSS[1] {
+# The i686 cross builds (for ccache in the build environment; there is no i686 Rust there) only build the C library.
+# libblake3 is built without oneTBB: TBB only hashes huge inputs in parallel, which ccache does not do
+if defined TINYHAT_CROSS[1] {
     pkgname = libblake3
 } else {
     pkgname = b3sum libblake3
@@ -9,13 +9,12 @@ if test $CARCH = x32 || defined TINYHAT_CROSS[1] {
 pkgver = 1.8.7
 pkgrel = 2
 pkgdesc = 'Command line implementation of the BLAKE3 hash function'
-arch = i486 i686 x32
+arch = i486 i686 x86_64 x86_64_v3 aarch64
 url = https://github.com/BLAKE3-team/BLAKE3
 nvchecker = source=git git=https://github.com/BLAKE3-team/BLAKE3.git
 license = 'CC0-1.0 OR Apache-2.0 OR Apache-2.0 WITH LLVM-exception'
 depends = glibc libgcc
-makedepends = cmake git
-test $CARCH = x32 || makedepends += rust
+makedepends = cmake git rust
 source = "git+https://github.com/BLAKE3-team/BLAKE3.git#tag=$pkgver"
 sha256sums = b8352186f14559127a324333c3378f4208a2de9aea855746bf2fcd1f883efef1
 flags = arch

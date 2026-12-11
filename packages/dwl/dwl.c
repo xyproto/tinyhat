@@ -5455,12 +5455,6 @@ drawbar(Monitor *m)
 	}
 	w = m->b.height * 3 / 2;
 	drawlayout(m, x, w);
-	if (m == selmon && m->ntips < (int)LENGTH(m->tips)) {
-		snprintf(m->tips[m->ntips], sizeof(m->tips[0]), "%s", m->lt[m->sellt]->arrange ? "Tiled" : "Floating");
-		m->tipx[m->ntips][0] = x;
-		m->tipx[m->ntips][1] = x + w;
-		m->ntips++;
-	}
 	x += w;
 
 	if ((w = m->b.width - tw - x) > m->b.height) {

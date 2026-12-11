@@ -2,13 +2,13 @@ pkgname = libidn2
 pkgver = 2.3.8
 pkgrel = 1
 pkgdesc = 'Free software implementation of IDNA2008, Punycode and TR46'
-arch = i486 i686 x32
+arch = i486 i686 x86_64 x86_64_v3 aarch64
 url = 'https://www.gnu.org/software/libidn/#libidn2'
 nvchecker = source=regex url=https://ftp.gnu.org/gnu/libidn/ 'regex=libidn2-([\d\.]+).tar'
 license = GPL2 LGPL3
 depends = libunistring
 match $CARCH {
-    x32 x86_64 aarch64 {
+    x86_64 aarch64 {
         makedepends = ()
     }
     * {
