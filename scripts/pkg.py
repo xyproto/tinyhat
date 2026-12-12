@@ -742,10 +742,10 @@ def cmd_ourfiles(arch):
 
 def cmd_archfile(arch, name, pkgdir):
     """Download the package NAME from Arch Linux (ARM) for ARCH into pkgdir and print its path, or fail when that
-    distribution has no package of that name."""
+    distribution has no package of that name (exit status 3)."""
     p = arch_db(arch).pkgs.get(name)
     if p is None or p["name"] != name:
-        sys.exit(1)
+        sys.exit(3)
     os.makedirs(pkgdir, exist_ok=True)
     fetch_pkg(p, pkgdir, arch)
     print(os.path.join(pkgdir, p["filename"]))

@@ -144,6 +144,10 @@ case $mode in
     if label=$(python3 "$top/scripts/distro.py" platform "$platform" label 2> /dev/null); then
       sed -i "/^ID_LIKE=/a VARIANT=\"$label\"\nVARIANT_ID=$platform" "$root/etc/os-release"
     fi
+    rm -f "$root/usr/share/tinyhat/arch-incompatible"
+    if [ -f "$top/build/arch-incompatible-$platform.txt" ]; then
+      install -Dm644 "$top/build/arch-incompatible-$platform.txt" "$root/usr/share/tinyhat/arch-incompatible"
+    fi
     # Modes from the checkout depend on the umask of whoever cloned it (cp -a copies config/etc's own mode to /etc too)
     (cd config/etc && find .) | while IFS= read -r p; do
       if [ -d "config/etc/$p" ]; then
@@ -175,6 +179,9 @@ for d in /usr/lib/modules/*/; do
 done
 systemd-sysusers >/dev/null
 systemd-hwdb update --usr
+for d in /usr/share/fonts /usr/local/share/fonts; do
+  [ ! -d "$d" ] || find "$d" -type d -exec sh -c '"'"'for d; do touch -m -d "@$(stat -c %Y "$d")" "$d"; done'"'"' sh {} +
+done
 fc-cache -s -f
 update-ca-trust
 if command -v glib-compile-schemas >/dev/null; then glib-compile-schemas /usr/share/glib-2.0/schemas; fi
@@ -220,7 +227,7 @@ systemctl set-default multi-user.target
 '
 
     : > "$root/etc/machine-id"
-    rm -rf "$root/var/cache/"* "$root/var/log/"*
+    find "$root/var/cache" "$root/var/log" -mindepth 1 -maxdepth 1 ! -path "$root/var/cache/fontconfig" -exec rm -rf {} +
     mkdir -p "$root/media" "$root/persist" "$root/etc/dropbear" "$root/var/lib/tinyhat"
 
     python3 scripts/forbidcheck.py "$root"

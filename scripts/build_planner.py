@@ -687,8 +687,13 @@ def images_ninja(groups):
         build(base, "run", f"build/.buildroot-x86_64 scripts/x86_64-tool.sh build/image.toml build/theme.toml "
               f"{ROOTFS_TOOLS} {lock}", f"$mkrootfs base {rootfs} {sfs} {lock} {lic} && touch {base}",
               f"root file system ({name})")
+        incompat = ""
+        if arch in ("x86_64", "x86_64_v3", "aarch64"):
+            incompat = f" build/arch-incompatible-{name}.txt"
+            build(incompat[1:], "run", f"{lock} scripts/abicheck.sh scripts/pkg.py",
+                  f"scripts/abicheck.sh {arch} --list {incompat[1:]} --lock {lock}", f"Arch compatibility ({name})")
         build(sfs, "bytime" if fam == "arm" else "run", f"{base} build/squashfs.mode build/version build/theme.toml "
-              f"build/etc.sum {SFS_CHECKS} {licstamp}", f"$mkrootfs finalize {rootfs} {sfs} {lock} {lic}")
+              f"build/etc.sum {SFS_CHECKS} {licstamp}{incompat}", f"$mkrootfs finalize {rootfs} {sfs} {lock} {lic}")
         if fam == "x86":
             deps = (f"{kernel} build/initramfs.img {sfs} build/theme.toml config/grub.cfg config/grub-early.cfg "
                     f"scripts/mkimg.sh scripts/mkgrubtheme.py scripts/mbr.py scripts/xfsnormalize.py {boot} "
