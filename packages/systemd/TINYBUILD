@@ -58,6 +58,8 @@ sha256sums = (
 flags = arch
 _meson_version = 262.1-1
 _systemd_src_dir = systemd
+_backports = ()
+_reverts = ()
 
 prepare {
     cd "$_systemd_src_dir"
@@ -98,9 +100,9 @@ build {
     if ! pkg-config --exists libsystemd {
         mkdir -p "$srcdir/pc"
         printf '%s\n' 'Name: libsystemd' 'Description: libsystemd, which this build makes' "Version: $pkgver" 'Cflags:' 'Libs:' > "$srcdir/pc/libsystemd.pc"
-        local export PKG_CONFIG_PATH = "$srcdir/pc" $PKG_CONFIG_PATH
+        local export PKG_CONFIG_PATH = "$srcdir/pc"
     }
-    meson setup --prefix /usr --libexecdir lib --sbindir bin --buildtype plain --auto-features disabled -D ok-color=cyan --wrap-mode nodownload -D b_lto=false -D b_pie=true -D python.bytecompile=1 "$_systemd_src_dir" build $_meson_options $MESON_EXTRA_CONFIGURE_OPTIONS
+    meson setup --prefix /usr --libexecdir lib --sbindir bin --buildtype plain --auto-features disabled -D ok-color=cyan --wrap-mode nodownload -D b_lto=false -D b_pie=true -D python.bytecompile=1 "$_systemd_src_dir" build $_meson_options
     meson compile -C build
 }
 

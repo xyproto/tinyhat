@@ -1,7 +1,7 @@
 pkgname = imagemagick
 pkgver = 7.1.2.34
 _pkgver = $(string replace -r -- '\.([^.]*)$' '-$1' $pkgver)
-pkgrel = 2
+pkgrel = 3
 pkgdesc = 'An image viewing/manipulation program'
 url = https://www.imagemagick.org/
 nvchecker = source=github github=ImageMagick/ImageMagick use_max_tag=true from_pattern=- to_pattern=.
@@ -12,7 +12,7 @@ depends = (
     xz zlib
 )
 optdepends = (
-    'ghostscript: PS/PDF support' 'jbigkit: JBIG support' 'libheif: HEIF support'
+    'ghostscript: PS/PDF support' 'libheif: HEIF support'
     'libjpeg-turbo: JPEG support'
     'libjxl: JPEG XL support'
     'libraw: DNG support'
@@ -32,7 +32,7 @@ backup = etc/ImageMagick-7/{colors,delegates,log,mime,policy,quantization-table,
 provides = libmagick
 # No ghostscript (gs is only run, PSDelegate is set), and no librsvg: the internal MSVG coder (libxml2) handles SVG
 makedepends = (
-    djvulibre git glu jbigkit libheif libjpeg-turbo libjxl libraw libultrahdr libwebp libwmf libzip
+    djvulibre git glu libheif libjpeg-turbo libjxl libraw libultrahdr libwebp libwmf libzip
     ocl-icd opencl-headers openexr openjpeg2
 )
 checkdepends = gsfonts ttf-dejavu
@@ -58,6 +58,7 @@ build {
         --enable-opencl \
         --without-gslib \
         --with-djvu \
+        --without-jbig \
         --with-fftw \
         --with-jxl \
         --with-lqr \

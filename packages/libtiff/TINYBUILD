@@ -1,20 +1,13 @@
 pkgname = libtiff
 pkgver = 4.7.2
-pkgrel = 2
+pkgrel = 3
 pkgdesc = 'Library for manipulation of TIFF images'
 arch = i486 i686 x86_64 x86_64_v3 aarch64
 url = http://www.simplesystems.org/libtiff/
 nvchecker = source=git git=https://gitlab.com/libtiff/libtiff.git prefix=v 'exclude_regex=.*(pre|alpha|beta|rc|RC).*'
 license = libtiff
-depends = libstdc++ glibc jbigkit libdeflate libjpeg-turbo libjpeg.so libwebp xz zlib zstd
-match $CARCH {
-    x86_64 aarch64 {
-        makedepends = cmake git
-    }
-    * {
-        makedepends = cmake git jbigkit
-    }
-}
+depends = libstdc++ glibc libdeflate libjpeg-turbo libjpeg.so libwebp xz zlib zstd
+makedepends = cmake git
 # No tiffgt (an OpenGL TIFF viewer: freeglut, glu, mesa)
 provides = libtiff.so libtiffxx.so
 source = "git+https://gitlab.com/libtiff/libtiff.git?signed#tag=v$pkgver"
@@ -26,7 +19,7 @@ prepare {
 }
 
 build {
-    cmake -B build -S $pkgname -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_BUILD_TYPE=None -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DCMAKE_DISABLE_FIND_PACKAGE_GLUT=ON
+    cmake -B build -S $pkgname -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_BUILD_TYPE=None -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DCMAKE_DISABLE_FIND_PACKAGE_GLUT=ON -Djbig=OFF
     cmake --build build
 }
 

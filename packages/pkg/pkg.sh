@@ -168,6 +168,9 @@ pkg remove PACKAGE...    remove packages and the dependencies nothing else needs
 pkg update               download the latest package lists
 pkg mirrors              choose the fastest package mirrors (done once a week by itself)
 pkg online               tell if the package servers can be reached
+pkg arch-compat          replace every Tiny Hat package that some Arch Linux programs can not use
+                         with Arch Linux's build (pkg does this by itself for programs that need it;
+                         pkg arch-compat --list shows them)
 pkg upgrade              upgrade the installed packages
 pkg sourceupgrade        rebuild the installed TINYBUILD packages that have a newer version
 pkg build PACKAGE...     build packages from source and install them (32-bit x86)
@@ -419,6 +422,17 @@ pkg_main() {
 		;;
 	sync-with-alpine) withalpine=1 ;;
 	mirrors) pkg_mirrors "$@"; exit ;;
+	arch-compat)
+		list=$(incompatible | cut -f2 | sort -u)
+		[ $# -eq 0 ] || [ "$1" != --list ] || { incompatible | awk -F '\t' '{ print $1 " -> " $2 ": " $3 ($4 == "" ? " missing" : " lacks " split($4, w, " ") " symbols") }'; exit 0; }
+		if [ -z "$list" ]; then
+			echo "pkg: every installed Tiny Hat package works with Arch Linux programs"
+			exit 0
+		fi
+		need_online
+		asroot /usr/lib/pacman/pacman -S --ask 5 "$@" $list
+		exit
+		;;
 	online)
 		online && exit 0
 		echo "pkg: there is no network connection" >&2
@@ -563,6 +577,75 @@ pm_prepare() {
 		/usr/lib/tinyhat/pacman-compat $deps || return 0
 		n=$((n + 1))
 	done
+}
+
+incompatible() {
+	list=/usr/share/tinyhat/arch-incompatible
+	[ -s $list ] || return 0
+	LANG=C $pm -Qi $(cut -f1 $list | sort -u) 2>/dev/null |
+		awk '/^Name / { n = $3 } /^Packager / && /Tiny Hat/ { print n }' |
+		awk -F '\t' 'NR == FNR { ours[$1] = 1; next } ours[$1]' - $list |
+		while IFS= read -r row; do
+			case $row in
+			*"$(printf '\t')")
+				so=$(printf '%s\n' "$row" | cut -f3)
+				[ -e "/usr/lib/$so" ] && continue
+				ls "/usr/lib/${so%%.so*}".so.* >/dev/null 2>&1 && continue
+				;;
+			esac
+			printf '%s\n' "$row"
+		done
+}
+
+compat_needed() {
+	rows=$(incompatible)
+	[ -n "$rows" ] && [ $# -gt 0 ] || return 0
+	$pm -Qlq "$@" 2>/dev/null | grep -E '^/(usr|opt)/.*[^/]$' | sort -u | tr '\n' '\0' |
+		xargs -0 -r readelf -dW /dev/null 2>/dev/null |
+		awk -F '\t' -v rows="$rows" '
+			BEGIN { n = split(rows, r, "\n"); for (i = 1; i <= n; i++) { split(r[i], c, "\t"); hit[c[3]] = 1 } }
+			/^File: / { f = substr($0, 7); next }
+			/\(NEEDED\)/ { s = $0; sub(/.*\[/, "", s); sub(/\].*/, "", s); if (hit[s]) print f "\t" s }' |
+		while IFS="$(printf '\t')" read -r file soname; do
+			printf '%s\n' "$rows" | awk -F '\t' -v s="$soname" -v f="$file" '$3 == s { print $2 "\t" $1 "\t" s "\t" f "\t" $4 }' |
+				while IFS="$(printf '\t')" read -r theirs ours so f syms; do
+					if [ -z "$syms" ]; then
+						printf '%s\t%s\t%s\t%s\n' "$theirs" "$ours" "$so" "$f"
+					elif readelf --dyn-syms -W "$f" 2>/dev/null | awk -v syms="$syms" '
+						BEGIN { n = split(syms, w, " "); for (i = 1; i <= n; i++) want[w[i]] = 1 }
+						$7 == "UND" { s = $8; sub(/@.*/, "", s); if (want[s]) { found = 1; exit } }
+						END { exit !found }'; then
+						printf '%s\t%s\t%s\t%s\n' "$theirs" "$ours" "$so" "$f"
+					fi
+				done
+		done | sort -u -t "$(printf '\t')" -k1,1
+}
+
+compat_fix() {
+	changed=$*
+	round=0
+	while [ $round -lt 4 ] && [ -n "$changed" ]; do
+		need=$(compat_needed $changed)
+		[ -n "$need" ] || return 0
+		echo "pkg: these new programs need parts that Tiny Hat's builds leave out:" >&2
+		printf '%s\n' "$need" | awk -F '\t' '{ printf "  %s uses %s: Arch Linux'"'"'s %s replaces Tiny Hat'"'"'s %s\n", $4, $3, $1, $2 }' >&2
+		echo "  Arch Linux's builds can bring X11 libraries and other packages along." >&2
+		if [ -z "$noconfirm" ] && [ -t 0 ]; then
+			printf 'Replace them? [Y/n] ' >&2
+			read -r reply || reply=n
+			case $reply in
+			[nN]*)
+				echo "pkg: keeping Tiny Hat's builds; these programs may not start (pkg arch-compat replaces them later)" >&2
+				return 0
+				;;
+			esac
+		fi
+		was=$($pm -Q 2>/dev/null)
+		$pm -S --ask 5 --noconfirm $(printf '%s\n' "$need" | cut -f1 | sort -u) || return 1
+		changed=$($pm -Q 2>/dev/null | grep -vxF "$was" | cut -d' ' -f1)
+		round=$((round + 1))
+	done
+	return 0
 }
 
 python_minor() {
@@ -716,6 +799,7 @@ pm_prepare "$@"
 [ "$op" = -S ] && [ -n "$rest" ] && { python_swap $rest || exit 1; }
 export PKG_ASK=$ask
 before=$($pm -Qq 2>/dev/null)
+beforev=$($pm -Q 2>/dev/null)
 if [ "$op" = -S ] && [ -n "$rest" ] && i686; then
 	"$ps" install $noconfirm $needed $asdeps $rest
 else
@@ -724,6 +808,9 @@ fi
 rc=$?
 new=$($pm -Qq 2>/dev/null | grep -vxF "$before")
 [ -n "$new" ] && /usr/lib/tinyhat/pacman-compat --scan $new
+if [ $rc -eq 0 ] && [ -z "$norepos" ]; then
+	compat_fix $($pm -Q 2>/dev/null | grep -vxF "$beforev" | cut -d' ' -f1) || rc=1
+fi
 if [ $rc -eq 0 ]; then
 	[ -z "$tinybuilds" ] || "$tb" $noconfirm $needed $tinybuilds || rc=1
 	[ -z "$apks" ] || "$al" --apk add $apks || rc=1

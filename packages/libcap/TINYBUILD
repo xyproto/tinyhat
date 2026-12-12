@@ -22,10 +22,16 @@ flags = arch
 _common_make_options = CGO_CPPFLAGS= CGO_CFLAGS= CGO_CXXFLAGS= CGO_LDFLAGS= CGO_REQUIRED=1 'GOFLAGS=-buildmode=pie -mod=readonly -modcacherw -trimpath' "GO_BUILD_FLAGS=-ldflags '-compressdwarf=false -linkmode=external'" GOLANG=no
 _url = https://git.kernel.org/pub/scm/libs/libcap/libcap.git
 
+_sysroot {
+    if defined SYSROOT {
+        echo $SYSROOT
+    }
+}
+
 _tools {
     echo CC=$CC
     echo BUILD_CC=$CC_FOR_BUILD
-    test -f $SYSROOT/usr/include/security/pam_modules.h && echo PAM_CAP=yes || echo PAM_CAP=no
+    test -f "$(_sysroot)/usr/include/security/pam_modules.h" && echo PAM_CAP=yes || echo PAM_CAP=no
     string match -q -- '*-gcc' $CC && echo CROSS_COMPILE=$(string replace -r -- 'gcc$' '' $CC)
 }
 
@@ -35,7 +41,7 @@ prepare {
 
 build {
     global export GOPATH = "$srcdir"
-    local make_options = $(_tools) $_common_make_options DYNAMIC=yes KERNEL_HEADERS=$SYSROOT/usr/include lib=lib prefix=/usr sbindir=bin -C $pkgname
+    local make_options = $(_tools) $_common_make_options DYNAMIC=yes KERNEL_HEADERS="$(_sysroot)/usr/include" lib=lib prefix=/usr sbindir=bin -C $pkgname
     make $make_options
 }
 

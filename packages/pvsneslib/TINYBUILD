@@ -56,7 +56,11 @@ build {
         -D IMPORT_GENERATORS=$srcdir/native/compiler/wla-dx/ImportGenerators.cmake
     make -C compiler/wla-dx wla-65816 wla-spc700 wlalink
     make -C compiler wla-install
-    sed -i -E "s|^([A-Z]+\s*:?=\s*)g\+\+\s*\$|\1$CXX|; s|^([A-Z]+\s*:?=\s*)gcc\s*\$|\1$CC|; s|^(AR\s*:?=\s*)ar\s*\$|\1$AR|" \
+    local ar = ar
+    if defined AR {
+        ar = $AR
+    }
+    sed -i -E "s|^([A-Z]+\s*:?=\s*)g\+\+\s*\$|\1$CXX|; s|^([A-Z]+\s*:?=\s*)gcc\s*\$|\1$CC|; s|^(AR\s*:?=\s*)ar\s*\$|\1$ar|" \
         tools/*/Makefile tools/*/makeinclude
     make tools
     rm -rf pvsneslib/lib

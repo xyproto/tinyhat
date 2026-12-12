@@ -586,7 +586,9 @@ impl Shell {
     }
 
     fn exec_elem_exec(&mut self, e: &Elem) -> R<i32> {
-        if let Stmt::Simple(words) = &e.stmt {
+        if let Stmt::Simple(words) = &e.stmt
+            && words.first().and_then(env_prefix).is_none()
+        {
             let argv = self.expand(words, true)?;
             if let Some(name) = argv.first() {
                 if !self.funcs.contains_key(name.as_str()) && !crate::builtins::is_builtin(name) {
@@ -671,7 +673,9 @@ impl Shell {
         if e.redirs.is_empty() {
             return self.exec_stmt(&e.stmt);
         }
-        if let Stmt::Simple(words) = &e.stmt {
+        if let Stmt::Simple(words) = &e.stmt
+            && words.first().and_then(env_prefix).is_none()
+        {
             let argv = self.expand(words, true)?;
             if let Some(name) = argv.first() {
                 if !self.funcs.contains_key(name.as_str()) && !crate::builtins::is_builtin(name) {
@@ -751,17 +755,24 @@ impl Shell {
                 }
                 let argv = self.expand(&words[n..], true)?;
                 for (name, v) in vals {
-                    saved.push((name.clone(), self.frames[0].vars.get(&name).cloned()));
-                    self.frames[0].vars.insert(name, Var { vals: vec![v], export: true });
+                    for i in 0..self.frames.len() {
+                        if i == 0 || self.frames[i].vars.contains_key(&name) {
+                            saved.push((i, name.clone(), self.frames[i].vars.get(&name).cloned()));
+                            self.frames[i].vars.insert(name.clone(), Var { vals: vec![v.clone()], export: true });
+                        }
+                    }
                 }
                 let r = self.run_argv(argv);
-                for (name, old) in saved.into_iter().rev() {
+                for (i, name, old) in saved.into_iter().rev() {
+                    if i >= self.frames.len() {
+                        continue;
+                    }
                     match old {
                         Some(v) => {
-                            self.frames[0].vars.insert(name, v);
+                            self.frames[i].vars.insert(name, v);
                         }
                         None => {
-                            self.frames[0].vars.remove(&name);
+                            self.frames[i].vars.remove(&name);
                         }
                     }
                 }

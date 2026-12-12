@@ -19,8 +19,9 @@ prepare {
 }
 
 _cross_args {
-    test $CARCH = aarch64
-    printf '%s\n' "CC=$CC" "PROGRAMS=elfls objres rebind sstrip ebfc infect"
+    if test $CARCH = aarch64 {
+        printf '%s\n' "CC=$CC" "PROGRAMS=elfls objres rebind sstrip ebfc infect"
+    }
 }
 
 build {

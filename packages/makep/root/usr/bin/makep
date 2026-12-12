@@ -1186,7 +1186,7 @@ strip_binaries {
                 pestrip = ''
                 match "$(file -b -- $f)" {
                     *x86-64* { pestrip = x86_64-w64-mingw32-strip }
-                    '*Intel i386*' { pestrip = i686-w64-mingw32-strip }
+                    *Intel\ i386* { pestrip = i686-w64-mingw32-strip }
                 }
                 if test -n "$pestrip" && command -v $pestrip > /dev/null {
                     $pestrip --strip-unneeded -- $f
