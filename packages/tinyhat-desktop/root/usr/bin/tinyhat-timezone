@@ -10,4 +10,6 @@ doas timedatectl set-timezone "$tz" || exit 1
 if mountpoint -q /persist; then
 	echo "$tz" | doas tee /persist/timezone >/dev/null
 fi
+kb=$(doas /usr/lib/tinyhat/tzkeyboard --chosen "$tz")
+[ -z "$kb" ] || exec tinyhat-notice "Timezone: $tz, keyboard: $kb" 4
 exec tinyhat-notice "Timezone: $tz" 4

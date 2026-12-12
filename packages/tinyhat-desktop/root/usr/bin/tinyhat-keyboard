@@ -7,6 +7,7 @@ choice=$(printf '%s\n' "$list" | fuzzel --dmenu --minimal-lines --prompt "Keyboa
 [ -n "$choice" ] || exit 0
 code=$(printf '%s\n' "$choice" | sed 's/.*(//; s/)$//')
 [ -n "$code" ] || exit 0
+mkdir -p "${conf%/*}" && : >"${conf%/*}/keyboard-chosen"
 old=
 [ -f "$conf" ] && old=$(cat "$conf")
 [ "$code" = "$old" ] || {

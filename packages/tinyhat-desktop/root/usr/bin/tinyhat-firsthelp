@@ -15,12 +15,12 @@ main() {
 		: >"$flag"
 		[ -e "$cache/o/quickhelp.txt" ] || printf '0\n' >"$cache/o/quickhelp.txt"
 		: >"$cfg/monkeyjump/help-seen"
-		tinyhat-notice "First launch help is off" 4
+		tinyhat-notice "First time help is hidden in applications" 4
 		;;
 	on)
 		rm -f "$flag" "$cache/o/quickhelp.txt" "$cfg/monkeyjump/help-seen"
 		rm -rf "$state/tinyhat/hotkeys"
-		tinyhat-notice "First launch help is on: it shows again the next time each program starts" 5
+		tinyhat-notice "First time help is shown in applications again" 4
 		;;
 	toggle)
 		if [ -e "$flag" ]; then

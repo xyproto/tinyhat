@@ -1,18 +1,79 @@
 #!/bin/sh
-cc=$(awk -v tz="$1" '!/^#/ && $3 == tz { print $1; exit }' /usr/share/zoneinfo/zone.tab)
-case $cc in
-AL | AT | AZ | BA | BE | BR | CH | CZ | DE | DK | EE | ES | FI | FO | FR | HR | HU | IS | IT | JP | KR | LT | LV | ME | MT | NO | PL | PT | RO | SE | SI | SK | TR | VN)
-	echo "$cc" | tr A-Z a-z ;;
-GB | IE | IM | JE | GG | GI) echo gb ;;
-RS) echo "rs latin" ;;
-LU) echo "ch fr" ;;
-LI) echo ch ;;
-SM | VA) echo it ;;
-AD) echo es ;;
-GL) echo dk ;;
-SJ) echo no ;;
-AX) echo fi ;;
-DZ | MA | TN | MC) echo fr ;;
-AR | BO | CL | CO | CR | CU | DO | EC | GT | HN | MX | NI | PA | PE | PR | PY | SV | UY | VE) echo latam ;;
-*) echo us ;;
-esac
+usage() {
+	echo "usage: ${0##*/} TIMEZONE           print the keyboard layout that fits TIMEZONE" >&2
+	echo "       ${0##*/} --apply TIMEZONE   the first time a timezone is set: use that layout for each user" >&2
+	echo "                                   who has not chosen one (prints the layout if it was used)" >&2
+	echo "       ${0##*/} --chosen TIMEZONE  record that the user chose TIMEZONE, then --apply" >&2
+	exit 2
+}
+
+layout() {
+	cc=$(awk -v tz="$1" '!/^#/ && $3 == tz { print $1; exit }' /usr/share/zoneinfo/zone.tab)
+	case $cc in
+	AL | AT | AZ | BA | BE | BR | CH | CZ | DE | DK | EE | ES | FI | FO | FR | HR | HU | IS | IT | JP | KR | LT | LV | ME | MT | NO | PL | PT | RO | SE | SI | SK | TR | VN)
+		echo "$cc" | tr A-Z a-z ;;
+	GB | IE | IM | JE | GG | GI) echo gb ;;
+	RS) echo "rs latin" ;;
+	LU) echo "ch fr" ;;
+	LI) echo ch ;;
+	SM | VA) echo it ;;
+	AD) echo es ;;
+	GL) echo dk ;;
+	SJ) echo no ;;
+	AX) echo fi ;;
+	DZ | MA | TN | MC) echo fr ;;
+	AR | BO | CL | CO | CR | CU | DO | EC | GT | HN | MX | NI | PA | PE | PR | PY | SV | UY | VE) echo latam ;;
+	*) echo us ;;
+	esac
+}
+
+statedir() {
+	if mountpoint -q /persist; then
+		echo /persist
+	else
+		mkdir -p /var/lib/tinyhat && echo /var/lib/tinyhat
+	fi
+}
+
+apply() {
+	state=$(statedir) || exit 1
+	[ ! -e "$state/keyboard-guessed" ] || exit 0
+	: >"$state/keyboard-guessed" || exit 1
+	kb=$(layout "$1")
+	lay=${kb%% *}
+	variant=
+	[ "$kb" = "$lay" ] || variant=${kb#* }
+	used=
+	for h in /home/*/; do
+		u=$(stat -c %U "$h") || continue
+		[ "$u" != root ] && [ ! -e "$h.config/tinyhat/keyboard-chosen" ] || continue
+		runuser -u "$u" -- sh -c 'mkdir -p "$1/.config/tinyhat" && echo "$2" > "$1/.config/tinyhat/keyboard"' sh "${h%/}" "$kb" || continue
+		for p in $(pgrep -u "$u" -x dwl); do kill -USR1 "$p"; done
+		used=1
+	done
+	[ -n "$used" ] || exit 0
+	if localectl set-x11-keymap "$lay" "" "$variant" 2>/dev/null; then
+		[ "$state" != /persist ] || cp /etc/vconsole.conf /persist/vconsole.conf
+		systemctl --no-block restart tinyhat-console.service
+	fi
+	awk -v l="$lay" '/^! layout/ { f = 1; next } /^!/ { f = 0 } f && $1 == l { $1 = ""; sub(/^ +/, ""); print; exit }' /usr/share/X11/xkb/rules/base.lst
+}
+
+main() {
+	case ${1-} in
+	--apply)
+		[ -n "${2-}" ] || usage
+		apply "$2"
+		;;
+	--chosen)
+		[ -n "${2-}" ] || usage
+		state=$(statedir) || exit 1
+		: >"$state/timezone-chosen" || exit 1
+		apply "$2"
+		;;
+	"" | -*) usage ;;
+	*) layout "$1" ;;
+	esac
+}
+
+main "$@"; exit

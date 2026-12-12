@@ -1,0 +1,47 @@
+#!/bin/bash
+usage() {
+	echo "usage: ${0##*/} [--home DIR]... [--] COMMAND [ARG]..." >&2
+	echo "Runs COMMAND with bubblewrap: no access to the home directory except ~/Downloads and each" >&2
+	echo "--home DIR (relative to the home directory), and a read-only view of the rest of the system." >&2
+	exit 2
+}
+
+main() {
+	local homes=(Downloads) d rt=${XDG_RUNTIME_DIR-}
+	while [ $# -gt 0 ]; do
+		case $1 in
+		--home)
+			[ $# -ge 2 ] || usage
+			homes+=("$2")
+			shift 2
+			;;
+		--) shift; break ;;
+		-h | --help) usage ;;
+		-*) usage ;;
+		*) break ;;
+		esac
+	done
+	[ $# -gt 0 ] || usage
+	[ -n "${HOME-}" ] || { echo "${0##*/}: HOME is not set" >&2; exit 1; }
+	local args=(
+		--die-with-parent --unshare-all --share-net --new-session
+		--ro-bind /usr /usr --ro-bind /etc /etc --ro-bind-try /opt /opt
+		--symlink usr/bin /bin --symlink usr/bin /sbin --symlink usr/lib /lib --symlink usr/lib /lib64
+		--proc /proc --dev /dev --dev-bind-try /dev/dri /dev/dri --dev-bind-try /dev/snd /dev/snd
+		--ro-bind-try /sys /sys --tmpfs /tmp --tmpfs /var/tmp
+		--ro-bind-try /run/systemd/resolve /run/systemd/resolve
+		--tmpfs "$HOME"
+	)
+	for d in "${homes[@]}"; do
+		mkdir -p "$HOME/$d" || exit 1
+		args+=(--bind "$HOME/$d" "$HOME/$d")
+	done
+	if [ -n "$rt" ]; then
+		args+=(--tmpfs "$rt")
+		[ -z "${WAYLAND_DISPLAY-}" ] || args+=(--bind-try "$rt/$WAYLAND_DISPLAY" "$rt/$WAYLAND_DISPLAY")
+		args+=(--bind-try "$rt/pipewire-0" "$rt/pipewire-0" --bind-try "$rt/pulse" "$rt/pulse")
+	fi
+	exec bwrap "${args[@]}" -- "$@"
+}
+
+main "$@"; exit
