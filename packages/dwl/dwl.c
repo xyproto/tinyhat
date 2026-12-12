@@ -284,6 +284,7 @@ struct Monitor {
 	int wifix0, wifix1;
 	int padx0, padx1;
 	int clockx0, clockx1;
+	int quietx0, quietx1;
 	int fanx0, fanx1;
 	int launchx[9], nlaunch;
 	int trayx[17], ntray;
@@ -723,6 +724,7 @@ typedef struct {
 
 static Conf conf;
 static int bgindex;
+static int helpshown = -1;
 static struct {
 	int sloppy, border, gap, showbar, topbar, rate, delay;
 } confdef;
@@ -1261,14 +1263,42 @@ bgstate(char *path, size_t len)
 		snprintf(path, len, "%s/.local/state/tinyhat/background", home ? home : "");
 }
 
+static int
+nohelppath(char *path, size_t len)
+{
+	const char *home = getenv("HOME"), *config = getenv("XDG_CONFIG_HOME");
+	if (config && *config == '/')
+		snprintf(path, len, "%s/tinyhat/no-first-help", config);
+	else if (home && *home)
+		snprintf(path, len, "%s/.config/tinyhat/no-first-help", home);
+	else
+		return 0;
+	return 1;
+}
+
+static int
+firsthelp(void)
+{
+	char path[PATH_MAX];
+	return nohelppath(path, sizeof(path)) && access(path, F_OK);
+}
+
 static void
 bgapply(void)
 {
 	Background *b;
+	int i;
 	if (!conf.nbgs)
 		return;
 	bgindex = (bgindex % conf.nbgs + conf.nbgs) % conf.nbgs;
+	if (helpshown < 0)
+		helpshown = firsthelp();
 	b = &conf.bgs[bgindex];
+	for (i = 0; i < conf.nbgs && helpshown && !conf.bgs[i].help; i++);
+	if (helpshown && i < conf.nbgs)
+		b = &conf.bgs[i];
+	for (i = 0; !helpshown && b->help && i < conf.nbgs; i++)
+		b = &conf.bgs[(bgindex + 1 + i) % conf.nbgs];
 	wallrgb = b->color;
 	if (b->wallpaper && *b->wallpaper) {
 		snprintf(wallmode, sizeof(wallmode), "%s", b->mode && *b->mode ? b->mode : "fill");
@@ -1317,7 +1347,9 @@ nextbackground(const Arg *arg)
 	doodle.huecycle = 0;
 	if (!conf.nbgs)
 		return;
-	bgindex++;
+	if (!helpshown || conf.bgs[bgindex % conf.nbgs].help)
+		bgindex++;
+	helpshown = 0;
 	bgapply();
 	bgstate(path, sizeof(path));
 	snprintf(dir, sizeof(dir), "%s", path);
@@ -1559,6 +1591,12 @@ confin(int fd, unsigned int mask, void *data)
 			struct inotify_event *e = (struct inotify_event *)p;
 			if (e->len && (!strcmp(e->name, "dwl.toml") || !strcmp(e->name, "tinyhat")))
 				reload = 1;
+			if (e->len && !strcmp(e->name, "no-first-help") && helpshown != firsthelp()) {
+				helpshown = firsthelp();
+				bgapply();
+				wallupdate();
+				drawbars();
+			}
 		}
 	}
 	if (reload) {
@@ -2176,6 +2214,11 @@ buttonpress(struct wl_listener *listener, void *data)
 						trayclick((int)i, event->button);
 						return;
 					}
+				if (selmon->quietx1 > selmon->quietx0 && cx >= selmon->quietx0 && cx < selmon->quietx1) {
+					if (event->button == BTN_LEFT)
+						spawn(&(Arg){.v = (const char *[]){ "tinyhat-firsthelp", "toggle", NULL }});
+					return;
+				}
 				if (selmon->padx1 > selmon->padx0 && cx >= selmon->padx0 && cx < selmon->padx1) {
 					if (event->button == BTN_LEFT)
 						spawn(&(Arg){.v = (const char *[]){ "tinyhat-gamepad", NULL }});
@@ -3433,6 +3476,16 @@ iconpixel(int kind, int arg, double x, double y)
 		a = fmod(atan2(dy, dx) - d * 2.2 + 62.83185307, 2.09439510);
 		return a < 0.95 ? c : 0;
 	}
+	case 'I': {
+		static const char *rows[] = {
+			"..X.....X..", "...X...X...", "..XXXXXXX..", ".XX.XXX.XX.",
+			"XXXXXXXXXXX", "X.XXXXXXX.X", "X.X.....X.X", "...XX.XX...",
+		};
+		int col = (int)floor((x - 0.04) / 0.11), row = (int)floor((y - 0.06) / 0.11);
+		if (col < 0 || col > 10 || row < 0 || row > 7 || rows[row][col] != 'X')
+			return 0;
+		return arg ? 0x9ece6aff : 0x565f89ff;
+	}
 	case 'H':
 		if (inflame(x, y, 0.40, 0.78, 0.13, 0.50))
 			return 0xffe066ff;
@@ -3450,7 +3503,7 @@ iconpx(Monitor *m, int kind)
 {
 	int s = m->b.height * 5 / 8;
 	return (int)ceil(s * (kind == 'B' || kind == 'C' ? 1.45 : kind == 'J' ? 1.5 : kind == 'H' ? 0.8 : kind == 'G' || kind == 'S' || kind == 'F' ? 1.0
-		: kind == 'W' ? 1.15 : kind == 'K' ? 1.3 : kind == 'T' ? 0.95 : 1.08));
+		: kind == 'W' ? 1.15 : kind == 'K' ? 1.3 : kind == 'T' ? 0.95 : kind == 'I' ? 1.3 : 1.08));
 }
 
 static void
@@ -3917,6 +3970,21 @@ statusitems(Monitor *m, int x, char *s, int draw)
 				text = "";
 			else if (*text)
 				x += space;
+		}
+		if (!kind && !next) {
+			if (draw) {
+				int quiet = !firsthelp();
+				m->quietx0 = x;
+				drawicon(m, x, 'I', quiet);
+				m->quietx1 = x + iconw(m, 'I');
+				if (m->ntips < (int)LENGTH(m->tips)) {
+					snprintf(m->tips[m->ntips], sizeof(m->tips[0]), "%s first time help in applications", quiet ? "Show" : "Hide");
+					m->tipx[m->ntips][0] = x;
+					m->tipx[m->ntips][1] = m->quietx1;
+					m->ntips++;
+				}
+			}
+			x += iconw(m, 'I') + gap;
 		}
 		if (draw && !kind && !next)
 			m->clockx0 = x;
@@ -4841,15 +4909,9 @@ static int
 hotkeyseen(const char *name)
 {
 	char dir[PATH_MAX], path[PATH_MAX];
-	const char *state = getenv("XDG_STATE_HOME"), *home = getenv("HOME"), *config = getenv("XDG_CONFIG_HOME");
+	const char *state = getenv("XDG_STATE_HOME"), *home = getenv("HOME");
 	int fd;
-	if (config && *config == '/')
-		snprintf(path, sizeof(path), "%s/tinyhat/no-first-help", config);
-	else if (home && *home)
-		snprintf(path, sizeof(path), "%s/.config/tinyhat/no-first-help", home);
-	else
-		return 1;
-	if (!access(path, F_OK))
+	if (!nohelppath(path, sizeof(path)) || !access(path, F_OK))
 		return 1;
 	if (state && *state == '/')
 		snprintf(dir, sizeof(dir), "%s/tinyhat/hotkeys", state);
@@ -5404,7 +5466,7 @@ drawbar(Monitor *m)
 	if (m == selmon) { /* status is only drawn on selected monitor */
 		drwl_setscheme(m->drw, colors[SchemeStatus]);
 		tw = statusw(m);
-		m->volx0 = m->volx1 = m->btx0 = m->btx1 = m->wifix0 = m->wifix1 = m->padx0 = m->padx1 = m->fanx0 = m->fanx1 = m->clockx0 = m->clockx1 = m->nlaunch = m->ntray = 0;
+		m->volx0 = m->volx1 = m->btx0 = m->btx1 = m->wifix0 = m->wifix1 = m->padx0 = m->padx1 = m->fanx0 = m->fanx1 = m->quietx0 = m->quietx1 = m->clockx0 = m->clockx1 = m->nlaunch = m->ntray = 0;
 		drwl_rect(m->drw, m->b.width - tw, 0, tw, m->b.height, 1, 1);
 		drawstext(m, m->b.width - tw, stext);
 	}
