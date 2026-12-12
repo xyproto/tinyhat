@@ -2,7 +2,7 @@ VERSION := 1.0.11
 
 UNAME := $(shell uname -s)
 
-.PHONY: help all img iso ova up sumcheck $(PLATFORMS) $(addsuffix _iso,$(PLATFORMS)) 486 686 64 64v3 arm64 dist dist_nosign dist86 dist86_nosign dist_full dist_full_nosign sign packages cross orbiton aarch64packages x86_64packages fetch sources licenses lock lock-aarch64 lock-x86_64 lock-check vendor-release autoupdate latest import srcinfo icons alpine-pins abicheck test compilers patchcheck sourcecheck fuzzelcheck tinyshellcheck run boottest qemutest $(addprefix boottest-,$(PLATFORMS)) status cleantest cleanchroot clean distclean FORCE
+.PHONY: help all img iso ova up sumcheck tinybuildcheck $(PLATFORMS) $(addsuffix _iso,$(PLATFORMS)) 486 686 64 64v3 arm64 dist dist_nosign dist86 dist86_nosign dist_full dist_full_nosign sign packages cross orbiton aarch64packages x86_64packages fetch sources licenses lock lock-aarch64 lock-x86_64 lock-check vendor-release autoupdate latest import srcinfo icons alpine-pins abicheck test compilers patchcheck sourcecheck fuzzelcheck tinyshellcheck run boottest qemutest $(addprefix boottest-,$(PLATFORMS)) status cleantest cleanchroot clean distclean FORCE
 
 ifeq ($(UNAME),Darwin)
 include mac/mac.mk
@@ -241,6 +241,9 @@ up:
 sumcheck:
 	scripts/sumcheck.sh
 
+tinybuildcheck:
+	scripts/checktinybuilds.sh
+
 icons:
 	python3 scripts/mkicons.py packages/tinyhat-desktop/root/usr/share/icons/tinyhat
 
@@ -270,7 +273,7 @@ tinyshellcheck:
 	@build/tinyshell/tinyshell packages/tinyshell/test.tsh
 	@echo "tinyshell files: ok"
 
-test: patchcheck sourcecheck fuzzelcheck tinyshellcheck
+test: patchcheck sourcecheck fuzzelcheck tinyshellcheck tinybuildcheck
 	@for f in packages/tinyhat-*/root/usr/bin/* scripts/*.sh; do head -1 "$$f" | grep -qE 'fish|tinyshell' || sh -n "$$f" || exit 1; done
 	@for f in *.sh scripts/*.sh scripts/rust-cross/* scripts/makeinfo-stub; do grep -qx 'main() {' "$$f" && [ "$$(tail -n 1 "$$f")" = 'main "$$@"; exit' ] || { echo "$$f: put the script body in main() { ... } and end with: main \"\$$@\"; exit (so that editing it cannot break a running build)" >&2; exit 1; }; done
 	@echo "shell scripts: ok"

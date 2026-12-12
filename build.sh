@@ -288,6 +288,10 @@ run_tests() {
 	return $failed
 }
 
+step "checking the TINYBUILDs and their checksums"
+scripts/checktinybuilds.sh || die "fix the TINYBUILD problems above first"
+scripts/sumcheck.sh > build/log/sumcheck.log 2>&1 || { tail -n 20 build/log/sumcheck.log; die "checksums do not match (see build/log/sumcheck.log)"; }
+
 if [ "$where" = local ]; then
 	prune_cache
 	if [ "$distcc" = 1 ]; then
