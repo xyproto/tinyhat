@@ -1,7 +1,7 @@
 pkgname = zip
 pkgver = 3.0
 _pkgver = $(string replace . '' -- $pkgver)
-pkgrel = 15
+pkgrel = 16
 pkgdesc = 'Compressor/archiver for creating and modifying zipfiles'
 url = http://www.info-zip.org/Zip.html
 nvchecker = source=regex url=https://infozip.sourceforge.net/Zip.html 'regex= Zip ([\d.]+)'
@@ -38,6 +38,7 @@ prepare {
     sed -e "/^CFLAGS_NOOPT =/s|\$| $CPPFLAGS $CFLAGS|" -i unix/Makefile
     sed -e "s/CC=gcc/CC=\"$CC -std=gnu89\"/" -i unix/Makefile
     sed -e "s|^LFLAGS1=''|LFLAGS1=$LDFLAGS|" -i unix/configure
+    sed -e 's/^if eval "$CPP match.S/if false \&\& eval "$CPP match.S/' -i unix/configure
     patch -p1 -i ../zip-3.0-currdir.patch
     patch -p1 -i ../zip-3.0-exec-shield.patch
     patch -p1 -i ../zip-3.0-format-security.patch
