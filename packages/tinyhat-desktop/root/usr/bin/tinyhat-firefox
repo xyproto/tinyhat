@@ -7,45 +7,86 @@ variant() {
 	sed -n 's/^VARIANT_ID=//p' /etc/os-release | tr -d '"'
 }
 
+size() {
+	awk -v m="$1" 'BEGIN { if (m >= 1000) printf "%.1f GB", m / 1024; else printf "%d MB", int((m + 5) / 10) * 10 }'
+}
+
+free_mib() {
+	df -BM --output=avail "$1" 2>/dev/null | tail -n 1 | tr -dc 0-9
+}
+
+wineprefix_mib() {
+	[ -d "$HOME/.wine/drive_c" ] && { echo 0; return; }
+	case $(variant) in
+	i486 | i686) echo 200 ;;
+	*) echo 380 ;;
+	esac
+}
+
 add() {
-	printf '%s\t%s\n%s-bwrap\t%s, sandboxed with bubblewrap\n' "$1" "$2" "$1" "$2"
+	local id=$1 label=$2 need=$3 where=${4:-/} have note
+	have=$(free_mib "$where")
+	note=
+	[ -z "$have" ] || [ "$have" -ge "$need" ] || note=" (not enough free space)"
+	label="$(printf '%-9s' "$(size "$need")") $label"
+	printf '%s\t%s%s\n%s-bwrap\t%s, in a sandbox%s\n' "$id" "$label" "$note" "$id" "$label" "$note"
+}
+
+freeline() {
+	local root home
+	root=$(free_mib /)
+	home=$(free_mib "$HOME")
+	[ -n "$root" ] || return 0
+	if [ "$(stat -c %d /)" = "$(stat -c %d "$HOME")" ] || [ -z "$home" ]; then
+		printf '%s free' "$(size "$root")"
+	else
+		printf '%s free, %s free in home' "$(size "$root")" "$(size "$home")"
+	fi
 }
 
 choices() {
-	local wine="in Wine" src="Build Firefox from source (installs development packages and can take many hours)"
-	local compat="may reinstall or downgrade some packages"
+	local wine="in Wine" src="Build Firefox from source (installs development packages, takes hours)"
+	local compat="may replace or downgrade packages"
+	local alpine="Firefox from Alpine Linux (in its own root, system packages untouched)"
+	local w
+	w=$(wineprefix_mib)
 	case $(variant) in
 	i486)
 		if grep -qw sse2 /proc/cpuinfo; then
-			add win32 "Firefox for Windows (32-bit), $wine"
+			add alpine "$alpine" 670
+			add win32 "Firefox for Windows (32-bit), $wine" $((314 + w)) "$HOME"
 		else
-			add esr45 "Firefox 45.9 ESR for Windows, $wine (from 2017, the last one without SSE2: unsafe, and many sites do not work)"
+			add esr45 "Firefox 45.9 ESR for Windows, $wine (2017, last without SSE2: unsafe, many sites fail)" $((91 + w)) "$HOME"
 		fi
 		;;
 	i686)
-		add win32 "Firefox for Windows (32-bit), $wine"
-		add arch "Firefox 114 from archlinux32 (from 2023, $compat)"
+		add alpine "$alpine" 670
+		add win32 "Firefox for Windows (32-bit), $wine" $((314 + w)) "$HOME"
+		add arch "Firefox 114 from archlinux32 (from 2023, $compat)" 640
 		;;
 	x86_64)
-		add linux "Firefox for Linux from mozilla.org"
-		add arch "Firefox from Arch Linux ($compat)"
-		add win64 "Firefox for Windows (64-bit), $wine"
-		add win32 "Firefox for Windows (32-bit), $wine"
-		add source "$src"
+		add linux "Firefox for Linux from mozilla.org" 530
+		add arch "Firefox from Arch Linux ($compat)" 730
+		add alpine "$alpine" 660
+		add win64 "Firefox for Windows (64-bit), $wine" $((364 + w)) "$HOME"
+		add win32 "Firefox for Windows (32-bit), $wine" $((314 + w)) "$HOME"
+		add source "$src" 20480
 		;;
 	x86_64_v3)
-		add linux "Firefox for Linux from mozilla.org"
-		add arch "Firefox from Arch Linux ($compat)"
-		add cachyos "Firefox from CachyOS, built for x86-64-v3 ($compat)"
-		add win64 "Firefox for Windows (64-bit), $wine"
-		add win32 "Firefox for Windows (32-bit), $wine"
-		add source "$src"
+		add linux "Firefox for Linux from mozilla.org" 530
+		add arch "Firefox from Arch Linux ($compat)" 730
+		add cachyos "Firefox from CachyOS, x86-64-v3 build ($compat)" 730
+		add alpine "$alpine" 660
+		add win64 "Firefox for Windows (64-bit), $wine" $((364 + w)) "$HOME"
+		add win32 "Firefox for Windows (32-bit), $wine" $((314 + w)) "$HOME"
+		add source "$src" 20480
 		;;
 	aarch64 | rpi*)
-		add linux "Firefox for Linux (ARM64) from mozilla.org"
-		add arch "Firefox from Arch Linux ARM ($compat)"
-		add winarm64 "Firefox for Windows on ARM, $wine"
-		add source "$src"
+		add linux "Firefox for Linux (ARM64) from mozilla.org" 510
+		add arch "Firefox from Arch Linux ARM ($compat)" 710
+		add alpine "$alpine" 620
+		add winarm64 "Firefox for Windows on ARM, $wine" $((339 + w)) "$HOME"
+		add source "$src" 20480
 		;;
 	esac
 }
@@ -58,7 +99,7 @@ menu() {
 	done
 	list=$(choices)
 	[ -n "$list" ] || { tinyhat-notice "There is no Firefox for this computer" 4; exit 1; }
-	n=$(printf '%s\n' "$list" | cut -f2 | fuzzel --dmenu --index --minimal-lines --width 90 --prompt "Install Firefox ❯ ") || exit 0
+	n=$(printf '%s\n' "$list" | cut -f2 | fuzzel --dmenu --index --minimal-lines --width 100 --prompt "Install Firefox, sizes are approximate ($(freeline)) ❯ ") || exit 0
 	exec foot -T "Install Firefox" "$0" --run "$(printf '%s\n' "$list" | sed -n "$((n + 1))p" | cut -f1)"
 }
 
@@ -134,6 +175,14 @@ package_firefox() {
 	desktop "$id" "Firefox" "Web browser (from $name)" /usr/lib/firefox/firefox ".mozilla .cache/mozilla .config/mozilla"
 }
 
+alpine_firefox() {
+	th_network
+	pkg install alpine/firefox || fail "Could not install Firefox from Alpine Linux."
+	command -v firefox >/dev/null || fail "Firefox from Alpine Linux is installed, but there is no firefox command."
+	[ -z "$sandbox" ] ||
+		desktop alpine "Firefox" "Web browser (from Alpine Linux)" "$(command -v firefox)" ".mozilla .cache/mozilla .config/mozilla"
+}
+
 cachyos_firefox() {
 	local tmp file
 	th_prepare
@@ -156,8 +205,9 @@ cachyos_firefox() {
 source_firefox() {
 	local answer
 	printf '\nThis builds Firefox from source on this computer.\n'
-	printf 'It installs the development packages that are needed, needs tens of GB of free space and\n'
-	printf 'several GB of memory, and can take many hours (pkg build shows an estimate first).\n'
+	printf 'It installs the development packages that are needed, needs about 20 GB of free space\n'
+	printf '(%s are free now) and several GB of memory, and can take many hours\n' "$(size "$(free_mib /)")"
+	printf '(pkg build shows an estimate first).\n'
 	printf 'Build Firefox from source? [y/N] '
 	read -r answer
 	case $answer in y | Y | yes) ;; *) exit 0 ;; esac
@@ -194,6 +244,7 @@ TinySurf is the web browser for this PC."
 		esac
 		;;
 	cachyos) cachyos_firefox ;;
+	alpine) alpine_firefox ;;
 	source) source_firefox ;;
 	*) fail "Unknown choice: $id" ;;
 	esac
