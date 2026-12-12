@@ -1,13 +1,20 @@
 pkgname = wine
 pkgver = 11.23
-pkgrel = 5
+pkgrel = 6
 pkgdesc = 'A compatibility layer for running Windows programs'
-arch = i486 i686 x86_64 x86_64_v3
+arch = i486 i686 x86_64 x86_64_v3 aarch64
 url = https://www.winehq.org
 nvchecker = source=git git=https://gitlab.winehq.org/wine/wine.git use_max_tag=true include_regex='^wine-[0-9]+\.[0-9]+$' from_pattern='^wine-' to_pattern=
 license = LGPL-2.1-or-later
 depends = alsa-lib fontconfig freetype2 gcc-libs glibc gnutls libpcap libunwind libxkbcommon mesa systemd-libs wayland
-makedepends_build = bison flex mingw-w64-gcc
+match $CARCH {
+    aarch64 {
+        makedepends_build = bison flex clang lld
+    }
+    * {
+        makedepends_build = bison flex mingw-w64-gcc
+    }
+}
 options = !lto
 source = (
     "https://dl.winehq.org/wine/source/11.x/wine-$pkgver.tar.xz"
@@ -38,6 +45,33 @@ build {
             _crossarch = ()
             _archs = i386,x86_64
         }
+    }
+    if test $CARCH = aarch64 {
+        mkdir -p tools
+        cd tools
+        env -u CONFIG_SITE -u PKG_CONFIG_LIBDIR -u PKG_CONFIG_SYSROOT_DIR CC=$CC_FOR_BUILD CXX=$CXX_FOR_BUILD \
+            CFLAGS=-O2 CXXFLAGS=-O2 LDFLAGS='' \
+            ../wine-$pkgver/configure --without-x --without-freetype --without-gstreamer --without-pcsclite --without-pulse \
+            --without-wayland --without-alsa --without-gnutls --without-pcap --without-unwind --disable-tests
+        make __tooldeps__
+        cd ..
+        mkdir -p build
+        cd build
+        env CROSSCFLAGS="-O2 -pipe" CROSSLDFLAGS="-Wl,-O1" \
+            ../wine-$pkgver/configure \
+            --prefix=/usr \
+            --libdir=/usr/lib \
+            --host=$CHOST \
+            --with-wine-tools=../tools \
+            --enable-archs=aarch64 \
+            --without-x \
+            --without-gstreamer \
+            --without-pcsclite \
+            --without-pulse \
+            --disable-tests \
+            --enable-build-id
+        make
+        return 0
     }
     mkdir -p build
     cd build

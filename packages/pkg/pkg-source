@@ -130,12 +130,14 @@ fetchpkgbuild() {
 }
 
 srcinfo() {
-	awk -v want="$2" -v key="$3" '
+	local a
+	case $(uname -m) in i?86) a=i686 ;; *) a=$(uname -m) ;; esac
+	awk -v want="$2" -v key="$3" -v suffix="_$a" '
 		/^pkgname = / { sect = $3; next }
 		/^[ \t]*[a-z0-9_]+ = / {
 			sub(/^[ \t]*/, "")
 			k = $1; v = substr($0, index($0, "= ") + 2)
-			if (k == key || k == key "_i686") { if (sect == "") g = g v "\n"; else if (sect == want) { o = o v "\n"; own = 1 } }
+			if (k == key || k == key suffix) { if (sect == "") g = g v "\n"; else if (sect == want) { o = o v "\n"; own = 1 } }
 		}
 		END { printf "%s", own ? o : g }' "$1/.SRCINFO"
 }
@@ -183,7 +185,7 @@ plan() {
 		order+=("$n")
 		return 0
 	fi
-	[ -n "${why[$n]}" ] || why[$n]=$([ -n "$force" ] && echo "built from source on request" || echo "not in archlinux32, or its dependencies do not fit")
+	[ -n "${why[$n]}" ] || why[$n]=$([ -n "$force" ] && echo "built from source on request" || echo "not in the package repositories, or its dependencies do not fit")
 	srcplan "$n"
 }
 
@@ -269,7 +271,7 @@ summary() {
 	for n in "${src[@]}"; do
 		[ -z "${aur[${base[$n]}]}" ] || echo "$n is from the AUR, made by users and not checked by Arch Linux: read $workroot/pkgbuilds/${base[$n]}/PKGBUILD first" >&2
 	done
-	[ ${#bin[@]} -eq 0 ] || echo "and these come from archlinux32: ${bin[*]}" >&2
+	[ ${#bin[@]} -eq 0 ] || echo "and these come from the package repositories: ${bin[*]}" >&2
 	echo "Rough estimate: $(human "$minutes") on this CPU, and $needmib MiB of disk space while building." >&2
 	need=$needmib
 	return 0

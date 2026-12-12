@@ -173,7 +173,7 @@ pkg arch-compat          replace every Tiny Hat package that some Arch Linux pro
                          pkg arch-compat --list shows them)
 pkg upgrade              upgrade the installed packages
 pkg sourceupgrade        rebuild the installed TINYBUILD packages that have a newer version
-pkg build PACKAGE...     build packages from source and install them (32-bit x86)
+pkg build PACKAGE...     build packages from source (Arch Linux PKGBUILDs) and install them
 pkg search WORD...       search all packages: TINYBUILDs, Tiny Hat, Arch Linux and Alpine Linux
 pkg info PACKAGE         show information about a package
 pkg list PACKAGE         list the files in an installed package
@@ -446,7 +446,6 @@ pkg_main() {
 		;;
 	sourceupgrade) asroot "$tb" --upgrade "$@"; exit ;;
 	build)
-		i686 || { echo "pkg build: building from source is for 32-bit x86 (other platforms have every package prebuilt)" >&2; exit 1; }
 		asroot "$ps" build "$@"
 		exit
 		;;
