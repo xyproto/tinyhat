@@ -1,4 +1,5 @@
 mod builtins;
+mod check;
 mod glob;
 mod parse;
 mod rx;
@@ -10,6 +11,7 @@ use shell::{Ctl, Shell};
 const USAGE: &str = "usage: tinyshell FILE [ARG...]
        tinyshell -c CODE [ARG...]
        tinyshell -n FILE...
+       tinyshell --check [-k NAME]... [-v NAME=VALUE]... FILE...
 ";
 
 fn finish(sh: &mut Shell, r: Result<i32, Ctl>) -> i32 {
@@ -56,6 +58,35 @@ fn main() {
                         eprintln!("tinyshell: {f}: {e}");
                         code = 1;
                     }
+                }
+            }
+            code
+        }
+        Some("--check") => {
+            let mut known = std::collections::HashSet::new();
+            let mut consts = std::collections::BTreeMap::new();
+            let mut files = Vec::new();
+            let mut i = 2;
+            while i < args.len() {
+                if args[i] == "-k" && i + 1 < args.len() {
+                    known.insert(args[i + 1].clone());
+                    i += 2;
+                } else if args[i] == "-v" && i + 1 < args.len() {
+                    if let Some((k, v)) = args[i + 1].split_once('=') {
+                        known.insert(k.to_string());
+                        consts.insert(k.to_string(), v.to_string());
+                    }
+                    i += 2;
+                } else {
+                    files.push(args[i].clone());
+                    i += 1;
+                }
+            }
+            let mut code = 0;
+            for f in &files {
+                for p in check::check(f, &known, &consts) {
+                    eprintln!("tinyshell: {p}");
+                    code = 1;
                 }
             }
             code

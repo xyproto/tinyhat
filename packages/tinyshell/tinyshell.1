@@ -12,6 +12,13 @@ tinyshell \- a small shell for packaging
 .br
 .B tinyshell \-n
 .IR FILE ...
+.br
+.B tinyshell \-\-check
+.RB [ \-k
+.IR NAME ]...
+.RB [ \-v
+.IR NAME = VALUE ]...
+.IR FILE ...
 .SH DESCRIPTION
 .B tinyshell
 runs scripts, and is the language of TINYBUILD files and of
@@ -38,6 +45,26 @@ join with colons.
 .B \-n
 only checks the syntax of each
 .IR FILE .
+.PP
+.B \-\-check
+also reads each
+.I FILE
+without running it, and reports variables that are read but never set,
+checked with
+.BR defined ,
+or given with
+.BR default ,
+and failing tests that would end a function whose output
+.B $(...)
+takes.
+.B \-k
+names a variable that will be set, and
+.B \-v
+one with a known value, so that tests and
+.B match
+on it only check the branch that runs.
+.BR makep (1) " \-\-check"
+uses this for a TINYBUILD.
 .SH SYNTAX
 A script is a list of statements, one per line or separated by
 .BR ; .
@@ -131,7 +158,16 @@ Patterns use
 .B ?
 and
 .BR [...] ;
-quoted text and variables in a pattern are plain text.
+variables in a pattern are plain text.
+A quoted
+.B *
+or
+.B ?
+is an error; write
+.B \e*
+and
+.B \e?
+for the characters themselves.
 .B "cd dir { ... }"
 runs the block in
 .I dir
@@ -308,6 +344,9 @@ is in the list.
 .BI "count " list ...
 Print the number of values.
 .TP
+.BI "default " "name value" ...
+Set the variable to the values if it is not set.
+.TP
 .BR defined " [" \-f "] " \fIname\fR ...
 Succeed if the variables, or with
 .B \-f
@@ -422,6 +461,9 @@ File and string tests, as in
 .TP
 .BR unset " [" \-f "] " \fIname\fR ...
 Remove variables or functions.
+.TP
+.B variables
+Print the names of the variables that are set.
 .SH EXAMPLE
 .nf
 pkgname = hello

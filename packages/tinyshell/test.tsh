@@ -79,7 +79,7 @@ for i in 1 2 3 4 {
 same $n 7 'for and continue'
 
 match libfoo.so.1 {
-    '*.a' {
+    *.a {
         kind = static
     }
     *.so* {
@@ -88,9 +88,14 @@ match libfoo.so.1 {
 }
 same $kind shared 'match arm'
 match '*.a' {
-    '*.a' { kind = literal }
+    \*.a { kind = literal }
 }
-same $kind literal 'quoted pattern'
+same $kind literal 'escaped pattern'
+
+default dflt_a one two
+same "$dflt_a" 'one two' 'default sets'
+default dflt_a three
+same "$dflt_a" 'one two' 'default keeps'
 
 count_lines = 0
 printf 'a\nb\nc\n' | while read line {

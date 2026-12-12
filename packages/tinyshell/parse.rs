@@ -136,6 +136,24 @@ pub fn env_prefix(w: &Word) -> Option<String> {
     }
 }
 
+fn quoted_wildcard(src: &[char]) -> bool {
+    let mut quote = None;
+    let mut k = 0;
+    while k < src.len() {
+        let c = src[k];
+        match (quote, c) {
+            (None, '\\') => k += 1,
+            (None, '\'' | '"') => quote = Some(c),
+            (Some('"'), '\\') => k += 1,
+            (Some(q), _) if c == q => quote = None,
+            (Some(_), '*' | '?') => return true,
+            _ => {}
+        }
+        k += 1;
+    }
+    false
+}
+
 pub fn is_var_name(s: &str) -> bool {
     s.chars().next().is_some_and(is_name_start) && s.chars().all(is_name_char)
 }
@@ -482,7 +500,12 @@ impl Parser {
                         if self.at_end() {
                             return self.err("expected '{' after the match patterns");
                         }
-                        pats.push(self.parse_word()?);
+                        let start = self.i;
+                        let w = self.parse_word()?;
+                        if quoted_wildcard(&self.s[start..self.i]) {
+                            return self.err("a quoted * or ? in a match pattern matches only itself; leave out the quotes (escape spaces with \\), or write \\* and \\? for the characters themselves");
+                        }
+                        pats.push(w);
                     }
                     self.bump();
                     arms.push((pats, self.parse_block(true)?));

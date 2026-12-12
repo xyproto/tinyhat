@@ -5,7 +5,7 @@ use crate::shell::{Ctl, R, Shell};
 use crate::sys;
 
 const BUILTINS: &[&str] = &[
-    "echo", "true", "false", "cd", "pwd", "exit", "return", "break", "continue", "source", "count", "contains", "string", "math", "read", "test", "[", "defined", "unset", "exec", "command", "set", "assignments", "functions", "glob", "umask", "trace",
+    "echo", "true", "false", "cd", "pwd", "exit", "return", "break", "continue", "source", "count", "contains", "string", "math", "read", "test", "[", "defined", "default", "variables", "unset", "exec", "command", "set", "assignments", "functions", "glob", "umask", "trace",
 ];
 
 pub fn is_builtin(name: &str) -> bool {
@@ -81,6 +81,27 @@ pub fn run(sh: &mut Shell, argv: &[String]) -> R<i32> {
                 return err(sh, "[ needs a closing ]");
             }
             test(sh, &args[..args.len() - 1])
+        }
+        "variables" => {
+            let mut names: Vec<&String> = sh.frames.iter().flat_map(|f| f.vars.keys()).collect();
+            names.sort();
+            names.dedup();
+            for n in names {
+                out(&format!("{n}\n"));
+            }
+            Ok(0)
+        }
+        "default" => {
+            let Some(name) = args.first() else {
+                return err(sh, "default needs a name and its default value");
+            };
+            if !crate::parse::is_var_name(name) {
+                return err(sh, &format!("default: {name} is not a variable name"));
+            }
+            if !sh.defined(name) {
+                sh.set(name, args[1..].to_vec(), crate::parse::Scope::Auto, None);
+            }
+            Ok(0)
         }
         "defined" => {
             let (funcs, names) = if args.first().map(String::as_str) == Some("-f") { (true, &args[1..]) } else { (false, args) };
