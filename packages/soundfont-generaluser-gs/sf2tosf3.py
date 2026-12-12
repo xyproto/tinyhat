@@ -5,12 +5,9 @@ import shutil
 import struct
 import subprocess
 import sys
+from array import array
 from concurrent.futures import ThreadPoolExecutor
 
-try:
-    import numpy as np
-except ImportError:
-    sys.exit("sf2tosf3.py: numpy is missing (install python-numpy)")
 if not shutil.which("oggenc"):
     sys.exit("sf2tosf3.py: oggenc is missing (install vorbis-tools)")
 
@@ -42,6 +39,13 @@ def encode(pcm, rate):
         input=pcm, stdout=subprocess.PIPE, check=True,
     )
     return p.stdout
+
+
+def le16(a):
+    if sys.byteorder == "big":
+        a = array("h", a)
+        a.byteswap()
+    return a.tobytes()
 
 
 def signed(v):
@@ -105,13 +109,16 @@ def main(src, dst, sf_name=None, sf_note=None):
         h = hdrs[i]
         if i == n - 1 or h[9] & 0x8000 or h[2] <= h[1]:
             return b"", 0
-        pcm = np.frombuffer(smpl, "<i2", h[2] - h[1], h[1] * 2).astype(np.float64)
-        peak = np.abs(pcm).max()
+        pcm = array("h", smpl[h[1] * 2:h[2] * 2])
+        if sys.byteorder == "big":
+            pcm.byteswap()
+        peak = max(map(abs, pcm))
         if peak == 0:
-            return encode(pcm.astype("<i2").tobytes(), h[5]), 0
+            return encode(le16(pcm), h[5]), 0
         cb = round(200 * math.log10(TARGET_PEAK / peak))
-        scaled = np.clip(np.rint(pcm * 10 ** (cb / 200)), -32768, 32767).astype("<i2")
-        return encode(scaled.tobytes(), h[5]), cb
+        f = 10 ** (cb / 200)
+        scaled = array("h", (max(-32768, min(32767, round(v * f))) for v in pcm))
+        return encode(le16(scaled), h[5]), cb
 
     with ThreadPoolExecutor(os.cpu_count()) as ex:
         res = list(ex.map(job, range(n)))
