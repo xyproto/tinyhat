@@ -38,7 +38,7 @@ prepare {
 _tools {
     local cc = $args[1]
     echo CC=$cc
-    defined AR && echo "AR=$AR rcu" && echo RANLIB=$RANLIB
+    defined AR RANLIB && echo "AR=$AR rcu" && echo RANLIB=$RANLIB
     return 0
 }
 

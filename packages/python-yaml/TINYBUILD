@@ -29,7 +29,7 @@ check {
     cd $_name-$pkgver
     # install to temporary location, as importlib is used
     python -m installer --destdir=test_dir dist/*.whl
-    PYTHONPATH="$PWD/test_dir/$site_packages:$PYTHONPATH" pytest
+    PYTHONPATH="$PWD/test_dir/$site_packages" pytest
 }
 
 package {

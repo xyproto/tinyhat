@@ -48,7 +48,7 @@ build {
     # build sqlite
     cd sqlite-src-$_srcver
     local cross = 0
-    string match -q -- '*-gcc' $CC && cross = 1
+    defined SYSROOT && cross = 1
     local crossopts = ()
     test $cross = 1 && crossopts = --with-readline-header=$SYSROOT/usr/include/readline/readline.h --with-readline-ldflags=-lreadline --disable-rpath
     ./configure --prefix=/usr $crossopts \

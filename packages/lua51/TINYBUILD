@@ -34,7 +34,7 @@ prepare {
 build {
     cd lua-$pkgver
     local tools = CC=$CC
-    defined AR && tools += "AR=$AR rcu" RANLIB=$RANLIB
+    defined AR RANLIB && tools += "AR=$AR rcu" RANLIB=$RANLIB
     make $tools MYCFLAGS="$CFLAGS -fPIC" MYLDFLAGS="$LDFLAGS" linux
 }
 

@@ -34,7 +34,7 @@ build {
     LDFLAGS = $(string replace -- ,--gc-sections '' $LDFLAGS)
     local sysroot = ()
     local host = ()
-    if test "$cross" = 1 {
+    if defined SYSROOT {
         sysroot = $SYSROOT
         host = --host=$CHOST
     }

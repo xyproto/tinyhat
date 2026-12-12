@@ -13,7 +13,7 @@ build {
     mkdir -p build
     cd build
     local _libs = ()
-    if test "$cross" = 1 {
+    if defined SYSROOT {
         for _lib in expat gmp mpfr {
             _libs += --with-lib$_lib-prefix=$SYSROOT/usr
         }

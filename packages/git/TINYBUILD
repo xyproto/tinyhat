@@ -47,7 +47,7 @@ build {
 }
 
 _cross {
-    string match -q -- '*-gcc' $CC || return 0
+    defined AR || return 0
     echo CC=$CC
     echo AR=$AR
     echo uname_S=Linux

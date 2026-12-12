@@ -8,7 +8,7 @@ die {
 }
 
 usage {
-    echo 'usage: makep [-C DIR] [-o OUTDIR] [-s SRCDEST] [-a ARCH] [-v] [-A] [--fetch | --nobuild | --updsums | --sup | --srcinfo | --packagelist | --print-config]' >&2
+    echo 'usage: makep [-C DIR] [-o OUTDIR] [-s SRCDEST] [-a ARCH] [-v] [-A] [--fetch | --nobuild | --updsums | --sup | --srcinfo | --packagelist | --print-config | --check]' >&2
     exit 2
 }
 
@@ -76,6 +76,7 @@ main {
     global srcinfo = 0
     global printconfig = 0
     global packagelist = 0
+    global check = 0
     global verbose = 0
     local i = 1
     local next = ()
@@ -106,6 +107,7 @@ main {
             --srcinfo { srcinfo = 1 }
             --print-config { printconfig = 1 }
             --packagelist { packagelist = 1 }
+            --check { check = 1 }
             -v --verbose { verbose = 1 }
             * { usage }
         }
@@ -152,6 +154,28 @@ main {
         }
     }
     makep_load
+    if test $check -eq 1 {
+        local known = ()
+        local v = ()
+        local run = CBUILD CHOST CC CXX CC_FOR_BUILD CXX_FOR_BUILD STRIP CPPFLAGS SOURCE_DATE_EPOCH pkgbase builddir
+        source $tinybuild > /dev/null
+        local opts = ()
+        if defined options {
+            opts = $options
+        }
+        if ! makep_has '!buildflags' $opts {
+            run += CFLAGS CXXFLAGS LDFLAGS LTOFLAGS
+        } else {
+            unset CFLAGS CXXFLAGS LDFLAGS LTOFLAGS
+        }
+        if ! makep_has '!makeflags' $opts {
+            run += MAKEFLAGS
+        }
+        for v in $(variables) $run {
+            known += -k $v
+        }
+        exec $tinyshell --check $known -v CARCH=$CARCH $tinybuild
+    }
     source $tinybuild
     makep_run
 }

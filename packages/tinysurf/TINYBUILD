@@ -24,7 +24,7 @@ b2sums = (
 build {
     local cross = ()
     local clean = ()
-    if string match -q -- '*-gcc' $CC {
+    if defined CMAKE_TOOLCHAIN_FILE {
         cross = (
             -DCMAKE_TOOLCHAIN_FILE=$CMAKE_TOOLCHAIN_FILE -DTINYSURF_HOST_C_COMPILER=$(command -v $CC_FOR_BUILD) "-DCMAKE_C_FLAGS=$CFLAGS" "-DCMAKE_EXE_LINKER_FLAGS=$LDFLAGS"
             "-DCMAKE_SHARED_LINKER_FLAGS=$LDFLAGS"
