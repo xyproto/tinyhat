@@ -24,7 +24,7 @@ EXAMPLES = ("sh -c 'mkdir -p /tmp/th-ex; for d in $HOME/cprojects/* $HOME/bproje
             "f=$(cd $d && ls main.c main.b hello.c 2>/dev/null | head -n 1); test -n \"$f\" || continue; cp -r $d /tmp/th-ex/; "
             "if (cd /tmp/th-ex/$n && timeout 300 o -b >/tmp/th-ex/$n.log 2>&1); then echo $n=ok; else echo $n=failed; "
             "tail -n 4 /tmp/th-ex/$n.log | cut -c1-160; fi; done >/tmp/th-ex.txt 2>&1'; ")
-REPORT = (EXAMPLES + "/usr/lib/tinyhat/startcheck >/tmp/th-start.txt 2>&1; doas sh -c '(echo TH-FAILED; systemctl --failed --no-legend --plain --no-pager; echo TH-MEMORY; free -m; "
+REPORT = (EXAMPLES + "/usr/lib/tinyhat/startcheck >/tmp/th-start.txt 2>&1; doas sh -c '(echo TH-FAILED; systemctl --failed --no-legend --plain --no-pager; echo TH-MEMORY; grep -E \"^(MemTotal|MemFree|Buffers|Cached|SReclaimable|AnonPages|Shmem):\" /proc/meminfo; echo TUNED $(grep -lE GLIBC_TUNABLES\\|LD_PRELOAD /proc/[0-9]*/environ | wc -l) of $(ls -d /proc/[0-9]* | wc -l); for p in dwl foot fish systemd systemd-udevd; do echo ANON $p $(grep RssAnon /proc/$(pidof -s $p)/status); done; "
           "echo TH-PROCESSES; ps -eo rss=,comm= --sort=-rss | head -15; echo TH-BOOT; systemd-analyze | head -1; "
           "systemd-analyze blame --no-pager | head -8; systemd-analyze critical-chain --no-pager | tail -n +3 | head -12; echo TH-COMPILE; R=/usr/share/tinyhat-bootsplash; "
           "for c in cc tcc; do command -v $c >/dev/null || continue; $c -o /tmp/th-$c -I$R/runtime $R/templates/basic/anim.c "
@@ -230,7 +230,7 @@ def main():
             f.seek(446 + 8)
             offset = int.from_bytes(f.read(4), "little") * 512
         env = os.path.join(QMT, f"{tag}.grubenv")
-        block = "# GRUB Environment Block\nth_cmdline=tinyhat.keyboard=us\n"
+        block = "# GRUB Environment Block\nth_cmdline=tinyhat.keyboard=us" + os.environ.get("TH_EXTRA", "") + "\n"
         with open(env, "w") as f:
             f.write(block + "#" * (1024 - len(block)))
         subprocess.run(["mcopy", "-o", "-i", f"{disk}@@{offset}", env, "::/tinyhat/grubenv"], check=True)
@@ -302,9 +302,14 @@ def main():
         elif report is None:
             print("qemutest: no health report on the serial port")
         else:
-            mem = next((l.split() for l in report["TH-MEMORY"] if l.startswith("Mem:")), None)
-            if mem:
-                print(f"qemutest: memory used {mem[2]} MiB of {mem[1]} MiB")
+            mem = {l.split(":")[0].strip(): int(l.split()[1]) for l in report["TH-MEMORY"] if re.match(r"\s*\w+:\s+\d+ kB", l)}
+            if {"MemTotal", "MemFree", "Buffers", "Cached", "SReclaimable", "AnonPages", "Shmem"} <= mem.keys():
+                used = mem["MemTotal"] - mem["MemFree"] - mem["Buffers"] - mem["Cached"] - mem["SReclaimable"]
+                print(f"qemutest: memory used {used // 1024} MiB of {mem['MemTotal'] // 1024} MiB: programs {mem['AnonPages'] // 1024}, "
+                      f"kernel {(used - mem['AnonPages']) // 1024}, plus tmpfs {mem['Shmem'] // 1024}")
+            else:
+                print("qemutest: no memory figures in the health report")
+                ok = False
             for line in report["TH-BOOT"]:
                 print(f"qemutest: boot: {line.strip()}")
             print("qemutest: largest processes (RSS KiB):")
