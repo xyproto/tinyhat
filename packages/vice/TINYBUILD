@@ -1,6 +1,6 @@
 pkgname = vice
 pkgver = 3.10
-pkgrel = 6
+pkgrel = 7
 pkgdesc = 'Commodore 64, C128 and VIC-20 emulators (x64sc, x128 and xvic) with the SDL UI, ported to SDL3'
 arch = i486 i686 x86_64 x86_64_v3 aarch64
 url = https://vice-emu.sourceforge.io/
@@ -22,6 +22,8 @@ prepare {
     cd vice-$pkgver
     patch -p1 -i "$srcdir/sdl3.patch"
     autoreconf -fi
+    sed -i 's/^    fullscreen-toggle               <Alt>d$/    fullscreen-toggle               <Alt>Return/' data/hotkeys/hotkeys.vhk
+    grep -q '^    fullscreen-toggle               <Alt>Return$' data/hotkeys/hotkeys.vhk
     sed -i 's/if ((log_to_file) || (!log_colorize)) {/if ((log_to_file) || (!log_colorize) || (log_to_stdout)) {/' src/log.c
     mkdir -p "$srcdir/bin"
     printf '#!/bin/sh\nfor f; do sed -i "s/\\r$//" "$f"; done\n' > "$srcdir/bin/dos2unix"
