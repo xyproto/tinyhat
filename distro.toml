@@ -597,9 +597,10 @@ add = ["tinyhat-steam"]
 # The 64-bit ARM images: [image] packages with these changes, plus the uefi packages for the UEFI
 # image (tinyhat-aarch64.img) or the rpi packages for the Raspberry Pi images (tinyhat-rpi3/4/5.img).
 # Everything is built from our TINYBUILDs; only the build environment comes prebuilt from Arch Linux ARM
-add = ["archlinuxarm-keyring", "tinyhat-cgoban"]
+add = ["archlinuxarm-keyring", "tinyhat-cgoban", "tinyhat-freedos-launcher"]
 uefi = []
 rpi = ["raspberrypi-bootloader", "firmware-raspberrypi"]
+rpi_max_mib = 640
 # Built for the boot partition and the initramfs, not installed in the root file system
 boot = ["linux-tinyhat", "linux-tinyhat-rpi3", "linux-tinyhat-rpi4", "linux-tinyhat-rpi5", "grub", "tinyhat-mountroot", "tinyhat-splash", "tinyhat-boot-animations"]
 # Added to the build environment, which otherwise has what the built PKGBUILDs and TINYBUILDs need
@@ -1356,6 +1357,9 @@ source = "sources"
 [tinyhat-freedos]
 source = "sources"
 
+[tinyhat-freedos-launcher]
+source = "sources"
+
 [tinyhat-watcom]
 source = "sources"
 
@@ -1363,6 +1367,12 @@ source = "sources"
 source = "sources"
 
 [tinyhat-cgoban]
+source = "sources"
+
+[tiny386]
+source = "sources"
+
+[tiny386-bios]
 source = "sources"
 
 [tinyxxd]
