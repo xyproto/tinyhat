@@ -99,7 +99,7 @@ For `make i486`, `make i686`, `make x86_64`, `make x86_64_v3`, `make aarch64`, `
     bash bubblewrap cpio git ninja python rust
 
 Every package is built from source, from a `TINYBUILD` file in `packages/`. `makep` builds them, in a bubblewrap
-sandbox, and both are written in [tinyshell](packages/tinyshell/tinyshell.1), a small shell for packaging. clang is
+sandbox, and both are written in [tinyshell](https://github.com/xyproto/tinyshell), a small shell for packaging. clang is
 the default compiler. There are three build environments: x86_64 (for the x86_64 and x86_64_v3 editions), i486 (for
 the i486 and i686 editions, bootstrapped from x86_64) and aarch64 (for the ARM editions, cross-compiled from x86_64).
 
