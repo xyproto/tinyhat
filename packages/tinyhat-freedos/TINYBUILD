@@ -1,6 +1,6 @@
 pkgname = tinyhat-freedos tinyhat-dosgames
 pkgver = 1.4.2610
-pkgrel = 2
+pkgrel = 3
 _fdt = T2610
 _repo = 1.4
 pkgdesc = "FreeDOS $_fdt live boot disk with free DOS games, EDIT, NASM and DEBUG, for the GRUB menu"
@@ -76,7 +76,7 @@ build {
         }
     } > floppy/FDAUTO.BAT
     grep -q 'call MENU.BAT' floppy/FDAUTO.BAT
-    _dosfile floppy/FDCONFIG.SYS '!COUNTRY=001,858:\FREEDOS\BIN\COUNTRY.SYS' '!LASTDRIVE=Z' '!BUFFERS=20' '!FILES=40' \
+    _dosfile floppy/FDCONFIG.SYS '!COUNTRY=001,858:\FREEDOS\BIN\COUNTRY.SYS' '!LASTDRIVE=Z' '!BUFFERS=20' '!FILES=40' '!NUMLOCK=ON' \
         'SHELL=\FREEDOS\BIN\COMMAND.COM \FREEDOS\BIN /E:2048 /P=\FDAUTO.BAT'
     mcopy -o -i $img floppy/FDCONFIG.SYS ::/FDCONFIG.SYS
     mcopy -o -i $img floppy/FDAUTO.BAT ::/FDAUTO.BAT
@@ -138,7 +138,7 @@ build {
         ':Run' 'vcls /fGray /bBlack' 'vcursor small' '%DOSDRV%' 'call %GAME%.BAT' 'set GAME=' 'goto Menu' \
         ':Edit' 'vcls /fGray /bBlack' 'vcursor small' '%WORKDRV%' 'cd %WORKDRV%\CODE' EDIT '%DOSDRV%' 'goto Menu' \
         ':Setup' 'vcls /fGray /bBlack' 'vcursor small' 'cd \' 'if exist %DOSDRV%\SETUP.BAT call %DOSDRV%\SETUP.BAT' 'goto Menu' \
-        ':Restart' 'vcls /fGray /bBlack' 'fdapm warmboot >NUL' \
+        ':Restart' 'vcls /fGray /bBlack' 'fdapm coldboot >NUL' 'fdapm warmboot >NUL' \
         ':Shutdown' 'vcls /fGray /bBlack' 'fdapm poweroff >NUL' \
         ':Prompt' 'vcls /fGray /bBlack' 'vcursor small' 'CWSDPMI.EXE -p -s- >NUL' '%WORKDRV%' 'cd %WORKDRV%\CODE' \
         'echo Type MENU or EXIT to return to the menu.' \
