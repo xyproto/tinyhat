@@ -1267,7 +1267,7 @@ static const char *platform_order[] = { "dos", "scummvm", "nes", "genesis", "gba
 static const char *platform_label(const char *plat)
 {
 	static const char *names[][2] = { { "windows", "Windows" }, { "win64", "Windows" }, { "win32", "Windows" }, { "dos", "DOS" },
-		{ "scummvm", "ScummVM" }, { "nes", "NES" }, { "genesis", "Genesis" }, { "gba", "Game Boy Advance" }, { "c64", "C64" },
+		{ "scummvm", "ScummVM" }, { "nes", "NES" }, { "genesis", "Genesis" }, { "gba", "Game Boy" }, { "c64", "C64" },
 		{ "chip8", "CHIP-8" }, { "linux", "Linux" }, { "snes", "SNES" } };
 	for (guint i = 0; plat && i < G_N_ELEMENTS(names); i++)
 		if (strcmp(plat, names[i][0]) == 0)
