@@ -691,7 +691,6 @@ typedef struct {
 typedef struct {
 	char *wallpaper, *mode;
 	uint32_t color;
-	int help;
 } Background;
 
 typedef struct {
@@ -724,7 +723,7 @@ typedef struct {
 
 static Conf conf;
 static int bgindex;
-static int helpshown = -1;
+static int helpshown, infoicon;
 static struct {
 	int sloppy, border, gap, showbar, topbar, rate, delay;
 } confdef;
@@ -1075,7 +1074,7 @@ confparse(Conf *c, const char *path, char *err, size_t errlen)
 		c->bgs = NULL;
 		c->nbgs = 0;
 		for (int i = 0; i < list.u.arr.size; i++) {
-			toml_datum_t t = list.u.arr.elem[i], col, help;
+			toml_datum_t t = list.u.arr.elem[i], col;
 			Background *b;
 			if (t.type != TOML_TABLE)
 				continue;
@@ -1084,10 +1083,8 @@ confparse(Conf *c, const char *path, char *err, size_t errlen)
 			b->wallpaper = tomlstr(t, "wallpaper");
 			b->mode = tomlstr(t, "mode");
 			col = toml_get(t, "color");
-			help = toml_get(t, "help");
 			b->color = col.type == TOML_STRING ? (uint32_t)strtoul(col.u.s + (col.u.s[0] == '#'), NULL, 16) & 0xffffff
 				: (uint32_t)(rootcolor[0] * 255) << 16 | (uint32_t)(rootcolor[1] * 255) << 8 | (uint32_t)(rootcolor[2] * 255);
-			b->help = help.type == TOML_BOOLEAN && help.u.boolean;
 		}
 	}
 	if (!confchoice(&c->layout, r.toptab, "windows.layout", "float", "tile", err, errlen)
@@ -1254,13 +1251,52 @@ confhelp(void)
 }
 
 static void
-bgstate(char *path, size_t len)
+statefile(char *path, size_t len, const char *name)
 {
 	const char *state = getenv("XDG_STATE_HOME"), *home = getenv("HOME");
 	if (state && *state)
-		snprintf(path, len, "%s/tinyhat/background", state);
+		snprintf(path, len, "%s/tinyhat/%s", state, name);
 	else
-		snprintf(path, len, "%s/.local/state/tinyhat/background", home ? home : "");
+		snprintf(path, len, "%s/.local/state/tinyhat/%s", home ? home : "", name);
+}
+
+static void
+bgstate(char *path, size_t len)
+{
+	statefile(path, len, "background");
+}
+
+static void
+statewrite(const char *name, int value)
+{
+	char path[PATH_MAX], dir[PATH_MAX];
+	FILE *f;
+	statefile(path, sizeof(path), name);
+	snprintf(dir, sizeof(dir), "%s", path);
+	for (char *s = dir + 1; (s = strchr(s, '/')); s++) {
+		*s = '\0';
+		mkdir(dir, 0755);
+		*s = '/';
+	}
+	if ((f = fopen(path, "w"))) {
+		fprintf(f, "%d\n", value);
+		fclose(f);
+	}
+}
+
+static int
+stateread(const char *name, int fallback)
+{
+	char path[PATH_MAX];
+	FILE *f;
+	int value;
+	statefile(path, sizeof(path), name);
+	if (!(f = fopen(path, "r")))
+		return fallback;
+	if (fscanf(f, "%d", &value) != 1)
+		value = fallback;
+	fclose(f);
+	return value;
 }
 
 static int
@@ -1287,18 +1323,12 @@ static void
 bgapply(void)
 {
 	Background *b;
-	int i;
+	helpshown = stateread("hotkey-overview", firsthelp());
+	snprintf(helppath, sizeof(helppath), "%s", helpshown ? "on" : "");
 	if (!conf.nbgs)
 		return;
 	bgindex = (bgindex % conf.nbgs + conf.nbgs) % conf.nbgs;
-	if (helpshown < 0)
-		helpshown = firsthelp();
 	b = &conf.bgs[bgindex];
-	for (i = 0; i < conf.nbgs && helpshown && !conf.bgs[i].help; i++);
-	if (helpshown && i < conf.nbgs)
-		b = &conf.bgs[i];
-	for (i = 0; !helpshown && b->help && i < conf.nbgs; i++)
-		b = &conf.bgs[(bgindex + 1 + i) % conf.nbgs];
 	wallrgb = b->color;
 	if (b->wallpaper && *b->wallpaper) {
 		snprintf(wallmode, sizeof(wallmode), "%s", b->mode && *b->mode ? b->mode : "fill");
@@ -1306,7 +1336,15 @@ bgapply(void)
 	} else {
 		wallmode[0] = wallpath[0] = '\0';
 	}
-	snprintf(helppath, sizeof(helppath), "%s", b->help ? "on" : "");
+}
+
+static void
+togglehotkeys(void)
+{
+	statewrite("hotkey-overview", !helpshown);
+	bgapply();
+	wallupdate();
+	drawbars();
 }
 
 static int
@@ -1341,27 +1379,13 @@ rootright(const Arg *arg)
 static void
 nextbackground(const Arg *arg)
 {
-	char path[PATH_MAX], dir[PATH_MAX];
-	FILE *f;
 	doodle.count = 0;
 	doodle.huecycle = 0;
 	if (!conf.nbgs)
 		return;
-	if (!helpshown || conf.bgs[bgindex % conf.nbgs].help)
-		bgindex++;
-	helpshown = 0;
+	bgindex++;
 	bgapply();
-	bgstate(path, sizeof(path));
-	snprintf(dir, sizeof(dir), "%s", path);
-	for (char *s = dir + 1; (s = strchr(s, '/')); s++) {
-		*s = '\0';
-		mkdir(dir, 0755);
-		*s = '/';
-	}
-	if ((f = fopen(path, "w"))) {
-		fprintf(f, "%d\n", bgindex);
-		fclose(f);
-	}
+	statewrite("background", bgindex);
 	wallupdate();
 }
 
@@ -1591,8 +1615,7 @@ confin(int fd, unsigned int mask, void *data)
 			struct inotify_event *e = (struct inotify_event *)p;
 			if (e->len && (!strcmp(e->name, "dwl.toml") || !strcmp(e->name, "tinyhat")))
 				reload = 1;
-			if (e->len && !strcmp(e->name, "no-first-help") && helpshown != firsthelp()) {
-				helpshown = firsthelp();
+			if (e->len && !strcmp(e->name, "no-first-help") && helpshown != stateread("hotkey-overview", firsthelp())) {
 				bgapply();
 				wallupdate();
 				drawbars();
@@ -1623,6 +1646,7 @@ confinit(void)
 	confdef.topbar = topbar;
 	confdef.rate = repeat_rate;
 	confdef.delay = repeat_delay;
+	infoicon = stateread("info-icon", 0);
 	bgstate(path, sizeof(path));
 	if ((f = fopen(path, "r"))) {
 		if (fscanf(f, "%d", &bgindex) != 1)
@@ -2217,6 +2241,13 @@ buttonpress(struct wl_listener *listener, void *data)
 				if (selmon->quietx1 > selmon->quietx0 && cx >= selmon->quietx0 && cx < selmon->quietx1) {
 					if (event->button == BTN_LEFT)
 						spawn(&(Arg){.v = (const char *[]){ "tinyhat-firsthelp", "toggle", NULL }});
+					else if (event->button == BTN_RIGHT)
+						togglehotkeys();
+					else if (event->button == BTN_MIDDLE) {
+						infoicon = !infoicon;
+						statewrite("info-icon", infoicon);
+						drawbars();
+					}
 					return;
 				}
 				if (selmon->padx1 > selmon->padx0 && cx >= selmon->padx0 && cx < selmon->padx1) {
@@ -3486,6 +3517,11 @@ iconpixel(int kind, int arg, double x, double y)
 			return 0;
 		return arg ? 0x9ece6aff : 0x565f89ff;
 	}
+	case 'Q':
+		d = hypot(x - 0.5, y - 0.5);
+		if ((d > 0.37 && d < 0.46) || hypot(x - 0.5, y - 0.3) < 0.07 || (fabs(x - 0.5) < 0.055 && y > 0.41 && y < 0.74))
+			return arg ? 0x9ece6aff : 0x565f89ff;
+		return 0;
 	case 'H':
 		if (inflame(x, y, 0.40, 0.78, 0.13, 0.50))
 			return 0xffe066ff;
@@ -3503,7 +3539,7 @@ iconpx(Monitor *m, int kind)
 {
 	int s = m->b.height * 5 / 8;
 	return (int)ceil(s * (kind == 'B' || kind == 'C' ? 1.45 : kind == 'J' ? 1.5 : kind == 'H' ? 0.8 : kind == 'G' || kind == 'S' || kind == 'F' ? 1.0
-		: kind == 'W' ? 1.15 : kind == 'K' ? 1.3 : kind == 'T' ? 0.95 : kind == 'I' ? 1.3 : 1.08));
+		: kind == 'W' ? 1.15 : kind == 'K' ? 1.3 : kind == 'T' ? 0.95 : kind == 'I' ? 1.3 : kind == 'Q' ? 1.0 : 1.08));
 }
 
 static void
@@ -3975,16 +4011,17 @@ statusitems(Monitor *m, int x, char *s, int draw)
 			if (draw) {
 				int quiet = !firsthelp();
 				m->quietx0 = x;
-				drawicon(m, x, 'I', quiet);
-				m->quietx1 = x + iconw(m, 'I');
+				drawicon(m, x, infoicon ? 'Q' : 'I', quiet);
+				m->quietx1 = x + iconw(m, infoicon ? 'Q' : 'I');
 				if (m->ntips < (int)LENGTH(m->tips)) {
-					snprintf(m->tips[m->ntips], sizeof(m->tips[0]), "%s first time help in applications", quiet ? "Show" : "Hide");
+					snprintf(m->tips[m->ntips], sizeof(m->tips[0]), "%s first time help in applications (right click to %s the hotkeys)",
+							quiet ? "Show" : "Hide", helpshown ? "hide" : "show");
 					m->tipx[m->ntips][0] = x;
 					m->tipx[m->ntips][1] = m->quietx1;
 					m->ntips++;
 				}
 			}
-			x += iconw(m, 'I') + gap;
+			x += iconw(m, infoicon ? 'Q' : 'I') + gap;
 		}
 		if (draw && !kind && !next)
 			m->clockx0 = x;
