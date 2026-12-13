@@ -2,7 +2,7 @@ VERSION := 1.0.11
 
 UNAME := $(shell uname -s)
 
-.PHONY: help all img iso ova up sumcheck tinybuildcheck $(PLATFORMS) $(addsuffix _iso,$(PLATFORMS)) 486 686 64 64v3 arm64 dist dist_nosign dist86 dist86_nosign dist_full dist_full_nosign sign packages cross orbiton aarch64packages x86_64packages fetch sources licenses lock lock-aarch64 lock-x86_64 lock-check vendor-release autoupdate latest import srcinfo icons alpine-pins abicheck test compilers patchcheck sourcecheck fuzzelcheck tinyshellcheck run boottest qemutest $(addprefix boottest-,$(PLATFORMS)) status cleantest cleanchroot clean distclean FORCE
+.PHONY: help all img iso ova up sumcheck tinybuildcheck $(PLATFORMS) $(addsuffix _iso,$(PLATFORMS)) 486 686 64 64v3 arm64 dist dist_nosign dist86 dist86_nosign dist_full dist_full_nosign sign upgrade upgrade-base packages cross orbiton aarch64packages x86_64packages fetch sources licenses lock lock-aarch64 lock-x86_64 lock-check vendor-release autoupdate latest import srcinfo icons alpine-pins abicheck test compilers patchcheck sourcecheck fuzzelcheck tinyshellcheck run boottest qemutest $(addprefix boottest-,$(PLATFORMS)) status cleantest cleanchroot clean distclean FORCE
 
 ifeq ($(UNAME),Darwin)
 include mac/mac.mk
@@ -101,6 +101,8 @@ help:
 	$(call target,dist86_nosign,"the same$(comma) not signed (also: dist_nosign)")
 	$(call target,dist_full,"release files for every image$(comma) signed")
 	$(call target,dist_full_nosign,"the same$(comma) not signed")
+	$(call target,upgrade,"upgrade layers for running systems in $(B)/dist$(comma) after make dist* (before make sign)")
+	$(call target,upgrade-base,"keep the root file systems of this release as the base of later upgrade layers")
 	@printf '\n$(C_GRP)Packages and maintenance$(C_OFF)\n'
 	$(call target,packages,"build or fetch every package the images need")
 	$(call target,cross,"build the i486 packages of [image-orbiton] from our TINYBUILDs$(comma) with the i486-cross toolchain")
@@ -300,6 +302,12 @@ dist_full_nosign: $(NINJA_DEPS)
 	$(NINJA) $(DIST_FULL_FILES)
 	$(MKDIST) $(DIST_FULL_FILES)
 	@ls -l $(B)/dist
+
+upgrade:
+	scripts/mkupgrade.sh layers $(VERSION) $(PLATFORMS)
+
+upgrade-base:
+	scripts/mkupgrade.sh base $(VERSION) $(PLATFORMS)
 
 sign:
 	@test -f $(B)/dist/SHA256SUMS || { echo "make sign: no $(B)/dist/SHA256SUMS, run make dist86_nosign or dist_full_nosign first" >&2; exit 1; }
