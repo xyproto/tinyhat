@@ -270,7 +270,7 @@ TINYSHELL_FILES := packages/makep/root/usr/bin/makep packages/makep/root/etc/mak
 
 tinyshellcheck:
 	@scripts/tinyshell.sh -n $(TINYSHELL_FILES)
-	@build/tinyshell/tinyshell packages/tinyshell/test.tsh
+	@scripts/tinyshell.sh --test
 	@echo "tinyshell files: ok"
 
 test: patchcheck sourcecheck fuzzelcheck tinyshellcheck tinybuildcheck
