@@ -1,6 +1,6 @@
 pkgname = vice
 pkgver = 3.10
-pkgrel = 7
+pkgrel = 8
 pkgdesc = 'Commodore 64, C128 and VIC-20 emulators (x64sc, x128 and xvic) with the SDL UI, ported to SDL3'
 arch = i486 i686 x86_64 x86_64_v3 aarch64
 url = https://vice-emu.sourceforge.io/
@@ -24,6 +24,8 @@ prepare {
     autoreconf -fi
     sed -i 's/^    fullscreen-toggle               <Alt>d$/    fullscreen-toggle               <Alt>Return/' data/hotkeys/hotkeys.vhk
     grep -q '^    fullscreen-toggle               <Alt>Return$' data/hotkeys/hotkeys.vhk
+    sed -i 's|SDL_SetWindowMinimumSize(container->window, width, height);|SDL_SetWindowMinimumSize(container->window, width / 2, height / 2);|' src/arch/sdl/video_sdl2.c
+    grep -q 'SDL_SetWindowMinimumSize(container->window, width / 2, height / 2);' src/arch/sdl/video_sdl2.c
     sed -i 's/if ((log_to_file) || (!log_colorize)) {/if ((log_to_file) || (!log_colorize) || (log_to_stdout)) {/' src/log.c
     mkdir -p "$srcdir/bin"
     printf '#!/bin/sh\nfor f; do sed -i "s/\\r$//" "$f"; done\n' > "$srcdir/bin/dos2unix"

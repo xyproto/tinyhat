@@ -1,7 +1,7 @@
 pkgname = love
 pkgver = 12.0.r1853.gdef2451
 _commit = def245102c67909f9902095af613b1ae05249b62
-pkgrel = 4
+pkgrel = 5
 pkgdesc = 'An open-source 2D game engine which uses the versatile Lua scripting language to create dynamic gaming experiences'
 arch = i486 i686 x86_64 x86_64_v3 aarch64
 url = http://love2d.org/
@@ -25,6 +25,8 @@ sha512sums = (
 
 prepare {
     patch -Np1 -d love -i "$srcdir/love-openssl4.patch"
+    sed -i 's/^\([[:space:]]*highdpi = \)false,$/\1true,/' love/src/modules/love/boot.lua
+    grep -q '^[[:space:]]*highdpi = true,$' love/src/modules/love/boot.lua
 }
 
 build {
@@ -45,6 +47,8 @@ package {
         '  echo $((${major:-0} * 100 + ${minor:-0})); }' \
         'if [ -n "$TINYHAT_GL_VERSION" ] && [ "$(ver "$TINYHAT_GL_VERSION")" -lt 303 ] && [ "$(ver "${TINYHAT_GLES_VERSION:-0.0}")" -lt 300 ]; then' \
         '  export LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe' \
+        '  scale=$(sed -n "s/^render_scale=//p" /run/tinyhat-bench/bench.conf 2>/dev/null)' \
+        '  case ${TINYHAT_RENDER_SCALE-}:$scale in :0.*) export TINYHAT_RENDER_SCALE=$scale ;; esac' \
         '  command -v tinyhat-notice >/dev/null && tinyhat-notice "This graphics chip has OpenGL $TINYHAT_GL_VERSION, LÖVE needs 3.3, so it runs in software and can be slow" 8' \
         fi \
         'export TINYHAT_GAME=1' \

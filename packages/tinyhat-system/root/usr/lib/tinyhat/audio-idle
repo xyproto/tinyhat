@@ -1,0 +1,24 @@
+#!/bin/sh
+main() {
+	state=${XDG_RUNTIME_DIR:?}/tinyhat-audio-idle
+	if ! systemctl --user -q is-active pipewire.service; then
+		rm -f "$state"
+		exit 0
+	fi
+	clients=$(pw-cli ls Client 2>/dev/null | sed -n 's/^[[:space:]]*application\.name = "\(.*\)"$/\1/p' \
+		| grep -v -x -e pipewire -e pw-cli -e 'WirePlumber.*')
+	if [ -n "$clients" ]; then
+		rm -f "$state"
+		exit 0
+	fi
+	now=$(date +%s)
+	if [ ! -s "$state" ]; then
+		echo "$now" >"$state"
+		exit 0
+	fi
+	read -r since <"$state"
+	[ $((now - since)) -ge 1800 ] || exit 0
+	rm -f "$state"
+	systemctl --user stop wireplumber.service pipewire.service
+}
+main "$@"; exit

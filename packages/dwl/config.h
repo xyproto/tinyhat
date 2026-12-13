@@ -277,7 +277,6 @@ static const Button buttons[] = {
     { ClkRoot,     0,      BTN_MIDDLE, rootmiddle,     {0} },
     { ClkMenu,     0,      BTN_LEFT,   spawn,          {.v = barmenucmd} },
     { ClkMenu,     0,      BTN_RIGHT,  spawn,          {.v = resolutioncmd} },
-    { ClkStatus,   0,      BTN_MIDDLE, togglelaunchers, {0} },
     { ClkClient,   MODKEY, BTN_LEFT,   moveresize,     {.ui = CurMove} },
     { ClkClient,   MODKEY, BTN_MIDDLE, togglefloating, {0} },
     { ClkClient,   MODKEY, BTN_RIGHT,  moveresize,     {.ui = CurResize} },

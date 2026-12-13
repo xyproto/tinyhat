@@ -1,6 +1,6 @@
 pkgname = wine
 pkgver = 11.23
-pkgrel = 7
+pkgrel = 8
 pkgdesc = 'A compatibility layer for running Windows programs'
 arch = i486 i686 x86_64 x86_64_v3 aarch64
 url = https://www.winehq.org
@@ -21,17 +21,20 @@ source = (
     30-win32-aliases.conf
     wine-binfmt.conf
     tinyhat-update-notice.patch
+    no-mono-download.patch
 )
 sha256sums = (
     b3eeee8837383b3eefb65e5b95851a2568d1dc54702cb100207dd0082b1a227f
     9901a5ee619f24662b241672a7358364617227937d5f6d3126f70528ee5111e7
     6dfdefec305024ca11f35ad7536565f5551f09119dda2028f194aee8f77077a4
-    19a0e080becfa84e89d7bb1e593804a63327e1c1e3f8e7998a6418efeaa2d870
+    104e2cb2d246820c7c8922a4016d205a5bbe786c9dd234d7978ece0ccc566960
+    1dfd37eed355d357bde309cd170d65330a4f80b129fe464b85c7fd04229568e9
 )
 flags = arch
 
 prepare {
     patch -d wine-$pkgver -Np1 -i "$srcdir/tinyhat-update-notice.patch"
+    patch -d wine-$pkgver -Np1 -i "$srcdir/no-mono-download.patch"
     sed -i 's/ -static -Wl,-Ttext=0x7d400000"/ -static -Wl,--image-base=0x7d400000"/' wine-$pkgver/configure
 }
 

@@ -197,7 +197,8 @@ typedef struct {
 	struct wlr_box presnap;
 	int issnapped, ismaximized, maxfloating, isrulefloat, nofocus;
 	long long flipt0;
-	int flips, nogamemode, usermoved, placew, placeh, automax;
+	int flips, nogamemode, usermoved, placew, placeh, automax, selfsized;
+	float renderscale;
 	int boostable, boosted, savednice;
 } Client;
 
@@ -460,6 +461,7 @@ static void killclient(const Arg *arg);
 static void locksession(struct wl_listener *listener, void *data);
 static void mapnotify(struct wl_listener *listener, void *data);
 static int isgame(Client *c);
+static float clientrenderscale(Client *c);
 static void setboost(Client *c, int on);
 static int gamelocked(Client *c);
 static pid_t clientpid(Client *c);
@@ -498,6 +500,8 @@ static void snappreview(void);
 static void setsel(struct wl_listener *listener, void *data);
 static void setup(void);
 static void spawn(const Arg *arg);
+static int menunotice(void *data);
+static int recenter(Client *c);
 static void trayclick(int i, uint32_t button);
 static void startdrag(struct wl_listener *listener, void *data);
 static int statusin(int fd, unsigned int mask, void *data);
@@ -506,8 +510,6 @@ static void tagmon(const Arg *arg);
 static void tile(Monitor *m);
 static void togglebar(const Arg *arg);
 static void togglefloating(const Arg *arg);
-static void togglelaunchers(const Arg *arg);
-static int launchhidden;
 static int stickgone;
 static struct wl_event_source *sticktimer;
 static void togglefullscreen(const Arg *arg);
@@ -542,7 +544,8 @@ static Client *focused_client;
 static struct wl_display *dpy;
 static struct wl_event_loop *event_loop;
 static int hatframe, launchframe, launchpressed = -1, iconwhite, iconlift, heartlogo, logoflip;
-static struct wl_event_source *hattimer, *launchtimer;
+static struct wl_event_source *hattimer, *launchtimer, *menutimer;
+static int menupending;
 static struct wlr_backend *backend;
 static struct wlr_scene *scene;
 static struct wlr_scene_tree *layers[NUM_LAYERS];
@@ -584,6 +587,7 @@ static struct wlr_scene_rect *root_bg;
 static struct wlr_scene_tree *wall_tree;
 static char wallmode[16], wallpath[PATH_MAX], helppath[PATH_MAX];
 static uint32_t wallrgb;
+static int wallsmalldown;
 static struct wlr_session_lock_manager_v1 *session_lock_mgr;
 static struct wlr_scene_rect *locked_bg;
 static struct wlr_session_lock_v1 *cur_lock;
@@ -697,6 +701,7 @@ typedef struct {
 typedef struct {
 	char *wallpaper, *mode;
 	uint32_t color;
+	int smalldown;
 } Background;
 
 typedef struct {
@@ -1088,6 +1093,8 @@ confparse(Conf *c, const char *path, char *err, size_t errlen)
 			b = &c->bgs[c->nbgs++];
 			b->wallpaper = tomlstr(t, "wallpaper");
 			b->mode = tomlstr(t, "mode");
+			col = toml_get(t, "small_screen_down");
+			b->smalldown = col.type == TOML_INT64 ? (int)col.u.int64 : 0;
 			col = toml_get(t, "color");
 			b->color = col.type == TOML_STRING ? (uint32_t)strtoul(col.u.s + (col.u.s[0] == '#'), NULL, 16) & 0xffffff
 				: (uint32_t)(rootcolor[0] * 255) << 16 | (uint32_t)(rootcolor[1] * 255) << 8 | (uint32_t)(rootcolor[2] * 255);
@@ -1336,6 +1343,7 @@ bgapply(void)
 	bgindex = (bgindex % conf.nbgs + conf.nbgs) % conf.nbgs;
 	b = &conf.bgs[bgindex];
 	wallrgb = b->color;
+	wallsmalldown = b->smalldown;
 	if (b->wallpaper && *b->wallpaper) {
 		snprintf(wallmode, sizeof(wallmode), "%s", b->mode && *b->mode ? b->mode : "fill");
 		snprintf(wallpath, sizeof(wallpath), "%s", b->wallpaper);
@@ -2221,7 +2229,9 @@ buttonpress(struct wl_listener *listener, void *data)
 			if (cx < MENUW(selmon) + selmon->lrpad / 2) {
 				if (stickgone) {
 					int fd;
-					if (event->button == BTN_LEFT && (fd = open("/run/tinyhat/stick/poweroff", O_WRONLY | O_CREAT | O_CLOEXEC, 0644)) >= 0)
+					const char *f = event->button == BTN_LEFT ? "/run/tinyhat/stick/poweroff"
+						: event->button == BTN_RIGHT ? "/run/tinyhat/stick/reboot" : NULL;
+					if (f && (fd = open(f, O_WRONLY | O_CREAT | O_CLOEXEC, 0644)) >= 0)
 						close(fd);
 					return;
 				}
@@ -2609,10 +2619,13 @@ commitlayersurfacenotify(struct wl_listener *listener, void *data)
 
 	if (layer_surface->current.committed == 0 && l->mapped == layer_surface->surface->mapped)
 		return;
-	if (!l->mapped && layer_surface->surface->mapped && notice[0]
+	if (!l->mapped && layer_surface->surface->mapped
 			&& layer_surface->current.keyboard_interactive != ZWLR_LAYER_SURFACE_V1_KEYBOARD_INTERACTIVITY_NONE) {
-		notice[0] = '\0';
-		drawbars();
+		menupending = 0;
+		if (notice[0]) {
+			notice[0] = '\0';
+			drawbars();
+		}
 	}
 	l->mapped = layer_surface->surface->mapped;
 
@@ -2647,6 +2660,8 @@ commitnotify(struct wl_listener *listener, void *data)
 
 	if (c->isfullscreen && client_surface(c)->mapped)
 		fsoffset(c);
+	if (c->renderscale > 0)
+		client_set_scale(client_surface(c), c->renderscale);
 
 	if (c->surface.xdg->initial_commit) {
 		/*
@@ -2656,8 +2671,9 @@ commitnotify(struct wl_listener *listener, void *data)
 		 * a wrong monitor.
 		 */
 		applyrules(c);
+		c->renderscale = clientrenderscale(c);
 		if (c->mon) {
-			client_set_scale(client_surface(c), c->mon->wlr_output->scale);
+			client_set_scale(client_surface(c), c->renderscale > 0 ? c->renderscale : c->mon->wlr_output->scale);
 		}
 		setmon(c, NULL, 0); /* Make sure to reapply rules in mapnotify() */
 
@@ -2682,23 +2698,38 @@ commitnotify(struct wl_listener *listener, void *data)
 			c->geom.width = g.width + 2 * c->bw;
 			c->geom.height = g.height + 2 * c->bw;
 		}
+		if (c->mon && c->placew && c->selfsized && !c->usermoved && !c->ismaximized && !c->issnapped
+				&& (c->geom.width > c->mon->w.width || c->geom.height > c->mon->w.height)) {
+			c->selfsized = 0;
+			c->geom.width = MIN(c->geom.width, c->mon->w.width);
+			c->geom.height = MIN(c->geom.height, c->mon->w.height);
+		}
 		if (c->mon && c->placew && !c->usermoved && !c->ismaximized && !c->issnapped && !c->automax
 				&& !client_is_float_type(c) && !isgame(c) && toobig(c, c->geom.width, c->geom.height)) {
 			c->automax = 1;
 			setmaximized(c, 1);
 			return;
 		}
-		if (c->mon && c->placew && !c->usermoved && !c->ismaximized && !c->issnapped
-				&& (c->geom.width != c->placew || c->geom.height != c->placeh)) {
-			c->geom.x -= (c->geom.width - c->placew) / 2;
-			c->geom.y -= (c->geom.height - c->placeh) / 2;
-			c->geom.x = MAX(c->mon->w.x, MIN(c->geom.x, c->mon->w.x + c->mon->w.width - c->geom.width));
-			c->geom.y = MAX(c->mon->w.y, MIN(c->geom.y, c->mon->w.y + c->mon->w.height - c->geom.height));
-			c->placew = c->geom.width;
-			c->placeh = c->geom.height;
-		}
+		recenter(c);
 	}
 	resize(c, c->geom, (c->isfloating && !c->isfullscreen));
+	if ((c->isfloating || (c->mon && !c->mon->lt[c->mon->sellt]->arrange)) && !c->isfullscreen && recenter(c))
+		resize(c, c->geom, c->isfloating);
+}
+
+int
+recenter(Client *c)
+{
+	if (!c->mon || !c->placew || c->usermoved || c->ismaximized || c->issnapped
+			|| (c->geom.width == c->placew && c->geom.height == c->placeh))
+		return 0;
+	c->geom.x -= (c->geom.width - c->placew) / 2;
+	c->geom.y -= (c->geom.height - c->placeh) / 2;
+	c->geom.x = MAX(c->mon->w.x, MIN(c->geom.x, c->mon->w.x + c->mon->w.width - c->geom.width));
+	c->geom.y = MAX(c->mon->w.y, MIN(c->geom.y, c->mon->w.y + c->mon->w.height - c->geom.height));
+	c->placew = c->geom.width;
+	c->placeh = c->geom.height;
+	return 1;
 }
 
 void
@@ -3289,6 +3320,7 @@ sticktick(void *data)
 	char target[PATH_MAX];
 	if (readlink("/run/tinyhat/bootdisk", target, sizeof(target)) > 0 && access("/run/tinyhat/bootdisk", F_OK)) {
 		stickgone = 1;
+		wallupdate();
 		drawbars();
 		tipupdate();
 		return 0;
@@ -3751,8 +3783,6 @@ static int
 nlaunchers(Monitor *m)
 {
 	Client *c;
-	if (launchhidden)
-		return 0;
 	wl_list_for_each(c, &clients, link)
 		if (c->ismaximized && VISIBLEON(c, m))
 			return 0;
@@ -4068,7 +4098,7 @@ drawstext(Monitor *m, int x, char *s)
 {
 	m->ntips = 0;
 	if (stickgone) {
-		snprintf(m->tips[0], sizeof(m->tips[0]), "The USB stick was removed: click to power off");
+		snprintf(m->tips[0], sizeof(m->tips[0]), "The USB stick was removed: click to power off, right click to restart");
 		m->tipx[0][0] = 0;
 		m->tipx[0][1] = MENUW(m);
 		m->ntips = 1;
@@ -5156,6 +5186,12 @@ wallimage(Monitor *m, pixman_image_t *img)
 		by = (H - bh) / 2;
 		dx = (bw - iw) / 2;
 		dy = (bh - ih) / 2;
+		if (m->m.width <= 640 && m->m.height <= 480) {
+			double down = wallsmalldown * s, nb = MIN(by + down, H - bh);
+			down -= nb - by;
+			by = nb;
+			dy += down;
+		}
 		rgb565 = 1;
 	}
 	if ((int)bw < 1 || (int)bh < 1)
@@ -5412,6 +5448,26 @@ wallhelp(Monitor *m)
 	wallplace(b, m, x - 1, y - 1);
 }
 
+static void
+wallgone(Monitor *m)
+{
+	double s = m->wlr_output->scale;
+	int W = (int)(m->m.width * s), H = (int)(m->m.height * s), n = MIN(W, H) / 2, t = MAX(2, n / 7);
+	pixman_color_t red = convert_color(0x922424ff);
+	WallBuffer *b;
+
+	if (n < 8)
+		return;
+	b = wallbuffer(n, n, 0);
+	pixman_image_fill_rectangles(PIXMAN_OP_SRC, b->image, &(pixman_color_t){ 0 }, 1, &(pixman_rectangle16_t){ 0, 0, n, n });
+	for (int y = 0; y < n; y++) {
+		int x = y * (n - t) / (n - 1);
+		pixman_image_fill_rectangles(PIXMAN_OP_SRC, b->image, &red, 2, (pixman_rectangle16_t[]){
+			{ x, y, t, 1 }, { n - t - x, y, t, 1 } });
+	}
+	wallplace(b, m, (W - n) / 2, (H - n) / 2);
+}
+
 static int
 wall565(void)
 {
@@ -5428,6 +5484,15 @@ wallupdate(void)
 
 	if (!wall_tree)
 		return;
+	if (stickgone) {
+		wlr_scene_rect_set_color(root_bg, (float[4]){ 0, 0, 0, 1 });
+		wl_list_for_each_safe(node, tmp, &wall_tree->children, link)
+			wlr_scene_node_destroy(node);
+		wl_list_for_each(m, &mons, link)
+			if (m->wlr_output->enabled && m->m.width > 0 && m->m.height > 0)
+				wallgone(m);
+		return;
+	}
 	if (wall565()) {
 		uint32_t r5 = c >> 19 & 0x1f, g6 = c >> 10 & 0x3f, b5 = c >> 3 & 0x1f;
 		c = (r5 << 3 | r5 >> 2) << 16 | (g6 << 2 | g6 >> 4) << 8 | (b5 << 3 | b5 >> 2);
@@ -5465,7 +5530,7 @@ static uint32_t graysaved = 1;
 static void
 drawtagpill(Monitor *m, int x, int w)
 {
-	int shrink = lowdpi(m) ? 4 : 0, h = m->b.height - 1, pad = MAX(2, m->b.height / 8) + shrink, d = h - 2 * pad;
+	int shrink = lowdpi(m) ? 4 : 0, h = m->b.height - 1, pad = MAX(2, m->b.height / 8) + shrink, d = h - 2 * pad - 2;
 	double r;
 	pixman_color_t clr;
 
@@ -5486,7 +5551,7 @@ drawtagpill(Monitor *m, int x, int w)
 				continue;
 			clr = convert_color(blendcolor(colors[SchemeNorm][ColBg], tagcolor, cov));
 			pixman_image_fill_rectangles(PIXMAN_OP_SRC, m->drw->image, &clr, 1,
-				&(pixman_rectangle16_t){ x + i, pad + j, 1, 1 });
+				&(pixman_rectangle16_t){ x + i, pad + 2 + j, 1, 1 });
 		}
 }
 
@@ -5723,7 +5788,7 @@ drawroundtag(Monitor *m, int x, int w, const char *text)
 {
 	uint32_t base = graytags ? tagcolor : colors[SchemeNorm][ColBg];
 	uint32_t sel = graytags ? tagselcolor : colors[SchemeSel][ColBg];
-	int h = m->b.height - 1, pad = MAX(2, m->b.height / 8), pd = h - 2 * pad, d = graytags ? pd - 4 : pd;
+	int h = m->b.height - 1, pad = MAX(2, m->b.height / 8), pd = h - 2 * pad, d = (graytags ? pd - 4 : pd) - 2;
 	int tw = drwl_font_getwidth(m->drw, text), fh = m->drw->font->height;
 	int sw = MIN(w, MAX(d, tw + d / 2)), sx = x + (w - sw) / 2;
 	double r = d / 2.0;
@@ -5742,7 +5807,7 @@ drawroundtag(Monitor *m, int x, int w, const char *text)
 				continue;
 			clr = convert_color(blendcolor(base, sel, cov));
 			pixman_image_fill_rectangles(PIXMAN_OP_SRC, m->drw->image, &clr, 1,
-				&(pixman_rectangle16_t){ sx + i, pad + (graytags ? 2 : 0) + j, 1, 1 });
+				&(pixman_rectangle16_t){ sx + i, pad + (graytags ? 2 : 0) + 2 + j, 1, 1 });
 		}
 	selscheme[ColFg] = graytags ? tagselfg : colors[SchemeSel][ColFg];
 	selscheme[ColBg] = 0;
@@ -6634,6 +6699,7 @@ mapnotify(struct wl_listener *listener, void *data)
 		} else {
 			c->geom.width = MIN(c->geom.width, c->mon->w.width);
 			c->geom.height = MIN(c->geom.height, c->mon->w.height);
+			c->selfsized = 1;
 		}
 		c->geom.x = c->mon->w.x + MAX(0, (c->mon->w.width - c->geom.width) / 2);
 		c->geom.y = c->mon->w.y + MAX(0, (c->mon->w.height - c->geom.height) / 2);
@@ -6734,18 +6800,6 @@ motionnotify(uint32_t time, struct wlr_input_device *device, double dx, double d
 	if (doodle.active)
 		doodledraw();
 
-	/* Find the client under the pointer and send the event along. */
-	xytonode(cursor->x, cursor->y, &surface, &c, &l, &sx, &sy);
-
-	if (cursor_mode == CurPressed && !seat->drag
-			&& surface != seat->pointer_state.focused_surface
-			&& toplevel_from_wlr_surface(seat->pointer_state.focused_surface, &w, &focusedl) >= 0) {
-		c = w;
-		surface = seat->pointer_state.focused_surface;
-		sx = cursor->x - (focusedl ? focusedl->scene->node.x : w->geom.x);
-		sy = cursor->y - (focusedl ? focusedl->scene->node.y : w->geom.y);
-	}
-
 	/* time is 0 in internal calls meant to restore pointer focus. */
 	if (time) {
 		wlr_relative_pointer_manager_v1_send_relative_motion(
@@ -6820,6 +6874,18 @@ motionnotify(uint32_t time, struct wlr_input_device *device, double dx, double d
 		}
 		resize(grabc, g, 1);
 		return;
+	}
+
+	/* Find the client under the pointer and send the event along. */
+	xytonode(cursor->x, cursor->y, &surface, &c, &l, &sx, &sy);
+
+	if (cursor_mode == CurPressed && !seat->drag
+			&& surface != seat->pointer_state.focused_surface
+			&& toplevel_from_wlr_surface(seat->pointer_state.focused_surface, &w, &focusedl) >= 0) {
+		c = w;
+		surface = seat->pointer_state.focused_surface;
+		sx = cursor->x - (focusedl ? focusedl->scene->node.x : w->geom.x);
+		sy = cursor->y - (focusedl ? focusedl->scene->node.y : w->geom.y);
 	}
 
 	/* If there's no client surface under the cursor, set the cursor image to a
@@ -6903,6 +6969,7 @@ moveresize(const Arg *arg)
 		break;
 	case CurResize:
 		grabc->issnapped = 0;
+		grabc->selfsized = 0;
 		if (grabc->ismaximized) {
 			grabc->ismaximized = 0;
 			client_set_maximized(grabc, 0);
@@ -7149,7 +7216,11 @@ resize(Client *c, struct wlr_box geo, int interact)
 	wlr_scene_node_set_position(&c->border[2]->node, 0, c->bw);
 	wlr_scene_node_set_position(&c->border[3]->node, c->geom.width - c->bw, c->bw);
 
-	client_set_size(c, c->geom.width - 2 * c->bw, c->geom.height - 2 * c->bw);
+	if (c->selfsized && !client_is_x11(c) && !c->isfullscreen && !c->ismaximized && !c->issnapped
+			&& (c->isfloating || !c->mon->lt[c->mon->sellt]->arrange))
+		client_set_size(c, 0, 0);
+	else
+		client_set_size(c, c->geom.width - 2 * c->bw, c->geom.height - 2 * c->bw);
 	client_get_clip(c, &clip);
 	wlr_scene_subsurface_tree_set_clip(&c->scene_surface->node, &clip);
 }
@@ -7261,6 +7332,29 @@ static int
 toobig(Client *c, int w, int h)
 {
 	return c->mon && (w > c->mon->w.width * 19 / 20 || h > c->mon->w.height * 19 / 20);
+}
+
+static float
+clientrenderscale(Client *c)
+{
+	char path[64], buf[8192];
+	pid_t pid = clientpid(c);
+	size_t n;
+	float scale = 0;
+	FILE *f;
+	if (pid <= 0)
+		return 0;
+	snprintf(path, sizeof(path), "/proc/%d/environ", (int)pid);
+	if (!(f = fopen(path, "r")))
+		return 0;
+	if ((n = fread(buf, 1, sizeof(buf) - 1, f)) > 0) {
+		buf[n] = '\0';
+		for (size_t i = 0; i < n; i += strlen(buf + i) + 1)
+			if (!strncmp(buf + i, "TINYHAT_RENDER_SCALE=", 21))
+				scale = strtof(buf + i + 21, NULL);
+	}
+	fclose(f);
+	return scale >= 0.25f && scale < 1 ? scale : 0;
 }
 
 int
@@ -7972,9 +8066,57 @@ setup(void)
 #endif
 }
 
+int
+menunotice(void *data)
+{
+	static const char msg[] = "Launching application menu...";
+	if (menupending == 1) {
+		menupending = 2;
+		snprintf(notice, sizeof(notice), "%s", msg);
+		drawbars();
+		wl_event_source_timer_update(menutimer, 10000);
+	} else if (menupending == 2 || !strcmp(notice, msg)) {
+		menupending = 0;
+		if (!strcmp(notice, msg)) {
+			notice[0] = '\0';
+			drawbars();
+		}
+	}
+	return 0;
+}
+
+static int
+launcheropen(void)
+{
+	Monitor *m;
+	LayerSurface *l;
+	int i;
+	wl_list_for_each(m, &mons, link)
+		for (i = 0; i < 4; i++)
+			wl_list_for_each(l, &m->layers[i], link)
+				if (l->layer_surface->namespace && !strcmp(l->layer_surface->namespace, "launcher"))
+					return 1;
+	return 0;
+}
+
 void
 spawn(const Arg *arg)
 {
+	static const char *const fuzzelcmd[] = { "fuzzel", NULL };
+	static const Arg direct = { .v = fuzzelcmd };
+	const char *const *argv = arg->v;
+	const char *base = strrchr(argv[0], '/');
+	int plain = (!strcmp(base ? base + 1 : argv[0], "tinyhat-menu") && !argv[1])
+			|| (argv[1] && !strcmp(argv[1], "-c") && argv[2] && !strcmp(argv[2], "tinyhat-menu"));
+	if (plain || !strcmp(base ? base + 1 : argv[0], "tinyhat-menu")
+			|| (argv[1] && !strcmp(argv[1], "-c") && argv[2] && !strncmp(argv[2], "tinyhat-menu ", 13))) {
+		if (plain && !menupending && !launcheropen())
+			arg = &direct;
+		menupending = 1;
+		if (!menutimer)
+			menutimer = wl_event_loop_add_timer(event_loop, menunotice, NULL);
+		wl_event_source_timer_update(menutimer, 200);
+	}
 	if (fork() == 0) {
 		close(STDIN_FILENO);
 		open("/dev/null", O_RDWR);
@@ -8030,6 +8172,7 @@ statusin(int fd, unsigned int mask, void *data)
 			if (sscanf(line + 10, "%15s %4095[^\n]", mode, path) == 2 && strcmp(mode, "none")) {
 				snprintf(wallmode, sizeof(wallmode), "%s", mode);
 				snprintf(wallpath, sizeof(wallpath), "%s", path);
+				wallsmalldown = 0;
 			} else {
 				wallmode[0] = wallpath[0] = '\0';
 			}
@@ -8137,14 +8280,6 @@ togglebar(const Arg *arg)
 		!selmon->scene_buffer->node.enabled);
 	arrangelayers(selmon);
 	drawbars();
-}
-
-void
-togglelaunchers(const Arg *arg)
-{
-	launchhidden = !launchhidden;
-	drawbars();
-	tipupdate();
 }
 
 void

@@ -1,6 +1,6 @@
 pkgname = fuzzel
 pkgver = 1.15.0
-pkgrel = 6
+pkgrel = 7
 pkgdesc = 'Application launcher for Wayland'
 arch = i486 i686 x86_64 x86_64_v3 aarch64
 url = https://codeberg.org/dnkl/fuzzel
@@ -28,7 +28,8 @@ prepare {
 }
 
 build {
-    meson setup build fuzzel --prefix=/usr --buildtype=minsize -Dwerror=false -Denable-cairo=enabled -Dpng-backend=libpng -Dsvg-backend=nanosvg
+    local export CFLAGS = $CFLAGS -O3
+    meson setup build fuzzel --prefix=/usr --buildtype=release -Db_ndebug=true -Dwerror=false -Denable-cairo=enabled -Dpng-backend=libpng -Dsvg-backend=nanosvg
     ninja -C build
 }
 

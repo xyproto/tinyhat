@@ -1,0 +1,10 @@
+--- a/dlls/appwiz.cpl/addons.c
++++ b/dlls/appwiz.cpl/addons.c
+@@ -779,6 +779,7 @@
+     if (install_from_registered_dir() == INSTALL_NEXT
+         && install_from_default_dir() == INSTALL_NEXT
+         && install_from_cache() == INSTALL_NEXT
++        && addon_type != ADDON_MONO
+         && (url = get_url()))
+     {
+         DialogBoxW(hInst, addon->dialog_template, 0, installer_proc);

@@ -8,7 +8,7 @@ local adv = {
     items = {},
     flags = {},
     inventory = {},
-    player = { x = 320, y = 280, speed = 140, facing = 1 },
+    player = { x = 320, y = 280, speed = 200, facing = 1 },
 }
 
 local unpack = table.unpack or unpack

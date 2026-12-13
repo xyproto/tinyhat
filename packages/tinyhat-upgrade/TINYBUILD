@@ -1,0 +1,15 @@
+pkgname = tinyhat-upgrade
+pkgver = 1
+pkgrel = 2
+pkgdesc = 'Upgrades a running Tiny Hat from GitHub, downloading only what changed, with the previous version kept for going back'
+arch = any
+url = https://github.com/xyproto/tinyhat
+license = BSD-3-Clause
+depends = bash coreutils curl zsync
+source = tinyhat-upgrade
+sha256sums = ac838796efe29d9dd1a0966dd5814f32dca03a75510bbd3812a7c3fa0b6b2bb1
+
+package {
+    install -Dm755 tinyhat-upgrade "$pkgdir/usr/bin/tinyhat-upgrade"
+    sed -i "s/@VERSION@/$pkgver-$pkgrel/" "$pkgdir/usr/bin/tinyhat-upgrade"
+}

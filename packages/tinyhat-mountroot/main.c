@@ -6,7 +6,7 @@
 //
 // Kernel command line: tinyhat.label=LABEL (TINYHAT), init=PATH (/usr/lib/systemd/systemd),
 // tinyhat.toram[=0|1] (by default when there is room and no hypervisor), tinyhat.nopersist, tinyhat.reset,
-// tinyhat.persist=stick|machine, quiet, tinyhat.nosplash.
+// tinyhat.persist=stick|machine, tinyhat.layer=current|previous|none (which upgrade to start), quiet, tinyhat.nosplash.
 #define _GNU_SOURCE
 #include <dirent.h>
 #include <errno.h>
@@ -1049,7 +1049,7 @@ int main(int argc, char **argv)
 	do_mount("sys", "/sys", "sysfs", "nosuid,nodev,noexec");
 	do_mount("run", "/run", "tmpfs", "mode=0755,nosuid,nodev");
 
-	char label[64] = "TINYHAT", init[PATH_MAX] = SYSTEMD, mode[32] = "stick";
+	char label[64] = "TINYHAT", init[PATH_MAX] = SYSTEMD, mode[32] = "stick", layersel[16] = "current";
 	const char *toram = "auto";
 	int persist = 1, reset = 0, splash = 1;
 	char *cmdline = read_string("/proc/cmdline");
@@ -1071,6 +1071,8 @@ int main(int argc, char **argv)
 			reset = 1;
 		else if (klen == 15 && starts(arg, "tinyhat.persist"))
 			snprintf(mode, sizeof mode, "%s", v);
+		else if (klen == 13 && starts(arg, "tinyhat.layer") && (!strcmp(v, "current") || !strcmp(v, "previous") || !strcmp(v, "none")))
+			snprintf(layersel, sizeof layersel, "%s", v);
 		else if (!strcmp(arg, "quiet"))
 			quiet = 1;
 		else if (!strcmp(arg, "tinyhat.nosplash"))
@@ -1104,7 +1106,7 @@ int main(int argc, char **argv)
 		}
 	}
 	static const char *const dirs[] = { "/run/tinyhat/boot", "/run/tinyhat/lower", "/run/tinyhat/rw",
-		"/run/tinyhat/data", "/run/tinyhat/host", "/newroot" };
+		"/run/tinyhat/data", "/run/tinyhat/host", "/run/tinyhat/upgrade-layer", "/run/tinyhat/upd", "/newroot" };
 	for (size_t i = 0; i < sizeof dirs / sizeof *dirs; i++)
 		mkdir_all(dirs[i]);
 	char msg[PATH_MAX + 64];
@@ -1198,16 +1200,67 @@ int main(int argc, char **argv)
 		}
 	}
 
+	// An upgrade: a squashfs layer over the root file system, named in the upgrade directory of the persistent data,
+	// and only used when it was made for this root file system
+	char layer[PATH_MAX] = "", lower[PATH_MAX * 2] = "/run/tinyhat/lower";
+	uint32_t layer_time = 0;
+	if (strcmp(layersel, "none")) {
+		const char *updir = NULL;
+		char thdata[PATH_MAX] = "";
+		if (mounted("/run/tinyhat/data"))
+			updir = "/run/tinyhat/data/upgrade";
+		else {
+			find_label("THDATA", disk, thdata, sizeof thdata);
+			if (thdata[0] && strcmp(thdata, dev) && do_mount(thdata, "/run/tinyhat/upd", "xfs", "ro,noatime") == 0)
+				updir = "/run/tinyhat/upd/upgrade";
+		}
+		if (updir) {
+			snprintf(p, sizeof p, "%s/%s", updir, layersel);
+			char *n = read_trimmed(p);
+			if (n[0] && n[0] != '.' && !strchr(n, '/'))
+				snprintf(layer, sizeof layer, "%s/%s", updir, n);
+			free(n);
+		}
+	}
+	if (layer[0] && exists(layer)) {
+		if (exists("/run/tinyhat/toram")) {
+			if (copy_file(layer, "/run/tinyhat/rw/layer.sfs") == 0)
+				snprintf(layer, sizeof layer, "/run/tinyhat/rw/layer.sfs");
+			say("progress -1");
+		}
+		if (mount_loop(layer, "/run/tinyhat/upgrade-layer", "squashfs", "ro") == 0) {
+			char want[16], *b = read_trimmed("/run/tinyhat/upgrade-layer/usr/lib/tinyhat/upgrade-base");
+			snprintf(want, sizeof want, "%u", sfs_time(sfs));
+			if (!strcmp(b, want)) {
+				layer_time = sfs_time(layer);
+				snprintf(lower, sizeof lower, "/run/tinyhat/upgrade-layer:/run/tinyhat/lower");
+			} else {
+				tell("Tiny Hat: the upgrade was made for another version, starting without it");
+				umount2("/run/tinyhat/upgrade-layer", MNT_DETACH);
+			}
+			free(b);
+		}
+	}
+	if (mounted("/run/tinyhat/upd"))
+		umount2("/run/tinyhat/upd", MNT_DETACH);
+	snprintf(p, sizeof p, "%u\n", sfs_time(sfs));
+	write_file("/run/tinyhat/base", p);
+	snprintf(p, sizeof p, "%s\n", layer_time ? base_name(layer) : "");
+	write_file("/run/tinyhat/layer", p);
+
 	// The root: the squashfs under an overlay, with the changes kept in the persistent data (in a directory for this
 	// build of the root file system, by its squashfs creation time) or else in RAM
 	if (where[0]) {
-		char root[64], up[PATH_MAX], work[PATH_MAX], opts[PATH_MAX * 2 + 64];
-		snprintf(root, sizeof root, "root-%u", sfs_time(sfs));
+		char root[64], up[PATH_MAX], work[PATH_MAX], opts[PATH_MAX * 4];
+		if (layer_time)
+			snprintf(root, sizeof root, "root-%u-%u", sfs_time(sfs), layer_time);
+		else
+			snprintf(root, sizeof root, "root-%u", sfs_time(sfs));
 		snprintf(up, sizeof up, "/run/tinyhat/data/%s/upper", root);
 		snprintf(work, sizeof work, "/run/tinyhat/data/%s/work", root);
 		mkdir_all(up);
 		mkdir_all(work);
-		snprintf(opts, sizeof opts, "lowerdir=/run/tinyhat/lower,upperdir=%s,workdir=%s", up, work);
+		snprintf(opts, sizeof opts, "lowerdir=%s,upperdir=%s,workdir=%s", lower, up, work);
 		if (do_mount("overlay", "/newroot", "overlay", opts) == 0) {
 			strcat(root, "\n");
 			write_file("/run/tinyhat/persistroot", root);
@@ -1222,11 +1275,13 @@ int main(int argc, char **argv)
 	if (!exists("/run/tinyhat/persistroot")) {
 		mkdir_all("/run/tinyhat/rw/upper");
 		mkdir_all("/run/tinyhat/rw/work");
-		check(do_mount("overlay", "/newroot", "overlay",
-			      "lowerdir=/run/tinyhat/lower,upperdir=/run/tinyhat/rw/upper,workdir=/run/tinyhat/rw/work"),
-			"could not mount the overlay");
+		char opts[PATH_MAX * 4];
+		snprintf(opts, sizeof opts, "lowerdir=%s,upperdir=/run/tinyhat/rw/upper,workdir=/run/tinyhat/rw/work", lower);
+		check(do_mount("overlay", "/newroot", "overlay", opts), "could not mount the overlay");
 	}
 	umount2("/run/tinyhat/lower", MNT_DETACH);
+	if (layer_time)
+		umount2("/run/tinyhat/upgrade-layer", MNT_DETACH);
 	umount2("/run/tinyhat/rw", MNT_DETACH);
 	umount2("/run/tinyhat/boot", MNT_DETACH);
 	if (!strcmp(where, "disk"))

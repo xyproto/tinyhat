@@ -529,8 +529,10 @@ int main(int argc, char **argv)
 		return 1;
 	}
 	snprintf(path, sizeof path, "%s/bench.conf", argv[1]);
-	snprintf(text, sizeof text, "capacity=%.0f\ncores=%ld\nrate=%d\npolyphony=%d\nslow=%d\nmem_mb=%ld\ndisk_mbps=%.1f\nquantum=%d\n",
-		capacity, cores, rate, poly, slow, mem, mbps, slow ? 2048 : 1024);
+	double power = capacity * (double)(cores < 1 ? 1 : cores > 16 ? 16 : cores);
+	const char *render_scale = power < 20e6 ? "0.5" : power < 60e6 ? "0.75" : "1";
+	snprintf(text, sizeof text, "capacity=%.0f\ncores=%ld\nrate=%d\npolyphony=%d\nslow=%d\nmem_mb=%ld\ndisk_mbps=%.1f\nquantum=%d\nrender_scale=%s\n",
+		capacity, cores, rate, poly, slow, mem, mbps, slow ? 2048 : 1024, render_scale);
 	if (write_file(path, text) != 0) {
 		perror(path);
 		return 1;

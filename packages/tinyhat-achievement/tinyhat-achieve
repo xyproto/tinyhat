@@ -1,7 +1,19 @@
 #!/bin/sh
 main() {
+	case ${1-} in
+	--help | -h)
+		echo "Usage: ${0##*/} ID | --version | --help"
+		echo "Unlock the achievement ID from /usr/share/tinyhat/achievements and show it, once."
+		echo "Does nothing if it is already unlocked or achievements are off (see tinyhat-achievements)."
+		exit 0
+		;;
+	--version | -v)
+		echo "${0##*/} @VERSION@"
+		exit 0
+		;;
+	esac
 	if [ $# -ne 1 ]; then
-		echo "usage: ${0##*/} ID" >&2
+		echo "usage: ${0##*/} ID | --version | --help" >&2
 		exit 2
 	fi
 	case $1 in

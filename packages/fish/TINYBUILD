@@ -1,6 +1,6 @@
 pkgname = fish
 pkgver = 4.9.3
-pkgrel = 4
+pkgrel = 5
 pkgdesc = 'Smart and user friendly shell intended mostly for interactive use'
 url = https://fishshell.com/
 nvchecker = source=git git=https://github.com/fish-shell/fish-shell.git 'exclude_regex=.*(pre|release|weekly|rc|alpha|beta|dev).*'
@@ -40,6 +40,8 @@ options += leakpath
 prepare {
     cd $pkgname
     patch -Np1 -i ../cmake-install-code.patch
+    sed -i 's/^\( *add_custom_target(doc ALL DEPENDS\) sphinx-docs sphinx-manpages)$/\1 sphinx-manpages)/' cmake/Docs.cmake
+    grep -q '^ *add_custom_target(doc ALL DEPENDS sphinx-manpages)$' cmake/Docs.cmake
     cargo update -p chacha20 --precise 0.10.2
     git update-index --assume-unchanged Cargo.lock
 }
@@ -47,10 +49,8 @@ prepare {
 build {
     cd $pkgname
     CXXFLAGS += $CPPFLAGS
-    local indent = ()
-    string match -q -- '*-gcc' $CC && indent = -D FISH_INDENT_FOR_BUILDING_DOCS=/usr/bin/fish_indent
     cmake -B build -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_INSTALL_SYSCONFDIR=/etc -D CMAKE_BUILD_TYPE=Release \
-        -D WITH_DOCS=ON -D FISH_USE_SYSTEM_PCRE2=ON -D WITH_MESSAGE_LOCALIZATION=ON -W no-dev $indent
+        -D WITH_DOCS=ON -D FISH_USE_SYSTEM_PCRE2=ON -D WITH_MESSAGE_LOCALIZATION=ON -W no-dev
     make -C build VERBOSE=1
 }
 
