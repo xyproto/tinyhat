@@ -1,6 +1,6 @@
 pkgname = wine
 pkgver = 11.23
-pkgrel = 6
+pkgrel = 7
 pkgdesc = 'A compatibility layer for running Windows programs'
 arch = i486 i686 x86_64 x86_64_v3 aarch64
 url = https://www.winehq.org
@@ -32,6 +32,7 @@ flags = arch
 
 prepare {
     patch -d wine-$pkgver -Np1 -i "$srcdir/tinyhat-update-notice.patch"
+    sed -i 's/ -static -Wl,-Ttext=0x7d400000"/ -static -Wl,--image-base=0x7d400000"/' wine-$pkgver/configure
 }
 
 build {
