@@ -1,50 +1,28 @@
 pkgname = tinyshell
-pkgver = 0.1.0
-pkgrel = 5
+pkgver = 1.0.0
+pkgrel = 1
 pkgdesc = 'Small shell for packaging, the language of TINYBUILD files and makep'
 arch = i486 i686 x86_64 x86_64_v3 aarch64
-url = https://github.com/xyproto/tinyhat
+url = https://github.com/xyproto/tinyshell
+nvchecker = source=git git=https://github.com/xyproto/tinyshell.git prefix=v
 license = BSD-3-Clause
 depends = glibc libgcc
 makedepends = rust
-source = (
-    Cargo.toml
-    Cargo.lock
-    main.rs
-    parse.rs
-    shell.rs
-    builtins.rs
-    check.rs
-    glob.rs
-    rx.rs
-    sys.rs
-    tinyshell.1
-    test.tsh
-)
-sha256sums = (
-    317b1a75e610a9bb370fc5d04a2334e8ce8c82d18b3ddeb42fc1b48e467d999c
-    9b8c413188f23146f9f79adeba262eafb97f43125d379ba54d03a72d17ef3b9c
-    238bd988e67d303cb4809b1922e1f993c363df9ead983c5faf4d4203e701c180
-    ae04cb12ad1faedef52910e172c86bff993545d7932bb70984d818e6514ea9ce
-    67576e62743de8edf81658a8dda109ae0637eb05f81a9444408bbddc3ee302a7
-    487400809e4faa1eadd41ff8157432b964d23ced9b6121654ff8a15f40f8a7e0
-    1cba99be84416397fee7e62809e3b9296e8dcad3fb64244e9872b6d071360d85
-    24f0177274b422f8677da3e709c14f5f2335c90964cce5882ae7d66343120353
-    2fd30b86c7ea784c06800216285d77095c365bb98a09a0870998a3846fedccda
-    77ad7bfdb03fc3df57b198e7123f10fa4991546e109adf9629a4474384e02741
-    23a3f5851755aae94f2d4ccc0bc6d0f6e4b25615f8edb578430e12f782682711
-    984c46748175e3e2f0bc04c9973a1844471103d86dec7f72cd7bf06302591621
-)
+source = "tinyshell-$pkgver.tar.gz::https://github.com/xyproto/tinyshell/archive/refs/tags/v$pkgver.tar.gz"
+sha256sums = 52f10cd24cd07365af325ec2ccdecc80176cd43286b5524f0b0458102c2d0e98
 
 build {
+    cd tinyshell-$pkgver
     CARGO_TARGET_DIR=target cargo build --release --offline --locked
 }
 
 check {
-    PATH=$srcdir/target/release:$PATH target/release/tinyshell test.tsh
+    cd tinyshell-$pkgver
+    PATH=$PWD/target/release:$PATH target/release/tinyshell test.tsh
 }
 
 package {
+    cd tinyshell-$pkgver
     install -Dm755 target/release/tinyshell "$pkgdir/usr/bin/tinyshell"
     install -Dm644 tinyshell.1 "$pkgdir/usr/share/man/man1/tinyshell.1"
 }
