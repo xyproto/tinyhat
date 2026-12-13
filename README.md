@@ -65,6 +65,8 @@ The goals for this distro are:
 
 Its boot menu also has MemTest86+ and a FreeDOS live image with a couple of games. Note that the FreeDOS image is not persistent (yet)!
 
+The design of Tiny Hat is a bit opinionated, with no GTK2, GTK3, SDL1, SDL2, Qt, perl, python2, X11 or Xorg packages installed by default. It's compiled with clang/lld, with the latest Linux kernel versions and fish as the default shell for users.
+
 ### Emulators and compilers
 
 Emulators and game engines:
