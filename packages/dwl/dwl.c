@@ -1329,7 +1329,7 @@ static void
 bgapply(void)
 {
 	Background *b;
-	helpshown = stateread("hotkey-overview", firsthelp());
+	helpshown = stateread("hotkey-overview", 1);
 	snprintf(helppath, sizeof(helppath), "%s", helpshown ? "on" : "");
 	if (!conf.nbgs)
 		return;
@@ -1621,11 +1621,8 @@ confin(int fd, unsigned int mask, void *data)
 			struct inotify_event *e = (struct inotify_event *)p;
 			if (e->len && (!strcmp(e->name, "dwl.toml") || !strcmp(e->name, "tinyhat")))
 				reload = 1;
-			if (e->len && !strcmp(e->name, "no-first-help") && helpshown != stateread("hotkey-overview", firsthelp())) {
-				bgapply();
-				wallupdate();
+			if (e->len && !strcmp(e->name, "no-first-help"))
 				drawbars();
-			}
 		}
 	}
 	if (reload) {
@@ -1652,7 +1649,7 @@ confinit(void)
 	confdef.topbar = topbar;
 	confdef.rate = repeat_rate;
 	confdef.delay = repeat_delay;
-	infoicon = stateread("info-icon", 0);
+	infoicon = stateread("info-icon", 1);
 	bgstate(path, sizeof(path));
 	if ((f = fopen(path, "r"))) {
 		if (fscanf(f, "%d", &bgindex) != 1)
@@ -2249,9 +2246,9 @@ buttonpress(struct wl_listener *listener, void *data)
 					}
 				if (selmon->quietx1 > selmon->quietx0 && cx >= selmon->quietx0 && cx < selmon->quietx1) {
 					if (event->button == BTN_LEFT)
-						spawn(&(Arg){.v = (const char *[]){ "tinyhat-firsthelp", "toggle", NULL }});
-					else if (event->button == BTN_RIGHT)
 						togglehotkeys();
+					else if (event->button == BTN_RIGHT)
+						spawn(&(Arg){.v = (const char *[]){ "tinyhat-firsthelp", "toggle", NULL }});
 					else if (event->button == BTN_MIDDLE) {
 						infoicon = !infoicon;
 						statewrite("info-icon", infoicon);
@@ -3524,12 +3521,12 @@ iconpixel(int kind, int arg, double x, double y)
 		int col = (int)floor((x - 0.04) / 0.11), row = (int)floor((y - 0.06) / 0.11);
 		if (col < 0 || col > 10 || row < 0 || row > 7 || rows[row][col] != 'X')
 			return 0;
-		return arg ? 0x9ece6aff : 0x565f89ff;
+		return arg ? fg : 0x565f89ff;
 	}
 	case 'Q':
 		d = hypot(x - 0.5, y - 0.5);
 		if ((d > 0.37 && d < 0.46) || hypot(x - 0.5, y - 0.3) < 0.07 || (fabs(x - 0.5) < 0.055 && y > 0.41 && y < 0.74))
-			return arg ? 0x9ece6aff : 0x565f89ff;
+			return arg ? fg : 0x565f89ff;
 		return 0;
 	case 'H':
 		if (inflame(x, y, 0.40, 0.78, 0.13, 0.50))
@@ -4018,13 +4015,13 @@ statusitems(Monitor *m, int x, char *s, int draw)
 		}
 		if (!kind && !next) {
 			if (draw) {
-				int quiet = !firsthelp();
+				int helpon = firsthelp();
 				m->quietx0 = x;
-				drawicon(m, x, infoicon ? 'Q' : 'I', quiet);
+				drawicon(m, x, infoicon ? 'Q' : 'I', helpshown);
 				m->quietx1 = x + iconw(m, infoicon ? 'Q' : 'I');
 				if (m->ntips < (int)LENGTH(m->tips)) {
-					snprintf(m->tips[m->ntips], sizeof(m->tips[0]), "%s first time help in applications (right click to %s the hotkeys)",
-							quiet ? "Show" : "Hide", helpshown ? "hide" : "show");
+					snprintf(m->tips[m->ntips], sizeof(m->tips[0]), "%s the hotkeys (right click to %s first time help in applications)",
+							helpshown ? "Hide" : "Show", helpon ? "hide" : "show");
 					m->tipx[m->ntips][0] = x;
 					m->tipx[m->ntips][1] = m->quietx1;
 					m->ntips++;
