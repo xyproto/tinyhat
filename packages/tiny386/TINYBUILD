@@ -1,0 +1,41 @@
+pkgname = tiny386
+pkgver = 20261213
+pkgrel = 1
+_commit = 157cd7020b14fa30c8ae24fccb2fe1be2d6c856d
+pkgdesc = 'Small i386 PC emulator, with an SDL3 frontend and PipeWire sound'
+arch = i486 i686 x86_64 x86_64_v3 aarch64
+url = https://github.com/hchunhui/tiny386
+nvchecker = source=git git=https://github.com/hchunhui/tiny386.git use_commit=true
+license = BSD-3-Clause
+depends = glibc sdl3 libpipewire tiny386-bios
+makedepends = pipewire sdl3
+source = (
+    "tiny386-$_commit.tar.gz::https://github.com/hchunhui/tiny386/archive/$_commit.tar.gz"
+    tinyhat.patch
+    sdl3.c
+    config.mk
+)
+sha256sums = (
+    33744d867fac7c048542b237441cccd194fc038390f9353a76c9d709aa111b74
+    75cb7066ce2b226f3b70312fb92a78474ca379f5302794ccede3a7cba56df340
+    6b4383655d61df4c31c42bfe26b536fb18b71402b8bde688398ee6e4eefc3007
+    396cb8f6626c0d7479aa45799df8ac487375aaba0b0bc255583a727d3a9dbcd3
+)
+
+prepare {
+    cd tiny386-$_commit
+    patch -Np1 -i ../tinyhat.patch
+    cp ../sdl3.c ../config.mk .
+}
+
+build {
+    cd tiny386-$_commit
+    make Q= HOSTCC=$CC_FOR_BUILD fmopl.inc
+    make Q= CC=$CC USE_SLIRP=n USE_TUNTAP=n USE_FAST=pd TINYHAT_CFLAGS="$CFLAGS" TINYHAT_LDFLAGS="$LDFLAGS" tiny386_sdl3
+}
+
+package {
+    cd tiny386-$_commit
+    install -Dm755 tiny386_sdl3 $pkgdir/usr/bin/tiny386
+    install -Dm644 LICENSE $pkgdir/usr/share/licenses/$pkgname/LICENSE
+}

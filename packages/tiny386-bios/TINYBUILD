@@ -1,0 +1,38 @@
+pkgname = tiny386-bios
+pkgver = 1.17.0
+pkgrel = 1
+_commit = 157cd7020b14fa30c8ae24fccb2fe1be2d6c856d
+pkgdesc = 'SeaBIOS and VGA BIOS for the tiny386 PC emulator'
+arch = any
+url = https://www.seabios.org/
+nvchecker = source=git git=https://github.com/coreboot/seabios.git prefix=rel-
+license = LGPL-3.0-only
+makedepends = python
+flags = arch
+source = (
+    "seabios-$pkgver.tar.gz::https://www.seabios.org/downloads/seabios-$pkgver.tar.gz"
+    "tiny386-$_commit.tar.gz::https://github.com/hchunhui/tiny386/archive/$_commit.tar.gz"
+)
+sha256sums = (
+    5159a35fac5c1579dd5d702001033c826ce45d30d3bd657ec1b2695455997712
+    33744d867fac7c048542b237441cccd194fc038390f9353a76c9d709aa111b74
+)
+
+prepare {
+    cd seabios-$pkgver
+    patch -Np1 -i ../tiny386-$_commit/seabios/patch
+    cp ../tiny386-$_commit/seabios/config .config
+    make olddefconfig
+}
+
+build {
+    cd seabios-$pkgver
+    make CC=gcc HOSTCC=gcc LD=ld OBJCOPY=objcopy OBJDUMP=objdump STRIP=strip AR=ar PYTHON=python3 EXTRAVERSION=-tinyhat
+}
+
+package {
+    cd seabios-$pkgver
+    install -Dm644 out/bios.bin $pkgdir/usr/share/tiny386/bios.bin
+    install -Dm644 out/vgabios.bin $pkgdir/usr/share/tiny386/vgabios.bin
+    install -Dm644 COPYING.LESSER $pkgdir/usr/share/licenses/$pkgname/COPYING.LESSER
+}

@@ -1,0 +1,40 @@
+--- a/misc.c	2026-12-13 13:06:27.650382639 +0100
++++ b/misc.c	2026-12-13 13:06:27.671665542 +0100
+@@ -410,6 +410,7 @@
+ 	/* 320 KB 5.25 */
+ 	{  8, 40, 2 },
+ 	{  8, 40, 1 },
++	{ 63, 200, 2 },
+ 	{  0,  0, 0 },
+ };
+ 
+--- a/vga.c	2026-12-13 13:06:27.651395739 +0100
++++ b/vga.c	2026-12-13 13:06:27.672112454 +0100
+@@ -2663,6 +2663,18 @@
+     s->ar_index = 0x20;
+ }
+ 
++void vga_get_area(VGAState *s, int *w, int *h)
++{
++    *w = *h = 0;
++    if (s->graphic_mode == 2 && s->last_gw > 0) {
++        *w = s->last_gw;
++        *h = s->last_gh;
++    } else if (s->graphic_mode == 1 && s->last_text_w1 > 0) {
++        *w = s->last_text_w1;
++        *h = s->last_text_h1;
++    }
++}
++
+ void vga_set_text_ops(VGAState *s, VGATextOps *ops, void *o)
+ {
+     s->vga_text_ops = ops;
+--- a/vga.h	2026-12-13 13:06:27.651395739 +0100
++++ b/vga.h	2026-12-13 13:06:27.672285657 +0100
+@@ -50,5 +50,6 @@
+ } VGATextOps;
+ 
+ void vga_set_text_ops(VGAState *s, VGATextOps *ops, void *o);
++void vga_get_area(VGAState *s, int *w, int *h);
+ 
+ #endif /* VGA_H */
