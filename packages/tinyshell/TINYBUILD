@@ -8,8 +8,14 @@ nvchecker = source=git git=https://github.com/xyproto/tinyshell.git prefix=v
 license = BSD-3-Clause
 depends = glibc libgcc
 makedepends = rust
+options += network
 source = "tinyshell-$pkgver.tar.gz::https://github.com/xyproto/tinyshell/archive/refs/tags/v$pkgver.tar.gz"
 sha256sums = 2cd3ccf80afc30b7431c3d0d623b88f1a95e2d298f8e19b87c65c48d6c104468
+
+prepare {
+    cd tinyshell-$pkgver
+    cargo fetch --locked
+}
 
 build {
     cd tinyshell-$pkgver
