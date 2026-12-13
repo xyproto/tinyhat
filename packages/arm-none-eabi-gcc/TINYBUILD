@@ -49,8 +49,7 @@ _stage1 {
 }
 
 build {
-    CFLAGS = $(string replace -- '-Werror=format-security' '' "$CFLAGS")
-    CXXFLAGS = $(string replace -- '-Werror=format-security' '' "$CXXFLAGS")
+    flags CFLAGS CXXFLAGS remove -Werror=format-security
     if _stage1 {
         cd "$srcdir"/build-gcc
         ../$_basedir/configure --target=$_target --prefix=/usr --with-sysroot=/usr/$_target \

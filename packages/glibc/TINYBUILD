@@ -68,9 +68,8 @@ build {
     }
     string match -q -- '*clang' $CC && flags += libc_cv_cc_loop_to_function=no
     # _FORTIFY_SOURCE=3 is built in with --enable-fortify-source
-    CFLAGS = $(string replace -- -Wp,-D_FORTIFY_SOURCE=3 '' $CFLAGS)
-    CFLAGS = $(string replace -- -fno-plt '' $CFLAGS)
-    CXXFLAGS = $(string replace -- -fno-plt '' $CXXFLAGS)
+    flags CFLAGS remove -Wp,-D_FORTIFY_SOURCE=3
+    flags CFLAGS CXXFLAGS remove -fno-plt
     cd glibc-build
     printf '%s\n' slibdir=/usr/lib rtlddir=/usr/lib sbindir=/usr/bin rootsbindir=/usr/bin > configparms
     "$srcdir"/glibc/configure $flags

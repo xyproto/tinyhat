@@ -30,8 +30,7 @@ prepare {
 build {
     cd vice-$pkgver
     local export PATH = "$srcdir/bin" $PATH
-    CFLAGS += -O3
-    CXXFLAGS += -O3
+    flags CFLAGS CXXFLAGS add -O3
     ./configure --prefix=/usr --enable-sdl2ui --with-sdlsound --without-alsa --without-pulse \
         --disable-html-docs --disable-pdf-docs --without-flac --without-vorbis --without-mpg123 --without-lame \
         --disable-ffmpeg --disable-ethernet --disable-catweasel --disable-hardsid --disable-parsid --disable-midi

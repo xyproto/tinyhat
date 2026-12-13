@@ -45,8 +45,7 @@ build {
     # Without libcc1 (gdb's "compile" command), which nothing in Tiny Hat uses
     local _confflags = --prefix=/usr --libdir=/usr/lib --libexecdir=/usr/lib --mandir=/usr/share/man --infodir=/usr/share/info --with-bugurl=https://bugs.archlinux32.org/ --with-gcc-major-version-only --with-linker-hash-style=gnu --with-system-zlib --disable-cet --enable-checking=release --enable-clocale=gnu --enable-default-pie --enable-default-ssp --enable-gnu-indirect-function --enable-gnu-unique-object --enable-libstdcxx-backtrace --enable-link-serialization=1 --enable-linker-build-id --enable-lto --disable-multilib --enable-plugin --enable-shared --enable-threads=posix --disable-fixincludes --disable-libssp --disable-libstdcxx-pch --disable-werror --disable-libcc1
     cd gcc-build
-    CFLAGS = $(string replace -- '-Werror=format-security' '' "$CFLAGS")
-    CXXFLAGS = $(string replace -- '-Werror=format-security' '' "$CXXFLAGS")
+    flags CFLAGS CXXFLAGS remove -Werror=format-security
     if defined TINYHAT_CROSS[1] {
         # A cross build (scripts/buildpackage.sh --cross, on x86_64): a cross-native gcc, built on x86_64 for i686 by
         # the i686 cross toolchain, which also builds the target libraries. The cross toolchain's linker and its LTO

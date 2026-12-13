@@ -29,8 +29,7 @@ prepare {
 
 build {
     cd scummvm-$pkgver
-    CFLAGS += -O3
-    CXXFLAGS += -O3
+    flags CFLAGS CXXFLAGS add -O3
     LDFLAGS = $(string replace -- ,--gc-sections '' $LDFLAGS)
     local sysroot = ()
     local host = ()

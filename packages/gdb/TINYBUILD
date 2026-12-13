@@ -10,20 +10,20 @@ source = "https://ftp.gnu.org/gnu/gdb/gdb-$pkgver.tar.xz"
 sha256sums = cd9fc3fe2b47743840e42c1592d3d87f8302eb18639c0b8b4ba0898002e2348f
 
 build {
-    mkdir -p build
-    cd build
     local _libs = ()
     if defined SYSROOT {
         for _lib in expat gmp mpfr {
             _libs += --with-lib$_lib-prefix=$SYSROOT/usr
         }
     }
-    ../gdb-$pkgver/configure --prefix=/usr $_libs --disable-nls --disable-werror --disable-sim --disable-gdbserver --disable-gprofng \
-        --disable-binutils --disable-ld --disable-gas --disable-gold --disable-gprof --disable-inprocess-agent \
-        --without-python --without-guile --without-babeltrace --without-debuginfod --without-intel-pt \
-        --disable-source-highlight --without-xxhash --with-system-readline --with-system-zlib --with-expat \
-        MAKEINFO=true
-    make MAKEINFO=true all-gdb
+    in build {
+        ../gdb-$pkgver/configure --prefix=/usr $_libs --disable-nls --disable-werror --disable-sim --disable-gdbserver --disable-gprofng \
+            --disable-binutils --disable-ld --disable-gas --disable-gold --disable-gprof --disable-inprocess-agent \
+            --without-python --without-guile --without-babeltrace --without-debuginfod --without-intel-pt \
+            --disable-source-highlight --without-xxhash --with-system-readline --with-system-zlib --with-expat \
+            MAKEINFO=true
+        make MAKEINFO=true all-gdb
+    }
 }
 
 package {

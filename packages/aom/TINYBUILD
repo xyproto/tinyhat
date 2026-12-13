@@ -32,8 +32,7 @@ build {
     )
 
     # upstream wants this off
-    CFLAGS = $(string replace -- _FORTIFY_SOURCE=3 _FORTIFY_SOURCE=0 $CFLAGS)
-    CXXFLAGS = $(string replace -- _FORTIFY_SOURCE=3 _FORTIFY_SOURCE=0 $CXXFLAGS)
+    flags CFLAGS CXXFLAGS replace _FORTIFY_SOURCE=3 _FORTIFY_SOURCE=0
 
     cmake -S libaom-$pkgver -B build -G Ninja $cmake_options
     cmake --build build

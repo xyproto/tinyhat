@@ -22,8 +22,7 @@ prepare {
 build {
     # No ICU (harfbuzz-icu): ICU is large, and Tiny Hat's image leaves it out
     local meson_options = -D cpp_std=c++17 -D graphite2=enabled -D icu=disabled
-    CFLAGS = "$(string replace -- '-fexceptions' '' "$CFLAGS")"
-    CXXFLAGS = "$(string replace -- '-fexceptions' '' "$CXXFLAGS")"
+    flags CFLAGS CXXFLAGS remove -fexceptions
     arch-meson -D chafa=disabled -D gpu_demo=disabled -D docs=disabled -D utilities=disabled harfbuzz build $meson_options
     meson compile -C build
 }

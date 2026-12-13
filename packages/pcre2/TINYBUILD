@@ -47,8 +47,7 @@ build {
     )
     cd $pkgname
     # use fat LTO objects for static libraries
-    CFLAGS += -ffat-lto-objects
-    CXXFLAGS += -ffat-lto-objects
+    flags CFLAGS CXXFLAGS add -ffat-lto-objects
     ./configure $configure_options
     make
 }

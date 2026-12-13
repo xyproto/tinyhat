@@ -16,8 +16,7 @@ flags = arch
 
 build {
     cd $pkgname-$pkgver
-    CFLAGS += -ffat-lto-objects
-    CXXFLAGS += -ffat-lto-objects
+    flags CFLAGS CXXFLAGS add -ffat-lto-objects
 
     cmake -S build/cmake -B build -G Ninja \
         -DCMAKE_BUILD_TYPE=None \

@@ -48,8 +48,7 @@ prepare {
 }
 
 build {
-    CFLAGS += -DNDEBUG -ffat-lto-objects
-    CXXFLAGS += -DNDEBUG -ffat-lto-objects
+    flags CFLAGS CXXFLAGS add -DNDEBUG -ffat-lto-objects
     local extra = ()
     # No SSE2
     test $CARCH = i486 && extra = -DSJPEG_ENABLE_SIMD=OFF

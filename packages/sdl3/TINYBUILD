@@ -31,8 +31,7 @@ prepare {
 }
 
 build {
-    CFLAGS = $(string replace -- -Os -O3 $CFLAGS)
-    CXXFLAGS = $(string replace -- -Os -O3 $CXXFLAGS)
+    flags CFLAGS CXXFLAGS replace -Os -O3
     cmake -S SDL3-$pkgver -B build -G Ninja \
         -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr \
         -DSDL_STATIC=OFF -DSDL_TESTS=OFF -DSDL_EXAMPLES=OFF -DSDL_TEST_LIBRARY=ON \

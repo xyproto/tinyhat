@@ -47,8 +47,7 @@ build {
         WEBP_BUILD_VWEBP=OFF
     )
     # Mimic autotools build without --enable-asserts
-    CFLAGS += -DNDEBUG
-    CXXFLAGS += -DNDEBUG
+    flags CFLAGS CXXFLAGS add -DNDEBUG
     cmake -S libwebp-$pkgver -B build -G Ninja $cmake_options
     cmake --build build
 }

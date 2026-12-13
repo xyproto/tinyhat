@@ -45,10 +45,7 @@ prepare {
 
 build {
     local meson_options = --default-library both -D documentation=false -D dtrace=disabled -D glib_debug=disabled -D man-pages=disabled -D selinux=disabled -D sysprof=disabled -D systemtap=disabled
-    CFLAGS += -g3
-    CXXFLAGS += -g3
-    CFLAGS += -ffat-lto-objects
-    CXXFLAGS += -ffat-lto-objects
+    flags CFLAGS CXXFLAGS add -g3 -ffat-lto-objects
     arch-meson -D introspection=disabled glib build $meson_options
     meson compile -C build
 }

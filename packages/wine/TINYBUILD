@@ -36,58 +36,45 @@ prepare {
 }
 
 build {
-    local _crossarch = -march=pentium4 -mfpmath=sse
-    local _archs = i386
+    local _conf = (
+        --prefix=/usr
+        --libdir=/usr/lib
+        --without-x
+        --without-gstreamer
+        --without-pcsclite
+        --without-pulse
+        --disable-tests
+        --enable-build-id
+    )
+    local _cross = -O2 -pipe
     match $CARCH {
+        aarch64 {
+            in tools {
+                env -u CONFIG_SITE -u PKG_CONFIG_LIBDIR -u PKG_CONFIG_SYSROOT_DIR CC=$CC_FOR_BUILD CXX=$CXX_FOR_BUILD \
+                    CFLAGS=-O2 CXXFLAGS=-O2 LDFLAGS='' \
+                    ../wine-$pkgver/configure --without-x --without-freetype --without-gstreamer --without-pcsclite --without-pulse \
+                    --without-wayland --without-alsa --without-gnutls --without-pcap --without-unwind --disable-tests
+                make __tooldeps__
+            }
+            _conf += --host=$CHOST --with-wine-tools=../tools --enable-archs=aarch64
+        }
         i486 {
-            _crossarch = -march=i586
+            _cross += -march=i586 -mtune=generic
+            _conf += --enable-archs=i386
         }
         x86_64 {
-            _crossarch = ()
-            _archs = i386,x86_64
+            _cross += -mtune=generic
+            _conf += --enable-archs=i386,x86_64
+        }
+        * {
+            _cross += -march=pentium4 -mfpmath=sse -mtune=generic
+            _conf += --enable-archs=i386
         }
     }
-    if test $CARCH = aarch64 {
-        mkdir -p tools
-        cd tools
-        env -u CONFIG_SITE -u PKG_CONFIG_LIBDIR -u PKG_CONFIG_SYSROOT_DIR CC=$CC_FOR_BUILD CXX=$CXX_FOR_BUILD \
-            CFLAGS=-O2 CXXFLAGS=-O2 LDFLAGS='' \
-            ../wine-$pkgver/configure --without-x --without-freetype --without-gstreamer --without-pcsclite --without-pulse \
-            --without-wayland --without-alsa --without-gnutls --without-pcap --without-unwind --disable-tests
-        make __tooldeps__
-        cd ..
-        mkdir -p build
-        cd build
-        env CROSSCFLAGS="-O2 -pipe" CROSSLDFLAGS="-Wl,-O1" \
-            ../wine-$pkgver/configure \
-            --prefix=/usr \
-            --libdir=/usr/lib \
-            --host=$CHOST \
-            --with-wine-tools=../tools \
-            --enable-archs=aarch64 \
-            --without-x \
-            --without-gstreamer \
-            --without-pcsclite \
-            --without-pulse \
-            --disable-tests \
-            --enable-build-id
+    in build {
+        env CROSSCFLAGS="$_cross" CROSSLDFLAGS=-Wl,-O1 ../wine-$pkgver/configure $_conf
         make
-        return 0
     }
-    mkdir -p build
-    cd build
-    env CROSSCFLAGS="-O2 -pipe $_crossarch -mtune=generic" CROSSLDFLAGS="-Wl,-O1" \
-        ../wine-$pkgver/configure \
-        --prefix=/usr \
-        --libdir=/usr/lib \
-        --enable-archs=$_archs \
-        --without-x \
-        --without-gstreamer \
-        --without-pcsclite \
-        --without-pulse \
-        --disable-tests \
-        --enable-build-id
-    make
 }
 
 package {

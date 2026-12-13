@@ -28,8 +28,7 @@ prepare {
 build {
     # This requires SSE, so enable it on 32-bit x86
     if contains -- $CARCH i486 i686 {
-        CXXFLAGS += -msse
-        CFLAGS += -msse
+        flags CFLAGS CXXFLAGS add -msse
     }
     # must match abseil
     local meson_options = -D cpp_std=c++17
