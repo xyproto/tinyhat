@@ -34,7 +34,7 @@ bsdtar -xf "$mtools" -C "$work/mtools" usr/bin
   /bin/sh -ec 'mkfs.fat --invariant -F 32 -n TINYHATBOOT /img/boot.img >/dev/null; /img/mtools/usr/bin/mcopy -s -m -i /img/boot.img /img/boot/* ::/'
 rm -rf "$work/mtools"
 rm -f "$out.tmp"
-"$top/scripts/mkdisk.sh" "$out.tmp" "$work/root" "$work/boot.img" c "$boot_mib"
+"$top/scripts/mkdisk.sh" "$out.tmp" "$work/root" "$work/boot.img" c "$boot_mib" "$(python3 "$top/scripts/distro.py" get image-aarch64 rpi_max_mib)"
 mv "$out.tmp" "$out"
 rm -rf "$work"
 }
