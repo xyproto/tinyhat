@@ -1,0 +1,21 @@
+#!/bin/sh
+dir=${XDG_CACHE_HOME:-$HOME/.cache}/tinyhat/freedos
+mkdir -p "$dir" || exit 1
+cp -f /usr/share/tinyhat/freedos.img "$dir/freedos.img" && chmod 644 "$dir/freedos.img" || exit 1
+cat > "$dir/tiny386.ini" <<EOT || exit 1
+[pc]
+bios = /usr/share/tiny386/bios.bin
+vga_bios = /usr/share/tiny386/vgabios.bin
+mem_size = 32M
+vga_mem_size = 2M
+fda = $dir/freedos.img
+
+[display]
+width = 720
+height = 480
+
+[cpu]
+gen = 4
+fpu = 1
+EOT
+cd "$dir" && TINYHAT_GAME=1 exec tiny386 -fullscreen tiny386.ini

@@ -1,0 +1,15 @@
+pkgname = tinyhat-freedos-launcher
+pkgver = 1
+pkgrel = 1
+pkgdesc = 'Tiny Hat menu entry that boots the FreeDOS disk in tiny386, for computers without a PC BIOS'
+arch = any
+url = https://github.com/xyproto/tinyhat
+license = BSD-3-Clause
+depends = tiny386 tinyhat-freedos
+
+package {
+    cp -a $startdir/root/. $pkgdir/
+    find $pkgdir -type d -exec chmod 755 '{}' +
+    find $pkgdir -type f -perm -u+x -exec chmod 755 '{}' +
+    find $pkgdir -type f ! -perm -u+x -exec chmod 644 '{}' +
+}
