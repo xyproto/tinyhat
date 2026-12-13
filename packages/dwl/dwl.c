@@ -1,11 +1,15 @@
 /*
  * See LICENSE file for copyright and license details.
  */
+#define _DEFAULT_SOURCE
+#include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <getopt.h>
 #include <strings.h>
 #include <sys/inotify.h>
+#include <sys/resource.h>
+#include <sys/syscall.h>
 #include <sys/stat.h>
 #include <libinput.h>
 #include <dlfcn.h>
@@ -194,6 +198,7 @@ typedef struct {
 	int issnapped, ismaximized, maxfloating, isrulefloat, nofocus;
 	long long flipt0;
 	int flips, nogamemode, usermoved, placew, placeh, automax;
+	int boostable, boosted, savednice;
 } Client;
 
 typedef struct {
@@ -455,6 +460,7 @@ static void killclient(const Arg *arg);
 static void locksession(struct wl_listener *listener, void *data);
 static void mapnotify(struct wl_listener *listener, void *data);
 static int isgame(Client *c);
+static void setboost(Client *c, int on);
 static int gamelocked(Client *c);
 static pid_t clientpid(Client *c);
 static int soletiled(Client *c);
@@ -1797,6 +1803,9 @@ arrange(Monitor *m)
 
 	if (m->lt[m->sellt]->arrange)
 		m->lt[m->sellt]->arrange(m);
+	wl_list_for_each(c, &clients, link)
+		if (c->mon == m)
+			setboost(c, c->isfullscreen && VISIBLEON(c, m));
 	motionnotify(0, NULL, 0, 0, 0, 0);
 	checkidleinhibitor(NULL);
 }
@@ -7281,6 +7290,64 @@ isgame(Client *c)
 	}
 	fclose(f);
 	return 0;
+}
+
+static int
+boostable(Client *c)
+{
+	char path[64], comm[32] = "";
+	pid_t pid;
+	size_t n;
+	FILE *f;
+	if (c->boostable)
+		return c->boostable == 2;
+	if ((pid = clientpid(c)) <= 0)
+		return 0;
+	snprintf(path, sizeof(path), "/proc/%d/comm", (int)pid);
+	if (!(f = fopen(path, "r")))
+		return 0;
+	if (!fgets(comm, sizeof(comm), f))
+		comm[0] = '\0';
+	fclose(f);
+	comm[strcspn(comm, "\n")] = '\0';
+	n = strlen(comm);
+	c->boostable = n > 4 && !strcmp(comm + n - 4, ".exe") ? 2 : 1;
+	for (size_t i = 0; c->boostable == 1 && i < LENGTH(gameprograms); i++)
+		if (!strcmp(comm, gameprograms[i]))
+			c->boostable = 2;
+	if (c->boostable == 1 && isgame(c))
+		c->boostable = 2;
+	return c->boostable == 2;
+}
+
+void
+setboost(Client *c, int on)
+{
+	char path[64];
+	struct dirent *e;
+	pid_t pid;
+	DIR *d;
+	on = on && boostable(c);
+	if (on == c->boosted || (pid = clientpid(c)) <= 0)
+		return;
+	snprintf(path, sizeof(path), "/proc/%d/task", (int)pid);
+	if (!(d = opendir(path)))
+		return;
+	if (on) {
+		errno = 0;
+		c->savednice = getpriority(PRIO_PROCESS, (id_t)pid);
+		if (errno)
+			c->savednice = 0;
+	}
+	while ((e = readdir(d))) {
+		int tid = atoi(e->d_name);
+		if (tid <= 0)
+			continue;
+		setpriority(PRIO_PROCESS, (id_t)tid, on ? MIN(c->savednice, gamenice) : c->savednice);
+		syscall(SYS_ioprio_set, 1, tid, on ? 2 << 13 : 0);
+	}
+	closedir(d);
+	c->boosted = on;
 }
 
 static int

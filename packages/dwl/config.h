@@ -17,6 +17,9 @@ static int showbar                   = 1; /* 0 means no bar */
 static int topbar                    = 1; /* 0 means bottom bar */
 static const char *fonts[]                 = {"JetBrains Mono NL:size=10"};
 static const char *cursor_theme            = "Vanilla-DMZ";
+static const int gamenice                  = -10;
+static const char *const gameprograms[]    = { "dosbox-x", "scummvm", "x64sc", "x128", "xvic", "zsnes", "zsnes-bin",
+	"mgba", "mgba-bin", "tic80", "love", "pyxel", "tinyhat-retro", "fuse", "godot" };
 static const float rootcolor[]             = COLOR(0x1a1b26ff);
 static const uint32_t tagcolor             = 0x383b45ff;
 static const uint32_t tagselcolor          = 0x4c505dff;
