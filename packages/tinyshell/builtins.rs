@@ -5,7 +5,7 @@ use crate::shell::{Ctl, R, Shell};
 use crate::sys;
 
 const BUILTINS: &[&str] = &[
-    "echo", "true", "false", "cd", "pwd", "exit", "return", "break", "continue", "source", "count", "contains", "string", "math", "read", "test", "[", "defined", "default", "variables", "unset", "exec", "command", "set", "assignments", "functions", "glob", "umask", "trace",
+    "echo", "true", "false", "cd", "in", "flags", "pwd", "exit", "return", "break", "continue", "source", "count", "contains", "string", "math", "read", "test", "[", "defined", "default", "variables", "unset", "exec", "command", "set", "assignments", "functions", "glob", "umask", "trace",
 ];
 
 pub fn is_builtin(name: &str) -> bool {
@@ -45,6 +45,63 @@ pub fn run(sh: &mut Shell, argv: &[String]) -> R<i32> {
                 Err(Ctl::Fail(n)) => Ok(n),
                 Err(e) => Err(e),
             }
+        }
+        "in" => {
+            if args.len() < 2 {
+                return sh.error("in: give a directory and a command, or a directory and a block");
+            }
+            let dir = args[0].clone();
+            let cmd = args[1..].to_vec();
+            match sh.mkdirs(&dir).and_then(|()| sh.in_dir(&dir, |sh| sh.run_argv(cmd))) {
+                Ok(st) => Ok(st),
+                Err(Ctl::Fail(n)) => Ok(n),
+                Err(e) => Err(e),
+            }
+        }
+        "flags" => {
+            let Some(v) = args.iter().position(|a| matches!(a.as_str(), "add" | "remove" | "replace" | "args")) else {
+                return err(sh, "flags needs variable names and then add, remove, replace or args");
+            };
+            let (names, verb, vals) = (&args[..v], args[v].as_str(), &args[v + 1..]);
+            if names.is_empty() {
+                return err(sh, &format!("flags: give the variables before {verb}"));
+            }
+            if let Some(n) = names.iter().find(|n| !crate::parse::is_var_name(n)) {
+                return err(sh, &format!("flags: {n} is not a variable name"));
+            }
+            let split = |vs: &[String]| -> Vec<String> { vs.iter().flat_map(|x| x.split_whitespace().map(String::from)).collect() };
+            let wanted = split(vals);
+            match verb {
+                "replace" if vals.len() != 2 || vals[0].is_empty() => return err(sh, "flags replace needs the old text and the new text"),
+                "args" if !vals.is_empty() => return err(sh, "flags args takes no values"),
+                "add" | "remove" if wanted.is_empty() => return err(sh, &format!("flags {verb} needs flags")),
+                _ => {}
+            }
+            for n in names {
+                let (old, export) = match sh.get(n) {
+                    Some(var) => (split(&var.vals), var.export),
+                    None => (vec![], false),
+                };
+                if verb == "args" {
+                    out(&format!("{n}={}\n", old.join(" ")));
+                    continue;
+                }
+                let new: Vec<String> = match verb {
+                    "add" => {
+                        let mut f = old;
+                        for w in &wanted {
+                            if !f.contains(w) {
+                                f.push(w.clone());
+                            }
+                        }
+                        f
+                    }
+                    "remove" => old.into_iter().filter(|f| !wanted.contains(f)).collect(),
+                    _ => split(&old.iter().map(|f| f.replace(&vals[0], &vals[1])).collect::<Vec<_>>()),
+                };
+                sh.set(n, new, crate::parse::Scope::Auto, Some(export));
+            }
+            Ok(0)
         }
         "pwd" => {
             out(&format!("{}\n", std::env::current_dir().map(|p| p.to_string_lossy().into_owned()).unwrap_or_default()));

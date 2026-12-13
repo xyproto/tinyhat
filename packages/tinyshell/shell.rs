@@ -866,17 +866,12 @@ impl Shell {
                 Ok(0)
             }
             Stmt::Group(b) => self.exec_block(b),
-            Stmt::CdBlock(w, b) => {
-                let dir = self.expand_one(w, "the cd directory")?;
-                let old = std::env::current_dir().map_err(|e| Ctl::Error(format!("{}: {e}", self.loc())))?;
-                let oldpwd = self.get("PWD").cloned();
-                self.chdir(&dir)?;
-                let r = self.exec_block(b);
-                let _ = std::env::set_current_dir(&old);
-                if let Some(v) = oldpwd {
-                    self.set("PWD", v.vals, Scope::Global, Some(true));
+            Stmt::CdBlock(w, b, create) => {
+                let dir = self.expand_one(w, if *create { "the in directory" } else { "the cd directory" })?;
+                if *create {
+                    self.mkdirs(&dir)?;
                 }
-                r
+                self.in_dir(&dir, |sh| sh.exec_block(b))
             }
         }
     }
@@ -932,6 +927,27 @@ impl Shell {
             }
         }
         Ok(())
+    }
+
+    pub fn mkdirs(&mut self, dir: &str) -> R<()> {
+        if let Err(e) = std::fs::create_dir_all(dir) {
+            self.last_cmd = format!("in {dir}");
+            eprintln!("tinyshell: {}: in {dir}: {e}", self.loc());
+            return Err(Ctl::Fail(1));
+        }
+        Ok(())
+    }
+
+    pub fn in_dir<T>(&mut self, dir: &str, f: impl FnOnce(&mut Self) -> R<T>) -> R<T> {
+        let old = std::env::current_dir().map_err(|e| Ctl::Error(format!("{}: {e}", self.loc())))?;
+        let oldpwd = self.get("PWD").cloned();
+        self.chdir(dir)?;
+        let r = f(self);
+        let _ = std::env::set_current_dir(&old);
+        if let Some(v) = oldpwd {
+            self.set("PWD", v.vals, Scope::Global, Some(true));
+        }
+        r
     }
 
     pub fn chdir(&mut self, dir: &str) -> R<()> {

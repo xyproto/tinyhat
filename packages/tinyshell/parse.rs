@@ -72,7 +72,7 @@ pub enum Stmt {
     Match { subject: Word, arms: Vec<(Vec<Word>, Block)> },
     Func { name: String, body: Rc<Block> },
     Group(Block),
-    CdBlock(Word, Block),
+    CdBlock(Word, Block, bool),
 }
 
 #[derive(Debug, Clone)]
@@ -557,7 +557,7 @@ impl Parser {
                 if is_var_name(&w) && matches!(op.as_deref(), Some("=") | Some("+=")) {
                     return self.parse_assign(Scope::Auto, false, w);
                 }
-                if w == "cd" {
+                if w == "cd" || w == "in" {
                     (self.i, self.line) = save;
                 } else if self.at_open_brace() && is_func_name(&w) && !self.cond {
                     self.bump();
@@ -578,10 +578,11 @@ impl Parser {
             if self.at_redir() {
                 break;
             }
-            if self.at_open_brace() && words.len() == 2 && words[0].plain() == Some("cd") {
+            if self.at_open_brace() && words.len() == 2 && matches!(words[0].plain(), Some("cd") | Some("in")) {
+                let create = words[0].plain() == Some("in");
                 self.bump();
                 let body = self.parse_block(true)?;
-                return Ok(Stmt::CdBlock(words.pop().unwrap(), body));
+                return Ok(Stmt::CdBlock(words.pop().unwrap(), body, create));
             }
             if self.at_open_brace() {
                 break;

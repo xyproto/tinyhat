@@ -191,7 +191,7 @@ impl Walker<'_> {
                 self.block(body, false);
             }
             Stmt::Group(b) => self.block(b, in_sub),
-            Stmt::CdBlock(w, b) => {
+            Stmt::CdBlock(w, b, _) => {
                 self.word(w, line);
                 self.block(b, in_sub);
             }

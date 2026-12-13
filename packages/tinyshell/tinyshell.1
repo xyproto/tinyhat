@@ -146,6 +146,9 @@ match $CARCH {
 cd dir {
     ...
 }
+in dir {
+    ...
+}
 {
     ...
 } > file
@@ -172,6 +175,10 @@ for the characters themselves.
 runs the block in
 .I dir
 and then goes back.
+.B "in dir { ... }"
+does the same, and makes
+.I dir
+first when it is missing.
 Redirections may follow the closing
 .B }
 of any block.
@@ -365,6 +372,28 @@ Replace the shell with a command.
 .BR exit " [" \fIN\fR "], " return " [" \fIN\fR "], " break ", " continue
 Leave the script, the function or the loop.
 .TP
+.BI "flags " name "... " "verb value" ...
+Change lists of compiler flags, such as
+.B CFLAGS
+and
+.BR CXXFLAGS ,
+in one go.
+Each variable is first split at spaces into one flag per element, and keeps whether it is exported.
+.B add
+appends the flags that are not there yet,
+.B remove
+removes flags,
+.BI "replace " "old new"
+replaces text inside the flags (an empty
+.I new
+removes it), and
+.B args
+prints one
+.IB name = value
+line per variable, so that
+.B "make $(flags CC CFLAGS args)"
+passes them on.
+.TP
 .BR functions " [" \fIpattern\fR ...]
 Print the names of the functions.
 .TP
@@ -375,6 +404,11 @@ Print the files that match the patterns, which may use
 and
 .BR [...] ,
 and fail if none match.
+.TP
+.BI "in " "dir cmd" " " arg ...
+Make
+.I dir
+when it is missing, run the command there and go back.
 .TP
 .BI "math " expression
 Print the value of
