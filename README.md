@@ -80,7 +80,7 @@ Compilers and languages:
 
 * C and C++: clang and lld (the default compiler), tcc, Brim, gdb, make and ccache
 * Assembly: nasm
-* Retro targets: cc65 (6502: NES, C64 and others), pvsneslib (SNES), arm-none-eabi-gcc with gba-dev (GBA), z88dk (Z80, ZX Spectrum) and Open Watcom (DOS)
+* Retro targets: cc65 (6502: NES, C64 and others), pvsneslib (SNES), clang with gba-dev (GBA), z88dk (Z80, ZX Spectrum) and Open Watcom (DOS)
 * Windows: `winegcc` builds Win32 and Win64 programs (x86 editions, see `~/cprojects/win32` and `~/cprojects/win64`)
 * Scripting: Python (with Pyxel and turtle), LÖVE with Lua and Fennel, bwBASIC, fish and bash
 
