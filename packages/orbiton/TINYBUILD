@@ -1,7 +1,7 @@
 pkgname = orbiton
-_commit = 530a272abac6be1d0bd485ec1e5096266c335c80
-pkgver = 2.75.1.r3.g530a272
-pkgrel = 2
+_commit = 75344c15d57e38a135d8e508f70e56ba6b5fb756
+pkgver = 2.75.1.r5.g75344c1
+pkgrel = 1
 pkgdesc = 'Editor and IDE'
 arch = i486 i686 x86_64 x86_64_v3 aarch64
 url = https://github.com/xyproto/orbiton/
@@ -10,19 +10,8 @@ license = BSD-3-Clause
 depends = glibc
 makedepends_build = go-tinyhat
 options = '!buildflags'
-source = (
-    "orbiton-$_commit.tar.gz::https://github.com/xyproto/orbiton/archive/$_commit.tar.gz"
-    slay-gba-clang.patch
-)
-sha256sums = (
-    464bb5a8af62e19ae540687edc1e0a44b2c04de6d5724a01f838e1d9c396063c
-    413f703894e88e47879b666f5fafc3422840a2736aaf4a947d7c799c0762223a
-)
-
-prepare {
-    cd orbiton-$_commit
-    patch -Np1 -i ../slay-gba-clang.patch
-}
+source = "orbiton-$_commit.tar.gz::https://github.com/xyproto/orbiton/archive/$_commit.tar.gz"
+sha256sums = e67ddd7d935ecb835f85cb085efd3c03b85cccd808d82818b865497ec5c812e3
 
 build {
     cd orbiton-$_commit/v2
