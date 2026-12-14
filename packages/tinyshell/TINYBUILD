@@ -1,6 +1,6 @@
 pkgname = tinyshell
 pkgver = 1.1.0
-pkgrel = 1
+pkgrel = 2
 pkgdesc = 'Small shell for packaging, the language of TINYBUILD files and makep'
 arch = i486 i686 x86_64 x86_64_v3 aarch64
 url = https://github.com/xyproto/tinyshell
@@ -9,11 +9,18 @@ license = BSD-3-Clause
 depends = glibc libgcc
 makedepends = rust
 options += network
-source = "tinyshell-$pkgver.tar.gz::https://github.com/xyproto/tinyshell/archive/refs/tags/v$pkgver.tar.gz"
-sha256sums = 2cd3ccf80afc30b7431c3d0d623b88f1a95e2d298f8e19b87c65c48d6c104468
+source = (
+    "tinyshell-$pkgver.tar.gz::https://github.com/xyproto/tinyshell/archive/refs/tags/v$pkgver.tar.gz"
+    tinyshell-export-env.patch
+)
+sha256sums = (
+    2cd3ccf80afc30b7431c3d0d623b88f1a95e2d298f8e19b87c65c48d6c104468
+    c066f303391d6ad0d50cd291fa75fc8db1a3b1a36172ab3ea409eb1c7bc46804
+)
 
 prepare {
     cd tinyshell-$pkgver
+    patch -Np1 -i ../tinyshell-export-env.patch
     cargo fetch --locked
 }
 

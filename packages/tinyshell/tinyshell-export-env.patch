@@ -1,0 +1,62 @@
+diff --git a/shell.rs b/shell.rs
+index 03085dc..ff13655 100644
+--- a/shell.rs
++++ b/shell.rs
+@@ -174,12 +174,8 @@ impl Shell {
+ 
+     pub fn env(&self) -> Vec<String> {
+         let mut m: HashMap<&str, &Var> = HashMap::new();
+-        for (k, v) in &self.frames[0].vars {
+-            m.insert(k, v);
+-        }
+-        let top = self.frames.len() - 1;
+-        if top > 0 {
+-            for (k, v) in &self.frames[top].vars {
++        for frame in &self.frames {
++            for (k, v) in &frame.vars {
+                 m.insert(k, v);
+             }
+         }
+diff --git a/test.tsh b/test.tsh
+index f11a269..1170777 100644
+--- a/test.tsh
++++ b/test.tsh
+@@ -209,6 +209,24 @@ same "$fl" '-O2 -Wp,-D_FORTIFY_SOURCE=2' 'flags replace with nothing'
+ same "$(sh -c 'echo $fl')" '-O2 -Wp,-D_FORTIFY_SOURCE=2' 'flags keeps export'
+ same "$(flags fl2 args)" 'fl2=-O2 -g' 'flags args'
+ 
++envinner {
++    sh -c 'echo "$tsexp"'
++}
++envouter {
++    local export tsexp = outer
++    envinner
++}
++same "$(envouter)" outer 'exported locals reach commands in called functions'
++envshadow {
++    local tsexp = hidden
++    sh -c 'echo "${tsexp-unset}"'
++}
++envouter2 {
++    local export tsexp = outer
++    envshadow
++}
++same "$(envouter2)" unset 'an unexported local hides an outer export'
++
+ if test $failures -gt 0 {
+     echo "$failures failures" >&2
+     exit 1
+diff --git a/tinyshell.1 b/tinyshell.1
+index cc23b5c..a98534b 100644
+--- a/tinyshell.1
++++ b/tinyshell.1
+@@ -36,6 +36,9 @@ Variables that are not set are errors, so a typo does not silently expand to not
+ .IP \(bu 2
+ Variables are local to the function that first sets them, and blocks do not make scopes.
+ .IP \(bu 2
++Exported variables are in the environment of every command run while they are set, also from functions that are
++called later.
++.IP \(bu 2
+ Exported lists join with spaces, so
+ .B "CFLAGS += \-O2"
+ works, and path lists such as

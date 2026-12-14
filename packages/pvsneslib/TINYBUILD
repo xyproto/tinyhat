@@ -3,7 +3,7 @@ _commit = e090f001ccffdc0fb69f479a8c9703e30d07f6b1
 _tcc = cc076f049282b7f8ca46b15c437db97d9224e763
 _wladx = 6fa1f673f010e4fa4571c40929019cd7e67d1bbd
 pkgver = 0+e090f001
-pkgrel = 4
+pkgrel = 5
 pkgdesc = 'SNES game library with 816-tcc, wla-dx and graphics tools'
 arch = i486 i686 x86_64 x86_64_v3 aarch64
 url = https://github.com/alekmaul/pvsneslib
@@ -39,9 +39,9 @@ build {
     flags CFLAGS CXXFLAGS add -O3
     local export PVSNESLIB_HOME = $PWD
     if ! string match -q -- '*-gcc' $CC {
-        for _part in compiler tools pvsneslib {
-            make $_part
-        }
+        make compiler
+        make tools
+        make -j1 pvsneslib
         glob pvsneslib/lib/LoROM_SlowROM/crt0_snes.obj > /dev/null
         return
     }

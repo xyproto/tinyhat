@@ -1,0 +1,41 @@
+pkgname = tipi
+pkgver = 0.3.0
+pkgrel = 1
+pkgdesc = 'Package manager with ABI-level dependency checks, rollback and diff upgrades'
+arch = i486 i686 x86_64 x86_64_v3 aarch64
+url = https://github.com/xyproto/tipi
+nvchecker = source=git git=https://github.com/xyproto/tipi.git prefix=v
+license = BSD-3-Clause
+makedepends_build = go-tinyhat
+options = '!buildflags'
+source = "tipi-$pkgver.tar.gz::https://github.com/xyproto/tipi/archive/refs/tags/v$pkgver.tar.gz"
+sha256sums = cdbb466ef52c0a7955f78c096543df68a8b997905db8ea2c051df23ca26966b9
+
+build {
+    cd tipi-$pkgver
+    local export GOROOT = /usr/lib/go-tinyhat
+    test -d $GOROOT || GOROOT = /usr/lib/go
+    local export GOPATH = "$srcdir/gopath"
+    local export GOTOOLCHAIN = local
+    local export GOFLAGS = $GOFLAGS -mod=vendor
+    local export CGO_ENABLED = 0
+    local export GOARCH = 386
+    local export GO386 = $(test $CARCH = i686 && echo sse2 || echo softfloat)
+    match $CARCH {
+        aarch64 {
+            GOROOT = /usr/lib/go
+            GOARCH = arm64
+        }
+        x86_64 {
+            GOROOT = /usr/lib/go
+            GOARCH = amd64
+        }
+    }
+    local export PATH = $GOROOT/bin $PATH
+    go build -trimpath -buildvcs=false -ldflags '-s -w' -o "$srcdir/tipi.bin"
+}
+
+package {
+    install -Dm755 tipi.bin "$pkgdir/usr/bin/tipi"
+    install -Dm644 tipi-$pkgver/LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

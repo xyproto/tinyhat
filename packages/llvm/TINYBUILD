@@ -1,20 +1,20 @@
 pkgbase = llvm
 pkgname = llvm-libs llvm clang lld
 pkgver = 23.1.5
-pkgrel = 2
+pkgrel = 3
 arch = i486 i686 x86_64 x86_64_v3 aarch64
 url = https://llvm.org/
 license = 'Apache-2.0 WITH LLVM-exception'
 makedepends = cmake ninja python libffi zlib zstd libxml2 ncurses
 source = "https://github.com/llvm/llvm-project/releases/download/llvmorg-$pkgver/llvm-project-$pkgver.src.tar.xz"
-options += leakpath
+options += leakpath '!abisig'
 sha256sums = fb50b1eac93ddeb3aa8dab4cfe324dff74f4a9c2bdee6160c9e36188f8d06a6e
 
 build {
-    local targets = X86 AMDGPU
+    local targets = X86 AMDGPU ARM
     local cross = ()
     if string match -q -- '*-gcc' $CC {
-        targets = AArch64 AMDGPU
+        targets = AArch64 AMDGPU ARM
         cross = (
             -DLLVM_HOST_TRIPLE=$CHOST "-DCROSS_TOOLCHAIN_FLAGS_NATIVE=-DCMAKE_TOOLCHAIN_FILE=;-DCMAKE_C_COMPILER=$CC_FOR_BUILD;-DCMAKE_CXX_COMPILER=$CXX_FOR_BUILD;-DCMAKE_C_FLAGS=-O2;-DCMAKE_CXX_FLAGS=-O2;-DLLVM_ENABLE_LIBXML2=OFF;-DLLVM_ENABLE_ZLIB=OFF;-DLLVM_ENABLE_ZSTD=OFF;-DLLVM_ENABLE_LIBEDIT=OFF;-DLLVM_ENABLE_FFI=OFF"
         )
@@ -42,7 +42,7 @@ build {
 }
 
 package_llvm-libs {
-    pkgdesc = 'LLVM runtime libraries, built for X86 and AMDGPU (AArch64 and AMDGPU on aarch64)'
+    pkgdesc = 'LLVM runtime libraries, built for X86, AMDGPU and ARM (AArch64, AMDGPU and ARM on aarch64)'
     depends = gcc-libs zlib zstd libffi libxml2 ncurses
     provides = libLLVM.so
     local major = $(string split -f1 . -- $pkgver)
@@ -57,26 +57,26 @@ package_llvm-libs {
 
 package_llvm {
     pkgdesc = 'LLVM development files and tools'
-    depends = "llvm-libs=$pkgver"
+    depends = "llvm-libs=$pkgver" "clang=$pkgver"
     local major = $(string split -f1 . -- $pkgver)
     DESTDIR="$pkgdir" cmake --install build
     local files = "$pkgdir"/usr/lib/lib{LLVM,LTO,Remarks,clang-cpp}*.so* "$pkgdir"/usr/lib/liblld*.a
     rm -f $files
     rm -rf "$pkgdir/usr/lib/clang"
-    rm -f "$pkgdir"/usr/bin/{clang,"clang-$major",clang++,clangd,clang-format}
+    rm -f "$pkgdir"/usr/bin/{clang,"clang-$major",clang++,clangd,clang-format,llvm-objcopy,llvm-ar,llvm-ranlib}
     rm -f "$pkgdir"/usr/bin/{lld,ld.lld,ld64.lld,lld-link,wasm-ld}
     rm -rf "$pkgdir"/usr/include/lld "$pkgdir"/usr/lib/cmake/lld
     install -Dm644 "$srcdir/llvm-project-$pkgver.src/llvm/LICENSE.TXT" "$pkgdir/usr/share/licenses/$pkgname/LICENSE.TXT"
 }
 
 package_clang {
-    pkgdesc = 'C and C++ compiler with clangd and clang-format, built for X86 and AMDGPU (AArch64 and AMDGPU on aarch64)'
+    pkgdesc = 'C and C++ compiler with clangd, clang-format, llvm-ar, llvm-ranlib and llvm-objcopy, built for X86, AMDGPU and ARM (AArch64, AMDGPU and ARM on aarch64)'
     depends = "llvm-libs=$pkgver" clang-gcc-support
     local major = $(string split -f1 . -- $pkgver)
     mkdir -p "$pkgdir/usr/bin" "$pkgdir/usr/lib"
     cp -a build/lib/libclang-cpp*.so* "$pkgdir/usr/lib/"
     cp -a build/lib/clang "$pkgdir/usr/lib/"
-    for b in clang "clang-$major" clang++ clangd clang-format {
+    for b in clang "clang-$major" clang++ clangd clang-format llvm-objcopy llvm-ar llvm-ranlib {
         if test -e "build/bin/$b" {
             cp -a "build/bin/$b" "$pkgdir/usr/bin/"
         }

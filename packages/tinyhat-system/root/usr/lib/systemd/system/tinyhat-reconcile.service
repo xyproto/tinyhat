@@ -1,5 +1,5 @@
 [Unit]
-Description=Reinstall pacman packages after a Tiny Hat upgrade
+Description=Restore the packages installed before a Tiny Hat upgrade
 After=tinyhat-persist.service
 Before=systemd-user-sessions.service
 ConditionPathExists=/run/tinyhat/upgraded
@@ -7,7 +7,7 @@ ConditionPathExists=/run/tinyhat/upgraded
 [Service]
 Type=oneshot
 RemainAfterExit=yes
-ExecStart=/usr/bin/tinyionice -c 2 -n 7 /usr/lib/tinyhat/pacman-restore
+ExecStart=/usr/bin/tinyionice -c 2 -n 7 /usr/bin/tipi reconcile
 StandardOutput=journal
 TimeoutStartSec=30min
 

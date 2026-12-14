@@ -1,6 +1,6 @@
 pkgname = vice
 pkgver = 3.10
-pkgrel = 8
+pkgrel = 9
 pkgdesc = 'Commodore 64, C128 and VIC-20 emulators (x64sc, x128 and xvic) with the SDL UI, ported to SDL3'
 arch = i486 i686 x86_64 x86_64_v3 aarch64
 url = https://vice-emu.sourceforge.io/
@@ -48,12 +48,21 @@ _wrap {
     local name = $args[1]
     local opts = $args[2]
     local slow = $args[3]
+    local w = $args[4]
+    local h = $args[5]
     install -Dm755 bin/$name lib/vice/$name
     rm bin/$name
     printf '%s\n' '#!/bin/sh' \
+        ': "${SDL_RENDER_DRIVER:=opengles2,opengl,software}"' \
+        'export SDL_RENDER_DRIVER' \
         "set -- -autostartprgmode 1 -autostart-warp $opts \"\$@\"" \
         'if tinyhat-slow; then' \
         \t"set -- $slow \"\$@\"" \
+        fi \
+        "if read -r uw uh < \"\${XDG_RUNTIME_DIR:-/nonexistent}/tinyhat-usable\" 2>/dev/null && [ \"\$uw\" -lt \$((2 * $w)) -o \"\$uh\" -lt \$((2 * $h)) ]; then" \
+        \t"w=\$((uh * $w / $h)) h=\$uh" \
+        \t"[ \"\$w\" -le \"\$uw\" ] || w=\$uw h=\$((uw * $h / $w))" \
+        \t'set -- -windowwidth "$w" -windowheight "$h" "$@"' \
         fi \
         "exec /usr/lib/vice/$name \"\$@\"" | install -Dm755 /dev/stdin bin/$name
 }
@@ -64,9 +73,9 @@ package {
     cd "$pkgdir/usr"
     find bin -type f ! -name x64sc ! -name x128 ! -name xvic ! -name c1541 -delete
     find bin -type l -delete
-    _wrap x64sc "" "-residsamp 0 -soundrate 22050 -VICIIfilter 0"
-    _wrap x128 -40col "-residsamp 0 -soundrate 22050 -VICIIfilter 0 -VDCfilter 0"
-    _wrap xvic "" "-soundrate 22050 -VICfilter 0"
+    _wrap x64sc "" "-residsamp 0 -soundrate 22050 -VICIIfilter 0" 359 272
+    _wrap x128 -40col "-residsamp 0 -soundrate 22050 -VICIIfilter 0 -VDCfilter 0" 359 272
+    _wrap xvic "" "-soundrate 22050 -VICfilter 0" 373 284
     rm -rf share/doc share/man share/info share/applications share/icons share/metainfo
     cd share/vice
     rm -rf C64DTV CBM-II PET PLUS4 SCPU64 GLSL

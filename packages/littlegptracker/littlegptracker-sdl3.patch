@@ -1,0 +1,852 @@
+diff --git a/projects/Makefile b/projects/Makefile
+index f735c9d..d781023 100644
+--- a/projects/Makefile
++++ b/projects/Makefile
+@@ -512,7 +512,7 @@ export LIBPATHS	:=	$(foreach dir,$(LIBDIRS),-L$(dir)/lib)
+ #---------------------------------------------------------------------------------
+ 
+ $(BUILD):
+-	python3 ../sources/Resources/mkfont.py ../sources/Resources/$(FONT) ../sources/Resources/font.h
++	[ -f ../sources/Resources/font.h ] || python3 ../sources/Resources/mkfont.py ../sources/Resources/$(FONT) ../sources/Resources/font.h
+ 	@[ -d $@ ] || mkdir -p $@
+ 	@make --no-print-directory -C $(BUILD) -f $(PWD)/Makefile
+ 
+diff --git a/projects/Makefile.X64 b/projects/Makefile.X64
+index 6460f41..49877ab 100644
+--- a/projects/Makefile.X64
++++ b/projects/Makefile.X64
+@@ -3,31 +3,26 @@
+ # config
+ DEFINES := \
+         -DPLATFORM_$(PLATFORM) \
+-        -D_64BIT \
++        $(if $(filter 64,$(shell getconf LONG_BIT)),-D_64BIT) \
+ 	-DCPP_MEMORY \
+ 	-D__LINUX_ALSA__ \
+ 	-D__LINUX_ALSASEQ__ \
+         -DSDL2 \
+         -DSDLAUDIO \
+         -DRTMIDI \
+-        -DFFMPEG_ENABLED \
+         -D_FEAT_MIDI_MULTITHREAD
+ 
+ ALSA_CFLAGS := $(shell pkg-config alsa --cflags)
+ ALSA_LIBS := $(shell pkg-config alsa --libs)
+-JACK_CFLAGS := $(shell pkg-config jack --cflags)
+-JACK_LIBS := $(shell pkg-config jack --libs)
+-SDL_CFLAGS := $(shell pkg-config sdl2 --cflags)
+-SDL_LIBS := $(shell pkg-config sdl2 --libs)
++SDL_CFLAGS := $(shell pkg-config sdl3 --cflags)
++SDL_LIBS := $(shell pkg-config sdl3 --libs)
+ 
+ # optimization
+-OPT_FLAGS := -O3
+-#For debugging
+-OPT_FLAGS := -g
+-INCLUDES := $(ALSA_CFLAGS) $(JACK_CFLAGS) $(SDL_CFLAGS) -I$(PWD)/../sources
+-CFLAGS := $(OPT_FLAGS) $(DEFINES) $(INCLUDES) -Wall
++OPT_FLAGS := -O2
++INCLUDES := $(ALSA_CFLAGS) $(SDL_CFLAGS) -I$(PWD)/../sources
++CFLAGS := $(OPT_FLAGS) $(EXTRA_CFLAGS) $(DEFINES) $(INCLUDES) -Wall
+ CXXFLAGS := $(CFLAGS) -std=gnu++11
+-LIBS := $(ALSA_LIBS) $(JACK_LIBS) $(SDL_LIBS)
++LIBS := $(ALSA_LIBS) $(SDL_LIBS)
+ OUTPUT := ../lgpt
+ EXTENSION := x64
+ 
+diff --git a/sources/Adapters/LINUX/System/LINUXSystem.cpp b/sources/Adapters/LINUX/System/LINUXSystem.cpp
+index 39031ff..f2be2cb 100644
+--- a/sources/Adapters/LINUX/System/LINUXSystem.cpp
++++ b/sources/Adapters/LINUX/System/LINUXSystem.cpp
+@@ -55,7 +55,7 @@ int LINUXSystem::MainLoop() {
+  */
+ void LINUXSystem::Boot(int argc,char **argv) {
+ 
+-    SDL_setenv((char *)"SDL_VIDEO_X11_WMCLASS",(char *)"LittleGPTracker",1) ;
++    SDL_SetHint(SDL_HINT_APP_ID,"littlegptracker") ;
+ 
+ 	// Install System
+ 	System::Install(new LINUXSystem());
+@@ -128,10 +128,10 @@ void LINUXSystem::Boot(int argc,char **argv) {
+ 	// Install Threads
+ 	SysProcessFactory::Install(new UnixProcessFactory());
+ 
+-	if ( SDL_Init(SDL_INIT_VIDEO|SDL_INIT_TIMER) < 0 ) {
++	if (!SDL_Init(SDL_INIT_VIDEO)) {
+ 		return;
+ 	}
+-	SDL_ShowCursor(SDL_DISABLE);
++	SDL_HideCursor();
+ 
+ 	atexit(SDL_Quit);
+ 
+diff --git a/sources/Adapters/LINUX/System/LINUXSystem.h b/sources/Adapters/LINUX/System/LINUXSystem.h
+index 42f8683..b2afe09 100644
+--- a/sources/Adapters/LINUX/System/LINUXSystem.h
++++ b/sources/Adapters/LINUX/System/LINUXSystem.h
+@@ -1,7 +1,7 @@
+ #ifndef _LINUX_SYSTEM_H_
+ #define _LINUX_SYSTEM_H_
+ 
+-#include <SDL2/SDL.h>
++#include <SDL3/SDL.h>
+ #include "System/System/System.h"
+ #include "UIFramework/SimpleBaseClasses/EventManager.h"
+ 
+diff --git a/sources/Adapters/SDL2/Audio/SDLAudioDriver.cpp b/sources/Adapters/SDL2/Audio/SDLAudioDriver.cpp
+index 139f83b..a974c8a 100644
+--- a/sources/Adapters/SDL2/Audio/SDLAudioDriver.cpp
++++ b/sources/Adapters/SDL2/Audio/SDLAudioDriver.cpp
+@@ -4,9 +4,9 @@
+ #include "System/Console/Trace.h"
+ #include "System/System/System.h"
+ 
+-void sdl_callback(void *userdata, Uint8 *stream, int len) {
++void sdl_callback(void *userdata, SDL_AudioStream *stream, int additional, int total) {
+ 	SDLAudioDriver *sound=(SDLAudioDriver *)userdata ;
+-	sound->OnChunkDone(stream,len) ;
++	sound->OnStreamNeeded(stream,additional) ;
+ } ;
+ 
+ SDLAudioDriverThread::SDLAudioDriverThread(SDLAudioDriver *driver) {
+@@ -43,7 +43,9 @@ void SDLAudioDriverThread::RequestTermination() {
+ 
+ SDLAudioDriver::SDLAudioDriver(AudioSettings &settings):AudioDriver(settings),
+ 	unalignedMain_(0),
+-	miniBlank_(0)
++	miniBlank_(0),
++	chunk_(0),
++	stream_(0)
+ {
+ 	isPlaying_=false ;
+ 	thread_=0 ;
+@@ -52,31 +54,32 @@ SDLAudioDriver::SDLAudioDriver(AudioSettings &settings):AudioDriver(settings),
+ SDLAudioDriver::~SDLAudioDriver() {
+ }
+ 
+-struct SDL_AudioSpec input ;
+-struct SDL_AudioSpec returned ;
+-
+ bool SDLAudioDriver::InitDriver() {
+ 
+-  //set sound
++  SDL_AudioSpec input ;
+   input.freq=44100 ;
+-  input.format=AUDIO_S16SYS ;
++  input.format=SDL_AUDIO_S16 ;
+   input.channels=2 ;
+-  input.callback=sdl_callback ;
+-  input.samples=settings_.bufferSize_ ;
+-  input.userdata=this ;
+-
+-  // On my machine this wasn't working.
+-  // SDL_AudioDeviceID deviceId = SDL_OpenAudioDevice(NULL,0,&input,&returned,0);
+-  // The above may return 0 meaning an error or success.
+-  int ret = SDL_OpenAudio(&input,&returned);
+-  if ( ret != 0 )
++
++  char frames[16] ;
++  snprintf(frames,sizeof(frames),"%d",settings_.bufferSize_) ;
++  SDL_SetHint(SDL_HINT_AUDIO_DEVICE_SAMPLE_FRAMES,frames) ;
++
++  if (!SDL_InitSubSystem(SDL_INIT_AUDIO))
++  {
++    Trace::Error("Couldn't init sdl audio: %s\n", SDL_GetError());
++  	return false ;
++  }
++  stream_=SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK,&input,sdl_callback,this) ;
++  if (!stream_)
+   {
+     Trace::Error("Couldn't open sdl audio: %s\n", SDL_GetError());
+   	return false ;
+   } 
+   const char * driverName = SDL_GetCurrentAudioDriver() ;
+ 
+-  fragSize_=returned.size ;
++  fragSize_=settings_.bufferSize_*4 ;
++  chunk_=(Uint8 *)SYS_MALLOC(fragSize_) ;
+   // Allocates a rotating sound buffer
+   unalignedMain_=(char *)SYS_MALLOC(fragSize_+SOUND_BUFFER_MAX) ;
+   // Make sure the buffer is aligned
+@@ -107,7 +110,14 @@ void SDLAudioDriver::CloseDriver() {
+ 		SYS_FREE (unalignedMain_) ;
+ 		unalignedMain_=0 ;
+ 	} ; 
+-	SDL_CloseAudio();
++	if (stream_) {
++		SDL_DestroyAudioStream(stream_) ;
++		stream_=0 ;
++	}
++	if (chunk_) {
++		SYS_FREE(chunk_) ;
++		chunk_=0 ;
++	}
+ } ;
+ 
+ bool SDLAudioDriver::StartDriver() {
+@@ -130,7 +140,7 @@ bool SDLAudioDriver::StartDriver() {
+ 		thread_->Notify() ;
+ 	}
+ 
+-    SDL_PauseAudio(0);
++    SDL_ResumeAudioStreamDevice(stream_);
+ 	startTime_=SDL_GetTicks() ;
+ 	
+     return 1 ;
+@@ -141,7 +151,7 @@ void SDLAudioDriver::StopDriver() {
+ 		thread_->RequestTermination() ;
+ 		SysThread *thread=thread_ ;
+ 		thread_=0 ;
+-		SDL_PauseAudio(1);
++		SDL_PauseAudioStreamDevice(stream_);
+ 		delete thread ;
+  	} ;
+ } ;
+@@ -150,6 +160,14 @@ double SDLAudioDriver::GetStreamTime() {
+ 	return (SDL_GetTicks()-startTime_)/1000.0 ;
+ }
+ 
++void SDLAudioDriver::OnStreamNeeded(SDL_AudioStream *stream,int needed) {
++	while (needed>0) {
++		OnChunkDone(chunk_,fragSize_) ;
++		SDL_PutAudioStreamData(stream,chunk_,fragSize_) ;
++		needed-=fragSize_ ;
++	}
++}
++
+ void SDLAudioDriver::OnChunkDone(Uint8 *stream,int len) {
+   
+       // Look if we have enough data in main buffer
+diff --git a/sources/Adapters/SDL2/Audio/SDLAudioDriver.h b/sources/Adapters/SDL2/Audio/SDLAudioDriver.h
+index 6df6d53..2f2e306 100644
+--- a/sources/Adapters/SDL2/Audio/SDLAudioDriver.h
++++ b/sources/Adapters/SDL2/Audio/SDLAudioDriver.h
+@@ -2,7 +2,7 @@
+ #define _SDL_SOUND_H_
+ 
+ #include "Services/Audio/AudioDriver.h"
+-#include <SDL2/SDL.h>
++#include <SDL3/SDL.h>
+ #include "System/Process/Process.h"
+ 
+ class SDLAudioDriver ;
+@@ -35,6 +35,7 @@ public:
+ 	virtual double GetStreamTime() ;
+ 	// Additional
+ 	void OnChunkDone(Uint8 *stream,int len) ;
++	void OnStreamNeeded(SDL_AudioStream *stream,int needed) ;
+ 
+ private:
+   int fragSize_ ;  // Actual fragsize used by the driver
+@@ -44,7 +45,9 @@ private:
+   int bufferPos_ ;
+   int bufferSize_ ;
+   SDLAudioDriverThread *thread_ ;
+-	Uint32 startTime_ ;
++	Uint64 startTime_ ;
++	Uint8 *chunk_ ;
++	SDL_AudioStream *stream_ ;
+ } ;
+ 
+ 
+diff --git a/sources/Adapters/SDL2/GUI/SDLEventManager.cpp b/sources/Adapters/SDL2/GUI/SDLEventManager.cpp
+index 0c035b7..b608c21 100644
+--- a/sources/Adapters/SDL2/GUI/SDLEventManager.cpp
++++ b/sources/Adapters/SDL2/GUI/SDLEventManager.cpp
+@@ -8,30 +8,29 @@
+ bool SDLEventManager::finished_=false ;
+ bool SDLEventManager::dumpEvent_=false ;
+ 
+-SDLEventManager::SDLEventManager() 
++SDLEventManager::SDLEventManager()
+ {
+ }
+ 
+-SDLEventManager::~SDLEventManager() 
++SDLEventManager::~SDLEventManager()
+ {
+ }
+ 
+-bool SDLEventManager::Init() 
++bool SDLEventManager::Init()
+ {
+ 	EventManager::Init() ;
+-	
+-	if ( SDL_Init(SDL_INIT_VIDEO|SDL_INIT_JOYSTICK|SDL_INIT_TIMER) < 0 )
++
++	if (!SDL_Init(SDL_INIT_VIDEO|SDL_INIT_JOYSTICK))
+   {
+ 		return false;
+ 	}
+-  
+-	SDL_ShowCursor(SDL_DISABLE);
+-	
++
++	SDL_HideCursor();
++
+ 	atexit(SDL_Quit) ;
+-	
+-  SDL_InitSubSystem(SDL_INIT_JOYSTICK);
+ 
+-	int joyCount=SDL_NumJoysticks() ;
++	int joyCount=0 ;
++	SDL_JoystickID *joyIDs=SDL_GetJoysticks(&joyCount) ;
+ 	joyCount=(joyCount>MAX_JOY_COUNT)?MAX_JOY_COUNT:joyCount ;
+ 
+ 	keyboardCS_=new KeyboardControllerSource("keyboard") ;
+@@ -41,21 +40,24 @@ bool SDLEventManager::Init()
+ 		dumpEvent_=true ;
+ 	}
+ 
+-	for (int i=0;i<MAX_JOY_COUNT;i++) 
++	for (int i=0;i<MAX_JOY_COUNT;i++)
+   {
+ 		joystick_[i]=0 ;
++		joyID_[i]=0 ;
+ 		buttonCS_[i]=0 ;
+ 		joystickCS_[i]=0 ;
++		hatCS_[i]=0 ;
+ 	}
+-    
+-	for (int i=0;i<joyCount;i++) 
++
++	for (int i=0;i<joyCount;i++)
+   {
+ 		char sourceName[128] ;
+-		joystick_[i]=SDL_JoystickOpen(i) ;
+-    Trace::Log("EVENT","joystick[%d]=%x",i,joystick_[i]) ;
+-		Trace::Log("EVENT","Number of axis:%d",SDL_JoystickNumAxes(joystick_[i])) ;
+-		Trace::Log("EVENT","Number of buttons:%d",SDL_JoystickNumButtons(joystick_[i])) ;
+-		Trace::Log("EVENT","Number of hats:%d",SDL_JoystickNumHats(joystick_[i])) ;
++		joystick_[i]=SDL_OpenJoystick(joyIDs[i]) ;
++		joyID_[i]=joyIDs[i] ;
++    Trace::Log("EVENT","joystick[%d]=%p",i,joystick_[i]) ;
++		Trace::Log("EVENT","Number of axis:%d",SDL_GetNumJoystickAxes(joystick_[i])) ;
++		Trace::Log("EVENT","Number of buttons:%d",SDL_GetNumJoystickButtons(joystick_[i])) ;
++		Trace::Log("EVENT","Number of hats:%d",SDL_GetNumJoystickHats(joystick_[i])) ;
+ 		sprintf(sourceName,"buttonJoy%d",i) ;
+ 		buttonCS_[i]=new ButtonControllerSource(sourceName) ;
+ 		sprintf(sourceName,"axisJoy%d",i) ;
+@@ -63,53 +65,76 @@ bool SDLEventManager::Init()
+ 		sprintf(sourceName,"hatJoy%d",i) ;
+ 		hatCS_[i]=new HatControllerSource(sourceName) ;
+ 	}
+-  
++	SDL_free(joyIDs) ;
++
+ 	return true ;
+-} 
++}
++
++int SDLEventManager::joyIndex(SDL_JoystickID id)
++{
++	for (int i=0;i<MAX_JOY_COUNT;i++)
++	{
++		if ((joystick_[i])&&(joyID_[i]==id)) return i ;
++	}
++	return -1 ;
++}
+ 
+-int SDLEventManager::MainLoop() 
++int SDLEventManager::MainLoop()
+ {
+ 	GUIWindow *appWindow=Application::GetInstance()->GetWindow() ;
+ 	SDLGUIWindowImp *sdlWindow=(SDLGUIWindowImp *)appWindow->GetImpWindow() ;
+ 	while (!finished_)
+ 	{
+ 		SDL_Event event;
+-		if (SDL_WaitEvent(&event)) 
++		if (SDL_WaitEvent(&event))
+     {
++			int joy=-1 ;
++			switch (event.type) {
++				case SDL_EVENT_JOYSTICK_BUTTON_DOWN:
++				case SDL_EVENT_JOYSTICK_BUTTON_UP:
++					joy=joyIndex(event.jbutton.which) ;
++					break ;
++				case SDL_EVENT_JOYSTICK_AXIS_MOTION:
++					joy=joyIndex(event.jaxis.which) ;
++					break ;
++				case SDL_EVENT_JOYSTICK_HAT_MOTION:
++					joy=joyIndex(event.jhat.which) ;
++					break ;
++			}
+ 			switch (event.type) {
+-				case SDL_KEYDOWN:
+-					if (dumpEvent_) 
++				case SDL_EVENT_KEY_DOWN:
++					if (dumpEvent_)
+           {
+-                        Trace::Log("EVENT","key(%s:%d):%d",SDL_GetScancodeName(event.key.keysym.scancode),event.key.keysym.scancode,1) ;
++                        Trace::Log("EVENT","key(%s:%d):%d",SDL_GetScancodeName(event.key.scancode),event.key.scancode,1) ;
+ 					}
+-                    keyboardCS_->SetKey((int)event.key.keysym.scancode,true) ;
++                    keyboardCS_->SetKey((int)event.key.scancode,true) ;
+ 					break ;
+ 
+-				case SDL_KEYUP:
+-					if (dumpEvent_) 
++				case SDL_EVENT_KEY_UP:
++					if (dumpEvent_)
+           {
+-                        Trace::Log("EVENT","key(%s:%d):%d",SDL_GetScancodeName(event.key.keysym.scancode),event.key.keysym.scancode,0) ;
++                        Trace::Log("EVENT","key(%s:%d):%d",SDL_GetScancodeName(event.key.scancode),event.key.scancode,0) ;
+ 					}
+-                    keyboardCS_->SetKey((int)event.key.keysym.scancode,false) ;
++                    keyboardCS_->SetKey((int)event.key.scancode,false) ;
+ 					break ;
+ 
+ 
+-				case SDL_JOYBUTTONDOWN:
+-					buttonCS_[event.jbutton.which]->SetButton(event.jbutton.button,true) ;
++				case SDL_EVENT_JOYSTICK_BUTTON_DOWN:
++					if (joy>=0) buttonCS_[joy]->SetButton(event.jbutton.button,true) ;
+ 					break ;
+-				case SDL_JOYBUTTONUP:
++				case SDL_EVENT_JOYSTICK_BUTTON_UP:
+ 					if (dumpEvent_) {
+-						Trace::Log("EVENT","but(%d):%d",event.button.which,event.jbutton.button) ;
++						Trace::Log("EVENT","but(%d):%d",joy,event.jbutton.button) ;
+ 					}
+-					buttonCS_[event.jbutton.which]->SetButton(event.jbutton.button,false) ;
++					if (joy>=0) buttonCS_[joy]->SetButton(event.jbutton.button,false) ;
+ 					break ;
+-				case SDL_JOYAXISMOTION:
++				case SDL_EVENT_JOYSTICK_AXIS_MOTION:
+ 					if (dumpEvent_) {
+-						Trace::Log("EVENT","joy(%d)::%d=%d",event.jaxis.which,event.jaxis.axis,event.jaxis.value) ;
++						Trace::Log("EVENT","joy(%d)::%d=%d",joy,event.jaxis.axis,event.jaxis.value) ;
+ 					}
+-					joystickCS_[event.jaxis.which]->SetAxis(event.jaxis.axis,float(event.jaxis.value)/32767.0f) ;
++					if (joy>=0) joystickCS_[joy]->SetAxis(event.jaxis.axis,float(event.jaxis.value)/32767.0f) ;
+ 					break ;
+-				case SDL_JOYHATMOTION:
++				case SDL_EVENT_JOYSTICK_HAT_MOTION:
+ 					if (dumpEvent_)
+           {
+ 						for (int i=0;i<4;i++)
+@@ -117,37 +142,32 @@ int SDLEventManager::MainLoop()
+ 							int mask = 1<<i ;
+ 							if (event.jhat.value&mask)
+               {
+-								Trace::Log("EVENT","hat(%d)::%d::%d",event.jhat.which,event.jhat.hat,i) ;
++								Trace::Log("EVENT","hat(%d)::%d::%d",joy,event.jhat.hat,i) ;
+ 							}
+ 						}
+ 					}
+-					hatCS_[event.jhat.which]->SetHat(event.jhat.hat,event.jhat.value) ;
++					if (joy>=0) hatCS_[joy]->SetHat(event.jhat.hat,event.jhat.value) ;
+ 					break ;
+-				case SDL_JOYBALLMOTION:
++				case SDL_EVENT_JOYSTICK_BALL_MOTION:
+ 					if (dumpEvent_)
+           {
+-						Trace::Log("EVENT","ball(%d)::%d=(%d,%d)",event.jball.which,event.jball.ball,event.jball.xrel,event.jball.yrel) ;
++						Trace::Log("EVENT","ball(%d)::%d=(%d,%d)",joyIndex(event.jball.which),event.jball.ball,event.jball.xrel,event.jball.yrel) ;
+ 					}
+ 					break ;
+ 		}
+ 
+-			switch (event.type) 
++			switch (event.type)
+ 			{
+ 
+-				case SDL_QUIT:
++				case SDL_EVENT_QUIT:
+ 					sdlWindow->ProcessQuit() ;
+ 					break ;
+-                case SDL_WINDOWEVENT:
+-                    switch (event.window.event)
+-                    {
+-                        case SDL_WINDOWEVENT_EXPOSED:
+-                        case SDL_WINDOWEVENT_RESIZED:
+-                        case SDL_WINDOWEVENT_SIZE_CHANGED:
+-                            sdlWindow->ProcessExpose() ;
+-                            break;
+-                    }
+-					break ;
+-				case SDL_USEREVENT:
++                case SDL_EVENT_WINDOW_EXPOSED:
++                case SDL_EVENT_WINDOW_RESIZED:
++                case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED:
++                    sdlWindow->ProcessExpose() ;
++                    break;
++				case SDL_EVENT_USER:
+ 					sdlWindow->ProcessUserEvent(event) ;
+ 					break ;
+ 			}
+@@ -162,7 +182,7 @@ void SDLEventManager::PostQuitMessage()
+ {
+   Trace::Log("EVENT","SDEM:PostQuitMessage()") ;
+ 	finished_=true  ;
+-} ; 
++} ;
+ 
+ 
+ int SDLEventManager::GetKeyCode(const char *key)
+diff --git a/sources/Adapters/SDL2/GUI/SDLEventManager.h b/sources/Adapters/SDL2/GUI/SDLEventManager.h
+index 6ed2699..dd4541d 100644
+--- a/sources/Adapters/SDL2/GUI/SDLEventManager.h
++++ b/sources/Adapters/SDL2/GUI/SDLEventManager.h
+@@ -1,7 +1,7 @@
+ #ifndef _SDL_EVENT_MANAGER_
+ #define _SDL_EVENT_MANAGER_
+ 
+-#include <SDL2/SDL.h>
++#include <SDL3/SDL.h>
+ #include <string>
+ #include "Foundation/T_Singleton.h"
+ #include "Services/Controllers/ButtonControllerSource.h"
+@@ -26,7 +26,9 @@ public:
+ private:
+ 	static bool finished_ ;
+ 	static bool dumpEvent_ ;
++	int joyIndex(SDL_JoystickID id) ;
+ 	SDL_Joystick *joystick_[MAX_JOY_COUNT];
++	SDL_JoystickID joyID_[MAX_JOY_COUNT];
+ 	ButtonControllerSource *buttonCS_[MAX_JOY_COUNT] ;
+ 	JoystickControllerSource *joystickCS_[MAX_JOY_COUNT] ;
+ 	HatControllerSource *hatCS_[MAX_JOY_COUNT] ;
+diff --git a/sources/Adapters/SDL2/GUI/SDLGUIWindowImp.cpp b/sources/Adapters/SDL2/GUI/SDLGUIWindowImp.cpp
+index 7f4eb05..e124c81 100644
+--- a/sources/Adapters/SDL2/GUI/SDLGUIWindowImp.cpp
++++ b/sources/Adapters/SDL2/GUI/SDLGUIWindowImp.cpp
+@@ -28,11 +28,11 @@ SDLGUIWindowImp::SDLGUIWindowImp(GUICreateWindowParams &p)
+   windowed_ = !framebuffer_;
+ 
+ 
+-  SDL_DisplayMode displayMode;
++  const SDL_DisplayMode *displayMode = SDL_GetCurrentDisplayMode(SDL_GetPrimaryDisplay());
+ 
+   // SDL Prioritises screens so just take the first for now.
+   
+-  int displayModeRet = SDL_GetDisplayMode(0, 0, &displayMode);
++  int displayModeRet = displayMode ? 0 : -1;
+     
+   if (displayModeRet < 0) {
+     Trace::Error("DISPLAY","No display mode found.  Error Code: %d.", displayModeRet);
+@@ -49,18 +49,18 @@ SDLGUIWindowImp::SDLGUIWindowImp(GUICreateWindowParams &p)
+   int screenHeight = 240;
+   windowed_ = false;
+  #else
+-  int screenWidth = displayMode.w;
+-  int screenHeight = displayMode.h;
++  int screenWidth = displayMode->w;
++  int screenHeight = displayMode->h;
+  #endif
+  
+  #if defined(RS97)
+   /* Pick the best bitdepth for the RS97 as it will select 32 as its default, even though that's slow */
+   bitDepth_ = 16;
+  #else
+-  bitDepth_ = SDL_BITSPERPIXEL(displayMode.format);
++  bitDepth_ = SDL_BITSPERPIXEL(displayMode->format);
+  #endif
+   
+-  const char * driverName = SDL_GetVideoDriver(0);
++  const char * driverName = SDL_GetCurrentVideoDriver();
+   
+   Trace::Log("DISPLAY","Using driver %s. Screen (%d,%d) Bpp:%d",driverName,screenWidth,screenHeight,bitDepth_);
+   
+@@ -107,8 +107,8 @@ SDLGUIWindowImp::SDLGUIWindowImp(GUICreateWindowParams &p)
+   screenRect_._bottomRight._y=windowed_?appHeight*mult_:screenHeight;
+ 
+   Trace::Log("DISPLAY","Creating SDL Window (%d,%d)",screenRect_.Width(), screenRect_.Height());
+-    window_ = SDL_CreateWindow("LittleGPTracker",SDL_WINDOWPOS_UNDEFINED,SDL_WINDOWPOS_UNDEFINED,
+-                               screenRect_.Width(),screenRect_.Height(),fullscreen?SDL_WINDOW_FULLSCREEN:SDL_WINDOW_SHOWN);
++    window_ = SDL_CreateWindow("LittleGPTracker",
++                               screenRect_.Width(),screenRect_.Height(),fullscreen?SDL_WINDOW_FULLSCREEN:0);
+     NAssert(window_) ;
+ 
+ 	// Compute the x & y offset to locate our app window
+@@ -116,7 +116,11 @@ SDLGUIWindowImp::SDLGUIWindowImp(GUICreateWindowParams &p)
+ 	appAnchorX_=(screenRect_.Width()-appWidth*mult_)/2 ;
+ 	appAnchorY_=(screenRect_.Height()-appHeight*mult_)/2 ;
+ 
+-    SDL_SetWindowIcon(window_, SDL_LoadBMP("lgpt_icon.bmp"));
++    SDL_Surface *icon = SDL_LoadBMP("lgpt_icon.bmp");
++    if (icon) {
++        SDL_SetWindowIcon(window_, icon);
++        SDL_DestroySurface(icon);
++    }
+     surface_ = SDL_GetWindowSurface(window_);
+ 
+     NAssert(surface_) ;
+@@ -138,7 +142,7 @@ SDLGUIWindowImp::SDLGUIWindowImp(GUICreateWindowParams &p)
+ 	instance_=this ;
+ 	currentColor_=0;
+ 	backgroundColor_=0 ;
+-	SDL_ShowCursor(SDL_DISABLE);
++	SDL_HideCursor();
+ 	FontConfig();
+ 
+ 	
+@@ -176,11 +180,7 @@ void SDLGUIWindowImp::prepareFullFonts()
+ 	for (int i=0;i<FONT_COUNT;i++)
+   {
+     
+-	  fonts[i] = SDL_CreateRGBSurface(
+-                 SDL_SWSURFACE,
+-                 8*mult_, 8*mult_, 
+-                 bitDepth_,
+-                 0, 0, 0, 0);
++	  fonts[i] = SDL_CreateSurface(8*mult_, 8*mult_, surface_->format);
+ 		if (fonts[i]==NULL) 
+     {
+ 			Trace::Error("[DISPLAY] Failed to create font surface %d",i) ;
+@@ -188,7 +188,7 @@ void SDLGUIWindowImp::prepareFullFonts()
+     else
+     {
+ 			SDL_LockSurface(fonts[i]) ;
+-			int pixelSize=fonts[i]->format->BytesPerPixel ;
++			int pixelSize=SDL_BYTESPERPIXEL(fonts[i]->format) ;
+ 			unsigned char *bgPtr=(unsigned char *)&backgroundColor_ ;
+ 			unsigned char *fgPtr=(unsigned char *)&foregroundColor_ ;
+ #if SDL_BYTEORDER == SDL_BIG_ENDIAN
+@@ -239,7 +239,7 @@ void SDLGUIWindowImp::prepareFonts()
+     g=0xF1 ;
+     b=0x96 ;      
+   }
+-  backgroundColor_=SDL_MapRGB(surface_->format, r,g,b) ;
++  backgroundColor_=SDL_MapSurfaceRGB(surface_, r,g,b) ;
+            
+   value=config->GetValue("FOREGROUND") ;
+   if (value)
+@@ -254,7 +254,7 @@ void SDLGUIWindowImp::prepareFonts()
+     g=0x6B ;
+     b=0x56 ;      
+   }
+-  foregroundColor_=SDL_MapRGB(surface_->format, r,g,b) ;
++  foregroundColor_=SDL_MapSurfaceRGB(surface_, r,g,b) ;
+         
+   prepareFullFonts() ;
+ }
+@@ -296,7 +296,7 @@ void SDLGUIWindowImp::DrawChar(const char c, GUIPoint &pos, GUITextProperties &p
+ 
+ 	} else {
+ 		// prepare bg & fg pixel ptr
+-        int pixelSize=surface_->format->BytesPerPixel ;
++        int pixelSize=SDL_BYTESPERPIXEL(surface_->format) ;
+ 		unsigned char *bgPtr=(unsigned char *)&backgroundColor_ ;
+ 		unsigned char *fgPtr=(unsigned char *)&currentColor_ ;
+ #if SDL_BYTEORDER == SDL_BIG_ENDIAN
+@@ -378,7 +378,7 @@ void SDLGUIWindowImp::DrawString(const char *string,GUIPoint &pos,GUITextPropert
+     else
+     {
+ 			// prepare bg & fg pixel ptr
+-            int pixelSize=surface_->format->BytesPerPixel ;
++            int pixelSize=SDL_BYTESPERPIXEL(surface_->format) ;
+ 			unsigned char *bgPtr=(unsigned char *)&backgroundColor_ ;
+ 			unsigned char *fgPtr=(unsigned char *)&currentColor_ ;
+ #if SDL_BYTEORDER == SDL_BIG_ENDIAN
+@@ -411,7 +411,7 @@ void SDLGUIWindowImp::DrawRect(GUIRect &r)
+ {
+   SDL_Rect rect;
+   transform(r, &rect);
+-  SDL_FillRect(surface_, &rect,currentColor_) ;
++  SDL_FillSurfaceRect(surface_, &rect,currentColor_) ;
+ } ;
+ 
+ void SDLGUIWindowImp::Clear(GUIColor &c,bool overlay) 
+@@ -422,8 +422,8 @@ void SDLGUIWindowImp::Clear(GUIColor &c,bool overlay)
+   rect.w = screenRect_.Width();
+   rect.h = screenRect_.Height();
+  
+-    backgroundColor_=SDL_MapRGB(surface_->format,c._r&0xFF,c._g&0xFF,c._b&0xFF);
+-  SDL_FillRect(surface_, &rect,backgroundColor_) ;
++    backgroundColor_=SDL_MapSurfaceRGB(surface_,c._r&0xFF,c._g&0xFF,c._b&0xFF);
++  SDL_FillSurfaceRect(surface_, &rect,backgroundColor_) ;
+ 
+ 	if (!framebuffer_)
+   {		
+@@ -440,7 +440,7 @@ void SDLGUIWindowImp::ClearRect(GUIRect &r)
+ {
+   SDL_Rect rect;
+   transform(r, &rect);
+-  SDL_FillRect(surface_, &rect,backgroundColor_) ;
++  SDL_FillSurfaceRect(surface_, &rect,backgroundColor_) ;
+ }
+ 
+ // To the app we might have a smaller window
+@@ -457,14 +457,15 @@ void SDLGUIWindowImp::Invalidate()
+ {
+     // Todo: SL: Haven't found a good replacement here yet
+     SDL_Event event ;
+-    event.type=SDL_WINDOWEVENT ;
+-    event.window.event = SDL_WINDOWEVENT_EXPOSED;
++    SDL_zero(event) ;
++    event.type=SDL_EVENT_WINDOW_EXPOSED ;
++    event.window.windowID = SDL_GetWindowID(window_);
+     SDL_PushEvent(&event) ;
+ }
+ 
+ void SDLGUIWindowImp::SetColor(GUIColor &c) 
+ {
+-    currentColor_=SDL_MapRGB(surface_->format,c._r&0xFF,c._g&0xFF,c._b&0xFF);
++    currentColor_=SDL_MapSurfaceRGB(surface_,c._r&0xFF,c._g&0xFF,c._b&0xFF);
+ }
+ 
+ void SDLGUIWindowImp::Lock() 
+@@ -532,7 +533,8 @@ void SDLGUIWindowImp::ProcessQuit()
+ void SDLGUIWindowImp::PushEvent(GUIEvent &event)
+ {
+ 	SDL_Event sdlevent ;
+-	sdlevent.type=SDL_USEREVENT ;
++	SDL_zero(sdlevent) ;
++	sdlevent.type=SDL_EVENT_USER ;
+ 	sdlevent.user.data1=&event ;
+ 	SDL_PushEvent(&sdlevent) ;
+ } ;
+diff --git a/sources/Adapters/SDL2/GUI/SDLGUIWindowImp.h b/sources/Adapters/SDL2/GUI/SDLGUIWindowImp.h
+index 956348d..ec07cde 100644
+--- a/sources/Adapters/SDL2/GUI/SDLGUIWindowImp.h
++++ b/sources/Adapters/SDL2/GUI/SDLGUIWindowImp.h
+@@ -2,7 +2,7 @@
+ #define SDL_GUI_WINDOW_H_
+ 
+ #include "UIFramework/Interfaces/I_GUIWindowImp.h"
+-#include <SDL2/SDL.h>
++#include <SDL3/SDL.h>
+ 
+ bool ProcessDEBEvent(SDL_Event &event) ;
+ void ProcessButtonChange(unsigned short,unsigned short) ;
+diff --git a/sources/Adapters/SDL2/Process/SDLProcess.h b/sources/Adapters/SDL2/Process/SDLProcess.h
+index 18744f7..7d4da25 100644
+--- a/sources/Adapters/SDL2/Process/SDLProcess.h
++++ b/sources/Adapters/SDL2/Process/SDLProcess.h
+@@ -2,7 +2,7 @@
+ #define _SDL_PROCESS_H_
+ 
+ #include "System/Process/Process.h"
+-#include <SDL2/SDL.h>
++#include <SDL3/SDL.h>
+ 
+ class SDLProcessFactory:public SysProcessFactory {
+ 	bool BeginThread(SysThread &) ;
+diff --git a/sources/Adapters/SDL2/Timer/SDLTimer.cpp b/sources/Adapters/SDL2/Timer/SDLTimer.cpp
+index bf3031d..04ac620 100644
+--- a/sources/Adapters/SDL2/Timer/SDLTimer.cpp
++++ b/sources/Adapters/SDL2/Timer/SDLTimer.cpp
+@@ -4,12 +4,12 @@
+ #include "System/Console/Trace.h"
+ #include "System/System/System.h"
+ 
+-Uint32 SDLTimerCallback(Uint32 interval, void* param) {
++Uint32 SDLTimerCallback(void* param, SDL_TimerID id, Uint32 interval) {
+ 	SDLTimer *timer=(SDLTimer *)param ;
+ 	return timer->OnTimerTick() ;
+ } ;
+ 
+-Uint32 SDLTriggerCallback(Uint32 interval, void* param) {
++Uint32 SDLTriggerCallback(void* param, SDL_TimerID id, Uint32 interval) {
+ 	timerCallback tc=(timerCallback)param ;
+ 	(*tc)() ;
+ 	return 0 ;
+diff --git a/sources/Adapters/SDL2/Timer/SDLTimer.h b/sources/Adapters/SDL2/Timer/SDLTimer.h
+index 5366cb3..18191b3 100644
+--- a/sources/Adapters/SDL2/Timer/SDLTimer.h
++++ b/sources/Adapters/SDL2/Timer/SDLTimer.h
+@@ -1,7 +1,7 @@
+ #ifndef _SDL_TIMER_H_
+ #define _SDL_TIMER_H_
+ 
+-#include <SDL2/SDL.h>
++#include <SDL3/SDL.h>
+ #include "System/Timer/Timer.h"
+ 
+ class SDLTimer: public I_Timer {
+diff --git a/sources/Application/Commands/EventDispatcher.cpp b/sources/Application/Commands/EventDispatcher.cpp
+index 113bc46..3cf2ddc 100644
+--- a/sources/Application/Commands/EventDispatcher.cpp
++++ b/sources/Application/Commands/EventDispatcher.cpp
+@@ -1,6 +1,6 @@
+ #include "EventDispatcher.h"
+ #ifdef SDL2
+-#include <SDL2/SDL.h>
++#include <SDL3/SDL.h>
+ #else
+ #include <SDL/SDL.h>
+ #endif
+diff --git a/sources/Application/Mixer/MixerService.h b/sources/Application/Mixer/MixerService.h
+index 8a7f6a5..81bad32 100644
+--- a/sources/Application/Mixer/MixerService.h
++++ b/sources/Application/Mixer/MixerService.h
+@@ -2,7 +2,7 @@
+ #define _MIXER_SERVICE_H_
+ 
+ #ifdef SDL2
+-#include <SDL2/SDL.h>
++#include <SDL3/SDL.h>
+ #else
+ #include <SDL/SDL.h>
+ #endif
+@@ -67,7 +67,7 @@ private:
+ 	MixBus master_ ;
+ 	MixBus bus_[MAX_BUS_COUNT] ;
+ 	MixerServiceMode mode_ ;
+-	SDL_mutex *sync_ ;  
++	SDL_Mutex *sync_ ;  
+ 
+ } ;
+ #endif
+diff --git a/sources/Application/Views/BaseClasses/View.h b/sources/Application/Views/BaseClasses/View.h
+index b7fff15..8e590ed 100644
+--- a/sources/Application/Views/BaseClasses/View.h
++++ b/sources/Application/Views/BaseClasses/View.h
+@@ -11,7 +11,7 @@
+ #include "UIFramework/SimpleBaseClasses/GUIWindow.h"
+ #include "ViewEvent.h"
+ #ifdef SDL2
+-#include <SDL2/SDL.h>
++#include <SDL3/SDL.h>
+ #else
+ #include <SDL/SDL.h>
+ #endif
+diff --git a/sources/Services/Time/TimeService.cpp b/sources/Services/Time/TimeService.cpp
+index 56b1f88..94f0262 100644
+--- a/sources/Services/Time/TimeService.cpp
++++ b/sources/Services/Time/TimeService.cpp
+@@ -1,6 +1,6 @@
+ #include "TimeService.h"
+ #ifdef SDL2
+-#include <SDL2/SDL.h>
++#include <SDL3/SDL.h>
+ #else
+ #include <SDL/SDL.h>
+ #endif
+diff --git a/sources/System/Process/SysMutex.cpp b/sources/System/Process/SysMutex.cpp
+index 3b8261c..8fdda5e 100644
+--- a/sources/System/Process/SysMutex.cpp
++++ b/sources/System/Process/SysMutex.cpp
+@@ -41,8 +41,7 @@ bool SysMutex::TryLock() {
+         mutex_ = SDL_CreateMutex();
+     }
+     if (mutex_) {
+-        // Returns 0 on Successs
+-        return !SDL_TryLockMutex(mutex_);
++        return SDL_TryLockMutex(mutex_);
+     }
+     return false;
+ #endif
+diff --git a/sources/System/Process/SysMutex.h b/sources/System/Process/SysMutex.h
+index a0ca27e..f88932a 100644
+--- a/sources/System/Process/SysMutex.h
++++ b/sources/System/Process/SysMutex.h
+@@ -11,7 +11,7 @@
+ #define _SYS_MUTEX_H_
+ 
+ #ifdef SDL2
+-#include <SDL2/SDL.h>
++#include <SDL3/SDL.h>
+ #else
+ #include <SDL/SDL.h>
+ #endif
+@@ -26,7 +26,7 @@ public:
+     bool TryLock();
+ 	void Unlock() ;
+ private:
+-	SDL_mutex *mutex_ ;
++	SDL_Mutex *mutex_ ;
+ } ;
+ 
+ class SysMutexLocker {

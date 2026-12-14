@@ -1,6 +1,6 @@
 #!/bin/bash
 cachyos_mirror=https://mirror.cachyos.org/repo/x86_64_v3/cachyos-extra-v3
-cachyos_key=F3B607488DB35A47
+cachyos_key=882DCFE48E2051D48E2562ABF3B607488DB35A47
 esr45=https://ftp.mozilla.org/pub/firefox/releases/45.9.0esr/win32/en-US/Firefox%20Setup%2045.9.0esr.exe
 
 variant() {
@@ -193,10 +193,8 @@ cachyos_firefox() {
 	printf '\nDownloading %s from CachyOS...\n' "$file"
 	curl -fL --max-time 1800 -o "$tmp/$file" "$cachyos_mirror/$file" && curl -fsL --max-time 120 -o "$tmp/$file.sig" "$cachyos_mirror/$file.sig" ||
 		fail "Could not download Firefox from CachyOS."
-	printf '\nChecking the signature with the CachyOS key...\n'
-	doas pacman-key --recv-keys "$cachyos_key" --keyserver hkps://keyserver.ubuntu.com >/dev/null 2>&1 &&
-		doas pacman-key --lsign-key "$cachyos_key" >/dev/null 2>&1 || fail "Could not get the CachyOS signing key."
-	doas pacman-key --verify "$tmp/$file.sig" "$tmp/$file" >/dev/null 2>&1 || fail "The CachyOS package has a bad signature, so it is not installed."
+	printf '\nTrusting the CachyOS signing key for CachyOS packages only...\n'
+	doas tipi -y key add cachyos "$cachyos_key" >/dev/null || fail "Could not get the CachyOS signing key."
 	th_space $((64 * 1048576)) firefox
 	th_install "$tmp/$file"
 	desktop cachyos "Firefox" "Web browser (from CachyOS)" /usr/lib/firefox/firefox ".mozilla .cache/mozilla .config/mozilla"

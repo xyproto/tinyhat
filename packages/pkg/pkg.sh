@@ -3,6 +3,41 @@ pm=/usr/lib/pacman/pacman
 al=/usr/bin/tinyhat-alpine
 tb=/usr/lib/tinyhat/pacman-tinybuild
 ps=/usr/lib/tinyhat/pkg-source
+tp=/usr/bin/tipi
+
+tipi_sync() {
+	[ -x "$tp" ] || return 125
+	case $1 in
+	-S | -U) tsub=install ;;
+	-Su) tsub=upgrade ;;
+	*) return 125 ;;
+	esac
+	shift
+	tflags=
+	targets=
+	for a in "$@"; do
+		case $a in
+		--noconfirm) tflags="$tflags -y" ;;
+		--needed | --asdeps) tflags="$tflags $a" ;;
+		-*) return 125 ;;
+		*) targets="$targets $a" ;;
+		esac
+	done
+	if [ "$tsub" = upgrade ]; then
+		tflags="$tflags --packages"
+	elif [ -z "$targets" ]; then
+		return 125
+	fi
+	"$tp" $tsub $tflags $targets
+}
+
+install_now() {
+	if [ -x "$tp" ]; then
+		"$tp" install "$@"
+	else
+		$pm -S --ask 5 "$@"
+	fi
+}
 
 alpine() {
 	[ -x "$al" ] && [ -d /usr/lib/alpine/etc/apk ] || return 1
@@ -230,7 +265,13 @@ pkg_remove() {
 		esac
 	done
 	rc=0
-	[ -z "$rest" ] || /usr/bin/pacman -Rs $rest || rc=1
+	if [ -n "$rest" ]; then
+		if [ -x "$tp" ]; then
+			"$tp" remove -s $rest || rc=1
+		else
+			/usr/bin/pacman -Rs $rest || rc=1
+		fi
+	fi
 	[ -z "$apk" ] || "$al" --apk del $apk || rc=1
 	exit $rc
 }
@@ -430,7 +471,11 @@ pkg_main() {
 			exit 0
 		fi
 		need_online
-		asroot /usr/lib/pacman/pacman -S --ask 5 "$@" $list
+		if [ -x "$tp" ]; then
+			asroot "$tp" install "$@" $list
+		else
+			asroot /usr/lib/pacman/pacman -S --ask 5 "$@" $list
+		fi
 		exit
 		;;
 	online)
@@ -601,8 +646,8 @@ compat_needed() {
 	[ -n "$rows" ] && [ $# -gt 0 ] || return 0
 	$pm -Qlq "$@" 2>/dev/null | grep -E '^/(usr|opt)/.*[^/]$' | sort -u | tr '\n' '\0' |
 		xargs -0 -r readelf -dW /dev/null 2>/dev/null |
-		awk -F '\t' -v rows="$rows" '
-			BEGIN { n = split(rows, r, "\n"); for (i = 1; i <= n; i++) { split(r[i], c, "\t"); hit[c[3]] = 1 } }
+		PKG_ROWS="$rows" awk -F '\t' '
+			BEGIN { n = split(ENVIRON["PKG_ROWS"], r, "\n"); for (i = 1; i <= n; i++) { split(r[i], c, "\t"); hit[c[3]] = 1 } }
 			/^File: / { f = substr($0, 7); next }
 			/\(NEEDED\)/ { s = $0; sub(/.*\[/, "", s); sub(/\].*/, "", s); if (hit[s]) print f "\t" s }' |
 		while IFS="$(printf '\t')" read -r file soname; do
@@ -640,7 +685,7 @@ compat_fix() {
 			esac
 		fi
 		was=$($pm -Q 2>/dev/null)
-		$pm -S --ask 5 --noconfirm $(printf '%s\n' "$need" | cut -f1 | sort -u) || return 1
+		install_now --noconfirm $(printf '%s\n' "$need" | cut -f1 | sort -u) || return 1
 		changed=$($pm -Q 2>/dev/null | grep -vxF "$was" | cut -d' ' -f1)
 		round=$((round + 1))
 	done
@@ -678,7 +723,7 @@ python_swap() {
 		read -r a
 		case $a in [nN]*) return 0 ;; esac
 	fi
-	$pm -S --noconfirm python $extra || return
+	install_now --noconfirm python $extra || return
 	for f in /usr/lib/python$have/site-packages/tinyhat-*.pth; do
 		[ -f "$f" ] && [ -d "/usr/lib/python$want/site-packages" ] && cp -f "$f" "/usr/lib/python$want/site-packages/"
 	done
@@ -801,10 +846,15 @@ before=$($pm -Qq 2>/dev/null)
 beforev=$($pm -Q 2>/dev/null)
 if [ "$op" = -S ] && [ -n "$rest" ] && i686; then
 	"$ps" install $noconfirm $needed $asdeps $rest
+	rc=$?
 else
-	$pm --ask "$ask" "$@"
+	tipi_sync "$@"
+	rc=$?
+	if [ $rc -eq 125 ]; then
+		$pm --ask "$ask" "$@"
+		rc=$?
+	fi
 fi
-rc=$?
 new=$($pm -Qq 2>/dev/null | grep -vxF "$before")
 [ -n "$new" ] && /usr/lib/tinyhat/pacman-compat --scan $new
 if [ $rc -eq 0 ] && [ -z "$norepos" ]; then

@@ -816,6 +816,10 @@ setup_build {
         makep_addflags CFLAGS -w
         makep_addflags CXXFLAGS -w
     }
+    if option abisig && ! makep_has '!buildflags' $options {
+        makep_addflags CFLAGS -g -gz=zstd
+        makep_addflags CXXFLAGS -g -gz=zstd
+    }
 }
 
 # GObject introspection runs target programs to inspect the libraries, so a cross build goes without it
@@ -1186,6 +1190,19 @@ tidy_package {
     }
 }
 
+abi_tables {
+    local tipi = ()
+    if ! option abisig {
+        return 0
+    }
+    if defined TIPI && test -x $TIPI {
+        tipi = $TIPI
+    } else {
+        tipi = "$(command -v tipi)" || die 'options abisig needs tipi (scripts/tipi.sh builds build/tipi/tipi)'
+    }
+    $tipi abisig $pkgdir $pkgname || die "tipi abisig failed for $pkgname"
+}
+
 strip_binaries {
     local f = ()
     local pestrip = ()
@@ -1538,6 +1555,7 @@ package_split {
     }
     tidy_package
     drop_prefix_map
+    abi_tables
     strip_binaries
     sstrip_binaries
     zipman

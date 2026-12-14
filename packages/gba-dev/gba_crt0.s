@@ -67,6 +67,12 @@ copy_words:
 	blo	copy_words
 	bx	lr
 
+	.global	_init
+	.global	_fini
+_init:
+_fini:
+	bx	lr
+
 clear_words:
 	mov	r0, #0
 1:	cmp	r1, r2

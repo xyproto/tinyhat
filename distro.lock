@@ -334,8 +334,7 @@ alsa-utils = ["alsa-utils"]
 apetoss = ["apetoss"]
 aquarium = ["aquarium"]
 archlinuxarm-keyring = ["archlinuxarm-keyring"]
-arm-none-eabi-binutils = ["arm-none-eabi-binutils"]
-arm-none-eabi-gcc = ["arm-none-eabi-gcc"]
+arm-none-eabi-compiler-rt = ["arm-none-eabi-compiler-rt"]
 arm-none-eabi-newlib = ["arm-none-eabi-newlib"]
 attr = ["attr"]
 audit = ["audit"]
@@ -483,7 +482,6 @@ libgpg-error = ["libgpg-error"]
 libgudev = ["libgudev"]
 libidn2 = ["libidn2"]
 libinput = ["libinput"]
-libisl = ["libisl"]
 libjpeg-turbo = ["libjpeg-turbo"]
 libksba = ["libksba"]
 liblc3 = ["liblc3"]
@@ -494,7 +492,6 @@ libmd = ["libmd"]
 libmikmod = ["libmikmod"]
 libmnl = ["libmnl"]
 libmodplug = ["libmodplug"]
-libmpc = ["libmpc"]
 libmpeg2 = ["libmpeg2"]
 libmysofa = ["libmysofa"]
 libnftnl = ["libnftnl"]
@@ -540,6 +537,7 @@ linux-tinyhat = []
 linux-tinyhat-rpi3 = []
 linux-tinyhat-rpi4 = []
 linux-tinyhat-rpi5 = []
+littlegptracker = ["littlegptracker"]
 llvm = ["clang", "lld", "llvm-libs"]
 lm_sensors = ["lm_sensors"]
 lmdb = ["lmdb"]
@@ -684,6 +682,7 @@ tinyionice = ["tinyionice"]
 tinyshell = ["tinyshell"]
 tinysurf = ["tinysurf"]
 tinyxxd = ["tinyxxd"]
+tipi = ["tipi"]
 tllist = ["tllist"]
 tomlc17 = ["tomlc17"]
 ttf-dejavu = ["ttf-dejavu"]
@@ -721,7 +720,6 @@ zlib = ["zlib"]
 zlib-ng = ["zlib-ng"]
 zsnes = ["zsnes"]
 zstd = ["zstd"]
-zsync = ["zsync"]
 
 [build-x86_64]
 7zip = ["7zip"]
@@ -739,8 +737,7 @@ alsa-utils = ["alsa-utils"]
 apetoss = ["apetoss"]
 aquarium = ["aquarium"]
 archlinux-keyring = ["archlinux-keyring"]
-arm-none-eabi-binutils = ["arm-none-eabi-binutils"]
-arm-none-eabi-gcc = ["arm-none-eabi-gcc"]
+arm-none-eabi-compiler-rt = ["arm-none-eabi-compiler-rt"]
 arm-none-eabi-newlib = ["arm-none-eabi-newlib"]
 attr = ["attr"]
 audit = ["audit"]
@@ -888,7 +885,6 @@ libgpg-error = ["libgpg-error"]
 libgudev = ["libgudev"]
 libidn2 = ["libidn2"]
 libinput = ["libinput"]
-libisl = ["libisl"]
 libjpeg-turbo = ["libjpeg-turbo"]
 libksba = ["libksba"]
 liblc3 = ["liblc3"]
@@ -899,7 +895,6 @@ libmd = ["libmd"]
 libmikmod = ["libmikmod"]
 libmnl = ["libmnl"]
 libmodplug = ["libmodplug"]
-libmpc = ["libmpc"]
 libmpeg2 = ["libmpeg2"]
 libmysofa = ["libmysofa"]
 libnftnl = ["libnftnl"]
@@ -943,6 +938,7 @@ libxml2 = ["libxml2"]
 linux-api-headers = ["linux-api-headers"]
 linux-firmware = ["linux-firmware-amdgpu", "linux-firmware-atheros", "linux-firmware-broadcom", "linux-firmware-cirrus", "linux-firmware-intel", "linux-firmware-mediatek", "linux-firmware-nvidia", "linux-firmware-radeon", "linux-firmware-realtek", "linux-firmware-whence"]
 linux-tinyhat = []
+littlegptracker = ["littlegptracker"]
 llvm = ["clang", "lld", "llvm-libs"]
 lm_sensors = ["lm_sensors"]
 lmdb = ["lmdb"]
@@ -1086,6 +1082,7 @@ tinyshell = ["tinyshell"]
 tinysurf = ["tinysurf"]
 tinyxml2 = ["tinyxml2"]
 tinyxxd = ["tinyxxd"]
+tipi = ["tipi"]
 tllist = ["tllist"]
 tomlc17 = ["tomlc17"]
 ttf-dejavu = ["ttf-dejavu"]
@@ -1125,7 +1122,6 @@ zlib = ["zlib"]
 zlib-ng = ["zlib-ng"]
 zsnes = ["zsnes"]
 zstd = ["zstd"]
-zsync = ["zsync"]
 
 [buildroot-aarch64]
 a52dec = { repo = "extra", version = "0.8.0-3", file = "a52dec-0.8.0-3-aarch64.pkg.tar.xz", sha256 = "22241fc7f47ed38b706fc3341ed596170a847423df02d01702b7b4fef4faa608" }
@@ -1134,7 +1130,6 @@ alsa-lib = { repo = "extra", version = "1.2.16.1-1", file = "alsa-lib-1.2.16.1-1
 alsa-topology-conf = { repo = "extra", version = "1.2.5.1-4", file = "alsa-topology-conf-1.2.5.1-4-any.pkg.tar.xz", sha256 = "fc04bacda1d93b22135985a71f0f73a8df57880d4d7f03c3368e5717a917d4cf" }
 alsa-ucm-conf = { repo = "extra", version = "1.2.16.1-1", file = "alsa-ucm-conf-1.2.16.1-1-any.pkg.tar.xz", sha256 = "7c8748eb29e8bdd1632071410aab1ed19edc0f48ffbe47375a51b5a4bdef8db8" }
 archlinux-keyring = { repo = "core", version = "20261204-1", file = "archlinux-keyring-20261204-1-any.pkg.tar.xz", sha256 = "3809fa9e8939320a61991c4fab661cf92a4c999944e36a9a5555016f0a8387cd" }
-arm-none-eabi-newlib = { repo = "x86_64:extra", version = "4.6.0.20260123-1", file = "arm-none-eabi-newlib-4.6.0.20260123-1-any.pkg.tar.zst", sha256 = "52a414b03ef9a641b0d1e2009e093998954cbe95196cfac7649e47f97e23eda3" }
 attr = { repo = "core", version = "2.6.0-1", file = "attr-2.6.0-1-aarch64.pkg.tar.xz", sha256 = "7d0a27bb1761e2b5c329da6fee515af4d174869f303009283fbc6b74497d267c" }
 audit = { repo = "core", version = "4.2.2-1", file = "audit-4.2.2-1-aarch64.pkg.tar.xz", sha256 = "d8b3c57e4fd47b12d9a768543adcc4bb6f88a49ffb1d56a986115649534cc3d2" }
 autoconf = { repo = "core", version = "2.73-1", file = "autoconf-2.73-1-any.pkg.tar.xz", sha256 = "c8acb38a598cff1d5c9c835d3cbdf15c899e9c3491d6bb5b82848142f12775f4" }
@@ -1474,8 +1469,6 @@ alsa-lib = { repo = "extra", version = "1.2.16.1-1", file = "alsa-lib-1.2.16.1-1
 alsa-topology-conf = { repo = "extra", version = "1.2.5.1-4", file = "alsa-topology-conf-1.2.5.1-4-any.pkg.tar.zst", sha256 = "a76b237e24973099b3cee9d3c89f4f8b46d9133411f0992bd46a5131e4427a0c" }
 alsa-ucm-conf = { repo = "extra", version = "1.2.16.1-1", file = "alsa-ucm-conf-1.2.16.1-1-any.pkg.tar.zst", sha256 = "73e3a6cf819dfcedf884616c18d2206dea77e98311717dca8135256fabe55fbc" }
 archlinux-keyring = { repo = "core", version = "20261204-1", file = "archlinux-keyring-20261204-1-any.pkg.tar.zst", sha256 = "adddf1ca7b3f89731c9821b6dad9f69c438a407bc977ff43c16f7d0cfc1d3303" }
-arm-none-eabi-binutils = { repo = "extra", version = "2.47-1", file = "arm-none-eabi-binutils-2.47-1-x86_64.pkg.tar.zst", sha256 = "b494d4e01cc35c4bcef8522c28d32a9b086460f1037eaaa7a046f2c378d0d7d1" }
-arm-none-eabi-gcc = { repo = "extra", version = "16.2.0-1", file = "arm-none-eabi-gcc-16.2.0-1-x86_64.pkg.tar.zst", sha256 = "b3fca2319f030bafe17873b4cbcaef3d643043a99f18317cc2793bcaf563b702" }
 arm-none-eabi-newlib = { repo = "extra", version = "4.6.0.20260123-1", file = "arm-none-eabi-newlib-4.6.0.20260123-1-any.pkg.tar.zst", sha256 = "52a414b03ef9a641b0d1e2009e093998954cbe95196cfac7649e47f97e23eda3" }
 at-spi2-core = { repo = "extra", version = "2.62.2-1", file = "at-spi2-core-2.62.2-1-x86_64.pkg.tar.zst", sha256 = "9bb95adcb29114977dd903104fcf148d8762e4ed90903bf0c2f54c0ca27f5c79" }
 attr = { repo = "core", version = "2.6.0-1", file = "attr-2.6.0-1-x86_64.pkg.tar.zst", sha256 = "0db32b421f67000950f7b55b531291ce8c13985c5444425b22dce94d485daed1" }
@@ -1944,7 +1937,7 @@ zlib-ng = { repo = "extra", version = "2.3.3-1", file = "zlib-ng-2.3.3-1-x86_64.
 zstd = { repo = "core", version = "1.6.0-1", file = "zstd-1.6.0-1-x86_64.pkg.tar.zst", sha256 = "db992d0d45957537d9839328060eea985cb30981622f3f9f71b70092ec203b7e" }
 
 [host-x86_64]
-inputs = "a9e4a69b3458c9d8b1c985bbcfba399d6abd5cf8cb5c5abb558b3bf7cacf7792"
+inputs = "bb378dae6037c2c3dcad624978863e28d18eefbaadd11fcd6e84da648bf87af4"
 packages = ["autoconf", "automake", "bash", "bc", "ca-certificates", "ca-certificates-java", "ca-certificates-utils", "cpio", "curl", "docbook-xml", "docbook-xsl", "doxygen", "git", "go", "go-pie", "gperf", "gtk-update-icon-cache", "jq", "libalpm.so", "libcrypto.so", "libcurl.so", "libssl.so", "mingw-w64-binutils", "mingw-w64-crt", "mingw-w64-gcc", "mingw-w64-headers", "mingw-w64-headers-bootstrap", "mingw-w64-winpthreads", "openssl", "pacman", "perl", "perl-archive-tar", "perl-attribute-handlers", "perl-autodie", "perl-autoloader", "perl-autouse", "perl-base", "perl-bignum", "perl-carp", "perl-compress-raw-bzip2", "perl-compress-raw-zlib", "perl-config-perl-v", "perl-constant", "perl-cpan", "perl-cpan-meta", "perl-cpan-meta-requirements", "perl-cpan-meta-yaml", "perl-data-dumper", "perl-db_file", "perl-devel-ppport", "perl-devel-selfstubber", "perl-digest", "perl-digest-md5", "perl-digest-sha", "perl-dumpvalue", "perl-encode", "perl-encoding-warnings", "perl-env", "perl-experimental", "perl-exporter", "perl-extutils-cbuilder", "perl-extutils-constant", "perl-extutils-install", "perl-extutils-makemaker", "perl-extutils-manifest", "perl-extutils-parsexs", "perl-extutils-pl2bat", "perl-file-fetch", "perl-file-path", "perl-file-temp", "perl-filter-simple", "perl-filter-util-call", "perl-findbin", "perl-getopt-long", "perl-http-tiny", "perl-i18n-collate", "perl-i18n-langtags", "perl-if", "perl-io", "perl-io-compress", "perl-io-socket-ip", "perl-io-zlib", "perl-ipc-cmd", "perl-ipc-sysv", "perl-json-pp", "perl-lib", "perl-libnet", "perl-locale-maketext", "perl-locale-maketext-simple", "perl-math-bigint", "perl-math-bigint-fastcalc", "perl-math-complex", "perl-memoize", "perl-mime-base64", "perl-module-corelist", "perl-module-load", "perl-module-load-conditional", "perl-module-loaded", "perl-module-metadata", "perl-net-ping", "perl-params-check", "perl-parent", "perl-pathtools", "perl-perl-ostype", "perl-perlfaq", "perl-perlio-via-quotedprint", "perl-pod-checker", "perl-pod-escapes", "perl-pod-perldoc", "perl-pod-simple", "perl-pod-usage", "perl-podlators", "perl-safe", "perl-scalar-list-utils", "perl-search-dict", "perl-selfloader", "perl-socket", "perl-storable", "perl-sys-syslog", "perl-term-ansicolor", "perl-term-cap", "perl-term-complete", "perl-term-readline", "perl-term-table", "perl-test", "perl-test-harness", "perl-test-simple", "perl-text-abbrev", "perl-text-balanced", "perl-text-parsewords", "perl-text-tabs", "perl-thread-queue", "perl-thread-semaphore", "perl-threads", "perl-threads-shared", "perl-tie-file", "perl-tie-refhash", "perl-time-hires", "perl-time-local", "perl-time-piece", "perl-unicode-collate", "perl-unicode-normalize", "perl-version", "perl-xsloader", "python-sphinx", "re2c", "sassc", "sccache", "sequoia-sq", "sh", "xa", "xmlto", "xorg-bdftopcf", "xorg-xcursorgen", "yasm"]
 
 [imports]

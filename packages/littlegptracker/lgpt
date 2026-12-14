@@ -1,0 +1,12 @@
+#!/bin/sh
+main() {
+	n=2
+	if read -r uw uh < "${XDG_RUNTIME_DIR:-/nonexistent}/tinyhat-usable" 2>/dev/null; then
+		n=$((uw / 320))
+		[ $((uh / 240)) -ge "$n" ] || n=$((uh / 240))
+		[ "$n" -ge 1 ] || n=1
+	fi
+	mkdir -p "$HOME/lgpt" && cd "$HOME/lgpt" || exit 1
+	exec /usr/lib/littlegptracker/lgpt "-SCREENMULT=$n" "$@"
+}
+main "$@"; exit

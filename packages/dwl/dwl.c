@@ -1858,7 +1858,15 @@ arrangelayers(Monitor *m)
 		arrangelayer(m, &m->layers[i], &usable_area, 1);
 
 	if (!wlr_box_equal(&usable_area, &m->w)) {
+		const char *runtime = getenv("XDG_RUNTIME_DIR");
+		char path[PATH_MAX];
+		FILE *f;
 		m->w = usable_area;
+		if (runtime && (!selmon || m == selmon) && snprintf(path, sizeof(path), "%s/tinyhat-usable", runtime) < (int)sizeof(path)
+				&& (f = fopen(path, "w"))) {
+			fprintf(f, "%d %d\n", m->w.width - 2 * (int)borderpx, m->w.height - 2 * (int)borderpx);
+			fclose(f);
+		}
 		arrange(m);
 	}
 

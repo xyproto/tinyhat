@@ -8,6 +8,7 @@
 // tinyhat.toram[=0|1] (by default when there is room and no hypervisor), tinyhat.nopersist, tinyhat.reset,
 // tinyhat.persist=stick|machine, tinyhat.layer=current|previous|none (which upgrade to start), quiet, tinyhat.nosplash.
 #define _GNU_SOURCE
+#include <ctype.h>
 #include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
@@ -26,8 +27,13 @@
 #include <sys/stat.h>
 #include <sys/syscall.h>
 #include <sys/wait.h>
+#include <sys/xattr.h>
 #include <time.h>
 #include <unistd.h>
+
+#ifndef FICLONE
+#define FICLONE _IOW(0x94, 9, int)
+#endif
 
 #define SYSTEMD "/usr/lib/systemd/systemd"
 #define SPLASH_FIFO "/run/tinyhat-splash"
@@ -1037,6 +1043,386 @@ static void switch_root(const char *init)
 	guru(msg, 0);
 }
 
+static int rpmvercmp(const char *a, const char *b)
+{
+	if (!strcmp(a, b))
+		return 0;
+	char *str1 = strdup(a), *str2 = strdup(b);
+	char *one = str1, *two = str2, *ptr1 = str1, *ptr2 = str2;
+	int ret = 0;
+	while (*one && *two) {
+		while (*one && !isalnum((unsigned char)*one))
+			one++;
+		while (*two && !isalnum((unsigned char)*two))
+			two++;
+		if (!*one || !*two)
+			break;
+		if ((one - ptr1) != (two - ptr2)) {
+			ret = (one - ptr1) < (two - ptr2) ? -1 : 1;
+			goto done;
+		}
+		ptr1 = one;
+		ptr2 = two;
+		int isnum = isdigit((unsigned char)*ptr1);
+		if (isnum) {
+			while (*ptr1 && isdigit((unsigned char)*ptr1))
+				ptr1++;
+			while (*ptr2 && isdigit((unsigned char)*ptr2))
+				ptr2++;
+		} else {
+			while (*ptr1 && isalpha((unsigned char)*ptr1))
+				ptr1++;
+			while (*ptr2 && isalpha((unsigned char)*ptr2))
+				ptr2++;
+		}
+		char old1 = *ptr1, old2 = *ptr2;
+		*ptr1 = 0;
+		*ptr2 = 0;
+		if (one == ptr1) {
+			ret = -1;
+			goto done;
+		}
+		if (two == ptr2) {
+			ret = isnum ? 1 : -1;
+			goto done;
+		}
+		if (isnum) {
+			while (*one == '0')
+				one++;
+			while (*two == '0')
+				two++;
+			size_t l1 = strlen(one), l2 = strlen(two);
+			if (l1 != l2) {
+				ret = l1 > l2 ? 1 : -1;
+				goto done;
+			}
+		}
+		int rc = strcmp(one, two);
+		if (rc) {
+			ret = rc < 0 ? -1 : 1;
+			goto done;
+		}
+		*ptr1 = old1;
+		one = ptr1;
+		*ptr2 = old2;
+		two = ptr2;
+	}
+	if (!*one && !*two)
+		ret = 0;
+	else if ((!*one && !isalpha((unsigned char)*two)) || isalpha((unsigned char)*one))
+		ret = -1;
+	else
+		ret = 1;
+done:
+	free(str1);
+	free(str2);
+	return ret;
+}
+
+static void split_evr(char *evr, const char **epoch, const char **ver, const char **rel)
+{
+	char *s = evr, *v = evr;
+	while (*s && isdigit((unsigned char)*s))
+		s++;
+	*epoch = "0";
+	if (*s == ':' && s != evr) {
+		*s = 0;
+		*epoch = evr;
+		v = s + 1;
+	}
+	*ver = v;
+	char *dash = strrchr(v, '-');
+	if (dash) {
+		*dash = 0;
+		*rel = dash + 1;
+	} else {
+		*rel = NULL;
+	}
+}
+
+static int vercmp(const char *a, const char *b)
+{
+	if (!strcmp(a, b))
+		return 0;
+	char *x = strdup(a), *y = strdup(b);
+	const char *e1, *v1, *r1, *e2, *v2, *r2;
+	split_evr(x, &e1, &v1, &r1);
+	split_evr(y, &e2, &v2, &r2);
+	int ret = rpmvercmp(e1, e2);
+	if (!ret)
+		ret = rpmvercmp(v1, v2);
+	if (!ret && r1 && r2)
+		ret = rpmvercmp(r1, r2);
+	free(x);
+	free(y);
+	return ret;
+}
+
+static char *desc_field(const char *desc, const char *key)
+{
+	char want[64];
+	snprintf(want, sizeof want, "%%%s%%\n", key);
+	const char *p = strstr(desc, want);
+	if (!p || (p != desc && p[-1] != '\n'))
+		return NULL;
+	p += strlen(want);
+	const char *end = strchr(p, '\n');
+	return strndup(p, end ? (size_t)(end - p) : strlen(p));
+}
+
+struct pkg {
+	char *name, *version;
+};
+
+static struct pkg *read_local_db(const char *root, size_t *count)
+{
+	char dir[PATH_MAX];
+	snprintf(dir, sizeof dir, "%s/var/lib/pacman/local", root);
+	struct pkg *out = NULL;
+	size_t n = 0;
+	DIR *d = opendir(dir);
+	if (!d) {
+		*count = 0;
+		return NULL;
+	}
+	struct dirent *e;
+	while ((e = readdir(d))) {
+		if (e->d_name[0] == '.' || e->d_type != DT_DIR)
+			continue;
+		char path[PATH_MAX];
+		snprintf(path, sizeof path, "%s/%s/desc", dir, e->d_name);
+		char *desc = read_string(path);
+		char *name = desc_field(desc, "NAME"), *version = desc_field(desc, "VERSION");
+		free(desc);
+		if (!name || !version) {
+			free(name);
+			free(version);
+			continue;
+		}
+		out = realloc(out, (n + 1) * sizeof *out);
+		out[n].name = name;
+		out[n].version = version;
+		n++;
+	}
+	closedir(d);
+	*count = n;
+	return out;
+}
+
+static const char *version_in(struct pkg *list, size_t n, const char *name)
+{
+	for (size_t i = 0; i < n; i++)
+		if (!strcmp(list[i].name, name))
+			return list[i].version;
+	return NULL;
+}
+
+static void copy_xattrs(int from, int to)
+{
+	char names[4096];
+	ssize_t len = flistxattr(from, names, sizeof names);
+	for (ssize_t i = 0; i < len; i += strlen(names + i) + 1) {
+		const char *n = names + i;
+		if (starts(n, "trusted.overlay.") || starts(n, "user.overlay."))
+			continue;
+		char value[4096];
+		ssize_t vl = fgetxattr(from, n, value, sizeof value);
+		if (vl >= 0)
+			fsetxattr(to, n, value, (size_t)vl, 0);
+	}
+}
+
+static int clone_file(const char *src, const char *dst, const struct stat *st)
+{
+	int in = open(src, O_RDONLY | O_CLOEXEC | O_NOFOLLOW);
+	if (in < 0)
+		return -1;
+	int out = open(dst, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0600);
+	if (out < 0) {
+		close(in);
+		return errno == EEXIST ? 0 : -1;
+	}
+	int ok = ioctl(out, FICLONE, in) == 0;
+	if (!ok) {
+		off_t left = st->st_size;
+		while (left > 0) {
+			ssize_t n = copy_file_range(in, NULL, out, NULL, (size_t)left, 0);
+			if (n <= 0)
+				break;
+			left -= n;
+		}
+		ok = left == 0;
+	}
+	if (ok) {
+		copy_xattrs(in, out);
+		ok = fchown(out, st->st_uid, st->st_gid) == 0 && fchmod(out, st->st_mode & 07777) == 0;
+		struct timespec t[2] = { st->st_atim, st->st_mtim };
+		futimens(out, t);
+	}
+	close(in);
+	close(out);
+	if (!ok)
+		unlink(dst);
+	return ok ? 0 : -1;
+}
+
+static void make_parents(const char *from, const char *to, const char *rel)
+{
+	char part[PATH_MAX];
+	snprintf(part, sizeof part, "%s", rel);
+	for (char *s = part; (s = strchr(s, '/')); s++) {
+		*s = 0;
+		char a[PATH_MAX], b[PATH_MAX];
+		snprintf(a, sizeof a, "%s/%s", from, part);
+		snprintf(b, sizeof b, "%s/%s", to, part);
+		struct stat st;
+		if (!exists(b) && lstat(a, &st) == 0 && S_ISDIR(st.st_mode) && mkdir(b, st.st_mode & 07777) == 0) {
+			if (lchown(b, st.st_uid, st.st_gid) == 0)
+				chmod(b, st.st_mode & 07777);
+		}
+		*s = '/';
+	}
+}
+
+static int carry_path(const char *from, const char *to, const char *rel)
+{
+	char src[PATH_MAX], dst[PATH_MAX];
+	snprintf(src, sizeof src, "%s/%s", from, rel);
+	snprintf(dst, sizeof dst, "%s/%s", to, rel);
+	struct stat st;
+	if (lstat(src, &st) != 0)
+		return 0;
+	make_parents(from, to, rel);
+	if (S_ISREG(st.st_mode))
+		return clone_file(src, dst, &st);
+	if (S_ISLNK(st.st_mode)) {
+		char target[PATH_MAX];
+		ssize_t n = readlink(src, target, sizeof target - 1);
+		if (n < 0)
+			return -1;
+		target[n] = 0;
+		if (symlink(target, dst) != 0 && errno != EEXIST)
+			return -1;
+		if (lchown(dst, st.st_uid, st.st_gid) != 0)
+			return -1;
+		struct timespec t[2] = { st.st_atim, st.st_mtim };
+		utimensat(AT_FDCWD, dst, t, AT_SYMLINK_NOFOLLOW);
+	}
+	return 0;
+}
+
+static int shadows_base(const char *list, const char *lower)
+{
+	char *copy = strdup(list), *save = NULL;
+	int found = 0;
+	for (char *line = strtok_r(copy, "\n", &save); line && *line != '%' && !found; line = strtok_r(NULL, "\n", &save)) {
+		size_t len = strlen(line);
+		char path[PATH_MAX];
+		snprintf(path, sizeof path, "%s/%s", lower, line);
+		found = len && line[len - 1] != '/' && exists(path);
+	}
+	free(copy);
+	return found;
+}
+
+static int carry_packages(const char *old_upper, const char *new_upper, const char *lower)
+{
+	size_t nlower, nold;
+	struct pkg *have = read_local_db(lower, &nlower);
+	struct pkg *had = read_local_db(old_upper, &nold);
+	int carried = 0;
+	for (size_t i = 0; i < nold; i++) {
+		const char *v = version_in(have, nlower, had[i].name);
+		if (v && vercmp(v, had[i].version) >= 0)
+			continue;
+		char entry[PATH_MAX], path[PATH_MAX];
+		snprintf(entry, sizeof entry, "var/lib/pacman/local/%s-%s", had[i].name, had[i].version);
+		snprintf(path, sizeof path, "%s/%s/files", old_upper, entry);
+		char *files = read_string(path);
+		char *list = strstr(files, "%FILES%\n");
+		int ok = 1;
+		if (list && shadows_base(list + 8, lower)) {
+			free(files);
+			continue;
+		}
+		if (list) {
+			list += 8;
+			for (char *line = strtok(list, "\n"); line && *line != '%'; line = strtok(NULL, "\n")) {
+				size_t len = strlen(line);
+				if (len && line[len - 1] != '/' && carry_path(old_upper, new_upper, line) != 0)
+					ok = 0;
+			}
+		}
+		free(files);
+		DIR *d;
+		snprintf(path, sizeof path, "%s/%s", old_upper, entry);
+		if (ok && (d = opendir(path))) {
+			struct dirent *e;
+			while ((e = readdir(d))) {
+				if (e->d_name[0] == '.')
+					continue;
+				char rel[PATH_MAX];
+				snprintf(rel, sizeof rel, "%s/%s", entry, e->d_name);
+				if (carry_path(old_upper, new_upper, rel) != 0)
+					ok = 0;
+			}
+			closedir(d);
+		}
+		if (ok)
+			carried++;
+	}
+	for (size_t i = 0; i < nlower; i++) {
+		free(have[i].name);
+		free(have[i].version);
+	}
+	for (size_t i = 0; i < nold; i++) {
+		free(had[i].name);
+		free(had[i].version);
+	}
+	free(have);
+	free(had);
+	return carried;
+}
+
+static void carry_from_previous(const char *root, const char *up, const char *lower)
+{
+	glob_t g;
+	if (glob("/run/tinyhat/data/root-[0-9]*", 0, NULL, &g) != 0)
+		return;
+	char best[PATH_MAX] = "";
+	unsigned long long best_b = 0, best_l = 0;
+	for (size_t i = 0; i < g.gl_pathc; i++) {
+		const char *name = base_name(g.gl_pathv[i]);
+		unsigned long long b = 0, l = 0;
+		if (!strcmp(name, root) || sscanf(name, "root-%llu-%llu", &b, &l) < 1)
+			continue;
+		if (!best[0] || b > best_b || (b == best_b && l > best_l)) {
+			snprintf(best, sizeof best, "%s/upper", g.gl_pathv[i]);
+			best_b = b;
+			best_l = l;
+		}
+	}
+	globfree(&g);
+	if (!best[0] || !exists(best))
+		return;
+	const char *view = lower;
+	if (strchr(lower, ':')) {
+		char opts[PATH_MAX * 3];
+		snprintf(opts, sizeof opts, "lowerdir=%s", lower);
+		mkdir_all("/run/tinyhat/newbase");
+		if (do_mount("overlay", "/run/tinyhat/newbase", "overlay", opts) != 0)
+			return;
+		view = "/run/tinyhat/newbase";
+	}
+	tell("Tiny Hat: keeping the installed programs for the new version...");
+	int n = carry_packages(best, up, view);
+	if (view != lower)
+		umount2(view, MNT_DETACH);
+	char msg[128];
+	snprintf(msg, sizeof msg, "Tiny Hat: kept %d installed packages", n);
+	tell(msg);
+}
+
 int main(int argc, char **argv)
 {
 	if (!strcmp(base_name(argv[0]), "shutdown")) {
@@ -1258,8 +1644,11 @@ int main(int argc, char **argv)
 			snprintf(root, sizeof root, "root-%u", sfs_time(sfs));
 		snprintf(up, sizeof up, "/run/tinyhat/data/%s/upper", root);
 		snprintf(work, sizeof work, "/run/tinyhat/data/%s/work", root);
+		int fresh = !exists(up);
 		mkdir_all(up);
 		mkdir_all(work);
+		if (fresh)
+			carry_from_previous(root, up, lower);
 		snprintf(opts, sizeof opts, "lowerdir=%s,upperdir=%s,workdir=%s", lower, up, work);
 		if (do_mount("overlay", "/newroot", "overlay", opts) == 0) {
 			strcat(root, "\n");

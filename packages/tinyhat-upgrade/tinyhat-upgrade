@@ -1,166 +1,34 @@
 #!/bin/bash
 usage() {
-	echo "usage: ${0##*/} [--check | --rollback | --help | --version]"
+	echo "usage: ${0##*/} [--check | --ask | --menu | --rollback | --help | --version]"
 	echo "Upgrades Tiny Hat from GitHub, downloading only what changed. The new version starts at the next restart,"
 	echo "and the previous one stays available (Boot options in the boot menu, or ${0##*/} --rollback)."
-}
-
-die() {
-	echo "${0##*/}: $*" >&2
-	exit 1
-}
-
-mib() {
-	echo $((($1 + 1048575) / 1048576))
-}
-
-estimate() {
-	local bytes=$1 speed=1048576 s
-	[ ! -s "$up/speed" ] || read -r speed <"$up/speed"
-	[ "$speed" -gt 0 ] 2>/dev/null || speed=1048576
-	s=$((bytes / speed + 5))
-	if [ "$s" -lt 90 ]; then
-		echo "about $s seconds"
-	else
-		echo "about $(((s + 30) / 60)) minutes"
-	fi
-}
-
-setptr() {
-	printf '%s\n' "$2" >"$up/.$1.new"
-	sync "$up/.$1.new"
-	mv -f "$up/.$1.new" "$up/$1"
-}
-
-cleanup() {
-	local cur prev f
-	cur=$(cat "$up/current" 2>/dev/null)
-	prev=$(cat "$up/previous" 2>/dev/null)
-	for f in "$up"/*.sfs "$up"/*.part "$up"/*.zsync "$up"/*.zs-old; do
-		[ -e "$f" ] || continue
-		case ${f##*/} in
-		"$cur" | "$prev") ;;
-		*) rm -f -- "$f" ;;
-		esac
-	done
+	echo "This is a short form of \"tipi upgrade --base\"; \"tipi upgrade\" also upgrades the installed packages."
 }
 
 main() {
 	set -uo pipefail
-	local mode=upgrade
+	local args=(upgrade --base --yes) menu=
 	case ${1-} in
 	-h | --help) usage && exit 0 ;;
 	-v | --version) echo "${0##*/} @VERSION@" && exit 0 ;;
-	--check) mode=check ;;
-	--rollback) mode=rollback ;;
+	--check) args=(upgrade --base --dry-run) ;;
+	--ask) args=(upgrade --base) ;;
+	--menu) args=(upgrade --base) menu=1 ;;
+	--rollback) args=(rollback --base) ;;
 	"") ;;
 	*) usage >&2 && exit 1 ;;
 	esac
 	if [ "$(id -u)" != 0 ]; then
-		exec doas "$0" "$@"
-	fi
-	local url=${TINYHAT_UPGRADE_URL:-https://github.com/xyproto/tinyhat/releases/latest/download}
-	local platform version base
-	platform=$(. /etc/os-release && echo "${VARIANT_ID-}")
-	version=$(. /etc/os-release && echo "${VERSION_ID-}")
-	[ -n "$platform" ] || die "unknown Tiny Hat edition (no VARIANT_ID in /etc/os-release)"
-	base=$(cat /run/tinyhat/base 2>/dev/null) || die "Tiny Hat was not started from its boot image, so it can not be upgraded"
-	mountpoint -q /persist || die "upgrades are kept with the saved data, so start Tiny Hat with \"save config to this memory stick\" first"
-	up=/persist/upgrade
-	mkdir -p "$up" || die "could not make $up"
-
-	if [ "$mode" = rollback ]; then
-		local cur prev
-		cur=$(cat "$up/current" 2>/dev/null)
-		prev=$(cat "$up/previous" 2>/dev/null)
-		[ -n "$prev" ] || [ -n "$cur" ] || die "there is no earlier version to go back to"
-		setptr previous "$cur"
-		setptr current "$prev"
-		if [ -n "$prev" ]; then
-			prev=${prev%-layer.sfs}
-			echo "Restart to start Tiny Hat ${prev##*-} (the version before the last upgrade)."
-		else
-			echo "Restart to start the version on the memory stick, without upgrades."
+		if [ -n "$menu" ]; then
+			doas tipi "${args[@]}"
+			printf '\nPress Enter to close. '
+			read -r _
+			exit 0
 		fi
-		exit 0
+		exec doas tipi "${args[@]}"
 	fi
-
-	local info=$up/.info key value
-	local new= newbase= newbasever= file= size=0 sha= fileurl= zsync=
-	curl -fsSL --retry 2 --max-time 60 -o "$info" "$url/upgrade-$platform.txt" ||
-		die "could not get $url/upgrade-$platform.txt (is the network up?)"
-	while IFS='=' read -r key value; do
-		case $key in
-		version) new=$value ;;
-		base) newbase=$value ;;
-		base_version) newbasever=$value ;;
-		file) file=$value ;;
-		size) size=$value ;;
-		sha256) sha=$value ;;
-		url) fileurl=$value ;;
-		zsync) zsync=$value ;;
-		esac
-	done <"$info"
-	rm -f "$info"
-	[ -n "$new" ] || die "the upgrade information for $platform is incomplete"
-	if [ "$new" = "$version" ]; then
-		echo "Tiny Hat $version is up to date."
-		exit 0
-	fi
-	if [ "$newbase" != "$base" ] || [ -z "$file" ]; then
-		echo "Tiny Hat $new is out, but it needs a new image (this one is based on an older version than ${newbasever:-$new})."
-		echo "Write the new image to the memory stick: https://github.com/xyproto/tinyhat/releases/latest"
-		exit 0
-	fi
-	case $file in */* | .* | *[!A-Za-z0-9._-]*) die "unexpected file name in the upgrade information: $file" ;; esac
-	[ "$size" -gt 0 ] 2>/dev/null || die "unexpected size in the upgrade information: $size"
-	[ ${#sha} -eq 64 ] || die "no SHA-256 in the upgrade information"
-	if [ "$(cat "$up/current" 2>/dev/null)" = "$file" ]; then
-		echo "Tiny Hat $new is downloaded. Restart to start it."
-		exit 0
-	fi
-	echo "Tiny Hat $new is available (now $version): download of up to $(mib "$size") MiB, $(estimate "$size")."
-	[ "$mode" = upgrade ] || exit 0
-
-	local free
-	free=$(df -B1 --output=avail "$up" | tail -n1 | tr -d ' ')
-	[ "$free" -gt $((size + 16 * 1048576)) ] 2>/dev/null || die "not enough room on the memory stick: $(mib "$size") MiB needed, $(mib "$free") MiB free"
-
-	local seed= cur start part=$up/$file.part
-	cur=$(cat "$up/current" 2>/dev/null)
-	[ -z "$cur" ] || [ ! -f "$up/$cur" ] || seed=$up/$cur
-	rm -f "$part"
-	start=$(date +%s)
-	if [ -n "$seed" ] && [ -n "$zsync" ] && command -v zsync >/dev/null; then
-		echo "Downloading the changes since the installed upgrade..."
-		if curl -fsSL --retry 2 -o "$up/$file.zsync" "$zsync" &&
-			(cd "$up" && zsync -q -i "$seed" -o "$part" "$up/$file.zsync" >/dev/null); then
-			:
-		else
-			rm -f "$part"
-		fi
-	fi
-	if [ ! -f "$part" ]; then
-		echo "Downloading..."
-		curl -fL# --retry 3 -o "$part" "${fileurl:-${url%/latest/download}/download/v$new/$file}" || {
-			rm -f "$part"
-			die "the download failed"
-		}
-	fi
-	local took=$(($(date +%s) - start)) got
-	got=$(stat -c %s "$part")
-	[ "$took" -lt 1 ] || echo $((got / took)) >"$up/speed"
-	echo "Checking the download..."
-	[ "$(sha256sum "$part" | cut -d' ' -f1)" = "$sha" ] || {
-		rm -f "$part"
-		die "the download is damaged (wrong SHA-256), nothing was changed"
-	}
-	mv -f "$part" "$up/$file"
-	sync "$up/$file"
-	setptr previous "$cur"
-	setptr current "$file"
-	cleanup
-	echo "Tiny Hat $new is ready. Restart to start it. The current version stays available under Boot options in the boot menu."
+	exec tipi "${args[@]}"
 }
 
 main "$@"; exit

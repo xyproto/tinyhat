@@ -1,12 +1,13 @@
 pkgbase = arm-none-eabi-newlib
-	pkgdesc = A C standard library implementation intended for use on embedded systems (ARM bare metal)
+	pkgdesc = A C standard library implementation intended for use on embedded systems, built with clang for the ARM7TDMI (Game Boy Advance)
 	pkgver = 4.6.0.20260123
-	pkgrel = 1
+	pkgrel = 2
 	url = https://www.sourceware.org/newlib/
 	arch = any
 	license = BSD
-	makedepends = arm-none-eabi-gcc
-	options = !clang
+	makedepends = clang
+	makedepends = lld
+	options = !buildflags
 	options = !emptydirs
 	options = !strip
 	source = https://sourceware.org/pub/newlib/newlib-4.6.0.20260123.tar.gz

@@ -3,6 +3,18 @@ main() {
 	TINYHAT_AUDIO_RATE=
 	TINYHAT_AUDIO_QUANTUM=
 	[ ! -r /usr/lib/tinyhat/bench-audio ] || . /usr/lib/tinyhat/bench-audio
+	gw=240 gh=160
+	for a; do
+		case $a in
+		*.gb|*.GB|*.gbc|*.GBC) gw=160 gh=144 ;;
+		esac
+	done
+	if read -r uw uh < "${XDG_RUNTIME_DIR:-/nonexistent}/tinyhat-usable" 2>/dev/null; then
+		n=$((uw / gw))
+		[ $((uh / gh)) -ge "$n" ] || n=$((uh / gh))
+		[ "$n" -ge 1 ] || n=1
+		[ "$n" -ge 3 ] || set -- "-$n" "$@"
+	fi
 	set -- ${TINYHAT_AUDIO_RATE:+-C sampleRate=$TINYHAT_AUDIO_RATE} ${TINYHAT_AUDIO_QUANTUM:+-C audioBuffers=$TINYHAT_AUDIO_QUANTUM} "$@"
 	TINYHAT_GAME=1 exec tinyhat-run -g /usr/bin/mgba-bin "$@"
 }
