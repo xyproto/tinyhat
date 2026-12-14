@@ -1,14 +1,15 @@
 #!/bin/bash
 main() {
-    local top bin ver sum src cargo=(cargo)
+    local top bin ver rel sum src cargo=(cargo)
     command -v rustup > /dev/null && cargo=(rustup run stable cargo)
     top=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
     bin=$top/build/tinyshell/tinyshell
     ver=$(sed -n 's/^pkgver = //p' "$top/packages/tinyshell/TINYBUILD")
-    sum=$(sed -n 's/^sha256sums = //p' "$top/packages/tinyshell/TINYBUILD")
+    rel=$(sed -n 's/^pkgrel = //p' "$top/packages/tinyshell/TINYBUILD")
+    sum=$(awk '/^sha256sums = / { if ($3 != "(") { print $3; exit } f = 1; next } f && NF { print $1; exit }' "$top/packages/tinyshell/TINYBUILD")
     src=$top/build/tinyshell/src/tinyshell-$ver
     stale() {
-        [[ ! -x $bin ]] || [[ $(cat "$top/build/tinyshell/version" 2>/dev/null) != "$ver" ]]
+        [[ ! -x $bin ]] || [[ $(cat "$top/build/tinyshell/version" 2>/dev/null) != "$ver-$rel" ]]
     }
     if stale; then
         mkdir -p "$top/build/tinyshell"
@@ -21,7 +22,7 @@ main() {
                 return 1
             }
             install -m755 "$top/build/tinyshell/x86_64-unknown-linux-gnu/release/tinyshell" "$bin.new.$$" && mv -f "$bin.new.$$" "$bin" || return 1
-            echo "$ver" > "$top/build/tinyshell/version"
+            echo "$ver-$rel" > "$top/build/tinyshell/version"
         fi
         exec 7>&-
     fi
@@ -45,6 +46,11 @@ fetch() {
         echo "tinyshell.sh: tinyshell-$ver.tar.gz does not match the sha256sum in packages/tinyshell/TINYBUILD" >&2
         return 1
     }
-    (cd "$top" && rm -rf build/tinyshell/src && mkdir -p build/tinyshell/src && tar -xzf "$tarball" -C build/tinyshell/src)
+    (cd "$top" && rm -rf build/tinyshell/src && mkdir -p build/tinyshell/src && tar -xzf "$tarball" -C build/tinyshell/src) || return 1
+    local p
+    for p in "$top"/packages/tinyshell/*.patch; do
+        [[ -e $p ]] || continue
+        patch -s -d "$src" -Np1 -i "$p" || return 1
+    done
 }
 main "$@"; exit

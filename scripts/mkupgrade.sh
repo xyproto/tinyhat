@@ -23,12 +23,13 @@ if [ "$cmd" = base ]; then
   return 0
 fi
 
-local tools=$top/build/zsync-tool
-rm -rf "$top/build/zsync-tool"
+local tools=$top/build/tipi-tool
+rm -rf "$top/build/tipi-tool"
 mkdir -p "$tools"
-bsdtar -xf "$(python3 "$top/scripts/pkg.py" repofile "$top/build/repo" x86_64 zsync)" -C "$tools" usr/bin/zsyncmake
+bsdtar -xf "$(python3 "$top/scripts/pkg.py" repofile "$top/build/repo" x86_64 tipi)" -C "$tools" usr/bin/tipi
 mkdir -p "$dist"
-local base new arch basever file url txt sha size
+local base new arch basever file url txt sha size cap
+cap=$(python3 "$top/scripts/distro.py" get image layer_max_mib)
 for p in "$@"; do
   base=$bases/root-$p.sfs
   new=$top/build/root-$p.sfs
@@ -48,7 +49,13 @@ for p in "$@"; do
   file=tinyhat-$p-$ver-layer.sfs
   url=$home/releases/download/v$ver/$file
   "$top/scripts/mklayer.sh" "$arch" "$base" "$new" "$dist/$file"
-  (cd "$dist" && "$tools/usr/bin/zsyncmake" -u "$url" -o "$file.zsync" "$file")
+  if [ "$(stat -c %s "$dist/$file")" -gt $((cap * 1048576)) ]; then
+    echo "mkupgrade.sh: the $p layer is $(($(stat -c %s "$dist/$file") / 1048576)) MiB, over the $cap MiB cap (layer_max_mib in distro.toml): $ver needs a new image, then make upgrade-base"
+    rm -f "$dist/$file"
+    printf 'version=%s\nbase=%s\nbase_version=%s\n' "$ver" "$(od -An -t u4 -j 8 -N 4 "$new" | tr -d ' ')" "$ver" > "$txt"
+    continue
+  fi
+  (cd "$dist" && "$tools/usr/bin/tipi" zsyncmake "$file" "$url" -o "$file.zsync")
   sha=$(sha256sum "$dist/$file" | cut -d' ' -f1)
   size=$(stat -c %s "$dist/$file")
   {
@@ -63,7 +70,7 @@ for p in "$@"; do
   } > "$txt"
   echo "mkupgrade.sh: $txt"
 done
-rm -rf "$top/build/zsync-tool"
+rm -rf "$top/build/tipi-tool"
 if [ -f "$dist/SHA256SUMS" ]; then
   cd "$dist"
   grep -v -e ' upgrade-' -e '-layer\.sfs' SHA256SUMS > SHA256SUMS.new || true

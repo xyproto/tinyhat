@@ -177,6 +177,7 @@ rootarch=$arch
 hostenv=
 [ "$seed" != "$top/build/buildroot" ] || hostenv=$top/build/buildroot-x86_64
 mkdir -p "$repo" "$boot" "$dest/.cache" "$top/vendor/src" "$HOME/.ccache" "$HOME/.cache/tinyhat-go" "$HOME/.cache/tinyhat-sccache"
+"$top/scripts/tipi.sh" || exit 1
 
 lookup() {
   kind=$1
@@ -552,6 +553,7 @@ run() {
     --setenv TINYHAT_SOURCE_MIRROR "${TINYHAT_SOURCE_MIRROR-}" \
     --setenv TINYHAT_THEMEENV "$themeenv" \
     --setenv MAKEP_CONF /tinyhat/packages/makep/root/etc/makep.conf \
+    --setenv TIPI /tinyhat/build/tipi/tipi \
     --setenv MAKEP_FETCH /tinyhat/scripts/fetch.sh \
     --setenv MAKEFLAGS "-j$jobs${load:+ -l$load}" \
     ${dc:+--ro-bind $top/build/distcc/bin /opt/tinyhat-distcc --ro-bind $top/build/distcc/sock /run/distcc} \
