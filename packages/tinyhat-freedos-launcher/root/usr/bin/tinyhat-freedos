@@ -1,14 +1,22 @@
 #!/bin/sh
-dir=${XDG_CACHE_HOME:-$HOME/.cache}/tinyhat/freedos
-mkdir -p "$dir" || exit 1
-cp -f /usr/share/tinyhat/freedos.img "$dir/freedos.img" && chmod 644 "$dir/freedos.img" || exit 1
-cat > "$dir/tiny386.ini" <<EOT || exit 1
+fail() {
+	tinyhat-notice "$1" 6 2>/dev/null || echo "$1" >&2
+	exit 1
+}
+main() {
+	set -- $(doas /usr/lib/tinyhat/freedos-drive find) || fail "No FreeDOS drive on the Tiny Hat stick."
+	[ $# -eq 2 ] || fail "No FreeDOS drive on the Tiny Hat stick."
+	dev=$1
+	start=$2
+	dir=${XDG_RUNTIME_DIR:?}/tinyhat-freedos
+	mkdir -p "$dir" || exit 1
+	cat > "$dir/tiny386.ini" <<EOT || exit 1
 [pc]
 bios = /usr/share/tiny386/bios.bin
 vga_bios = /usr/share/tiny386/vgabios.bin
 mem_size = 32M
 vga_mem_size = 2M
-fda = $dir/freedos.img
+hda = $dev@$start
 
 [display]
 width = 720
@@ -18,4 +26,10 @@ height = 480
 gen = 4
 fpu = 1
 EOT
-cd "$dir" && TINYHAT_GAME=1 exec tiny386 -fullscreen tiny386.ini
+	sync
+	doas /usr/lib/tinyhat/freedos-drive take || fail "The FreeDOS drive is in use, close programs that use ~/freedos first."
+	trap 'doas /usr/lib/tinyhat/freedos-drive give' EXIT
+	trap 'exit 1' INT TERM HUP
+	cd "$dir" && TINYHAT_GAME=1 tiny386 -fullscreen tiny386.ini
+}
+main "$@"; exit

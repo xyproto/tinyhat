@@ -1,9 +1,9 @@
 pkgname = tinyhat-freedos tinyhat-dosgames
 pkgver = 1.4.2610
-pkgrel = 3
+pkgrel = 5
 _fdt = T2610
 _repo = 1.4
-pkgdesc = "FreeDOS $_fdt live boot disk with free DOS games, EDIT, NASM and DEBUG, for the GRUB menu"
+pkgdesc = "FreeDOS $_fdt files and boot sectors for the FreeDOS drive on the boot partition, with free DOS games, EDIT, NASM and DEBUG"
 arch = any
 url = https://www.freedos.org/
 license = GPL-2.0-or-later GPL-2.0-only BSD-2-Clause BSD-3-Clause MIT GPL-3.0-only LicenseRef-CWSDPMI LicenseRef-Kiloblaster
@@ -20,6 +20,7 @@ source = (
     edit-$_repo.zip::https://www.ibiblio.org/pub/micro/pc-stuff/freedos/files/repositories/$_repo/base/edit.zip
     debug-$_repo.zip::https://www.ibiblio.org/pub/micro/pc-stuff/freedos/files/repositories/$_repo/base/debug.zip
     nasm-$_repo.zip::https://www.ibiblio.org/pub/micro/pc-stuff/freedos/files/repositories/$_repo/devel/nasm.zip
+    kernel-$_repo.zip::https://www.ibiblio.org/pub/micro/pc-stuff/freedos/files/repositories/$_repo/base/kernel.zip
     $_dosgames/dpacman.zip
     main.asm
     flpybird-com.patch
@@ -34,6 +35,7 @@ noextract = (
     edit-$_repo.zip
     debug-$_repo.zip
     nasm-$_repo.zip
+    kernel-$_repo.zip
     dpacman.zip
 )
 sha256sums = (
@@ -46,6 +48,7 @@ sha256sums = (
     6fc7bb68283f22387d0d5f310bf0cfc40af37324ad6bea7a574b57287bbb9841
     edece56e84709d23c745733bcd1fbd076b8a6ee2aea2e2bd814f9dd1ca9ca479
     f3497ec94f76b508a74904926a479cf33d75f6da332c432dfa72d5aaa2903cbe
+    43ed55fec6e795bb24e658302c7fae9eec9eb8dfeaba15734317b3f8302706d6
     a1d48a73ec21c267d032e5f5cf67b761d3147f7a4492fba371304d4f4126e2a7
     be8922a27eecb3023fc5f9f81cec4b3af316ae323c6d51dfe349aa53dac523b0
     de8954942525706aabe08783fb4c01b94a25715658e0e7bca50e12c8ef4442e3
@@ -101,18 +104,18 @@ build {
     bsdtar -xf edit-$_repo.zip -C games BIN/EDIT.EXE BIN/EDIT.HLP DOC/EDIT/COPYING
     bsdtar -xf debug-$_repo.zip -C games BIN/DEBUG.COM
     bsdtar -xf nasm-$_repo.zip -C games DEVEL/NASM/nasm.exe DEVEL/NASM/ndisasm.exe DEVEL/NASM/cwsdpmi.exe DEVEL/NASM/LICENSE
-    _dosfile games/BATLINKS/MENU.BAT '@echo off' ':Menu' 'vcursor hide' 'vcls /fRed /bBlack /c0xfa' \
-        'vframe /x22 /y1 /w36 /h3 /fWhite /bRed Single Shadow' "vecho /n /fWhite /bRed \"      TinyHat - FreeDOS $_fdt\"" \
-        'vgotoxy /x21 /y24' 'vecho /fCyan /bBlack "Use the arrow keys and Enter to choose"' \
-        'vframe /x18 /y4 /w44 /h17 /fLightCyan /bBlack Double Shadow' \
-        'vecho /fLightRed "  Games"' 'vecho /fWhite "  Ape Toss (optional sound)"' 'vecho /fWhite "  Kiloblaster (with sound)"' \
+    _dosfile games/BATLINKS/MENU.BAT '@echo off' ':Menu' 'vcursor hide' 'vcls /fCyan /bBlack /c0xfa' \
+        'vframe /x22 /y1 /w36 /h3 /fWhite /bCyan Single Shadow' "vecho /n /fWhite /bCyan \"      TinyHat - FreeDOS $_fdt\"" \
+        'vgotoxy /x21 /y24' 'vecho /fRed /bBlack "Use the arrow keys and Enter to choose"' \
+        'vframe /x18 /y4 /w44 /h17 /fLightRed /bBlack Double Shadow' \
+        'vecho /fLightCyan "  Games"' 'vecho /fWhite "  Ape Toss (optional sound)"' 'vecho /fWhite "  Kiloblaster (with sound)"' \
         'vecho /fWhite "  Tetris (quiet)"' 'vecho /fWhite "  Double Pacman (with sound)"' \
         'vecho /fWhite "  Floppy Bird (with sound)"' 'vecho /fWhite "  Zmiy, a snake game (quiet)"' \
-        vecho 'vecho /fLightRed "  System"' \
+        vecho 'vecho /fLightCyan "  System"' \
         'vecho /fWhite "  Text editor"' 'vecho /fWhite "  DOS Prompt"' \
-        'vecho /fWhite "  Install FreeDOS on a hard disk"' 'vecho /fLightCyan "  Restart the computer"' \
-        'vecho /fLightCyan "  Shutdown the computer"' \
-        'if "%SEL%"=="" set SEL=2' ':Choose' 'vchoice /fBlack /bCyan /p %SEL%' 'if errorlevel 100 goto Moved' \
+        'vecho /fWhite "  Install FreeDOS on a hard disk"' 'vecho /fLightRed "  Restart the computer"' \
+        'vecho /fLightRed "  Shutdown the computer"' \
+        'if "%SEL%"=="" set SEL=2' ':Choose' 'vchoice /fBlack /bRed /p %SEL%' 'if errorlevel 100 goto Moved' \
         'if errorlevel 13 goto Shutdown' 'if errorlevel 12 goto Restart' 'if errorlevel 11 goto Setup' \
         'if errorlevel 10 goto Prompt' 'if errorlevel 9 goto Edit' 'if errorlevel 8 goto Choose' \
         'if errorlevel 7 set GAME=ZMIY' 'if errorlevel 7 goto Run' \
@@ -150,28 +153,30 @@ build {
     rm -rf files
     mkdir files
     mcopy -s -n -i $img '::*' files/
-    dd if=$img of=boot.bin bs=512 count=1 status=none
-    local disk = floppy/freedos.img
-    rm -f $disk
-    mformat -C -i $disk -t 200 -h 2 -s 63 -v FREEDOS -N 54484154 -B boot.bin ::
-    mcopy -i $disk files/KERNEL.SYS ::
-    for f in files/* {
-        test $(basename -a -- $f) = KERNEL.SYS && continue
-        mcopy -s -i $disk $f ::
-    }
-    mcopy -s -i $disk games/GAMES ::/
-    mmd -i $disk ::/CODE
-    mcopy -t -i $disk main.asm ::/CODE/MAIN.ASM
-    mcopy -i $disk games/BATLINKS/*.BAT ::/FREEDOS/BIN/
-    mcopy -i $disk games/DEVEL/NASM/nasm.exe ::/FREEDOS/BIN/NASM.EXE
-    mcopy -i $disk games/DEVEL/NASM/ndisasm.exe ::/FREEDOS/BIN/NDISASM.EXE
-    mcopy -i $disk games/DEVEL/NASM/cwsdpmi.exe ::/FREEDOS/BIN/CWSDPMI.EXE
-    minfo -i $disk > /dev/null
-    mdir -i $disk ::/GAMES > /dev/null
+    test -f files/KERNEL.SYS
+    test -d files/freedos/bin
+    cp -r games/GAMES files/
+    mkdir files/CODE
+    sed 's/\r*$/\r/' main.asm > files/CODE/MAIN.ASM
+    cp games/BATLINKS/*.BAT files/freedos/bin/
+    cp games/DEVEL/NASM/nasm.exe files/freedos/bin/NASM.EXE
+    cp games/DEVEL/NASM/ndisasm.exe files/freedos/bin/NDISASM.EXE
+    cp games/DEVEL/NASM/cwsdpmi.exe files/freedos/bin/CWSDPMI.EXE
+    _dosfile files/TINYHAT.TAG 'This drive is C: in FreeDOS and ~/freedos in Tiny Hat.'
+    rm -rf kernel-src
+    mkdir kernel-src
+    bsdtar -xOf kernel-$_repo.zip SOURCE/KERNEL/SOURCES.ZIP | bsdtar -xf - -C kernel-src boot/boot.asm boot/boot32lb.asm
+    nasm -DISFAT16 -f bin -o fat16.bin kernel-src/boot/boot.asm
+    nasm -f bin -o fat32.bin kernel-src/boot/boot32lb.asm
+    test $(stat -c %s fat16.bin) -eq 512
+    test $(stat -c %s fat32.bin) -eq 512
 }
 
 package_tinyhat-freedos {
-    install -Dm644 floppy/freedos.img $pkgdir/usr/share/tinyhat/freedos.img
+    install -d $pkgdir/usr/share/tinyhat
+    cp -r files $pkgdir/usr/share/tinyhat/freedos
+    install -Dm644 fat16.bin $pkgdir/usr/share/tinyhat/freedos-fat16.bin
+    install -Dm644 fat32.bin $pkgdir/usr/share/tinyhat/freedos-fat32.bin
     _doslicenses
     install -Dm644 games/GAMES/VITETRIS/CWSDPMI.DOC $pkgdir/usr/share/licenses/$pkgname/CWSDPMI
     install -Dm644 games/DEVEL/NASM/LICENSE $pkgdir/usr/share/licenses/$pkgname/NASM

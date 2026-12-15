@@ -1,0 +1,36 @@
+#!/bin/sh
+drive() {
+	disk=$(readlink /run/tinyhat/bootdisk) || return 1
+	for p in "/sys/block/${disk##*/}"/*/partition; do
+		[ "$(cat "$p" 2>/dev/null)" = 1 ] || continue
+		d=${p%/partition}
+		d=/dev/${d##*/}
+		[ -b "$d" ] && [ "$(blkid -o value -s LABEL "$d")" = FREEDOS ] && echo "$d" && return 0
+	done
+	return 1
+}
+main() {
+	dev=$(drive) || exit 1
+	case $1 in
+	find)
+		echo "$dev $(cat "/sys/class/block/${dev##*/}/start")"
+		;;
+	take)
+		findmnt -rno TARGET -S "$dev" | while read -r m; do
+			systemd-mount --umount "$m" 2>/dev/null || umount "$m"
+		done
+		findmnt -rn -S "$dev" >/dev/null && exit 1
+		chown "${DOAS_USER:?}" "$dev"
+		;;
+	give)
+		chown root:disk "$dev"
+		chmod 660 "$dev"
+		/usr/lib/tinyhat/automount add "$dev"
+		;;
+	*)
+		echo "usage: $0 find|take|give" >&2
+		exit 1
+		;;
+	esac
+}
+main "$@"; exit

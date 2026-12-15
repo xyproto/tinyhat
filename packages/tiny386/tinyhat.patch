@@ -4,7 +4,7 @@
  	/* 320 KB 5.25 */
  	{  8, 40, 2 },
  	{  8, 40, 1 },
-+	{ 63, 200, 2 },
++	{ 63, 120, 2 },
  	{  0,  0, 0 },
  };
  
@@ -38,3 +38,115 @@
 +void vga_get_area(VGAState *s, int *w, int *h);
  
  #endif /* VGA_H */
+--- a/ide.c	2026-12-13 12:00:40.000000000 +0100
++++ b/ide.c	2026-12-15 02:26:39.475618632 +0100
+@@ -1956,8 +1956,53 @@
+     int64_t nb_sectors;
+     BlockDeviceModeEnum mode;
+     uint8_t **sector_table;
++    int64_t part_start;
++    uint8_t mbr[SECTOR_SIZE];
+ } BlockDeviceFile;
+ 
++static const uint8_t part_boot[] = {
++    0xfa, 0x31, 0xc0, 0x8e, 0xd0, 0xbc, 0x00, 0x7c, 0x8e, 0xd8, 0x8e, 0xc0,
++    0xfb, 0xbe, 0x00, 0x7c, 0xbf, 0x00, 0x06, 0xb9, 0x00, 0x01, 0xfc, 0xf3,
++    0xa5, 0xea, 0x1e, 0x06, 0x00, 0x00, 0xbe, 0xbe, 0x07, 0x8b, 0x44, 0x08,
++    0xa3, 0x52, 0x06, 0x8b, 0x44, 0x0a, 0xa3, 0x54, 0x06, 0xbe, 0x4a, 0x06,
++    0xb4, 0x42, 0xcd, 0x13, 0x72, 0x10, 0x81, 0x3e, 0xfe, 0x7d, 0x55, 0xaa,
++    0x75, 0x08, 0xbe, 0xbe, 0x07, 0xea, 0x00, 0x7c, 0x00, 0x00, 0xcd, 0x18,
++    0xeb, 0xfc, 0x10, 0x00, 0x01, 0x00, 0x00, 0x7c, 0x00, 0x00, 0x00, 0x00,
++    0x00, 0x00, 0x00, 0x00, 0x00, 0x00
++};
++
++static void part_mbr(uint8_t *m, uint32_t start, uint32_t size)
++{
++    static const uint8_t entry[8] = { 0x80, 0xfe, 0xff, 0xff, 0x0e, 0xfe, 0xff, 0xff };
++    int i;
++    memset(m, 0, SECTOR_SIZE);
++    memcpy(m, part_boot, sizeof(part_boot));
++    memcpy(m + 446, entry, sizeof(entry));
++    for (i = 0; i < 4; i++) {
++        m[454 + i] = start >> (8 * i);
++        m[458 + i] = size >> (8 * i);
++    }
++    m[510] = 0x55;
++    m[511] = 0xaa;
++}
++
++static int bf_part_area(BlockDeviceFile *bf, uint64_t *sector_num, uint8_t **buf, int *n, int write)
++{
++    while (*n > 0 && *sector_num < (uint64_t)bf->part_start) {
++        if (!write) {
++            if (*sector_num == 0)
++                memcpy(*buf, bf->mbr, SECTOR_SIZE);
++            else
++                memset(*buf, 0, SECTOR_SIZE);
++        }
++        (*sector_num)++;
++        *buf += SECTOR_SIZE;
++        (*n)--;
++    }
++    *sector_num -= bf->part_start;
++    return *n > 0;
++}
++
+ static int64_t bf_get_sector_count(BlockDevice *bs)
+ {
+     BlockDeviceFile *bf = bs->opaque;
+@@ -1991,6 +2036,8 @@
+ #endif
+     if (!bf->f)
+         return -1;
++    if (bf->part_start && !bf_part_area(bf, &sector_num, &buf, &n, 0))
++        return 0;
+     if (bf->mode == BF_MODE_SNAPSHOT) {
+         int i;
+         for(i = 0; i < n; i++) {
+@@ -2018,6 +2065,8 @@
+     BlockDeviceFile *bf = bs->opaque;
+     int ret;
+ 
++    if (bf->part_start && !bf_part_area(bf, &sector_num, (uint8_t **)&buf, &n, 1))
++        return 0;
+     switch(bf->mode) {
+     case BF_MODE_RO:
+         ret = -1; /* error */
+@@ -2058,7 +2107,15 @@
+     int64_t file_size;
+     FILE *f;
+     const char *mode_str;
++    char *name = NULL, *at = strrchr(filename, '@');
++    int64_t part_start = 0;
+ 
++    if (at && at[1] && strspn(at + 1, "0123456789") == strlen(at + 1)) {
++        part_start = strtoll(at + 1, NULL, 10);
++        name = strdup(filename);
++        name[at - filename] = 0;
++        filename = name;
++    }
+     if (mode == BF_MODE_RW) {
+         mode_str = "r+b";
+     } else {
+@@ -2072,7 +2129,7 @@
+     }
+     char buf[8];
+     int start_offset = 0;
+-    if (mode == BF_MODE_RO || mode == BF_MODE_RW) {
++    if (!part_start && (mode == BF_MODE_RO || mode == BF_MODE_RW)) {
+         fread(buf, 1, 8, f);
+         if (memcmp(buf, ide_magic, 8) == 0)
+             start_offset = 1024;
+@@ -2089,6 +2146,12 @@
+     bf->nb_sectors = file_size / 512;
+     bf->f = f;
+     bf->start_offset = start_offset;
++    if (part_start) {
++        bf->part_start = part_start;
++        part_mbr(bf->mbr, part_start, bf->nb_sectors);
++        bf->nb_sectors += part_start;
++    }
++    free(name);
+ 
+     if (mode == BF_MODE_SNAPSHOT) {
+         bf->sector_table = pcmalloc(sizeof(bf->sector_table[0]) *
