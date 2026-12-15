@@ -1,0 +1,24 @@
+diff -ruN a/dlls/winewayland.drv/wayland_systray.c b/dlls/winewayland.drv/wayland_systray.c
+--- a/dlls/winewayland.drv/wayland_systray.c	2026-12-15 16:54:56.659422418 +0100
++++ b/dlls/winewayland.drv/wayland_systray.c	2026-12-15 16:56:08.715274284 +0100
+@@ -307,6 +307,10 @@
+         WPARAM wparam = MAKEWPARAM(x, y);
+         NtUserPostMessage(icon->owner, icon->callback_message, wparam, MAKELPARAM(down, icon->id));
+         NtUserPostMessage(icon->owner, icon->callback_message, wparam, MAKELPARAM(up, icon->id));
++        if (up == WM_LBUTTONUP)
++            NtUserPostMessage(icon->owner, icon->callback_message, wparam, MAKELPARAM(NIN_SELECT, icon->id));
++        else if (up == WM_RBUTTONUP)
++            NtUserPostMessage(icon->owner, icon->callback_message, wparam, MAKELPARAM(WM_CONTEXTMENU, icon->id));
+     }
+     else
+     {
+@@ -947,7 +951,8 @@
+         }
+         break;
+     default:
+-        return -1;
++        ret = -1;
++        break;
+     }
+     pthread_mutex_unlock(&systray_mutex);
+     if (pixels)

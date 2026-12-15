@@ -1,40 +1,52 @@
-pkgname = wine
+pkgname = wine-staging
 pkgver = 11.23
-pkgrel = 8
-pkgdesc = 'A compatibility layer for running Windows programs'
+pkgrel = 1
+pkgdesc = 'A compatibility layer for running Windows programs (with the Wine Staging patches)'
 arch = i486 i686 x86_64 x86_64_v3 aarch64
-url = https://www.winehq.org
-nvchecker = source=git git=https://gitlab.winehq.org/wine/wine.git use_max_tag=true include_regex='^wine-[0-9]+\.[0-9]+$' from_pattern='^wine-' to_pattern=
+url = https://wine-staging.com
+nvchecker = source=git git=https://gitlab.winehq.org/wine/wine-staging.git use_max_tag=true include_regex='^v[0-9]+\.[0-9]+$' prefix=v
 license = LGPL-2.1-or-later
-depends = alsa-lib fontconfig freetype2 gcc-libs glibc gnutls libpcap libunwind libxkbcommon mesa systemd-libs wayland
+provides = wine=$pkgver
+conflicts = wine
+replaces = wine
+depends = alsa-lib dbus fontconfig freetype2 gcc-libs glibc gnutls libpcap libunwind libxkbcommon mesa systemd-libs wayland
 match $CARCH {
     aarch64 {
-        makedepends_build = bison flex clang lld
+        makedepends_build = bison flex clang lld autoconf perl python
     }
     * {
-        makedepends_build = bison flex mingw-w64-gcc
+        makedepends_build = bison flex mingw-w64-gcc autoconf perl python
     }
 }
 options = !lto
 source = (
     "https://dl.winehq.org/wine/source/11.x/wine-$pkgver.tar.xz"
+    "wine-staging-$pkgver.tar.gz::https://gitlab.winehq.org/wine/wine-staging/-/archive/v$pkgver/wine-staging-v$pkgver.tar.gz"
     30-win32-aliases.conf
     wine-binfmt.conf
     tinyhat-update-notice.patch
     no-mono-download.patch
+    winewayland-systray.patch
+    wine-systray-select.patch
 )
 sha256sums = (
     b3eeee8837383b3eefb65e5b95851a2568d1dc54702cb100207dd0082b1a227f
+    ab3cda1685b6f9b2947cc55d996ea2d492ce3b1d8730c4ced49099bbab43b9ca
     9901a5ee619f24662b241672a7358364617227937d5f6d3126f70528ee5111e7
     6dfdefec305024ca11f35ad7536565f5551f09119dda2028f194aee8f77077a4
     104e2cb2d246820c7c8922a4016d205a5bbe786c9dd234d7978ece0ccc566960
     1dfd37eed355d357bde309cd170d65330a4f80b129fe464b85c7fd04229568e9
+    27dc2376057d3182a353f2aa7ddd137d7fa9ffecb9a7e2c2986d36af453d2558
+    cefd8d05e68f1fa23b695f5a3ab92fe56863076569193c5509ac63468914b9fb
 )
 flags = arch
 
 prepare {
+    python3 wine-staging-v$pkgver/staging/patchinstall.py --all -d wine-$pkgver
     patch -d wine-$pkgver -Np1 -i "$srcdir/tinyhat-update-notice.patch"
     patch -d wine-$pkgver -Np1 -i "$srcdir/no-mono-download.patch"
+    patch -d wine-$pkgver -Np1 -i "$srcdir/winewayland-systray.patch"
+    patch -d wine-$pkgver -Np1 -i "$srcdir/wine-systray-select.patch"
     sed -i 's/ -static -Wl,-Ttext=0x7d400000"/ -static -Wl,--image-base=0x7d400000"/' wine-$pkgver/configure
 }
 
