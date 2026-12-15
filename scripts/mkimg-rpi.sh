@@ -7,7 +7,7 @@ top=$(dirname "$(dirname "$(readlink -f "$0")")")
 export SOURCE_DATE_EPOCH
 out=$1
 initrd=$2
-sfs=$3
+rootimg=$3
 kernel=$4
 work=$top/build/img/$(basename "$out" .img)
 boot_mib=128
@@ -24,15 +24,9 @@ for pair in bcm2837-rpi-3-b:bcm2710-rpi-3-b bcm2837-rpi-3-b-plus:bcm2710-rpi-3-b
 done
 cp "$top/config/rpi/config.txt" "$top/config/rpi/cmdline.txt" "$work/boot/"
 cp "$initrd" "$work/boot/initramfs.img"
-cp "$sfs" "$work/root/tinyhat/root.sfs"
+cp "$rootimg" "$work/root/tinyhat/root.erofs"
 find "$work" -exec touch -h -d "@$SOURCE_DATE_EPOCH" {} +
-truncate -s "${boot_mib}M" "$work/boot.img"
-mtools=$(python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import pkg; print(pkg.arch_files(sys.argv[2], "x86_64")["mtools"])' "$top/scripts" "$top/build/repo")
-mkdir -p "$work/mtools"
-bsdtar -xf "$mtools" -C "$work/mtools" usr/bin
-"$top/scripts/inbuildroot.sh" "$top/build/buildroot-x86_64" --bind "$work" /img \
-  /bin/sh -ec 'mkfs.fat --invariant -F 32 -n TINYHATBOOT /img/boot.img >/dev/null; /img/mtools/usr/bin/mcopy -s -m -i /img/boot.img /img/boot/* ::/'
-rm -rf "$work/mtools"
+"$top/scripts/mkbootfat.sh" "$work/boot.img" "$boot_mib" "$work/boot" >/dev/null
 rm -f "$out.tmp"
 "$top/scripts/mkdisk.sh" "$out.tmp" "$work/root" "$work/boot.img" c "$boot_mib" "$(python3 "$top/scripts/distro.py" get image-aarch64 rpi_max_mib)"
 mv "$out.tmp" "$out"

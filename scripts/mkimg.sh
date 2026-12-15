@@ -8,13 +8,12 @@ export SOURCE_DATE_EPOCH
 out=$1
 kernel=$2
 initrd=$3
-sfs=$4
+rootimg=$4
 efi64=${5-}
 sbkeys=${6-}
 work=$top/build/img/$(basename "$out" .img)
 # The root that our i486 grub-mkimage (and sbsign) run in; other tools come from the x86_64 build environment
 br=${TINYHAT_BR:-$top/build/buildroot}
-esp_mib=16
 efi_modules="fat part_msdos xfs search search_label normal linux echo test sleep reboot halt configfile cpuid efi_gop font gfxterm gfxmenu png loadenv smbios regexp"
 pkg() { python3 "$top/scripts/pkg.py" repofile "$top/build/repo" i486 "$1"; }
 rm -rf "$work"
@@ -35,9 +34,7 @@ else
 fi
 echo "set tinyhat_edition=${TINYHAT_ARCH-}" >> "$work/root/boot/grub/arch.cfg"
 bsdtar -xf "$(pkg memtest86+)" -C "$work/root" boot/memtest86+/memtest.bin
-bsdtar -xf "$(pkg syslinux)" -C "$work/root" -s ',^usr/lib/syslinux/bios/memdisk$,boot/memdisk,' usr/lib/syslinux/bios/memdisk
-bsdtar -xf "$(pkg tinyhat-freedos)" -C "$work/root" -s ',^usr/share/tinyhat/freedos.img$,boot/freedos.img,' usr/share/tinyhat/freedos.img
-cp "$sfs" "$work/root/tinyhat/root.sfs"
+cp "$rootimg" "$work/root/tinyhat/root.erofs"
 cp "$top/config/grub-early.cfg" "$work/early.cfg"
 theme=$work/root/boot/grub/themes/tinyhat
 python3 "$top/scripts/mkgrubtheme.py" "$theme" "$work/kbd/usr/share/kbd/consolefonts/default8x16.psfu.gz"
@@ -95,30 +92,10 @@ fi
 cp "$work/grub/usr/lib/grub/i386-pc/boot.img" "$work/boot.img"
 rm -rf "$work/grub" "$work/kbd"
 find "$work" -exec touch -h -d "@$SOURCE_DATE_EPOCH" {} +
-truncate -s "${esp_mib}M" "$work/esp.img"
-# mkfs.fat from the x86_64 build environment, like grub-mkfont, and mcopy from our x86_64 mtools package (mtools is
-# built from source, so the build environment has no prebuilt copy)
-mtools=$(python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import pkg; print(pkg.arch_files(sys.argv[2], "x86_64")["mtools"])' "$top/scripts" "$top/build/repo")
-mkdir -p "$work/mtools"
-bsdtar -xf "$mtools" -C "$work/mtools" usr/bin
-if [ -n "${TINYHAT_VERSION-}" ]; then
-  pad=$(((${#TINYHAT_VERSION} + 2) / 2))
-  "$top/scripts/inbuildroot.sh" "$top/build/buildroot-x86_64" --bind "$work" /img /bin/sh -ec '
-    export MTOOLS_SKIP_CHECK=1
-    m=/img/mtools/usr/bin
-    $m/mtype -i /img/root/boot/freedos.img ::/FREEDOS/BIN/MENU.BAT |
-      sed "s/\" \{$2\}\( *\)TinyHat - FreeDOS/\"\1TinyHat $1 - FreeDOS/" > /img/menu.bat
-    grep -q "TinyHat $1 - FreeDOS" /img/menu.bat
-    $m/mcopy -o -i /img/root/boot/freedos.img /img/menu.bat ::/FREEDOS/BIN/MENU.BAT' sh "$TINYHAT_VERSION" "$pad"
-  rm -f "$work/menu.bat"
-  touch -d "@$SOURCE_DATE_EPOCH" "$work/root/boot/freedos.img"
-fi
-"$top/scripts/inbuildroot.sh" "$top/build/buildroot-x86_64" --bind "$work" /img \
-  /bin/sh -ec 'mkfs.fat --invariant -F 16 /img/esp.img >/dev/null; m=/img/mtools/usr/bin/mcopy; $m -s -i /img/esp.img /img/efi/EFI ::/EFI; $m -s -i /img/esp.img /img/efi/tinyhat ::/tinyhat; for f in /img/efi/*.cer; do [ ! -f "$f" ] || $m -i /img/esp.img "$f" ::/; done'
-rm -rf "$work/mtools"
+ship_mib=$("$top/scripts/mkbootfat.sh" "$work/esp.img" grow "$work/efi")
 
 rm -f "$out.tmp"
-"$top/scripts/mkdisk.sh" "$out.tmp" "$work/root" "$work/esp.img" ef "$esp_mib"
+"$top/scripts/mkdisk.sh" "$out.tmp" "$work/root" "$work/esp.img" e "$ship_mib" "" last
 python3 "$top/scripts/mbr.py" "$out.tmp" "$work/boot.img" "$work/core.img"
 mv "$out.tmp" "$out"
 rm -f "$work/esp.img"

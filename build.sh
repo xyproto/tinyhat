@@ -112,8 +112,8 @@ exec > >(tee build/log/build.sh.log) 2>&1
 started=$(date +%s)
 version=$(sed -n 's/^VERSION := //p' Makefile)
 [ -n "$version" ] || { echo "build.sh: no VERSION in the Makefile"; exit 1; }
-export SOURCE_DATE_EPOCH TINYHAT_VERSION=$version TINYHAT_FAST_SQUASHFS=
-[ "$mode" = images ] && TINYHAT_FAST_SQUASHFS=1
+export SOURCE_DATE_EPOCH TINYHAT_VERSION=$version TINYHAT_FAST_COMPRESSION=
+[ "$mode" = images ] && TINYHAT_FAST_COMPRESSION=1
 SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)
 
 step() { printf '\n\033[1;36m=== [%s] %s\033[0m\n' "$(date +%H:%M)" "$*"; }
@@ -166,7 +166,7 @@ remote_make() {
 	cpus=$(ssh -o ConnectTimeout=20 build nproc) || die "cannot reach the build server (ssh build)"
 	ssh build "tmux has-session -t 0 2>/dev/null || tmux new-session -d -s 0; tmux kill-window -t 0:dist 2>/dev/null; \
 		tmux new-window -d -t 0: -n dist \"cd ~/packagetest/tree && export PATH=\\\$HOME/bin:\\\$PATH SOURCE_DATE_EPOCH=$SOURCE_DATE_EPOCH \
-		TINYHAT_VERSION=$version TINYHAT_FAST_SQUASHFS=$TINYHAT_FAST_SQUASHFS KEEP_SOURCES=1; nice -n 10 scripts/failfast.sh PKG_JOBS=4 PKG_MAKE_JOBS=$cpus PKG_LOAD=$cpus \
+		TINYHAT_VERSION=$version TINYHAT_FAST_COMPRESSION=$TINYHAT_FAST_COMPRESSION KEEP_SOURCES=1; nice -n 10 scripts/failfast.sh PKG_JOBS=4 PKG_MAKE_JOBS=$cpus PKG_LOAD=$cpus \
 		PKG_CARGO_JOBS=8 -j4 $*; echo DISTDONE rc=\\\$?; exec bash\"" || die "could not start the build on the server"
 	local out last= now
 	while :; do
@@ -230,12 +230,12 @@ finalize_here() {
 	rsync -a --delete "build:packagetest/tree/build/licenses-$v/" "build/licenses-$v/" || die "$v: copying the licenses failed"
 	rsync -a "build:packagetest/tree/build/rootfs-$v.lock" build/ || die "$v: copying the lock failed"
 	local s=$(date +%s)
-	scripts/userns.sh scripts/mkrootfs.sh finalize "build/rootfs-$v" "build/root-$v.sfs" "build/rootfs-$v.lock" "build/licenses-$v" \
+	scripts/userns.sh scripts/mkrootfs.sh finalize "build/rootfs-$v" "build/root-$v.erofs" "build/rootfs-$v.lock" "build/licenses-$v" \
 		>"build/log/finalize-$v.log" 2>&1 || { tail -20 "build/log/finalize-$v.log"; die "$v: finalize failed (build/log/finalize-$v.log)"; }
 	echo "  done in $(($(date +%s) - s)) s"
-	rsync -a "build/root-$v.sfs" "build:packagetest/tree/build/root-$v.sfs.new" &&
-		ssh build "cd ~/packagetest/tree && mv build/root-$v.sfs.new build/root-$v.sfs && touch build/root-$v.sfs" ||
-		die "$v: copying root-$v.sfs to the build server failed"
+	rsync -a "build/root-$v.erofs" "build:packagetest/tree/build/root-$v.erofs.new" &&
+		ssh build "cd ~/packagetest/tree && mv build/root-$v.erofs.new build/root-$v.erofs && touch build/root-$v.erofs" ||
+		die "$v: copying root-$v.erofs to the build server failed"
 }
 
 fetch_results() {

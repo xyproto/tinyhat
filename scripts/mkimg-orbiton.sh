@@ -10,7 +10,7 @@ cd "$top"
 export SOURCE_DATE_EPOCH
 out=${1:-build/tinyhat-orbiton.img}
 root=build/rootfs-orbiton
-sfs=build/root-orbiton.sfs
+rootimg=build/root-orbiton.erofs
 initrd=build/initramfs-orbiton.img
 # [image-orbiton] packages in distro.toml ("make cross" builds them), and what they need at run time
 pkgs=$(python3 scripts/distro.py packages image-orbiton)
@@ -50,12 +50,11 @@ chmod 700 "$root/home/tinyhat"
 # Only the firmware that the kernel modules ask for
 scripts/fwprune.sh "$root"
 
-rm -f "$sfs"
-scripts/x86_64-tool.sh mksquashfs "$root" "$sfs" -comp xz -Xbcj x86 -b 1M -noappend -quiet
-ls -l "$sfs"
+scripts/mkerofs.sh "$root" "$rootimg"
+ls -l "$rootimg"
 
 TINYHAT_OWN=1 scripts/mkinitramfs.sh "$initrd"
-TINYHAT_OWN=1 TINYHAT_BR="$top/$root" TINYHAT_DEFAULT=orbiton scripts/mkimg.sh "$out" build/vmlinuz-i486 "$initrd" "$sfs"
+TINYHAT_OWN=1 TINYHAT_BR="$top/$root" TINYHAT_DEFAULT=orbiton scripts/mkimg.sh "$out" build/vmlinuz-i486 "$initrd" "$rootimg"
 ls -l "$out"
 }
 main "$@"; exit

@@ -567,10 +567,10 @@ def write_plan(groups, extra):
 
 
 IMAGES_NINJA = os.path.join(TOP, "build", "images.ninja")
-X86_BOOT = ["grub", "linux-firmware", "intel-ucode", "memtest86+", "syslinux", "tinyhat-freedos", "kbd"]
+X86_BOOT = ["grub", "linux-firmware", "intel-ucode", "memtest86+", "tinyhat-freedos", "kbd"]
 ROOTFS_TOOLS = ("scripts/mkrootfs.sh scripts/pkg.py scripts/inrootfs.sh scripts/mklocaldb.py scripts/fwprune.sh "
                 "scripts/elfshrink.py")
-SFS_CHECKS = "scripts/forbidcheck.py scripts/libcheck.py scripts/symcheck.sh scripts/elfshrink.py"
+ROOT_CHECKS = "scripts/mkerofs.sh scripts/forbidcheck.py scripts/libcheck.py scripts/symcheck.sh scripts/elfshrink.py"
 
 
 def check_cmd(target, produce):
@@ -590,9 +590,9 @@ def images_ninja(groups):
 
     build("build/version", "check", "", 'echo "$version" > build/version.new && { cmp -s build/version.new build/version && '
           'rm -f build/version.new || mv -f build/version.new build/version; }', "version $version", "always")
-    build("build/squashfs.mode", "check", "", 'echo "fast=$$TINYHAT_FAST_SQUASHFS" > build/squashfs.mode.new && '
-          '{ cmp -s build/squashfs.mode.new build/squashfs.mode && rm -f build/squashfs.mode.new || '
-          'mv -f build/squashfs.mode.new build/squashfs.mode; }', "squashfs mode", "always")
+    build("build/compression.mode", "check", "", 'echo "fast=$$TINYHAT_FAST_COMPRESSION" > build/compression.mode.new && '
+          '{ cmp -s build/compression.mode.new build/compression.mode && rm -f build/compression.mode.new || '
+          'mv -f build/compression.mode.new build/compression.mode; }', "compression mode", "always")
     build("build/etc.sum", "check", "", check_cmd("build/etc.sum", "find config/etc -type f -print0 | LC_ALL=C sort -z | "
           "xargs -0 sha256sum"), "config/etc", "always")
     build("build/sources.list", "check", "", "python3 scripts/distro.py sources | awk '{ print $$1 }' > build/sources.list.want "
@@ -663,7 +663,7 @@ def images_ninja(groups):
         arch, kpkg, kbuild = p["arch"], p["kernel"], f"build/pkg/{p['arch']}/{p['kernel']}"
         fam = "x86" if name in x86 else "arm"
         img = f"build/tinyhat-{name}"
-        lock, rootfs, sfs = f"build/rootfs-{name}.lock", f"build/rootfs-{name}", f"build/root-{name}.sfs"
+        lock, rootfs, rootimg = f"build/rootfs-{name}.lock", f"build/rootfs-{name}", f"build/root-{name}.erofs"
         lic, licstamp, base = f"build/licenses-{name}", f"build/.licenses-{name}", f"build/rootfs-{name}.base.stamp"
         kernel = f"build/vmlinuz-{name}" if fam == "x86" else f"build/Image-{name}"
         efi64 = "efi64" in p["boot"]
@@ -685,34 +685,36 @@ def images_ninja(groups):
         build(licstamp, "run", f"{lock} {libdeps} build/sources.list scripts/mklicenses.py {kbuild}",
               f"python3 scripts/mklicenses.py {lock} {lic} {arch} {arch} && touch {licstamp}", f"licenses ({name})")
         build(base, "run", f"build/.buildroot-x86_64 scripts/x86_64-tool.sh build/image.toml build/theme.toml "
-              f"{ROOTFS_TOOLS} {lock}", f"$mkrootfs base {rootfs} {sfs} {lock} {lic} && touch {base}",
+              f"{ROOTFS_TOOLS} {lock}", f"$mkrootfs base {rootfs} {rootimg} {lock} {lic} && touch {base}",
               f"root file system ({name})")
         incompat = ""
         if arch in ("x86_64", "x86_64_v3", "aarch64"):
             incompat = f" build/arch-incompatible-{name}.txt"
             build(incompat[1:], "run", f"{lock} scripts/abicheck.sh scripts/pkg.py",
                   f"scripts/abicheck.sh {arch} --list {incompat[1:]} --lock {lock}", f"Arch compatibility ({name})")
-        build(sfs, "bytime" if fam == "arm" else "run", f"{base} build/squashfs.mode build/version build/theme.toml "
-              f"build/etc.sum {SFS_CHECKS} {licstamp}{incompat}", f"$mkrootfs finalize {rootfs} {sfs} {lock} {lic}")
+        build(rootimg, "bytime" if fam == "arm" else "run", f"{base} build/compression.mode build/version build/theme.toml "
+              f"build/etc.sum {ROOT_CHECKS} {licstamp}{incompat}", f"$mkrootfs finalize {rootfs} {rootimg} {lock} {lic}")
         if fam == "x86":
-            deps = (f"{kernel} build/initramfs.img {sfs} build/theme.toml config/grub.cfg config/grub-early.cfg "
-                    f"scripts/mkimg.sh scripts/mkgrubtheme.py scripts/mbr.py scripts/xfsnormalize.py {boot} "
+            deps = (f"{kernel} build/initramfs.img {rootimg} build/theme.toml config/grub.cfg config/grub-early.cfg "
+                    f"scripts/mkimg.sh scripts/mkbootfat.sh scripts/mkdisk.sh scripts/mkgrubtheme.py scripts/mbr.py "
+                    f"scripts/xfsnormalize.py {boot} "
                     "build/.buildroot-x86_64 build/pkg/x86_64/mtools build/version")
             if efi64:
                 deps += " build/pkg/i486/grub-efi64 build/pkg/i486/sbsigntools vendor/shim/shim-x64-16.1-10.x86_64.rpm $sb_keys/tinyhat.cer"
-            cmd = (f"TINYHAT_VERSION=\"$version\" TINYHAT_ARCH={arch} scripts/mkimg.sh {img}.img {kernel} build/initramfs.img {sfs}"
+            cmd = (f"TINYHAT_VERSION=\"$version\" TINYHAT_ARCH={arch} scripts/mkimg.sh {img}.img {kernel} build/initramfs.img {rootimg}"
                    + (" efi64 $sb_keys" if efi64 else ""))
         elif "rpi" in p["boot"]:
-            deps = (f"{kernel} build/initramfs-aarch64.img {sfs} build/.buildroot build/.buildroot-x86_64 "
-                    "build/pkg/x86_64/mtools scripts/mkimg-rpi.sh scripts/mkdisk.sh scripts/xfsnormalize.py "
-                    "config/rpi/config.txt config/rpi/cmdline.txt")
-            cmd = f"scripts/mkimg-rpi.sh {img}.img build/initramfs-aarch64.img {sfs} {kernel}"
+            deps = (f"{kernel} build/initramfs-aarch64.img {rootimg} build/.buildroot build/.buildroot-x86_64 "
+                    "build/pkg/x86_64/mtools build/pkg/i486/tinyhat-freedos build/version scripts/mkimg-rpi.sh "
+                    "scripts/mkbootfat.sh scripts/mkdisk.sh scripts/xfsnormalize.py config/rpi/config.txt config/rpi/cmdline.txt")
+            cmd = f"TINYHAT_VERSION=\"$version\" scripts/mkimg-rpi.sh {img}.img build/initramfs-aarch64.img {rootimg} {kernel}"
         else:
-            deps = (f"{kernel} build/initramfs-aarch64.img {sfs} build/.buildroot build/.buildroot-aarch64 "
+            deps = (f"{kernel} build/initramfs-aarch64.img {rootimg} build/.buildroot build/.buildroot-aarch64 "
                     "build/.buildroot-x86_64 build/pkg/x86_64/mtools build/pkg/i486/grub build/pkg/aarch64/grub "
-                    "build/pkg/i486/kbd scripts/mkimg-aarch64.sh scripts/mkdisk.sh scripts/xfsnormalize.py "
-                    "scripts/mkgrubtheme.py config/grub.cfg config/grub-early.cfg")
-            cmd = f"scripts/mkimg-aarch64.sh {img}.img build/initramfs-aarch64.img {sfs} {kernel}"
+                    "build/pkg/i486/kbd build/pkg/i486/tinyhat-freedos build/version scripts/mkimg-aarch64.sh "
+                    "scripts/mkbootfat.sh scripts/mkdisk.sh scripts/xfsnormalize.py scripts/mkgrubtheme.py config/grub.cfg "
+                    "config/grub-early.cfg")
+            cmd = f"TINYHAT_VERSION=\"$version\" scripts/mkimg-aarch64.sh {img}.img build/initramfs-aarch64.img {rootimg} {kernel}"
         build(f"{img}.img", "run", deps, f"{cmd} && ls -l {img}.img")
         if "iso" in p["formats"]:
             build(f"{img}.iso", "run", f"{img}.img scripts/mkiso.sh scripts/x86_64-tool.sh config/grub.cfg "

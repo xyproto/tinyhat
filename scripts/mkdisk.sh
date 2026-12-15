@@ -21,15 +21,28 @@ python3 "$top/scripts/xfsnormalize.py" "$part" "${SOURCE_DATE_EPOCH:?}"
 
 rm -f "$out"
 truncate -s "$((part_mib + first_mib + 1))M" "$out"
-printf 'label: dos\nlabel-id: 0x7417a700\nstart=2048, size=%d, type=%s\nstart=%d, type=83, bootable\n' \
-  "$((first_mib * 2048))" "$type" "$((2048 + first_mib * 2048))" | sfdisk -q "$out"
-dd if="$first" of="$out" bs=1M seek=1 conv=notrunc status=none
-dd if="$part" of="$out" bs=1M seek="$((first_mib + 1))" conv=notrunc status=none
+if [ "${7-}" = last ]; then
+  first_lba=$((2048 + part_mib * 2048))
+  printf 'label: dos\nlabel-id: 0x7417a700\nstart=%d, size=%d, type=%s\nstart=2048, size=%d, type=83, bootable\n' \
+    "$first_lba" "$((first_mib * 2048))" "$type" "$((part_mib * 2048))" | sfdisk -q "$out"
+  dd if="$part" of="$out" bs=1M seek=1 conv=notrunc status=none
+else
+  first_lba=2048
+  printf 'label: dos\nlabel-id: 0x7417a700\nstart=2048, size=%d, type=%s\nstart=%d, type=83, bootable\n' \
+    "$((first_mib * 2048))" "$type" "$((2048 + first_mib * 2048))" | sfdisk -q "$out"
+  dd if="$part" of="$out" bs=1M seek="$((first_mib + 1))" conv=notrunc status=none
+fi
+dd if="$first" of="$out" bs=512 seek="$first_lba" conv=notrunc status=none
+for s in 0 6; do
+  [ "$(od -An -tx1 -j $((s * 512 + 510)) -N 2 "$first" | tr -d ' ')" = 55aa ] || continue
+  printf "$(printf '\\%03o' $((first_lba & 255)) $((first_lba >> 8 & 255)) $((first_lba >> 16 & 255)) $((first_lba >> 24)))" |
+    dd of="$out" bs=1 seek=$(((first_lba + s) * 512 + 28)) conv=notrunc status=none
+done
 rm -f "$part"
 max_mib=${6:-$(python3 "$top/scripts/distro.py" get image max_mib)}
 img_mib=$(($(stat -c %s "$out") / 1048576))
-if [ "${TINYHAT_FAST_SQUASHFS:-}" = 1 ]; then
-  echo "mkdisk.sh: $out is $img_mib MiB with fast zstd compression; the $max_mib MiB limit applies to xz images"
+if [ "${TINYHAT_FAST_COMPRESSION:-}" = 1 ]; then
+  echo "mkdisk.sh: $out is $img_mib MiB with fast lz4 compression; the $max_mib MiB limit applies to LZMA images"
 else
   [ "$img_mib" -le "$max_mib" ] || { echo "mkdisk.sh: $out is $img_mib MiB, over the $max_mib MiB limit (max_mib in distro.toml)" >&2; exit 1; }
 fi

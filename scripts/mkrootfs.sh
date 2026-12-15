@@ -5,12 +5,11 @@ umask 022
 mode=$1
 top=$(dirname "$(dirname "$(readlink -f "$0")")")
 root=${2:?}
-sfs=${3:?}
+img=${3:?}
 lock=$(readlink -f "$4")
 licdir=$(readlink -f "$5")
 repo=$top/build/repo
 strip=strip
-bcj=x86
 epoch=2026-10-05T00:00:00Z
 platform=${root##*/rootfs-}
 arch=$(python3 "$top/scripts/distro.py" platform "$platform" arch) || {
@@ -22,7 +21,6 @@ pacarch=$(python3 "$top/scripts/distro.py" platform "$platform" pacman_arch)
 [ "$(python3 "$top/scripts/distro.py" platform "$platform" build_env)" = i486 ] || repo=$top/build/repo-$arch
 if [ "$arch" = aarch64 ]; then
   strip=llvm-strip
-  bcj=arm64
 fi
 like=$arch
 [ "$arch" != x86_64_v3 ] || like=x86_64
@@ -160,7 +158,7 @@ case $mode in
     cp -a "$licdir/." "$root/usr/share/licenses/tinyhat/"
 
     if [ "${SOURCE_DATE_EPOCH:-0}" -lt "$(date -u -d "$epoch" +%s)" ]; then
-      echo "mkrootfs.sh: SOURCE_DATE_EPOCH ($SOURCE_DATE_EPOCH) is before $epoch; mksquashfs stamps /usr/lib/clock-epoch with it, and systemd would then reset a correct clock to it" >&2
+      echo "mkrootfs.sh: SOURCE_DATE_EPOCH ($SOURCE_DATE_EPOCH) is before $epoch; mkfs.erofs stamps /usr/lib/clock-epoch with it, and systemd would then reset a correct clock to it" >&2
       exit 1
     fi
     touch -d "$epoch" "$root/usr/lib/clock-epoch"
@@ -242,20 +240,10 @@ systemctl set-default multi-user.target
     find "$root/usr/share/man" -name "*.gz" -type f -exec gunzip -f {} +
 
     python3 scripts/elfshrink.py "$root"
-    rm -f "$sfs"
-    python3 scripts/distro.py caps "$root" > "$sfs.caps"
-    if [ "${TINYHAT_FAST_SQUASHFS:-}" = 1 ]; then
-      comp="-comp zstd -Xcompression-level 3"
-    else
-      comp="-comp xz -Xbcj $bcj"
-    fi
-    scripts/x86_64-tool.sh mksquashfs "$root" "$sfs" $comp -b 256K -noappend -quiet -no-progress \
-      -xattrs-include '^security\.capability$' -pf "$sfs.caps" \
-      -wildcards -e 'dev/*' 'proc/*' 'sys/*' 'run/*' 'tmp/*'
-    rm -f "$sfs.caps"
+    scripts/mkerofs.sh "$root" "$img" '--exclude-regex=^(dev|proc|sys|run|tmp)/.'
     ;;
   *)
-    echo "usage: $0 base|finalize root sfs lock licdir" >&2
+    echo "usage: $0 base|finalize root img lock licdir" >&2
     exit 2
     ;;
 esac

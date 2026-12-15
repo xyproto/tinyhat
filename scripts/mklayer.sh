@@ -3,29 +3,25 @@ main() {
 set -euo pipefail
 umask 022
 top=$(dirname "$(dirname "$(readlink -f "$0")")")
-if [ $# -ne 4 ]; then
-  echo "usage: $0 ARCH BASE.sfs NEW.sfs OUT.sfs" >&2
+if [ $# -ne 3 ]; then
+  echo "usage: $0 BASE.erofs NEW.erofs OUT.erofs" >&2
   exit 1
 fi
 if [ "$(id -u)" != 0 ]; then
   exec "$top/scripts/userns.sh" "$0" "$@"
 fi
-local arch=$1 base new out bcj w
-base=$(readlink -f "$2")
-new=$(readlink -f "$3")
-out=$(readlink -f "$4")
-case $arch in
-  aarch64 | rpi*) bcj=arm64 ;;
-  *) bcj=x86 ;;
-esac
-SOURCE_DATE_EPOCH=$(od -An -t u4 -j 8 -N 4 "$new" | tr -d ' ')
+local base new out w
+base=$(readlink -f "$1")
+new=$(readlink -f "$2")
+out=$(readlink -f "$3")
+SOURCE_DATE_EPOCH=$(od -An -t u4 -j 1048 -N 4 "$new" | tr -d ' ')
 export SOURCE_DATE_EPOCH
 w=$top/build/layerwork
 rm -rf "$top/build/layerwork"
 mkdir -p "$w"
 tool() { "$top/scripts/x86_64-tool.sh" "$@"; }
-tool unsquashfs -q -n -no-xattrs -d "$w/old" "$base" > /dev/null
-tool unsquashfs -q -n -no-xattrs -d "$w/new" "$new" > /dev/null
+tool fsck.erofs -d0 --preserve --extract="$w/old" "$base"
+tool fsck.erofs -d0 --preserve --extract="$w/new" "$new"
 
 rsync -n -c -H -rlpgoD --delete --out-format='%i %n' "$w/new/" "$w/old/" > "$w/changes"
 if grep -q '\\#' "$w/changes"; then
@@ -51,27 +47,17 @@ awk 'NR == FNR { del[$0] = 1; next }
   { n = split($0, a, "/"); s = ""; keep = 1
     for (i = 1; i < n; i++) { s = i == 1 ? a[1] : s "/" a[i]; if (s in del) keep = 0 }
     if (keep) print }' "$w/deleted" "$w/deleted" > "$w/whiteouts"
-if grep -q '"' "$w/whiteouts"; then
-  echo "mklayer.sh: deleted file names with double quotes are not supported" >&2
-  exit 1
-fi
 awk -F/ 'NF > 1 { NF--; print }' OFS=/ "$w/whiteouts" >> "$w/list"
 sort -u -o "$w/list" "$w/list"
 
 mkdir -p "$w/layer"
 rsync -a -H --files-from="$w/list" "$w/new/" "$w/layer/"
 mkdir -p "$w/layer/usr/lib/tinyhat"
-od -An -t u4 -j 8 -N 4 "$base" | tr -d ' ' > "$w/layer/usr/lib/tinyhat/upgrade-base"
-awk '{ printf "\"%s\" c 000 0 0 0 0\n", $0 }' "$w/whiteouts" > "$w/whiteouts.pf"
-python3 "$top/scripts/distro.py" caps "$w/layer" > "$w/caps.pf"
-local comp
-if [ "${TINYHAT_FAST_SQUASHFS:-}" = 1 ]; then
-  comp="-comp zstd -Xcompression-level 3"
-else
-  comp="-comp xz -Xbcj $bcj"
-fi
-rm -f "$out"
-tool mksquashfs "$w/layer" "$out" $comp -b 256K -noappend -quiet -no-progress -pf "$w/caps.pf" -pf "$w/whiteouts.pf"
+od -An -t u4 -j 1048 -N 4 "$base" | tr -d ' ' > "$w/layer/usr/lib/tinyhat/upgrade-base"
+while IFS= read -r path; do
+  mknod "$w/layer/$path" c 0 0
+done < "$w/whiteouts"
+"$top/scripts/mkerofs.sh" "$w/layer" "$out"
 echo "mklayer.sh: ${out##*/}: $(wc -l < "$w/list") changed and $(wc -l < "$w/whiteouts") deleted paths, $(($(stat -c %s "$out") / 1024)) KiB"
 rm -rf "$top/build/layerwork"
 }
