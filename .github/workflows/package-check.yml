@@ -1,0 +1,61 @@
+name: Package check
+
+on:
+  pull_request:
+    paths:
+      - "packages/**"
+  workflow_dispatch:
+    inputs:
+      packages:
+        description: "Package directories to check, such as \"tiny386 tinyhat-freedos\""
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    container:
+      image: archlinux:base-devel
+      options: --privileged
+    steps:
+      - name: Install tools
+        run: pacman -Syu --noconfirm --needed git make python rust ninja libarchive util-linux
+
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Find the changed packages
+        id: changed
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          PACKAGES: ${{ inputs.packages }}
+        run: |
+          git config --system --add safe.directory "$GITHUB_WORKSPACE"
+          if [ -n "$PACKAGES" ]; then
+            list=$PACKAGES
+          else
+            list=$(git diff --name-only "$BASE" HEAD -- packages | cut -d/ -f2 | sort -u |
+              while read -r p; do [ ! -f "packages/$p/TINYBUILD" ] || echo "$p"; done | tr '\n' ' ')
+          fi
+          echo "packages: $list"
+          echo "list=$list" >> "$GITHUB_OUTPUT"
+
+      - name: Add a build user
+        if: steps.changed.outputs.list != ''
+        run: |
+          useradd -m builder
+          chown -R builder: "$GITHUB_WORKSPACE"
+
+      - name: Download, check and prepare the changed packages
+        if: steps.changed.outputs.list != ''
+        env:
+          LIST: ${{ steps.changed.outputs.list }}
+        run: |
+          for p in $LIST; do
+            case $p in *[!A-Za-z0-9._+-]*) echo "::error::unexpected package directory name: $p"; exit 1 ;; esac
+          done
+          sudo -u builder make patchcheck PKG="$LIST"

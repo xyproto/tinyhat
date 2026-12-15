@@ -1,0 +1,68 @@
+name: Release check
+
+# When a release is published (or by hand, for any tag): check the release the way an installed Tiny Hat sees it.
+# SHA256SUMS.asc must be signed by a key in packages/tinyhat-keyring, or tipi distupgrade refuses the release.
+# Every file in SHA256SUMS must be in the release, and every upgrade-PLATFORM.txt must point to a layer and a
+# .zsync file that are in the release, with the size and checksum it gives. Only the small files are downloaded.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "The release tag, such as v1.0.11"
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.release.tag_name || inputs.tag }}
+
+      - name: Download the small release files
+        run: |
+          mkdir rel
+          gh release download "$TAG" --dir rel --pattern SHA256SUMS --pattern SHA256SUMS.asc --pattern 'upgrade-*.txt'
+          gh release view "$TAG" --json assets --jq '.assets[] | "\(.name) \(.size)"' > assets.txt
+
+      - name: The signature, with the keyring that Tiny Hat ships
+        run: gpgv --keyring "$PWD/packages/tinyhat-keyring/tinyhat.gpg" rel/SHA256SUMS.asc rel/SHA256SUMS
+
+      - name: Every file in SHA256SUMS is in the release
+        run: |
+          ok=1
+          while read -r sum name; do
+            name=${name#\*}
+            grep -q "^$name " assets.txt || { echo "::error::$name is in SHA256SUMS, but not in the release"; ok=0; }
+          done < rel/SHA256SUMS
+          (cd rel && sha256sum --quiet --ignore-missing -c SHA256SUMS) || ok=0
+          [ "$ok" = 1 ]
+
+      - name: The upgrade files point to what is in the release
+        run: |
+          ok=1
+          for t in rel/upgrade-*.txt; do
+            [ -f "$t" ] || { echo "::warning::no upgrade-*.txt files: installed systems get no upgrade information"; break; }
+            get() { sed -n "s/^$1=//p" "$t"; }
+            for k in version base base_version; do
+              [ -n "$(get $k)" ] || { echo "::error::$t has no $k"; ok=0; }
+            done
+            [ "v$(get version)" = "$TAG" ] || { echo "::error::$t is for version $(get version), not $TAG"; ok=0; }
+            file=$(get file)
+            [ -n "$file" ] || { echo "$t: no layer (a new image is needed, or this is the base)"; continue; }
+            [ "$(grep "^$file " assets.txt | cut -d' ' -f2)" = "$(get size)" ] || { echo "::error::$t: $file is missing or has another size"; ok=0; }
+            grep -q "^$(get sha256) [ *]$file$" rel/SHA256SUMS || { echo "::error::$t: the sha256 of $file is not the one in SHA256SUMS"; ok=0; }
+            grep -q "^${file}.zsync " assets.txt || { echo "::error::$t: $file.zsync is not in the release"; ok=0; }
+            case $(get url) in */download/$TAG/$file) ;; *) echo "::error::$t: url does not point to $TAG/$file"; ok=0 ;; esac
+            echo "$t: ok"
+          done
+          [ "$ok" = 1 ]
