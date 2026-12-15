@@ -34,6 +34,13 @@ for d in $dirs; do
 	echo "up.sh: $d"
 	new=$(field pkgver < "$t")
 	old=$(git show "HEAD:$t" 2>/dev/null | field pkgver || true)
+	rel=$(field pkgrel < "$t")
+	oldrel=$(git show "HEAD:$t" 2>/dev/null | field pkgrel || true)
+	if [ -n "$old" ] && [ "$new" = "$old" ] && [ "$rel" = "$oldrel" ] && [ -n "$(git status --porcelain -- "$d" ":!$d/.SRCINFO")" ] &&
+		[ "$rel" -eq "$rel" ] 2>/dev/null; then
+		sed -i "s/^pkgrel = .*/pkgrel = $((rel + 1))/" "$t"
+		echo "up.sh: $d: changed, pkgrel $rel -> $((rel + 1))"
+	fi
 	if [ -n "$old" ] && [ "$new" != "$old" ]; then
 		[ "$(field pkgrel < "$t")" = 1 ] || sed -i 's/^pkgrel = .*/pkgrel = 1/' "$t"
 		echo "up.sh: $d: $old -> $new, pkgrel 1"

@@ -20,7 +20,6 @@ if [ "$cmd" = base ]; then
   mkdir -p "$bases"
   for p in "$@"; do
     [ -f "$top/build/root-$p.erofs" ] || continue
-    rm -f "$bases/root-$p.sfs"
     cp --reflink=auto -f "$top/build/root-$p.erofs" "$bases/root-$p.erofs"
     echo "$ver" > "$bases/version-$p"
     echo "mkupgrade.sh: root-$p.erofs of $ver is the upgrade base"
@@ -40,11 +39,6 @@ for p in "$@"; do
   new=$top/build/root-$p.erofs
   txt=$dist/upgrade-$p.txt
   [ -f "$new" ] || continue
-  if [ -f "$bases/root-$p.sfs" ]; then
-    echo "mkupgrade.sh: the $p upgrade base is a squashfs image, which no EROFS layer can go over: $ver needs a new image, then make upgrade-base"
-    printf 'version=%s\nbase=%s\nbase_version=%s\n' "$ver" "$(id_of "$new")" "$ver" > "$txt"
-    continue
-  fi
   if [ ! -f "$base" ]; then
     echo "mkupgrade.sh: $p has no upgrade base (make upgrade-base after releasing an image), skipped"
     continue

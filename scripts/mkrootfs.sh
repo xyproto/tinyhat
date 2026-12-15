@@ -89,10 +89,10 @@ case $mode in
 
     case $arch in
       i486 | i686)
-        grep -q '^\[compat\]' "$root/etc/pacman.conf"
         grep -q '^Server' "$root/etc/pacman.d/mirrorlist"
-        sed -i 's|^HoldPkg .*|&\nInclude = /etc/pacman.d/source-built.conf|' "$root/etc/pacman.conf"
-        grep -q '^Include = /etc/pacman.d/source-built.conf$' "$root/etc/pacman.conf"
+        : >"$root/etc/pacman.d/source-built.conf"
+        sed -i 's|^HoldPkg .*|&\nInclude = /etc/pacman.d/source-built.conf|' "$root/etc/tipi.conf"
+        grep -q '^Include = /etc/pacman.d/source-built.conf$' "$root/etc/tipi.conf"
         ;;
       x86_64 | x86_64_v3)
         sed -i -E 's@^#(Server = https://(geo\.mirror\.pkgbuild\.com|mirrors\.kernel\.org/archlinux)/)@\1@' "$root/etc/pacman.d/mirrorlist"
@@ -100,10 +100,10 @@ case $mode in
         ;;
       *) grep -q '^Server' "$root/etc/pacman.d/mirrorlist" ;;
     esac
-    sed -i 's|^HoldPkg .*|&\nNoExtract = usr/share/man/[a-z][a-z]/* usr/share/man/[a-z][a-z]_*/* usr/share/doc/* usr/share/info/* usr/share/locale/* usr/share/gtk-doc/* usr/share/help/*|' "$root/etc/pacman.conf"
-    grep -q '^NoExtract' "$root/etc/pacman.conf"
-    sed -i 's|^SigLevel *= *Required DatabaseOptional$|& TrustAll|' "$root/etc/pacman.conf"
-    grep -q '^SigLevel *= *Required DatabaseOptional TrustAll$' "$root/etc/pacman.conf"
+    sed -i 's|^HoldPkg .*|&\nNoExtract = usr/share/man/[a-z][a-z]/* usr/share/man/[a-z][a-z]_*/* usr/share/doc/* usr/share/info/* usr/share/locale/* usr/share/gtk-doc/* usr/share/help/*|' "$root/etc/tipi.conf"
+    grep -q '^NoExtract' "$root/etc/tipi.conf"
+    sed -i 's|^SigLevel *= *Required DatabaseOptional$|& TrustAll|' "$root/etc/tipi.conf"
+    grep -q '^SigLevel *= *Required DatabaseOptional TrustAll$' "$root/etc/tipi.conf"
     ignore=$(python3 scripts/build_planner.py query built-pkgnames)
     ignorepkgs=
     upgradable=" $(python3 scripts/distro.py unignored | tr '\n' ' ') "
@@ -115,16 +115,16 @@ case $mode in
     replaced=$(for p in $ignorepkgs; do
       awk '/^%/ { on = ($0 == "%REPLACES%"); next } on && NF' "$root"/var/lib/pacman/local/"$p"-[0-9]*/desc 2> /dev/null || true
     done | sed 's/[<>=].*//')
-    printf '%s\n' $ignorepkgs $replaced | awk '!seen[$0]++' | xargs -n 16 | sed 's/^/IgnorePkg = /' >"$root/etc/pacman.conf.ignore"
-    sed -i -e "/^#IgnorePkg *=/{r $root/etc/pacman.conf.ignore" -e 'd}' "$root/etc/pacman.conf"
-    rm -f "$root/etc/pacman.conf.ignore"
-    sed -i 's|^CheckSpace$|&\nILoveCandy|' "$root/etc/pacman.conf"
-    grep -qx ILoveCandy "$root/etc/pacman.conf"
-    sed -i 's|^#Color$|Color|' "$root/etc/pacman.conf"
-    grep -qx Color "$root/etc/pacman.conf"
-    grep -q '^IgnorePkg = ' "$root/etc/pacman.conf"
-    sed -i "s|^Architecture = auto$|Architecture = $pacarch|" "$root/etc/pacman.conf"
-    grep -q "^Architecture = $pacarch$" "$root/etc/pacman.conf"
+    printf '%s\n' $ignorepkgs $replaced | awk '!seen[$0]++' | xargs -n 16 | sed 's/^/IgnorePkg = /' >"$root/etc/tipi.conf.ignore"
+    sed -i -e "/^#IgnorePkg *=/{r $root/etc/tipi.conf.ignore" -e 'd}' "$root/etc/tipi.conf"
+    rm -f "$root/etc/tipi.conf.ignore"
+    sed -i 's|^CheckSpace$|&\nILoveCandy|' "$root/etc/tipi.conf"
+    grep -qx ILoveCandy "$root/etc/tipi.conf"
+    sed -i 's|^#Color$|Color|' "$root/etc/tipi.conf"
+    grep -qx Color "$root/etc/tipi.conf"
+    grep -q '^IgnorePkg = ' "$root/etc/tipi.conf"
+    sed -i "s|^Architecture = auto$|Architecture = $pacarch|" "$root/etc/tipi.conf"
+    grep -q "^Architecture = $pacarch$" "$root/etc/tipi.conf"
     ;;
   finalize)
     manifest=$root.etc.list

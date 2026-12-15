@@ -44,10 +44,10 @@ truncate -s "$((size + grow))M" "$w/fat.img"
   f=/w/fat.img
   le32() { printf "$(printf "\\%03o" $(($1 & 255)) $(($1 >> 8 & 255)) $(($1 >> 16 & 255)) $(($1 >> 24)))"; }
   if [ "$1" = 16 ]; then
-    mkfs.fat --invariant -F 16 -s 2 -D 0x80 -n FREEDOS $f >/dev/null
+    mkfs.fat --invariant -F 16 -s 2 -D 0x80 -n TINYDOS $f >/dev/null
     bpb=62
   else
-    mkfs.fat --invariant -F 32 -D 0x80 -n FREEDOS $f >/dev/null
+    mkfs.fat --invariant -F 32 -D 0x80 -n TINYDOS $f >/dev/null
     bpb=90
   fi
   for s in 0 6; do

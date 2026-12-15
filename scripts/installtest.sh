@@ -45,16 +45,16 @@ echo "TH-INFO arch=$arch sse2=$sse2 free=$(df -m --output=avail / | tail -n 1 | 
 
 case $arch in
 i?86)
-	check pkg-repos-archlinux32 sh -c 'pacman-conf --repo-list | grep -qx core'
-	check pacman-sync pacman -Sy --noconfirm
-	check pkg-unknown-message sh -c 'pkg install --noconfirm tinyhat-no-such-program 2>&1 | grep -q "no PKGBUILD found"'
-	check archlinux32-install pkg install --noconfirm figlet
+	check tipi-repos-archlinux32 sh -c 'grep -qx "\[core\]" /etc/tipi.conf'
+	check tipi-update tipi update
+	check tipi-unknown-message sh -c 'tipi -y install tinyhat-no-such-program 2>&1 | grep -q "no PKGBUILD found"'
+	check archlinux32-install tipi -y install figlet
 	check archlinux32-run sh -c 'figlet hi | grep -q .'
 	if [ "$sse2" = yes ]; then
-		check alpine-install pkg install alpine/cowsay
+		check alpine-install tipi -y install alpine/cowsay
 		check alpine-run sh -c 'cowsay hi | grep -q hi'
 	else
-		longcheck source-build pkg build --noconfirm figlet
+		longcheck source-build tipi -y build figlet
 		check source-build-run sh -c 'figlet hi | grep -q . && grep -qx "IgnorePkg = figlet" /etc/pacman.d/source-built.conf'
 		check source-build-no-sse2 sh -c '! readelf -n /usr/bin/figlet | grep -qE "ISA needed: x86-64|XMM"'
 	fi
@@ -70,9 +70,9 @@ i?86)
 	check no-cgoban3-installer sh -c '! test -e /usr/bin/tinyhat-java && ! test -e /usr/share/applications/tinyhat-java.desktop'
 	;;
 *)
-	check pacman-sync pacman -Sy --noconfirm
+	check tipi-update tipi update
 	for p in cowsay mousepad gnuchess python-pillow featherpad sl; do
-		check "install-$p" pacman -S --noconfirm --needed "$p"
+		check "install-$p" tipi -y install --needed "$p"
 	done
 	check run-cowsay sh -c 'cowsay hi | grep -q hi'
 	check run-mousepad mousepad --version
