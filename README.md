@@ -63,7 +63,7 @@ The goals for this distro are:
 * Be not impossible to use for brand new users.
 * Have reproducible builds.
 
-Its boot menu also has MemTest86+ and a FreeDOS live image with a couple of games. Note that the FreeDOS image is not persistent (yet)!
+Its boot menu also has MemTest86+ and FreeDOS with free DOS games, EDIT, NASM and DEBUG. FreeDOS runs from the TINYDOS drive (the boot partition), so what is saved there stays, and Tiny Hat shows the same files in `~/freedos`.
 
 The design of Tiny Hat is a bit opinionated, with no GTK2, GTK3, SDL1, SDL2, Qt, perl, python2, X11 or Xorg packages installed by default. It comes with GTK4, SDL3 and good Wayland support, though. The packages are compiled with clang/lld, with the latest available Linux kernel (either stable, or rc if it contains patches that might be useful) and fish as the default shell for users.
 
