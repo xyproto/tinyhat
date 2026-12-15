@@ -1,6 +1,6 @@
 pkgname = tinyhat-achievement
 pkgver = 1
-pkgrel = 5
+pkgrel = 7
 pkgdesc = 'Tiny Hat achievements, and a toast for showing one with an image and text'
 arch = i486 i686 x86_64 x86_64_v3 aarch64
 url = https://github.com/xyproto/tinyhat
@@ -20,9 +20,11 @@ source = (
     doodle-circle
     doodle-pentagram
     go-win
+    typewriter
     homebrew
     go-tutorial
     cavestory
+    steelsky
     tinyhat-achievements-on.desktop
     tinyhat-achievements-off.desktop
 )
@@ -37,9 +39,11 @@ sha256sums = (
     2e5558f9dfc27ae346e89c1ef347b486d206e74d58d9fbba2af516c4f7677073
     c1b756d39d4ff46f92ee0f53497d5a7932dac2683aedb7fa1e8b6f03c22727ed
     637490fc635434fd4f6a20110f69eea92b008ef57e6ec279cb51627dfc7435d1
+    bc08ae69f288aaa9a2c4595d50dbb0a22e348cca2fdd74bcc9f467c3887d6d2d
     237eebfabcbdc6d8e6d247f8e17af745538a11811331c731c9ee288463e4a9df
     5636dd67e89e101f5df92eee69655feca267ddc4dab9bc54bf559abaf253ce00
     944b35589736226aa43143b9703b805b8beffd90e4147a86241587dc8fdd4ab0
+    1a192756a0e2c88b1ddb3fa8672fd2c33b54eb4e3f42c826351fca57985042d9
     b17985931ea9b00a465110d4d77844e1301b54ee91719eab213903b49c4c1d11
     825db9d327703391d3988acbef061159b18c5cb41e96825ecfdf041dbd881d90
 )
@@ -53,5 +57,5 @@ package {
     install -Dm755 -t "$pkgdir/usr/bin" tinyhat-achieve tinyhat-achievements
     sed -i "s/@VERSION@/$pkgver-$pkgrel/" "$pkgdir/usr/bin/tinyhat-achieve"
     install -Dm644 -t "$pkgdir/usr/share/applications" tinyhat-achievements-on.desktop tinyhat-achievements-off.desktop
-    install -Dm644 -t "$pkgdir/usr/share/tinyhat/achievements" go-black-ahead go-win homebrew go-tutorial cavestory doodle-heart doodle-circle doodle-pentagram
+    install -Dm644 -t "$pkgdir/usr/share/tinyhat/achievements" go-black-ahead go-win typewriter homebrew go-tutorial cavestory steelsky doodle-heart doodle-circle doodle-pentagram
 }
