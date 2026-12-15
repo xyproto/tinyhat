@@ -273,7 +273,6 @@ toolpkgs = [
     "strace",
     "swaylock",
     "swig",
-    "syslinux",
     "systemd-resolvconf",
     "systemd-sysvcompat",
     "tar",
@@ -654,7 +653,7 @@ tinyhat-desktop = ["tinyhat-desktop"]
 tinyhat-fan = ["tinyhat-fan"]
 tinyhat-fennel-book = ["tinyhat-fennel-book"]
 tinyhat-files = ["tinyhat-files"]
-tinyhat-freedos = ["tinyhat-dosgames", "tinyhat-freedos"]
+tinyhat-freedos = ["tinyhat-dosgames"]
 tinyhat-freedos-launcher = ["tinyhat-freedos-launcher"]
 tinyhat-games = ["tinyhat-games"]
 tinyhat-gtk-theme = ["tinyhat-gtk-theme"]
@@ -1176,6 +1175,7 @@ e2fsprogs = { repo = "core", version = "1.47.4-1", file = "e2fsprogs-1.47.4-1-aa
 ed = { repo = "extra", version = "1.22.6-1", file = "ed-1.22.6-1-aarch64.pkg.tar.xz", sha256 = "409a318c2903c6204b2f5850056b3a440345e272e7b7d33c5f66e9157dea5ea8" }
 elfkickers = { repo = "extra", version = "3.2-6", file = "elfkickers-3.2-6-aarch64.pkg.tar.xz", sha256 = "adb17cd9ff6a10fc0d8cb71ad00a580edcdb311590578ed4e706aef6abc147fc" }
 elfutils = { repo = "core", version = "0.197-1", file = "elfutils-0.197-1-aarch64.pkg.tar.xz", sha256 = "dd2b30b9047f37aa3059c5c314681d00888cc3b31320a4f530b1f13bc7a4f24d" }
+erofs-utils = { repo = "extra", version = "1.9.4-2", file = "erofs-utils-1.9.4-2-aarch64.pkg.tar.xz", sha256 = "cf61f2a307de2de7abdf049a6c3bb859292d514eeba7f6b806c4a030ff8e4e52" }
 expat = { repo = "core", version = "2.11.0-1", file = "expat-2.11.0-1-aarch64.pkg.tar.xz", sha256 = "c0f2cf2be877f4b8860a94ee48cca78065b03cebd919d716be6950545121c0e8" }
 faad2 = { repo = "extra", version = "2.11.4-1", file = "faad2-2.11.4-1-aarch64.pkg.tar.xz", sha256 = "e29b332322d39a5cd95468c3c3e7cd498147d1248401be137b4b4987ce09d930" }
 fakeroot = { repo = "core", version = "2:1.37.2-1", file = "fakeroot-2:1.37.2-1-aarch64.pkg.tar.xz", sha256 = "04566092fc250f4117120b241fca461310fcdb96f5681520442731207887c339" }
@@ -1248,6 +1248,7 @@ libburn = { repo = "extra", version = "1.5.8-1", file = "libburn-1.5.8-1-aarch64
 libcap = { repo = "core", version = "2.78-1", file = "libcap-2.78-1-aarch64.pkg.tar.xz", sha256 = "828383fe196cb3bbd4ea0a7cb4385e8184ea8b281b8833eee613837eda507643" }
 libcap-ng = { repo = "core", version = "1.0-1", file = "libcap-ng-1.0-1-aarch64.pkg.tar.xz", sha256 = "cae8b7e6c7e967cd2191f5201aab98b85bea3668fc99f98828b9e0560662dbde" }
 libclc = { repo = "extra", version = "23.1.5-1.2", file = "libclc-23.1.5-1.2-aarch64.pkg.tar.xz", sha256 = "d24b982a073d1db53f2e98388fff704701c07cfe4d3b2de67a2181e86ab32148" }
+libdeflate = { repo = "extra", version = "1.26-1", file = "libdeflate-1.26-1-aarch64.pkg.tar.xz", sha256 = "d8798122abe2cdc8f496d7a65904b6c14bfcd4448d31a47629aaeb021d1134e9" }
 libdrm = { repo = "extra", version = "2.4.134-1", file = "libdrm-2.4.134-1-aarch64.pkg.tar.xz", sha256 = "d4173d7adc60d32d389e44e976447962c31bc23ff9a2153539bd8ad766e307b8" }
 libedit = { repo = "core", version = "20260512_3.1-1", file = "libedit-20260512_3.1-1-aarch64.pkg.tar.xz", sha256 = "9900ef2ce4c8bddc1066a89951ff0e0dead005f168a9ac402ac487047961f2e5" }
 libelf = { repo = "core", version = "0.197-1", file = "libelf-0.197-1-aarch64.pkg.tar.xz", sha256 = "d089e8549ef4039f4938c61a928162de56a6930eb6538e342091b9e5912a3f1c" }
@@ -1423,7 +1424,6 @@ spirv-headers = { repo = "extra", version = "1:1.4.363.0-1", file = "spirv-heade
 spirv-llvm-translator = { repo = "extra", version = "23.1.4-1", file = "spirv-llvm-translator-23.1.4-1-aarch64.pkg.tar.xz", sha256 = "4ae77730810b994d3680ae03ad356a5629873bb1e6dda242ffc5931cabb71d76" }
 spirv-tools = { repo = "extra", version = "1:1.4.363.0-1", file = "spirv-tools-1:1.4.363.0-1-aarch64.pkg.tar.xz", sha256 = "d282448db01407a880b50ba5cc03b86bb1e36bf7d5b90ef7d0ab54644aecacfb" }
 sqlite = { repo = "core", version = "3.55.0-1", file = "sqlite-3.55.0-1-aarch64.pkg.tar.xz", sha256 = "d2adedb13434a26cc8f7b165e798df2cfd9fdf14e39afa56ec6dcf8fe4fd3d45" }
-squashfs-tools = { repo = "extra", version = "4.7.5-1", file = "squashfs-tools-4.7.5-1-aarch64.pkg.tar.xz", sha256 = "824baab4fbafb7a1e6a350dd9ea6825243ecb2b082c07ea0840ec2532f0fe7dc" }
 sudo = { repo = "core", version = "1.9.17.p2-7", file = "sudo-1.9.17.p2-7-aarch64.pkg.tar.xz", sha256 = "69da26eb8e8f7f5c86a00a3d9fd4682486dde02e74102fd2e18a8fbf4445e059" }
 systemd = { repo = "core", version = "262.2-1", file = "systemd-262.2-1-aarch64.pkg.tar.xz", sha256 = "ddd780c0e309f05cc261cb22bbdf3c9f7e17bb389830969f5eb2f911717b882f" }
 systemd-libs = { repo = "core", version = "262.2-1", file = "systemd-libs-262.2-1-aarch64.pkg.tar.xz", sha256 = "8c7f92899781091b6633098ba15cf40f4145751eeff1f754c82d2ff14a463dfa" }
@@ -1524,6 +1524,7 @@ ed = { repo = "extra", version = "1.22.6-1", file = "ed-1.22.6-1-x86_64.pkg.tar.
 elfkickers = { repo = "extra", version = "3.2-6", file = "elfkickers-3.2-6-x86_64.pkg.tar.zst", sha256 = "fc88dce06fb3b999918b8c59e1f36192864962a76ee0588c3dd045912a28aa24" }
 elfutils = { repo = "core", version = "0.197-1", file = "elfutils-0.197-1-x86_64.pkg.tar.zst", sha256 = "157a4cb9139add5178c347543f3cc48edac0bcae5056d4e84c0d9d387b08caee" }
 ell = { repo = "extra", version = "0.83-1", file = "ell-0.83-1-x86_64.pkg.tar.zst", sha256 = "3b2508c14b2b1bdbe33d5f0eabc690dad93923c791721ea17654805ded16cb67" }
+erofs-utils = { repo = "extra", version = "1.9.4-2", file = "erofs-utils-1.9.4-2-x86_64.pkg.tar.zst", sha256 = "92a78e60316f6ca150c56f2c61721679e1931b32d805a4b19afe4adadd811994" }
 expat = { repo = "core", version = "2.11.0-1", file = "expat-2.11.0-1-x86_64.pkg.tar.zst", sha256 = "56376e57f46331bf7ebee2e0ccf2773a0683e3fff6fbd92c36613e665f4ca715" }
 faad2 = { repo = "extra", version = "2.11.4-1", file = "faad2-2.11.4-1-x86_64.pkg.tar.zst", sha256 = "7543bdbdeabacf57953e409d577fddb50cd98c6eb1b9b9695a3c6eea9677b1cc" }
 fakeroot = { repo = "core", version = "2:1.37.2-1", file = "fakeroot-2:1.37.2-1-x86_64.pkg.tar.zst", sha256 = "32f9007ed57ee5286895c812238d08354d3b6831039f74be057f72d07c3fe067" }
@@ -1890,7 +1891,6 @@ spirv-headers = { repo = "extra", version = "1:1.4.363.0-1", file = "spirv-heade
 spirv-llvm-translator = { repo = "extra", version = "23.1.4-1", file = "spirv-llvm-translator-23.1.4-1-x86_64.pkg.tar.zst", sha256 = "79c18730ee684a7e27acff440a8f505ab92ee3b4c1514f70b130289728f9f282" }
 spirv-tools = { repo = "extra", version = "1:1.4.363.0-1", file = "spirv-tools-1:1.4.363.0-1-x86_64.pkg.tar.zst", sha256 = "04b83f2e9fbf38cd349031b105a49d6baf451f7116e84428fc0bfe55a3968010" }
 sqlite = { repo = "core", version = "3.55.0-1", file = "sqlite-3.55.0-1-x86_64.pkg.tar.zst", sha256 = "782ab1c7cfbdc6dd710549652c644d01040158043f5c7720586e5a7abf93c277" }
-squashfs-tools = { repo = "extra", version = "4.7.5-1", file = "squashfs-tools-4.7.5-1-x86_64.pkg.tar.zst", sha256 = "ebb145471e5a1c47b5bc49bbc21f83c6ab6ee61940ab5aeb5fea51d936407c9b" }
 sratom = { repo = "extra", version = "0.6.22-1", file = "sratom-0.6.22-1-x86_64.pkg.tar.zst", sha256 = "d1e9488f3c1b8a05d3061bf6d798eea6edba8ad8918b44e4289df2aa09be1a5a" }
 sudo = { repo = "core", version = "1.9.17.p2-7", file = "sudo-1.9.17.p2-7-x86_64.pkg.tar.zst", sha256 = "62ab2b3292fa45bc2b7ab2ffacb9971c7f42ca384226e9bb49a87a5fcaf7625c" }
 systemd = { repo = "core", version = "262.2-1", file = "systemd-262.2-1-x86_64.pkg.tar.zst", sha256 = "38a9c2d5e4f5db9bbb2c58d274de973d6637c87eba81c19c7a1b4fb1aca0b513" }
@@ -1937,7 +1937,7 @@ zlib-ng = { repo = "extra", version = "2.3.3-1", file = "zlib-ng-2.3.3-1-x86_64.
 zstd = { repo = "core", version = "1.6.0-1", file = "zstd-1.6.0-1-x86_64.pkg.tar.zst", sha256 = "db992d0d45957537d9839328060eea985cb30981622f3f9f71b70092ec203b7e" }
 
 [host-x86_64]
-inputs = "bb378dae6037c2c3dcad624978863e28d18eefbaadd11fcd6e84da648bf87af4"
+inputs = "33b81c392a4cf0d9dc4f796e5a00b6433829da67f464a0fc220efaff08a77ad6"
 packages = ["autoconf", "automake", "bash", "bc", "ca-certificates", "ca-certificates-java", "ca-certificates-utils", "cpio", "curl", "docbook-xml", "docbook-xsl", "doxygen", "git", "go", "go-pie", "gperf", "gtk-update-icon-cache", "jq", "libalpm.so", "libcrypto.so", "libcurl.so", "libssl.so", "mingw-w64-binutils", "mingw-w64-crt", "mingw-w64-gcc", "mingw-w64-headers", "mingw-w64-headers-bootstrap", "mingw-w64-winpthreads", "openssl", "pacman", "perl", "perl-archive-tar", "perl-attribute-handlers", "perl-autodie", "perl-autoloader", "perl-autouse", "perl-base", "perl-bignum", "perl-carp", "perl-compress-raw-bzip2", "perl-compress-raw-zlib", "perl-config-perl-v", "perl-constant", "perl-cpan", "perl-cpan-meta", "perl-cpan-meta-requirements", "perl-cpan-meta-yaml", "perl-data-dumper", "perl-db_file", "perl-devel-ppport", "perl-devel-selfstubber", "perl-digest", "perl-digest-md5", "perl-digest-sha", "perl-dumpvalue", "perl-encode", "perl-encoding-warnings", "perl-env", "perl-experimental", "perl-exporter", "perl-extutils-cbuilder", "perl-extutils-constant", "perl-extutils-install", "perl-extutils-makemaker", "perl-extutils-manifest", "perl-extutils-parsexs", "perl-extutils-pl2bat", "perl-file-fetch", "perl-file-path", "perl-file-temp", "perl-filter-simple", "perl-filter-util-call", "perl-findbin", "perl-getopt-long", "perl-http-tiny", "perl-i18n-collate", "perl-i18n-langtags", "perl-if", "perl-io", "perl-io-compress", "perl-io-socket-ip", "perl-io-zlib", "perl-ipc-cmd", "perl-ipc-sysv", "perl-json-pp", "perl-lib", "perl-libnet", "perl-locale-maketext", "perl-locale-maketext-simple", "perl-math-bigint", "perl-math-bigint-fastcalc", "perl-math-complex", "perl-memoize", "perl-mime-base64", "perl-module-corelist", "perl-module-load", "perl-module-load-conditional", "perl-module-loaded", "perl-module-metadata", "perl-net-ping", "perl-params-check", "perl-parent", "perl-pathtools", "perl-perl-ostype", "perl-perlfaq", "perl-perlio-via-quotedprint", "perl-pod-checker", "perl-pod-escapes", "perl-pod-perldoc", "perl-pod-simple", "perl-pod-usage", "perl-podlators", "perl-safe", "perl-scalar-list-utils", "perl-search-dict", "perl-selfloader", "perl-socket", "perl-storable", "perl-sys-syslog", "perl-term-ansicolor", "perl-term-cap", "perl-term-complete", "perl-term-readline", "perl-term-table", "perl-test", "perl-test-harness", "perl-test-simple", "perl-text-abbrev", "perl-text-balanced", "perl-text-parsewords", "perl-text-tabs", "perl-thread-queue", "perl-thread-semaphore", "perl-threads", "perl-threads-shared", "perl-tie-file", "perl-tie-refhash", "perl-time-hires", "perl-time-local", "perl-time-piece", "perl-unicode-collate", "perl-unicode-normalize", "perl-version", "perl-xsloader", "python-sphinx", "re2c", "sassc", "sccache", "sequoia-sq", "sh", "xa", "xmlto", "xorg-bdftopcf", "xorg-xcursorgen", "yasm"]
 
 [imports]
@@ -2379,7 +2379,6 @@ spirv-tools = { version = "1:1.4.363.0-1" }
 sqlite = { version = "3.54.1-1" }
 sratom = { version = "0.6.22-1" }
 strace = { version = "7.3-1" }
-syslinux = { version = "6.04.pre3.r3.g05ac953c-5" }
 sysprof = { version = "51.0-1" }
 systemd = { version = "262.2-1" }
 tar = { version = "1.35-5" }

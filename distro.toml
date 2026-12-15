@@ -151,10 +151,10 @@ packages = [
     "filesystem", "glibc", "bash", "coreutils", "util-linux", "systemd", "kmod", "kbd", "orbiton", "tinyhat-system",
     "grep", "nawk", "sed", "xfsprogs", "findutils", "linux-tinyhat-486",
 ]
-# Built for the boot medium, not installed in the root file system: GRUB and its menu entries (memtest86+, FreeDOS via
-# syslinux's memdisk), CPU microcode, and what the initramfs runs
+# Built for the boot medium, not installed in the root file system: GRUB and its menu entries (memtest86+, FreeDOS in
+# the EFI partition), CPU microcode, and what the initramfs runs
 boot = [
-    "grub", "syslinux", "memtest86+", "tinyhat-freedos", "amd-ucode", "intel-ucode", "tinyhat-mountroot",
+    "grub", "memtest86+", "tinyhat-freedos", "amd-ucode", "intel-ucode", "tinyhat-mountroot",
     "tinyhat-splash", "tinyhat-guru",
 ]
 
@@ -566,7 +566,7 @@ uefi = []
 rpi = ["raspberrypi-bootloader", "firmware-raspberrypi"]
 rpi_max_mib = 640
 # Built for the boot partition and the initramfs, not installed in the root file system
-boot = ["linux-tinyhat", "linux-tinyhat-rpi3", "linux-tinyhat-rpi4", "linux-tinyhat-rpi5", "grub", "tinyhat-mountroot", "tinyhat-splash", "tinyhat-boot-animations"]
+boot = ["linux-tinyhat", "linux-tinyhat-rpi3", "linux-tinyhat-rpi4", "linux-tinyhat-rpi5", "grub", "tinyhat-freedos", "tinyhat-mountroot", "tinyhat-splash", "tinyhat-boot-animations"]
 # Added to the build environment, which otherwise has what the built PKGBUILDs and TINYBUILDs need
 buildroot = ["go", "distcc"]
 # The firmware, kernel and device trees go on the FAT boot partition instead
@@ -646,7 +646,7 @@ host_dirs = [
 packages = [
     "filesystem", "bash", "coreutils", "sed", "grep", "gawk", "findutils", "tar", "gzip", "xz", "zstd", "bzip2",
     "diffutils", "patch", "which", "util-linux", "file", "dosfstools", "mtools",
-    "squashfs-tools", "xfsprogs", "libisoburn", "qemu-img", "elfkickers",
+    "erofs-utils", "xfsprogs", "libisoburn", "qemu-img", "elfkickers",
     "gcc", "binutils", "make", "uthash", "gperf", "pkgconf", "autoconf", "automake", "libtool", "cmake", "meson",
     "docbook-xsl", "xmlto", "bc", "cpio",
     "ninja", "nasm", "ccache", "clang", "lld", "sccache", "python", "linux-api-headers", "bison", "m4",
@@ -1180,8 +1180,6 @@ build_from_source = true
 
 [swaylock]
 source = "sources"
-
-[syslinux]
 
 [sysprof]
 
