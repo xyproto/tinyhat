@@ -2,7 +2,7 @@ VERSION := 1.0.11
 
 UNAME := $(shell uname -s)
 
-.PHONY: help all img iso ova up sumcheck tinybuildcheck $(PLATFORMS) $(addsuffix _iso,$(PLATFORMS)) 486 686 64 64v3 arm64 dist dist_nosign dist86 dist86_nosign dist_full dist_full_nosign sign createsign upgrade upgrade-base packages cross orbiton aarch64packages x86_64packages fetch sources licenses lock lock-aarch64 lock-x86_64 lock-check vendor-release autoupdate latest import srcinfo icons alpine-pins abicheck test compilers patchcheck sourcecheck fuzzelcheck tinyshellcheck run boottest qemutest $(addprefix boottest-,$(PLATFORMS)) status cleantest cleanchroot clean distclean FORCE
+.PHONY: help all img iso ova up sumcheck tinybuildcheck $(PLATFORMS) $(addsuffix _iso,$(PLATFORMS)) 486 686 64 64v3 arm64 dist dist_nosign dist86 dist86_nosign dist_full dist_full_nosign sign createsign package check scriptcheck bump-patch bump-minor bump-major release verify upgrade upgrade-base packages cross orbiton aarch64packages x86_64packages fetch sources licenses lock lock-aarch64 lock-x86_64 lock-check vendor-release autoupdate latest import srcinfo icons alpine-pins abicheck test compilers patchcheck sourcecheck fuzzelcheck tinyshellcheck run boottest qemutest $(addprefix boottest-,$(PLATFORMS)) status cleantest cleanchroot clean distclean FORCE
 
 ifeq ($(UNAME),Darwin)
 include mac/mac.mk
@@ -91,10 +91,22 @@ endef
 help:
 	@printf '\n$(C_HEAD)Tiny Hat $(VERSION)$(C_OFF)\n'
 	@printf '$(C_HEAD2)A tiny Linux distro for retro gamedev on limited devices$(C_OFF)\n\n'
-	@printf '$(C_GRP)Images$(C_OFF)\n'
+	@printf '$(C_GRP)Working on packages$(C_OFF)\n'
+	$(call target,up,"after editing or upgrading packages: pkgrel$(comma) checksums$(comma) .SRCINFO$(comma) locks (PKG=\"a b\"$(comma) ALL=1)")
+	$(call target,package,"build one package: make package NAME=foo (ARCH=i486$(comma) x86_64$(comma) aarch64; x86_64 by default)")
+	$(call target,check,"the quick checks to run before a commit or push")
+	$(call target,test,"make check$(comma) plus the slower checks (lock$(comma) patches$(comma) sources$(comma) fuzzel)")
+	$(call target,status,"show what still needs building")
+	@printf '\n$(C_GRP)Versions and releases$(C_OFF)\n'
+	$(call target,bump-patch,"$(VERSION) -> the next patch version (also bump-minor and bump-major)")
+	$(call target,release,"everything for tagging v$(VERSION): checks$(comma) full build and QEMU tests$(comma) upgrade layers$(comma) signature")
+	$(call target,verify,"check the signature and checksums of $(B)/dist against the keyring that Tiny Hat ships")
+	$(call target,upgrade-base,"after publishing a release: make it the base that later upgrade layers go over")
+	$(call target,createsign,"make the key that make sign uses$(comma) certified by your smartcard key")
+	@printf '\n$(C_GRP)Images$(C_OFF)\n'
 	$(foreach p,$(PLATFORMS),$(call target,$(p),"$(B)/tinyhat-$(p).img$(comma) the Tiny Hat $(shell python3 scripts/distro.py platform $(p) label) image")$(nl))
 	@printf '  (also 486$(comma) 686$(comma) 64$(comma) 64v3 and arm64; PLATFORM_iso makes the .iso)\n'
-	@printf '\n$(C_GRP)Groups and releases$(C_OFF)\n'
+	@printf '\n$(C_GRP)Groups and release steps$(C_OFF)\n'
 	$(call target,iso,"every .iso")
 	$(call target,ova,"every VirtualBox appliance (.ova)")
 	$(call target,all,"every file of every platform")
@@ -103,13 +115,11 @@ help:
 	$(call target,dist_full,"release files for every image$(comma) signed")
 	$(call target,dist_full_nosign,"the same$(comma) not signed")
 	$(call target,upgrade,"upgrade layers for running systems in $(B)/dist$(comma) after make dist* (before make sign)")
-	$(call target,createsign,"make the signing key that make sign uses (in $(SIGN_HOME)) and certify it with your smartcard key")
-	$(call target,upgrade-base,"keep the root file systems of this release as the base of later upgrade layers")
+	$(call target,sign,"sign $(B)/dist/SHA256SUMS")
 	@printf '\n$(C_GRP)Packages and maintenance$(C_OFF)\n'
 	$(call target,packages,"build or fetch every package the images need")
 	$(call target,cross,"build the i486 packages of [image-orbiton] from our TINYBUILDs$(comma) with the i486-cross toolchain")
 	$(call target,orbiton,"$(B)/tinyhat-orbiton.img with only GRUB$(comma) Linux and Orbiton$(comma) from those packages")
-	$(call target,up,"update checksums$(comma) .SRCINFO and the locks after editing packages (PKG=\"a b\" for some$(comma) ALL=1 for every package)")
 	$(call target,sumcheck,"check the checksums of the files in the package directories")
 	$(call target,icons,"draw the Tiny Hat icon theme of tinyhat-desktop (scripts/mkicons.py)")
 	$(call target,alpine-pins,"update the pinned Alpine packages of tinyhat-alpine")
@@ -119,12 +129,10 @@ help:
 	$(call target,lock-x86_64,"lock the prebuilt Arch Linux packages for the x86_64 image")
 	$(call target,autoupdate,"update TINYBUILDs to newer versions")
 	$(call target,latest,"list TINYBUILDs that are behind upstream (pkgctl version check)")
-	$(call target,test,"run the checks")
 	$(call target,patchcheck,"run prepare() of the packages with patches$(comma) or of PKG=\"a b\"")
 	$(call target,boottest,"boot every image headless in QEMU (also boottest-i486 and so on)")
 	$(call target,qemutest,"boot the i486$(comma) i686$(comma) x86_64 and aarch64 images in QEMU$(comma) one at a time")
 	$(call target,run,"boot the i686 image in QEMU")
-	$(call target,status,"show what still needs building")
 	$(call target,clean,"remove build output")
 	@printf '\n'
 
@@ -277,13 +285,27 @@ tinyshellcheck:
 	@scripts/tinyshell.sh --test
 	@echo "tinyshell files: ok"
 
-test: patchcheck sourcecheck fuzzelcheck tinyshellcheck tinybuildcheck
+package:
+	@test -n "$(NAME)" || { echo "usage: make package NAME=foo [ARCH=x86_64]" >&2; exit 1; }
+	scripts/rebuild.sh $(or $(ARCH),x86_64) $(NAME)
+
+check: sumcheck tinybuildcheck tinyshellcheck scriptcheck
+
+test: check lock-check patchcheck sourcecheck fuzzelcheck
+
+scriptcheck:
 	@for f in packages/tinyhat-*/root/usr/bin/* scripts/*.sh; do head -1 "$$f" | grep -qE 'fish|tinyshell' || sh -n "$$f" || exit 1; done
 	@for f in *.sh scripts/*.sh scripts/rust-cross/* scripts/makeinfo-stub; do grep -qx 'main() {' "$$f" && [ "$$(tail -n 1 "$$f")" = 'main "$$@"; exit' ] || { echo "$$f: put the script body in main() { ... } and end with: main \"\$$@\"; exit (so that editing it cannot break a running build)" >&2; exit 1; }; done
 	@echo "shell scripts: ok"
-	@mkdir -p $(B)/qmt/gsc && bsdtar -xf "$$(python3 scripts/pkg.py repofile $(B)/repo i486 grub)" -C $(B)/qmt/gsc usr/bin/grub-script-check
-	@scripts/inbuildroot.sh $(B)/buildroot --bind $(CURDIR)/config /cfg --bind $(CURDIR)/$(B)/qmt/gsc /gsc /gsc/usr/bin/grub-script-check /cfg/grub.cfg
+	@if [ -d $(B)/buildroot ] && grub=$$(python3 scripts/pkg.py repofile $(B)/repo i486 grub 2>/dev/null); then \
+		mkdir -p $(B)/qmt/gsc && bsdtar -xf "$$grub" -C $(B)/qmt/gsc usr/bin/grub-script-check && \
+		scripts/inbuildroot.sh $(B)/buildroot --bind $(CURDIR)/config /cfg --bind $(CURDIR)/$(B)/qmt/gsc /gsc /gsc/usr/bin/grub-script-check /cfg/grub.cfg; \
+	else grub-script-check config/grub.cfg; fi
 	@echo "grub.cfg: ok"
+	@python3 -c 'import ast, sys; [ast.parse(open(f).read(), f) for f in sys.argv[1:]]' scripts/*.py
+	@echo "python scripts: ok"
+	@clang -Wall -Wextra -Werror -fsyntax-only packages/tinyhat-mountroot/main.c
+	@echo "tinyhat-mountroot: ok"
 
 dist: dist86
 
@@ -310,6 +332,29 @@ upgrade:
 
 upgrade-base:
 	scripts/mkupgrade.sh base $(VERSION) $(PLATFORMS)
+
+bump-patch bump-minor bump-major:
+	@new=$$(echo $(VERSION) | awk -F. -v p=$(@:bump-%=%) '{ if (p == "major") print $$1 + 1 ".0.0"; else if (p == "minor") print $$1 "." $$2 + 1 ".0"; else print $$1 "." $$2 "." $$3 + 1 }'); \
+	sed -i "s/^VERSION := $(VERSION)$$/VERSION := $$new/" Makefile && \
+	sed -i "s/^\* Version: $(VERSION)$$/* Version: $$new/" README.md && \
+	echo "Tiny Hat $(VERSION) -> $$new (Makefile and README.md)"
+
+release: check
+	./build.sh --test
+	@$(MAKE) --no-print-directory upgrade sign verify
+	@echo
+	@echo "Tiny Hat $(VERSION) is ready in $(B)/dist. Next:"
+	@echo "  git commit -a && git tag v$(VERSION) && git push && git push --tags"
+	@echo "  upload $(B)/dist/* to the GitHub release v$(VERSION)"
+	@echo "  make upgrade-base, if later releases should be upgrade layers over this one"
+	@echo "  make bump-patch, to start on the next version"
+
+verify:
+	@test -f $(B)/dist/SHA256SUMS.asc || { echo "make verify: no $(B)/dist/SHA256SUMS.asc, run make sign first" >&2; exit 1; }
+	@gpgv --keyring $(CURDIR)/packages/tinyhat-keyring/tinyhat.gpg $(B)/dist/SHA256SUMS.asc $(B)/dist/SHA256SUMS 2>/dev/null || \
+		{ echo "make verify: SHA256SUMS.asc is not signed by a key in packages/tinyhat-keyring, so Tiny Hat would refuse the upgrade" >&2; exit 1; }
+	@cd $(B)/dist && sha256sum --quiet -c SHA256SUMS
+	@echo "make verify: $(B)/dist is signed by a key that Tiny Hat trusts, and every checksum matches"
 
 sign:
 	@test -f $(B)/dist/SHA256SUMS || { echo "make sign: no $(B)/dist/SHA256SUMS, run make dist86_nosign or dist_full_nosign first" >&2; exit 1; }
