@@ -2137,6 +2137,9 @@ static void achieve_launch(game *g)
 	if (strstr(name, "cave story")) {
 		char *argv[] = { "tinyhat-achieve", "cavestory", NULL };
 		g_spawn_async(NULL, argv, NULL, G_SPAWN_SEARCH_PATH | G_SPAWN_STDOUT_TO_DEV_NULL | G_SPAWN_STDERR_TO_DEV_NULL, NULL, NULL, NULL, NULL);
+	} else if (strstr(name, "beneath a steel sky")) {
+		char *argv[] = { "tinyhat-achieve", "steelsky", NULL };
+		g_spawn_async(NULL, argv, NULL, G_SPAWN_SEARCH_PATH | G_SPAWN_STDOUT_TO_DEV_NULL | G_SPAWN_STDERR_TO_DEV_NULL, NULL, NULL, NULL, NULL);
 	}
 	g_free(name);
 }

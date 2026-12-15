@@ -71,6 +71,11 @@ static void save(GtkButton *b, gpointer win)
 		g_error_free(err);
 	} else {
 		run("--reload", NULL);
+		for (gsize i = 0; i < G_N_ELEMENTS(options); i++)
+			if (!strcmp(options[i].key, "typewriter") && gtk_check_button_get_active(GTK_CHECK_BUTTON(checks[i]))) {
+				const char *argv[] = { "tinyhat-achieve", "typewriter", NULL };
+				g_spawn_async(NULL, (char **)argv, NULL, G_SPAWN_SEARCH_PATH | G_SPAWN_STDOUT_TO_DEV_NULL | G_SPAWN_STDERR_TO_DEV_NULL, NULL, NULL, NULL, NULL);
+			}
 		gtk_window_destroy(GTK_WINDOW(win));
 	}
 	g_free(dir);

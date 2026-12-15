@@ -6,4 +6,5 @@ if [ -z "$target" ]; then
 	tinyhat-notice "Could not find the game in $dir" 6
 	exit 1
 fi
+[ "$1" != bass ] || tinyhat-achieve steelsky >/dev/null 2>&1 &
 exec tinyhat-scummvm "$target"
