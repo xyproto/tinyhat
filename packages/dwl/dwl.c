@@ -503,6 +503,7 @@ static void spawn(const Arg *arg);
 static int menunotice(void *data);
 static int recenter(Client *c);
 static void trayclick(int i, uint32_t button);
+static void trayclicklast(const Arg *arg);
 static void startdrag(struct wl_listener *listener, void *data);
 static int statusin(int fd, unsigned int mask, void *data);
 static void tag(const Arg *arg);
@@ -3927,6 +3928,13 @@ drawtray(Monitor *m, int x)
 }
 
 static void
+trayclicklast(const Arg *arg)
+{
+	if (ntrayicons)
+		trayclick(ntrayicons - 1, BTN_LEFT);
+}
+
+static void
 trayclick(int i, uint32_t button)
 {
 	char name[128], path[192], xs[16], ys[16];
@@ -4836,6 +4844,14 @@ doodledraw(void)
 }
 
 static void
+achieve(const char *id)
+{
+	const char *argv[] = { "tinyhat-achieve", id, NULL };
+	Arg a = { .v = argv };
+	spawn(&a);
+}
+
+static void
 doodleend(void)
 {
 	if (!doodle.active)
@@ -4845,16 +4861,19 @@ doodleend(void)
 		doodle.count++;
 		switch (doodleclassify()) {
 		case ShapePentagram:
+			achieve("doodle-pentagram");
 			logoflip = !logoflip;
 			drawbars();
 			glitchstart(doodle.m ? doodle.m : selmon);
 			break;
 		case ShapeHeart:
+			achieve("doodle-heart");
 			heartlogo = !heartlogo;
 			drawbars();
 			heartstart(doodle.m ? doodle.m : selmon);
 			break;
 		case ShapeCircle:
+			achieve("doodle-circle");
 			doodle.huecycle = !doodle.huecycle;
 			break;
 		}

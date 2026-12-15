@@ -16,7 +16,11 @@ fi
 mkdir -p "$HOME/roms/DOS"
 dos=$(readlink -f "$HOME/roms/DOS")
 prog=
-if [ -f "${1-}" ]; then
+disc=
+case ${1-} in
+*.iso | *.ISO | *.cue | *.CUE) [ ! -f "$1" ] || { disc=$(readlink -f "$1") && shift; } ;;
+esac
+if [ -z "$disc" ] && [ -f "${1-}" ]; then
 	p=$(readlink -f "$1")
 	case $p in "$dos"/*) prog=${p#"$dos"/} && shift ;; esac
 fi
@@ -53,6 +57,11 @@ fi
 drivec="the roms/DOS folder in your home directory"
 drived=
 drivee=
+rdrive=d
+[ -z "$disc" ] || rdrive=f
+case $prog in
+*.bat | *.BAT) ! grep -qi '^imgmount d ' "$dos/$prog" 2>/dev/null || rdrive=f ;;
+esac
 if [ -n "$harddisk" ] && [ -n "$(find "$harddisk" -maxdepth 1 \( -iname command.com -o -iname autoexec.bat \) -print -quit)" ]; then
 	ae "mount c \"$harddisk\"" "mount e \"$HOME/roms/DOS\""
 	home=e
@@ -68,14 +77,24 @@ else
 fi
 if [ -n "$removable" ]; then
 	case $(findmnt -no FSTYPE --target "$removable") in
-	iso9660 | udf) ae "mount d \"$removable\" -t cdrom" ;;
-	*) ae "mount d \"$removable\"" ;;
+	iso9660 | udf) ae "mount $rdrive \"$removable\" -t cdrom" ;;
+	*) ae "mount $rdrive \"$removable\"" ;;
 	esac
 	drived="the USB stick or CD"
+fi
+drivef=
+if [ "$rdrive" = f ]; then
+	drivef=$drived
+	drived="the game disc"
+fi
+if [ -n "$disc" ]; then
+	ae "imgmount d \"$disc\" -t iso"
+	drived="the disc ${disc##*/}"
 fi
 ae "cls" "c:" "echo Tiny Hat DOS" "echo." "echo C:  $drivec"
 [ -z "$drived" ] || ae "echo D:  $drived"
 [ -z "$drivee" ] || ae "echo E:  $drivee"
+[ -z "$drivef" ] || ae "echo F:  $drivef"
 [ ! -f "$tp/TURBO.EXE" ] || ae "echo T:  Turbo Pascal 5.5 (type TURBO to start it)"
 [ -e "${XDG_CONFIG_HOME:-$HOME/.config}/tinyhat/no-first-help" ] ||
 	ae "echo." \
@@ -100,5 +119,9 @@ if [ -n "$prog" ]; then
 		[ -z "$setup" ] || ae "$setup"
 	fi
 	ae "${prog##*/}"
+elif [ -n "$disc" ]; then
+	ae "d:" "dir /w"
+	installer=$(bsdtar -tf "$disc" 2>/dev/null | sed 's|^\./||' | grep -i -m1 -x '\(install\|setup\)\.\(exe\|bat\|com\)')
+	[ -z "$installer" ] || ae "echo Type $(printf '%s' "${installer%.*}" | tr a-z A-Z) to install the game from this disc."
 fi
 TINYHAT_GAME=1 LD_BIND_NOW=1 SDL_VIDEO_WAYLAND_MODE_SCALING=aspect43 exec nice -n -5 dosbox-x "$@"

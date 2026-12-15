@@ -11,7 +11,7 @@
 #define BNET_URL "https://www.battle.net/download/getInstallerForGame?os=win&version=LIVE&gameProgram=BATTLENET_APP"
 #define BNET_EXE "drive_c/Program Files (x86)/Battle.net/Battle.net.exe"
 #define RUN_WRAPPER "t=$(date +%s); \"$@\"; s=$?; [ -z \"$TINYHAT_GAMES_RESULT\" ] || echo \"$s $(($(date +%s) - t))\" > \"$TINYHAT_GAMES_RESULT\"; wineserver -w; exit $s"
-#define SETUP_OVERRIDES "winemenubuilder.exe=d;mscoree=d;mshtml=d"
+#define SETUP_OVERRIDES "winemenubuilder.exe=d;winedbg.exe=d;mscoree=d;mshtml=d"
 
 typedef struct {
 	char *id, *dir, *name, *exe, *args, *desktop, *catalog, *platform;
@@ -732,7 +732,7 @@ static void set_env(GSubprocessLauncher *l, game *g, const char *overrides)
 	char *result = g_build_filename(g->dir, "last-run.txt", NULL);
 	g_subprocess_launcher_setenv(l, "TINYHAT_GAMES_RESULT", result, TRUE);
 	g_free(result);
-	g_subprocess_launcher_setenv(l, "WINEDLLOVERRIDES", overrides ? overrides : "winemenubuilder.exe=d", TRUE);
+	g_subprocess_launcher_setenv(l, "WINEDLLOVERRIDES", overrides ? overrides : "winemenubuilder.exe=d;winedbg.exe=d", TRUE);
 	g_free(prefix);
 }
 
@@ -1308,7 +1308,7 @@ static gboolean offer_fits(const offer *o)
 	if (strcmp(p, "chip8") == 0)
 		return have("octo-run");
 	if (strcmp(p, "linux") == 0)
-		return g_file_test("/usr/lib/tinyhat/pacman", G_FILE_TEST_IS_EXECUTABLE);
+		return have("tipi");
 	return have("tinyhat-emulate");
 }
 
@@ -1678,7 +1678,10 @@ static void install_battlenet(void)
 	char *setup = g_build_filename(cache, "Battle.net-Setup.exe", NULL);
 	g_mkdir_with_parents(cache, 0755);
 	queue_prefix_setup(g);
+	queue_run("Configuring Battle.net", FALSE, NULL, NULL, "wine", "reg", "add", "HKCU\\Software\\Wine\\DllOverrides", "/v", "locationapi", "/d", "", "/f", NULL);
 	queue_run("Installing fonts and the Visual C++ runtime", FALSE, NULL, NULL, "winetricks", "-q", "corefonts", "tahoma", "vcrun2022", NULL);
+	if (have("setup_dxvk"))
+		queue_run("Setting up DXVK, so Battle.net draws with Vulkan", FALSE, NULL, NULL, "setup_dxvk", "install", NULL);
 	queue_fn("Configuring Battle.net", bnet_config, NULL);
 	queue_run("Downloading Battle.net", TRUE, NULL, NULL, "curl", "-fL", "--max-time", "600", "-o", setup, BNET_URL, NULL);
 	queue_run("Running the Battle.net installer: log in or close the login window when it appears", FALSE, SETUP_OVERRIDES, cache, "wine", setup, NULL);
@@ -2166,7 +2169,7 @@ static void play_now(game *g)
 	char *result = g_build_filename(g->dir, "last-run.txt", NULL);
 	g_unlink(result);
 	g_free(result);
-	GSubprocess *p = spawn(g, (char **)a->pdata, dir, g->cnc ? "winemenubuilder.exe=d;ddraw=n,b" : NULL, TRUE, &err);
+	GSubprocess *p = spawn(g, (char **)a->pdata, dir, g->cnc ? "winemenubuilder.exe=d;winedbg.exe=d;ddraw=n,b" : NULL, TRUE, &err);
 	g->unsandboxed_once = FALSE;
 	g->sandboxed_once = FALSE;
 	if (p) {
@@ -3027,7 +3030,7 @@ static int play_game(const char *id)
 	g_ptr_array_add(a, NULL);
 	char *dir = exe_dir(g);
 	GError *err = NULL;
-	GSubprocess *p = spawn(g, (char **)a->pdata, dir, g->cnc ? "winemenubuilder.exe=d;ddraw=n,b" : NULL, FALSE, &err);
+	GSubprocess *p = spawn(g, (char **)a->pdata, dir, g->cnc ? "winemenubuilder.exe=d;winedbg.exe=d;ddraw=n,b" : NULL, FALSE, &err);
 	g_free(dir);
 	g_ptr_array_free(a, TRUE);
 	if (!p) {

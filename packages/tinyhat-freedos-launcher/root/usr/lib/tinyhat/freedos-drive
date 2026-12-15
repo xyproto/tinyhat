@@ -5,7 +5,7 @@ drive() {
 		[ "$(cat "$p" 2>/dev/null)" = 1 ] || continue
 		d=${p%/partition}
 		d=/dev/${d##*/}
-		[ -b "$d" ] && [ "$(blkid -o value -s LABEL "$d")" = FREEDOS ] && echo "$d" && return 0
+		[ -b "$d" ] && [ "$(blkid -o value -s LABEL "$d")" = TINYDOS ] && echo "$d" && return 0
 	done
 	return 1
 }

@@ -1,5 +1,5 @@
 #!/bin/sh
-export WINEDEBUG=-all WINEPREFIX="${WINEPREFIX:-$HOME/.local/share/battlenet}"
+export WINEDEBUG=-all WINEDLLOVERRIDES="winemenubuilder.exe=d;winedbg.exe=d" WINEPREFIX="${WINEPREFIX:-$HOME/.local/share/battlenet}"
 dir="$WINEPREFIX/drive_c/Program Files (x86)/Battle.net"
 if [ -f "$dir/Battle.net.exe" ] && [ "$1" != --setup ]; then
 	exec wine "$dir/Battle.net.exe" --in-process-gpu "$@"
@@ -13,7 +13,7 @@ fail() {
 url='https://www.battle.net/download/getInstallerForGame?os=win&version=LIVE&gameProgram=BATTLENET_APP'
 
 printf 'Setting up Wine for Battle.net in %s...\n' "$WINEPREFIX"
-WINEDLLOVERRIDES="winemenubuilder.exe=d;mscoree=d;mshtml=d" wineboot -i >/dev/null 2>&1 || fail "Could not set up $WINEPREFIX."
+WINEDLLOVERRIDES="winemenubuilder.exe=d;winedbg.exe=d;mscoree=d;mshtml=d" wineboot -i >/dev/null 2>&1 || fail "Could not set up $WINEPREFIX."
 reg() {
 	wine reg add "$@" /f >/dev/null 2>&1
 }
@@ -24,6 +24,10 @@ reg 'HKCU\Software\Wine\DllOverrides' /v locationapi /d ''
 
 printf '\nInstalling fonts and the Visual C++ runtime with winetricks...\n'
 winetricks -q corefonts tahoma vcrun2022 || printf '\nwinetricks could not install everything. Try again later with "WINEPREFIX=%s winetricks corefonts tahoma vcrun2022".\n' "$WINEPREFIX"
+if command -v setup_dxvk >/dev/null; then
+	printf '\nSetting up DXVK, so Battle.net draws with Vulkan...\n'
+	setup_dxvk install || printf '\nCould not set up DXVK; Battle.net uses OpenGL instead.\n'
+fi
 
 cfg="$WINEPREFIX/drive_c/users/$USER/AppData/Roaming/Battle.net"
 mkdir -p "$cfg"

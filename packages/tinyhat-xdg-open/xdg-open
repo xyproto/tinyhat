@@ -42,6 +42,8 @@ case $(printf '%s' "$1" | tr '[:upper:]' '[:lower:]') in
     exec tinyhat-emulate zx "$1" ;;
 *.d64 | *.d71 | *.d81 | *.g64 | *.prg | *.t64 | *.crt | *.p00)
     exec tinyhat-emulate c64 "$1" ;;
+*.iso | *.cue)
+    exec tinyhat-iso "$1" ;;
 *.exe | *.com | *.bat)
     exec tinyhat-dosbox "$1" ;;
 esac

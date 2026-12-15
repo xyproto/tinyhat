@@ -1,7 +1,7 @@
 diff -Nru a/achieve.go b/achieve.go
 --- a/achieve.go	1970-01-01 01:00:00.000000000 +0100
-+++ b/achieve.go	2026-12-10 12:54:28.238968055 +0100
-@@ -0,0 +1,15 @@
++++ b/achieve.go	2026-12-15 16:08:23.873873546 +0100
+@@ -0,0 +1,24 @@
 +package main
 +
 +import (
@@ -9,26 +9,36 @@ diff -Nru a/achieve.go b/achieve.go
 +	"strings"
 +)
 +
-+func blackAhead(b *Board, score string) {
-+	if !b.gnuWhite || !strings.HasPrefix(strings.TrimSpace(score), "B+") {
-+		return
-+	}
-+	if cmd := exec.Command("tinyhat-achieve", "go-black-ahead"); cmd.Start() == nil {
++func achieve(id string) {
++	if cmd := exec.Command("tinyhat-achieve", id); cmd.Start() == nil {
 +		go cmd.Wait()
 +	}
 +}
++
++func scoreAchievement(b *Board, gtpCommand, score string) {
++	score = strings.TrimSpace(score)
++	humanWins := (b.gnuWhite && !b.gnuBlack && strings.HasPrefix(score, "B+")) ||
++		(b.gnuBlack && !b.gnuWhite && strings.HasPrefix(score, "W+"))
++	switch {
++	case gtpCommand == "final_score" && humanWins:
++		achieve("go-win")
++	case b.gnuWhite && strings.HasPrefix(score, "B+"):
++		achieve("go-black-ahead")
++	}
++}
 diff -Nru a/board.go b/board.go
---- a/board.go	2026-12-10 12:54:20.838824404 +0100
-+++ b/board.go	2026-12-10 12:54:28.235824338 +0100
-@@ -25,6 +25,7 @@
+--- a/board.go	2026-12-15 16:08:15.722429414 +0100
++++ b/board.go	2026-12-15 16:08:23.874520842 +0100
+@@ -25,6 +25,8 @@
  
  // Board manages the Go board state and communicates with GnuGo.
  type Board struct {
 +	gnuWhite   bool
++	gnuBlack   bool
  	Size       int
  	Stones     map[[2]int]StoneColor
  	CursorX    int
-@@ -275,6 +276,7 @@
+@@ -275,6 +277,7 @@
  }
  
  func (b *Board) GnuGoWhite() {
@@ -36,17 +46,25 @@ diff -Nru a/board.go b/board.go
  	move := b.gtp.SendExtract("genmove white")
  	move = strings.TrimSpace(move)
  	if move == "PASS" || move == "resign" {
+@@ -285,6 +288,7 @@
+ }
+ 
+ func (b *Board) GnuGoBlack() {
++	b.gnuBlack = true
+ 	move := b.gtp.SendExtract("genmove black")
+ 	move = strings.TrimSpace(move)
+ 	if move == "PASS" || move == "resign" {
 diff -Nru a/keybindings.go b/keybindings.go
---- a/keybindings.go	2026-12-10 12:54:20.838824404 +0100
-+++ b/keybindings.go	2026-12-10 12:54:28.236923604 +0100
+--- a/keybindings.go	2026-12-15 16:08:15.723710545 +0100
++++ b/keybindings.go	2026-12-15 16:08:23.875283928 +0100
 @@ -366,8 +366,10 @@
  			switch b.Args[0] {
  			case "final_score":
  				status("%s", describeScore(result, true))
-+				blackAhead(a.board, result)
++				scoreAchievement(a.board, "final_score", result)
  			case "estimate_score":
  				status("%s", describeScore(result, false))
-+				blackAhead(a.board, result)
++				scoreAchievement(a.board, "estimate_score", result)
  			default:
  				status("%s", result)
  			}

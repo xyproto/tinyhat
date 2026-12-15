@@ -9,12 +9,20 @@ if [ "${0##*/}" = shutdown ]; then
 	done
 	set --
 fi
-msg='Shutting down...'
-[ "$action" = reboot ] && msg='Rebooting...'
-for b in "${XDG_RUNTIME_DIR:-/nonexistent}/tinyhat-bar" /run/user/*/tinyhat-bar; do
-	[ -p "$b" ] && [ -w "$b" ] && timeout 1 sh -c 'printf "notice %s\\n" "$2" >"$1"' sh "$b" "$msg"
-done
+notice() {
+	for b in "${XDG_RUNTIME_DIR:-/nonexistent}/tinyhat-bar" /run/user/*/tinyhat-bar; do
+		[ -p "$b" ] && [ -w "$b" ] && timeout 1 sh -c 'printf "notice %s\\n" "$2" >"$1"' sh "$b" "$1"
+	done
+}
+msg='Shutting down'
+[ "$action" = reboot ] && msg='Rebooting'
+notice "$msg..."
 /usr/lib/tinyhat/shutdown-sound
+mib=$(awk '/^(Dirty|Writeback):/ { s += $2 } END { print int(s / 1024) }' /proc/meminfo)
+if [ "${mib:-0}" -ge 8 ]; then
+	notice "Saving $mib MiB to disk, then $(echo "$msg" | tr 'RS' 'rs')..."
+	echo "Saving $mib MiB to disk, then $(echo "$msg" | tr 'RS' 'rs')..." >&2
+fi
 sync
 if [ "$(id -u)" != 0 ]; then
 	exec doas systemctl $action --no-wall "$@"

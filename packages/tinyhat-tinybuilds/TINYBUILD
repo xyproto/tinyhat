@@ -1,11 +1,11 @@
 pkgname = tinyhat-tinybuilds
 pkgver = 1
-pkgrel = 5
-pkgdesc = 'TINYBUILD and PKGBUILD files that pacman builds and installs when they are asked for'
+pkgrel = 6
+pkgdesc = 'TINYBUILD and PKGBUILD files that tipi builds and installs when they are asked for'
 arch = any
 url = https://github.com/xyproto/tinyhat
 license = BSD-3-Clause
-depends = makep pacman git
+depends = makep tipi git
 
 package {
     for t in $startdir/*/TINYBUILD $startdir/*/PKGBUILD {
@@ -14,7 +14,6 @@ package {
         install -d "$pkgdir/usr/share/tinyhat/tinybuilds/$name"
         cp -a $d/. "$pkgdir/usr/share/tinyhat/tinybuilds/$name/"
     }
-    install -Dm755 $startdir/pacman-tinybuild "$pkgdir/usr/lib/tinyhat/pacman-tinybuild"
     find $pkgdir -type d -exec chmod 755 '{}' +
     find $pkgdir -type f -perm -u+x -exec chmod 755 '{}' +
     find $pkgdir -type f ! -perm -u+x -exec chmod 644 '{}' +

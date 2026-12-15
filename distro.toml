@@ -183,7 +183,7 @@ packages = [
     "dropbear-scp", "zip", "unzip", "unrar", "7zip", "unarj", "lhasa", "cabextract", "innoextract", "rsync", "ncdu",
     "ripgrep", "setconf",
     "earlyoom",
-    "pacman", "archlinux32-keyring", "pacman-mirrorlist",
+    "archlinux32-keyring", "pacman-mirrorlist",
     "ft2-clone", "pt2-clone", "libretro-nestopia", "nasm", "mandoc", "man-pages", "sl", "tinyionice", "lazygit",
     "tinyhat-files", "tinyhat-mixer", "tinyhat-status", "tinyhat-fan", "virtualbox-guest-utils-nox", "soundfont-generaluser-gs",
     "beneath-a-steel-sky", "soltys", "beej-guides", "tinyhat-fennel-book", "tinyhat-sounds", "tinyhat-splash",
@@ -195,8 +195,8 @@ packages = [
     "arm-none-eabi-compiler-rt", "arm-none-eabi-newlib", "tinysurf", "nftables",
     "sdl3", "sdl3_image", "sdl3_ttf", "raylib", "fluidsynth", "fontconfig", "libxml2",
     "libdisplay-info", "wlroots0.20", "dwl", "fuzzel", "swaylock", "wallutils", "tinyhat-gui", "tinyhat-system",
-    "tinyhat-sudo", "tinyhat-tinybuilds", "tinyhat-alpine", "tinyhat-cowsay", "tinyhat-xdg-open", "pkg", "tinyhat-desktop", "tinyhat-gtk-theme",
-    "tinyhat-notify", "tinyhat-skel", "tinyhat-wine", "wine", "winetricks", "tinyhat-games", "tinyhat-achievement", "tinyhat-watcom", "tinyhat-play",
+    "tinyhat-sudo", "tinyhat-tinybuilds", "tinyhat-alpine", "tinyhat-cowsay", "tinyhat-xdg-open", "tinyhat-desktop", "tinyhat-gtk-theme",
+    "tinyhat-notify", "tinyhat-skel", "tinyhat-wine", "wine-staging", "winetricks", "tinyhat-games", "tinyhat-achievement", "tinyhat-watcom", "tinyhat-play",
     "zsnes", "dosbox-x", "tinyhat-dosgames", "sasteroids", "koules", "scummvm", "mgba", "vice", "tic-80", "octo",
     "furnace",
     "schismtracker", "littlegptracker", "tinyhat-samples",
@@ -591,7 +591,7 @@ exclude = []
 # The 64-bit x86 image (tinyhat64.img): [image] packages with these changes. It boots the 64-bit kernel and the
 # initramfs of tinyhat64x32.img. Everything is built from our TINYBUILDs; only the build environment comes prebuilt
 # from Arch Linux
-add = ["archlinux-keyring", "tinyhat-cgoban"]
+add = ["archlinux-keyring", "tinyhat-cgoban", "dxvk"]
 remove = ["archlinux32-keyring"]
 # Built for the boot partition, not installed in the root file system
 boot = ["linux-tinyhat"]
@@ -600,7 +600,7 @@ boot = ["linux-tinyhat"]
 # takes from here ([buildroot] host_tools)
 buildroot = [
     "go", "python-sphinx", "doxygen", "xorg-bdftopcf", "xorg-xcursorgen", "gtk-update-icon-cache", "sequoia-sq",
-    "yasm", "mingw-w64-gcc",
+    "yasm", "mingw-w64-gcc", "glslang",
 ]
 
 [buildroot]

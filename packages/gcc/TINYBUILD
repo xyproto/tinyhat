@@ -130,7 +130,9 @@ package_gcc {
         _pick libgomp usr/share/info/libgomp.info
         _pick libitm usr/lib/libitm.{a,so*}
         _pick libitm usr/share/info/libitm.info
-        _pick libquadmath usr/lib/libquadmath.{a,so*}
+        if test $CARCH != aarch64 {
+            _pick libquadmath usr/lib/libquadmath.{a,so*}
+        }
         _pick libquadmath usr/share/info/libquadmath.info
         _pick libstdc++ usr/lib/libstdc++.so*
         _pick libstdc++ usr/share/locale/{de,fr}/LC_MESSAGES/libstdc++.mo

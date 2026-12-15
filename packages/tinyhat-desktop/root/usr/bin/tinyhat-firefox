@@ -177,7 +177,7 @@ package_firefox() {
 
 alpine_firefox() {
 	th_network
-	pkg install alpine/firefox || fail "Could not install Firefox from Alpine Linux."
+	doas tipi -y install alpine/firefox || fail "Could not install Firefox from Alpine Linux."
 	command -v firefox >/dev/null || fail "Firefox from Alpine Linux is installed, but there is no firefox command."
 	[ -z "$sandbox" ] ||
 		desktop alpine "Firefox" "Web browser (from Alpine Linux)" "$(command -v firefox)" ".mozilla .cache/mozilla .config/mozilla"

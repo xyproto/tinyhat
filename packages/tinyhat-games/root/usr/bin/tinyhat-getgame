@@ -33,7 +33,7 @@ install() {
 		;;
 	linux)
 		command -v "$run" >/dev/null && exit 0
-		doas /usr/lib/tinyhat/pacman -S --needed --noconfirm --ask 4 $file || exit 1
+		doas tipi -y install --needed $file || exit 1
 		command -v "$run" >/dev/null || exit 1
 		exit 0
 		;;

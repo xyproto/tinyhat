@@ -1,0 +1,29 @@
+#!/bin/sh
+usage() {
+	echo "usage: ${0##*/} install|uninstall    (for the Wine prefix in WINEPREFIX, or ~/.wine)" >&2
+	exit 2
+}
+main() {
+	dlls="d3d8 d3d9 d3d10core d3d11 dxgi"
+	src=/usr/share/dxvk
+	prefix=${WINEPREFIX:-$HOME/.wine}
+	win=$prefix/drive_c/windows
+	[ -d "$win/system32" ] || { echo "${0##*/}: $prefix is not a Wine prefix" >&2; exit 1; }
+	case ${1-} in
+	install)
+		for d in $dlls; do
+			install -m644 "$src/x64/$d.dll" "$win/system32/$d.dll" || exit 1
+			[ ! -d "$win/syswow64" ] || install -m644 "$src/x32/$d.dll" "$win/syswow64/$d.dll" || exit 1
+			WINEDEBUG=-all wine reg add 'HKCU\Software\Wine\DllOverrides' /v "$d" /d native /f >/dev/null 2>&1 || exit 1
+		done
+		;;
+	uninstall)
+		for d in $dlls; do
+			WINEDEBUG=-all wine reg delete 'HKCU\Software\Wine\DllOverrides' /v "$d" /f >/dev/null 2>&1
+		done
+		WINEDEBUG=-all wineboot -u >/dev/null 2>&1
+		;;
+	*) usage ;;
+	esac
+}
+main "$@"; exit

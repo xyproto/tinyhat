@@ -54,7 +54,7 @@ guess_timezone() {
 			[ -f "/usr/share/zoneinfo/$tz" ] && break
 			tz=
 		done
-		[ -n "$reached" ] || pkg online >/dev/null 2>&1 && break
+		[ -n "$reached" ] || tipi online >/dev/null 2>&1 && break
 		sleep 15
 	done
 	: >"$state/timezone-guessed"

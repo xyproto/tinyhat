@@ -36,11 +36,11 @@ world() {
 }
 
 hostpkgs() {
-	echo "bash coreutils sed grep findutils shadow tar gzip xz which $(pacman -Qoq /usr/bin/awk 2>/dev/null)"
+	echo "bash coreutils sed grep findutils shadow tar gzip xz which $(tipi -q owner /usr/bin/awk 2>/dev/null)"
 }
 
 current() {
-	pacman -Q $(hostpkgs) 2>/dev/null | md5sum | cut -d' ' -f1
+	tipi list $(hostpkgs) 2>/dev/null | md5sum | cut -d' ' -f1
 }
 
 prepare() {
@@ -105,7 +105,7 @@ setup() {
 	d=$(mktemp -d /tmp/tinyhat-provides.XXXXXX) || return 1
 	provides="/bin/sh cmd:sh"
 	for p in bash coreutils sed grep findutils shadow tar gzip xz; do
-		v=$(pacman -Q "$p" 2>/dev/null | cut -d' ' -f2) || continue
+		v=$(tipi list "$p" 2>/dev/null | cut -d' ' -f2) || continue
 		v=${v#*:}
 		v=$(printf '%s' "${v%-*}" | grep -o '^[0-9][0-9.]*' | sed 's/\.$//')
 		[ -n "$v" ] && provides="$provides $p=$v-r0"
@@ -113,7 +113,7 @@ setup() {
 	mkdir -p "$d/files/bin" "$d/files/usr/bin" "$d/files/usr/sbin"
 	ln -s /usr/lib/tinyhat-host/bin/bash "$d/files/bin/sh"
 	ln -s /usr/lib/tinyhat-host/bin/bash "$d/files/bin/bash"
-	for t in $(pacman -Qlq $pkgs 2>/dev/null | grep '^/usr/bin/.'); do
+	for t in $(tipi -q files $pkgs 2>/dev/null | grep '^/usr/bin/.'); do
 		t=${t##*/}
 		[ "$t" = sh ] || ln -sf "/usr/lib/tinyhat-host/bin/$t" "$d/files/usr/bin/$t"
 	done

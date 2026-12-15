@@ -1,5 +1,5 @@
 pkgname = tipi
-pkgver = 0.3.0
+pkgver = 0.4.0
 pkgrel = 1
 pkgdesc = 'Package manager with ABI-level dependency checks, rollback and diff upgrades'
 arch = i486 i686 x86_64 x86_64_v3 aarch64
@@ -7,9 +7,18 @@ url = https://github.com/xyproto/tipi
 nvchecker = source=git git=https://github.com/xyproto/tipi.git prefix=v
 license = BSD-3-Clause
 makedepends_build = go-tinyhat
+conflicts = pkg
+replaces = pkg
+backup = etc/tipi.conf
 options = '!buildflags'
-source = "tipi-$pkgver.tar.gz::https://github.com/xyproto/tipi/archive/refs/tags/v$pkgver.tar.gz"
-sha256sums = cdbb466ef52c0a7955f78c096543df68a8b997905db8ea2c051df23ca26966b9
+source = (
+    "tipi-$pkgver.tar.gz::https://github.com/xyproto/tipi/archive/refs/tags/v$pkgver.tar.gz"
+    pacman.conf
+)
+sha256sums = (
+    74501fdc43096ebed2a9ad974307834a58b0e90ba23b63b679b7ff2935b48597
+    297f5e2bc1071890e26465040c8f24ef0a710436c77739a74ad8299f1b90eb0b
+)
 
 build {
     cd tipi-$pkgver
@@ -26,7 +35,7 @@ build {
             GOROOT = /usr/lib/go
             GOARCH = arm64
         }
-        x86_64 {
+        x86_64 x86_64_v3 {
             GOROOT = /usr/lib/go
             GOARCH = amd64
         }
@@ -37,5 +46,16 @@ build {
 
 package {
     install -Dm755 tipi.bin "$pkgdir/usr/bin/tipi"
+    install -Dm644 pacman.conf "$pkgdir/etc/tipi.conf"
+    match $CARCH {
+        x86_64 x86_64_v3 {
+            sed -i '/^\[community\]$/,/^Include/d' "$pkgdir/etc/tipi.conf"
+        }
+        aarch64 {
+            sed -i 's/^\[community\]$/[alarm]/' "$pkgdir/etc/tipi.conf"
+            printf '\n[aur]\nInclude = /etc/pacman.d/mirrorlist\n' >> "$pkgdir/etc/tipi.conf"
+        }
+    }
+    ln -s tipi "$pkgdir/usr/bin/apk"
     install -Dm644 tipi-$pkgver/LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
 }

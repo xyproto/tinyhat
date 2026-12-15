@@ -85,20 +85,15 @@ alias mv='mv -i'
 
 alias neofetch='fastfetch'
 
-alias update='doas /usr/lib/tinyhat/pacman -Syu'
-alias p='LC_ALL=POSIX sudo tinyionice pacman -Syu'
-alias psearch='LC_ALL=POSIX sudo pacman -Ss'
-alias pinfo='LC_ALL=POSIX pacman -Qi'
-alias plist='LC_ALL=POSIX pacman -Ql'
-alias pclean='LC_ALL=POSIX sudo pacman -Scc --noconfirm'
+alias update='doas tipi upgrade'
+alias p='doas tinyionice tipi upgrade'
+alias psearch='tipi search'
+alias pinfo='tipi info'
+alias plist='tipi files'
+alias pclean='doas tipi clean'
 
 function cleanup --description 'Remove packages that nothing needs any more'
-    set -l orphans (pacman -Qtdq)
-    if set -q orphans[1]
-        doas /usr/lib/tinyhat/pacman -Rns $orphans
-    else
-        echo 'No orphaned packages.'
-    end
+    doas tipi autoremove
 end
 
 function wget --description 'Download files with curl (wget -O, -q, -c and several URLs)'

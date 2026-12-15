@@ -218,6 +218,7 @@ static const Key keys[] = {
     { WLR_MODIFIER_ALT,          XKB_KEY_F2,          spawn,            {.v = runcmd} },
     { MODKEY,                    XKB_KEY_r,           spawn,            {.v = runcmd} },
     { WLR_MODIFIER_ALT|WLR_MODIFIER_SHIFT, XKB_KEY_F, togglefullscreen, {0} },
+    { WLR_MODIFIER_ALT|WLR_MODIFIER_SHIFT, XKB_KEY_S, trayclicklast,   {0} },
     { 0,                         XKB_KEY_XF86AudioRaiseVolume, volumestep, {.i = 5} },
     { 0,                         XKB_KEY_XF86AudioLowerVolume, volumestep, {.i = -5} },
     { 0,                         XKB_KEY_XF86AudioMute, volumestep,     {.i = 0} },

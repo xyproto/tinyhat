@@ -16,7 +16,7 @@ free_bytes() {
 
 # th_network waits for a network connection, and opens the Wi-Fi menu when there is none
 th_network() {
-	pkg online 2>/dev/null && return 0
+	tipi online 2>/dev/null && return 0
 	if [ -n "$(ls /sys/class/ieee80211 2>/dev/null)" ] && command -v tinyhat-wifi >/dev/null; then
 		printf '\nThere is no network connection. Choose a Wi-Fi network in the menu that opens now.\n'
 		tinyhat-wifi >/dev/null 2>&1 &
@@ -27,7 +27,7 @@ th_network() {
 	for _ in $(seq 120); do
 		sleep 1
 		printf '.'
-		if pkg online 2>/dev/null; then
+		if tipi online 2>/dev/null; then
 			printf ' connected.\n'
 			return 0
 		fi
@@ -35,32 +35,24 @@ th_network() {
 	fail "There is still no network connection. Connect to a network and try again."
 }
 
-# th_prepare checks the network, starts pacman, and refreshes the package lists and the keyrings
+# th_prepare checks the network, and refreshes the package lists and the keyrings
 th_prepare() {
 	th_network
-	doas systemctl start tinyhat-pacman-init.service
-	pkg update || fail "Could not update the package lists. Try again later; the package mirrors may be updating."
-	keyrings=$(pacman -Qq archlinux-keyring archlinuxarm-keyring 2>/dev/null)
-	[ -z "$keyrings" ] || pkg install $keyrings || fail "Could not update the package keyrings."
+	doas tipi update || fail "Could not update the package lists. Try again later; the package mirrors may be updating."
+	keyrings=$(tipi -q list archlinux-keyring archlinuxarm-keyring 2>/dev/null)
+	[ -z "$keyrings" ] || doas tipi -y install --needed $keyrings || fail "Could not update the package keyrings."
 }
 
-# th_space EXTRA_BYTES PACKAGE... fails early, with a clear message, if the packages and EXTRA_BYTES will not fit
+# th_space EXTRA_BYTES fails early, with a clear message, if EXTRA_BYTES will not fit next to the packages (tipi checks those)
 th_space() {
-	extra=$1
-	shift
-	sizes=$(pacman -Sp --needed --noconfirm --print-format '%s' "$@" 2>/dev/null) || sizes=
-	download=0
-	for s in $sizes; do
-		case $s in *[!0-9]*) ;; *) download=$((download + s)) ;; esac
-	done
-	need=$((download * 3 + extra + 64 * 1048576))
+	need=$(($1 + 64 * 1048576))
 	have=$(free_bytes /)
 	[ -n "$have" ] || return 0
 	if [ "$have" -lt "$need" ]; then
 		where="in memory"
 		mountpoint -q /persist && where="on the USB stick"
 		fail "This needs about $(mib "$need") MiB of free space, but only $(mib "$have") MiB are free $where.
-Remove programs you do not use (pkg remove NAME), or use a larger USB stick."
+Remove programs you do not use (doas tipi remove NAME), or use a larger USB stick."
 	fi
 }
 
@@ -68,14 +60,14 @@ Remove programs you do not use (pkg remove NAME), or use a larger USB stick."
 th_install() {
 	log=$(mktemp) || fail "Could not make a temporary file."
 	{
-		pkg install "$@" 2>&1
+		doas tipi -y install --needed "$@" 2>&1
 		echo $? >"$log.rc"
 	} | tee "$log"
 	rc=$(cat "$log.rc")
-	nospace=$(grep -c -i -e 'not enough free disk space' -e 'no space left' "$log")
+	nospace=$(grep -c -i -e 'not enough free' -e 'no space left' "$log")
 	rm -f "$log" "$log.rc"
 	doas find /var/cache/pacman/pkg -maxdepth 1 -type f -name '*.pkg.tar*' -delete 2>/dev/null
 	[ "$rc" = 0 ] && return 0
-	[ "$nospace" = 0 ] || fail "There was not enough free space. Remove programs you do not use (pkg remove NAME), or use a larger USB stick."
+	[ "$nospace" = 0 ] || fail "There was not enough free space. Remove programs you do not use (doas tipi remove NAME), or use a larger USB stick."
 	fail "Could not install $*. Try again later; the package mirrors may be updating."
 }

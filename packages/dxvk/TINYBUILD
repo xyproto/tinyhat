@@ -1,0 +1,63 @@
+pkgname = dxvk
+pkgver = 3.2.1
+pkgrel = 1
+pkgdesc = 'Vulkan-based implementation of Direct3D 8, 9, 10 and 11 for Wine'
+arch = x86_64 x86_64_v3
+url = https://github.com/doitsujin/dxvk
+nvchecker = source=github github=doitsujin/dxvk prefix=v use_max_tag=true
+license = Zlib
+depends = vulkan-icd-loader
+makedepends_build = mingw-w64-gcc meson glslang git
+options = !buildflags !lto
+source = (
+    "git+https://github.com/doitsujin/dxvk.git#tag=v$pkgver"
+    "mingw-directx-headers::git+https://github.com/Joshua-Ashton/mingw-directx-headers.git#commit=9df86f2341616ef1888ae59919feaa6d4fad693d"
+    "Vulkan-Headers::git+https://github.com/KhronosGroup/Vulkan-Headers.git#commit=6802bb4733b63ed5efd3adb308a6c885ef180ea1"
+    "SPIRV-Headers::git+https://github.com/KhronosGroup/SPIRV-Headers.git#commit=04f10f650d514df88b76d25e83db360142c7b174"
+    "libdisplay-info::git+https://github.com/doitsujin/libdisplay-info.git#commit=e31831929007a7b46c4150a43597a2ba73d0db76"
+    "dxbc-spirv::git+https://github.com/doitsujin/dxbc-spirv.git#commit=2ecf5bc90a18faf8ed54d2e54f5bb973fdfc445f"
+    "SPIRV-Headers-dxbc::git+https://github.com/KhronosGroup/SPIRV-Headers.git#commit=c8ad050fcb29e42a2f57d9f59e97488f465c436d"
+    setup_dxvk
+)
+sha256sums = (
+    08a9c23e1fab157daefcbebecee66707b85e732445590be50a7040f0c32b7f40
+    021d4102f4ed1ef86a508962c8f550b8f54bf49433a6994cff3a6f4ea992fe13
+    fa3d084a1d3507aefb907f4021c1b3f8f5d2a4415571d20baa1285bd19007f8f
+    c3a970c135f3f65130ee980e9531aa62651b7c2c210cd91e83a0b70b5554de83
+    db770cba741cd5bba0c63174d8f0b5ec75759622b69f78d3a3ff24a1dc0c03ed
+    fa06485c866d864634ccca5ca7a39b5b4e63a7b3c59c84baa6900b41fea50fef
+    47564925640c69eb6bef13ff7bca417d39e568208702e57c23cb6d4de3991b7a
+    7ea9fd7c96bbd78c76b9854a897a6d521a26ca65b05783416c5798eef7a34ae9
+)
+
+prepare {
+    cd dxvk
+    git submodule init
+    git submodule set-url include/native/directx "$srcdir/mingw-directx-headers"
+    git submodule set-url include/vulkan "$srcdir/Vulkan-Headers"
+    git submodule set-url include/spirv "$srcdir/SPIRV-Headers"
+    git submodule set-url subprojects/libdisplay-info "$srcdir/libdisplay-info"
+    git submodule set-url subprojects/dxbc-spirv "$srcdir/dxbc-spirv"
+    git -c protocol.file.allow=always -c protocol.allow=never submodule update
+    cd subprojects/dxbc-spirv
+    git submodule init
+    git submodule set-url submodules/spirv_headers "$srcdir/SPIRV-Headers-dxbc"
+    git -c protocol.file.allow=always -c protocol.allow=never submodule update
+}
+
+build {
+    for bits in 32 64 {
+        meson setup --cross-file dxvk/build-win$bits.txt --buildtype release --prefix /usr/share/dxvk \
+            --bindir x$bits --libdir x$bits --strip -Db_ndebug=if-release -Dbuild_id=false "build$bits" dxvk
+        meson compile -C "build$bits"
+    }
+}
+
+package {
+    for bits in 32 64 {
+        DESTDIR="$pkgdir" meson install -C "build$bits" --skip-subprojects
+    }
+    find "$pkgdir/usr/share/dxvk" -type f ! -name '*.dll' -delete
+    install -Dm755 setup_dxvk "$pkgdir/usr/bin/setup_dxvk"
+    install -Dm644 dxvk/LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

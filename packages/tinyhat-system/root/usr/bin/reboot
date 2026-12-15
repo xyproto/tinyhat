@@ -1,8 +1,16 @@
 #!/bin/sh
-for b in "${XDG_RUNTIME_DIR:-/nonexistent}/tinyhat-bar" /run/user/*/tinyhat-bar; do
-	[ -p "$b" ] && [ -w "$b" ] && timeout 1 sh -c 'printf "notice %s\\n" "$2" >"$1"' sh "$b" 'Rebooting...'
-done
+notice() {
+	for b in "${XDG_RUNTIME_DIR:-/nonexistent}/tinyhat-bar" /run/user/*/tinyhat-bar; do
+		[ -p "$b" ] && [ -w "$b" ] && timeout 1 sh -c 'printf "notice %s\\n" "$2" >"$1"' sh "$b" "$1"
+	done
+}
+notice 'Rebooting...'
 /usr/lib/tinyhat/shutdown-sound
+mib=$(awk '/^(Dirty|Writeback):/ { s += $2 } END { print int(s / 1024) }' /proc/meminfo)
+if [ "${mib:-0}" -ge 8 ]; then
+	notice "Saving $mib MiB to disk, then rebooting..."
+	echo "Saving $mib MiB to disk, then rebooting..." >&2
+fi
 sync
 [ "$(id -u)" = 0 ] || exec doas systemctl reboot "$@"
 exec systemctl reboot "$@"

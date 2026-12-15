@@ -1,0 +1,85 @@
+#!/bin/sh
+notice() {
+	if command -v tinyhat-notice >/dev/null 2>&1; then
+		tinyhat-notice "$1" 6
+	else
+		printf '%s\n' "$1" >&2
+	fi
+}
+
+member() {
+	printf '%s\n' "$2" | grep -i -m1 -x -- "$1"
+}
+
+autorun_target() {
+	inf=$(member 'autorun\.inf' "$2")
+	[ -n "$inf" ] || return 0
+	open=$(bsdtar -xOf "$1" "$inf" 2>/dev/null | tr -d '\r' | grep -i -m1 '^[[:space:]]*open[[:space:]]*=' | sed 's/^[^=]*=[[:space:]]*//; s/[[:space:]].*//; s/^"//; s/"$//' | tr '\\' /)
+	[ -n "$open" ] || return 0
+	member "$(printf '%s' "$open" | sed 's/[][.*^$]/\\&/g')" "$2"
+}
+
+program() {
+	p=$(autorun_target "$1" "$2")
+	[ -n "$p" ] || p=$(member 'setup\.exe' "$2")
+	[ -n "$p" ] || p=$(member 'install\.exe' "$2")
+	[ -n "$p" ] || p=$(printf '%s\n' "$2" | grep -i -m1 -x '[^/]*\.exe')
+	[ -n "$p" ] || p=$(printf '%s\n' "$2" | grep -i -m1 '\.exe$')
+	printf '%s' "$p"
+}
+
+exe_kind() {
+	bsdtar -xOf "$1" "$2" 2>/dev/null | head -c 65536 | od -An -tu1 -v | awk '
+		{ for (i = 1; i <= NF; i++) b[n++] = $i }
+		END {
+			if (n < 64 || b[0] != 77 || b[1] != 90) { print "none"; exit }
+			off = b[60] + b[61] * 256 + b[62] * 65536
+			if (off + 2 > n) { print "dos"; exit }
+			s = sprintf("%c%c", b[off], b[off + 1])
+			print (s == "PE" || s == "NE") ? "windows" : "dos"
+		}'
+}
+
+run_wine() {
+	dir=${XDG_CACHE_HOME:-$HOME/.cache}/tinyhat/iso/$(basename "$1" | sed 's/\.[^.]*$//')
+	if [ ! -e "$dir/.unpacked" ]; then
+		mkdir -p "$dir" || return 1
+		notice "Unpacking ${1##*/} for Wine"
+		bsdtar -xf "$1" -C "$dir" || { notice "Could not unpack ${1##*/}"; return 1; }
+		chmod -R u+w "$dir"
+		: >"$dir/.unpacked"
+	fi
+	for wine in wine-staging wine; do
+		if command -v "$wine" >/dev/null 2>&1; then
+			cd "$dir/$(dirname "$2")" || return 1
+			exec "$wine" "$dir/$2"
+		fi
+	done
+	notice "${1##*/} is a Windows disc. Install Wine from the menu to run it."
+	return 1
+}
+
+main() {
+	[ -f "${1-}" ] || {
+		echo "usage: tinyhat-iso FILE.iso|FILE.cue" >&2
+		return 1
+	}
+	disc=$(readlink -f "$1")
+	case $disc in
+	*.cue | *.CUE) exec tinyhat-dosbox "$disc" ;;
+	esac
+	list=$(bsdtar -tf "$disc" 2>/dev/null | sed 's|^\./||; /\/$/d')
+	[ -n "$list" ] || {
+		notice "Could not read the disc image ${disc##*/}"
+		return 1
+	}
+	prog=$(program "$disc" "$list")
+	if [ -n "$prog" ] && [ "$(exe_kind "$disc" "$prog")" = windows ]; then
+		run_wine "$disc" "$prog"
+		return
+	fi
+	exec tinyhat-dosbox "$disc"
+}
+
+main "$@"
+exit

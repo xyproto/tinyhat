@@ -3,19 +3,19 @@ usage() {
 	echo "usage: ${0##*/} [--check | --ask | --menu | --rollback | --help | --version]"
 	echo "Upgrades Tiny Hat from GitHub, downloading only what changed. The new version starts at the next restart,"
 	echo "and the previous one stays available (Boot options in the boot menu, or ${0##*/} --rollback)."
-	echo "This is a short form of \"tipi upgrade --base\"; \"tipi upgrade\" also upgrades the installed packages."
+	echo "This is a short form of \"tipi distupgrade\"; \"tipi upgrade\" also upgrades the installed packages."
 }
 
 main() {
 	set -uo pipefail
-	local args=(upgrade --base --yes) menu=
+	local args=(distupgrade --yes) menu=
 	case ${1-} in
 	-h | --help) usage && exit 0 ;;
 	-v | --version) echo "${0##*/} @VERSION@" && exit 0 ;;
-	--check) args=(upgrade --base --dry-run) ;;
-	--ask) args=(upgrade --base) ;;
-	--menu) args=(upgrade --base) menu=1 ;;
-	--rollback) args=(rollback --base) ;;
+	--check) args=(distupgrade --dry-run) ;;
+	--ask) args=(distupgrade) ;;
+	--menu) args=(distupgrade) menu=1 ;;
+	--rollback) args=(distrollback) ;;
 	"") ;;
 	*) usage >&2 && exit 1 ;;
 	esac
