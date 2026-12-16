@@ -1,0 +1,6 @@
+#!/bin/sh
+XKBLAYOUT= XKBVARIANT= XKBOPTIONS= XKBMODEL=
+[ -r /etc/vconsole.conf ] && . /etc/vconsole.conf
+set -- -t xterm-256color --no-switchvt ${XKBLAYOUT:+--xkb-layout "$XKBLAYOUT"} ${XKBVARIANT:+--xkb-variant "$XKBVARIANT"} \
+	${XKBOPTIONS:+--xkb-options "$XKBOPTIONS"} ${XKBMODEL:+--xkb-model "$XKBMODEL"} "$@"
+exec /usr/bin/kmscon "$@"

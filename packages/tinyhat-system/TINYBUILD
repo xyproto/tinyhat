@@ -1,13 +1,13 @@
 pkgname = tinyhat-system tinyhat-sudo
 pkgver = 1
-pkgrel = 48
+pkgrel = 49
 pkgdesc = 'Tiny Hat system services, boot and maintenance scripts, and their configuration'
 arch = any
 url = https://github.com/xyproto/tinyhat
 license = BSD-3-Clause
 # The scripts use awk (nawk in the image); tinyhat-reconcile.service runs tipi
-depends = awk tipi
-backup = etc/iwd/main.conf etc/profile.d/pvsneslib.sh etc/profile.d/tinyhat-env.sh etc/security/limits.d/90-tinyhat-audio.conf etc/tinyhat-bootsplash/activate.d/50-tinyhat
+depends = awk tipi kmscon
+backup = etc/gnutls/config etc/iwd/main.conf etc/profile.d/pvsneslib.sh etc/profile.d/tinyhat-env.sh etc/security/limits.d/90-tinyhat-audio.conf etc/tinyhat-bootsplash/activate.d/50-tinyhat
 
 package_tinyhat-system {
     cp -a $startdir/root/. $pkgdir/

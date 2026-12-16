@@ -54,7 +54,6 @@ apply() {
 	[ -n "$used" ] || exit 0
 	if localectl set-x11-keymap "$lay" "" "$variant" 2>/dev/null; then
 		[ "$state" != /persist ] || cp /etc/vconsole.conf /persist/vconsole.conf
-		systemctl --no-block restart tinyhat-console.service
 	fi
 	awk -v l="$lay" '/^! layout/ { f = 1; next } /^!/ { f = 0 } f && $1 == l { $1 = ""; sub(/^ +/, ""); print; exit }' /usr/share/X11/xkb/rules/base.lst
 }

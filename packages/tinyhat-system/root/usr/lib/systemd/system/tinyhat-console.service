@@ -1,13 +1,11 @@
 [Unit]
-Description=Console keymap and font
-After=systemd-udev-trigger.service tinyhat-persist.service
+Description=Tiny Hat text console (kmscon)
+After=systemd-user-sessions.service tinyhat-persist.service systemd-udev-trigger.service
+Conflicts=tinyhat-desktop.service
 
 [Service]
-Type=oneshot
-Nice=19
-CPUSchedulingPolicy=idle
-IOSchedulingClass=idle
-ExecStart=/usr/lib/tinyhat/console
-
-[Install]
-WantedBy=multi-user.target
+ExecStartPre=-/usr/lib/tinyhat/splash-quit
+Environment=TINYHAT_KMSCON=1
+ExecStart=/usr/lib/tinyhat/kmscon-console --no-reset-env --login -- /usr/lib/tinyhat/console-login
+Restart=always
+RestartSec=1

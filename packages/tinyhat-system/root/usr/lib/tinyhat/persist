@@ -94,7 +94,7 @@ find_data() {
         done <<EOF
 $info
 EOF
-        [ "$t" = xfs ] && [ "$l" = "$label" ] && echo "/dev/${p##*/}" && return 0
+        case $t in xfs | ext4) [ "$l" = "$label" ] && echo "/dev/${p##*/}" && return 0 ;; esac
     done
     return 1
 }
@@ -332,13 +332,17 @@ else
     # Grow the file system into the enlarged partition (the marker also finishes a
     # resize that was interrupted after the partition table step)
     if [ -f /persist/.tinyhat-grow ]; then
-        xfs_growfs /persist >/dev/null 2>&1
+        xfs_growfs /persist >/dev/null 2>&1 || resize2fs "$part" >/dev/null 2>&1
         rm -f /persist/.tinyhat-grow
     fi
     if [ -f /persist/.tinyhat-seed ]; then
         copy_dirs /persist
         rm -f /persist/.tinyhat-seed
     fi
+fi
+swap=$(blkid -l -t LABEL=THSWAP -o device 2>/dev/null)
+if [ -b "$swap" ] && [ "$(readlink -f "/sys/class/block/${swap#/dev/}/..")" = "$(readlink -f "/sys/block/$disk")" ]; then
+    swapon "$swap" 2>/dev/null
 fi
 mk=
 for d in $dirs; do
@@ -357,6 +361,13 @@ fi
 if [ -f /persist/vconsole.conf ]; then
     cp /persist/vconsole.conf /etc/vconsole.conf
 fi
+if [ -f /persist/locale.conf ]; then
+    cp /persist/locale.conf /etc/locale.conf
+fi
 if [ -f /persist/shadow ]; then
     cp /persist/shadow /etc/shadow
+fi
+if [ -f /persist/login-required ]; then
+    mkdir -p /etc/tinyhat
+    : >/etc/tinyhat/login-required
 fi

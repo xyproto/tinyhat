@@ -321,15 +321,20 @@ static int read_at(const char *path, off_t off, void *b, size_t n)
 	return r == (ssize_t)n;
 }
 
-// xfs_label is the label of an XFS file system, or ""
-static void xfs_label(const char *path, char *out)
+// fs_label is the label of an XFS or ext4 file system, or ""
+static void fs_label(const char *path, char *out)
 {
-	unsigned char b[120];
+	unsigned char b[1160];
 	out[0] = 0;
-	if (!read_at(path, 0, b, sizeof b) || memcmp(b, "XFSB", 4))
+	if (!read_at(path, 0, b, sizeof b))
 		return;
-	memcpy(out, b + 108, 12);
-	out[12] = 0;
+	if (!memcmp(b, "XFSB", 4)) {
+		memcpy(out, b + 108, 12);
+		out[12] = 0;
+	} else if ((b[0x438] | b[0x439] << 8) == 0xef53) {
+		memcpy(out, b + 0x478, 16);
+		out[16] = 0;
+	}
 }
 
 // fs_type tells the file system on a device from its superblock: ext4 (ext2, ext3 and ext4), xfs, vfat, exfat, ntfs
@@ -386,7 +391,7 @@ static int is_partition(const char *d, const char *name)
 static void find_label(const char *label, const char *only, char *out, size_t n)
 {
 	struct dirent **list;
-	char d[PATH_MAX], l[16];
+	char d[PATH_MAX], l[24];
 	snprintf(d, sizeof d, only ? "/sys/block/%s" : "/sys/class/block", only);
 	int count = list_dir(d, &list);
 	out[0] = 0;
@@ -396,7 +401,7 @@ static void find_label(const char *label, const char *only, char *out, size_t n)
 		snprintf(d, sizeof d, "/dev/%s", list[i]->d_name);
 		if (!is_block(d))
 			continue;
-		xfs_label(d, l);
+		fs_label(d, l);
 		if (!strcmp(l, label))
 			snprintf(out, n, "%s", d);
 	}
@@ -710,7 +715,7 @@ static int find_save_file(void)
 		for (int j = 0; j < nparts && !done; j++) {
 			if (!is_partition(n, parts[j]->d_name))
 				continue;
-			char d[PATH_MAX], label[16];
+			char d[PATH_MAX], label[24];
 			snprintf(d, sizeof d, "/dev/%s", parts[j]->d_name);
 			if (!is_block(d))
 				continue;
@@ -724,7 +729,7 @@ static int find_save_file(void)
 			if (!host_mount(d, opts))
 				continue;
 			const char *f = "/run/tinyhat/host/tinyhat/config.img";
-			xfs_label(f, label);
+			fs_label(f, label);
 			if (exists(f) && !strcmp(label, "THCONFIG") && !hibernated(d)) {
 				done = 1;
 				umount("/run/tinyhat/host");
@@ -1483,8 +1488,7 @@ int main(int argc, char **argv)
 	free(cmdline);
 	load_modules();
 	if (quiet) {
-		write_file("/dev/tty1", "\033[?25l");
-		if (splash && exists("/dev/fb0")) {
+		if (splash && (exists("/dev/dri/card0") || exists("/dev/dri/card1"))) {
 			char *args[] = { "/bin/tinyhat-splash", NULL };
 			run_cmd(args, NULL, NULL, NULL, 0, 0);
 		}
@@ -1568,7 +1572,7 @@ int main(int argc, char **argv)
 	}
 	find_label("THDATA", disk, data, sizeof data);
 	if (!strcmp(where, "disk") && data[0] && strcmp(data, dev)) {
-		if (do_mount(data, "/run/tinyhat/data", "xfs", "noatime,lazytime") != 0)
+		if (do_mount(data, "/run/tinyhat/data", fs_type(data), "noatime,lazytime") != 0)
 			where = "";
 	} else if (!strcmp(where, "file") && find_save_file())
 		install_shutdown();
@@ -1613,7 +1617,7 @@ int main(int argc, char **argv)
 			updir = "/run/tinyhat/data/upgrade";
 		else {
 			find_label("THDATA", disk, thdata, sizeof thdata);
-			if (thdata[0] && strcmp(thdata, dev) && do_mount(thdata, "/run/tinyhat/upd", "xfs", "ro,noatime") == 0)
+			if (thdata[0] && strcmp(thdata, dev) && do_mount(thdata, "/run/tinyhat/upd", fs_type(thdata), "ro,noatime") == 0)
 				updir = "/run/tinyhat/upd/upgrade";
 		}
 		if (updir) {

@@ -1,0 +1,5 @@
+#!/bin/sh
+if grep -qw tinyhat.fish /proc/cmdline || [ -e /etc/tinyhat/login-required ]; then
+	exec systemctl --no-block start tinyhat-console.service
+fi
+exec systemctl --no-block start tinyhat-desktop.service

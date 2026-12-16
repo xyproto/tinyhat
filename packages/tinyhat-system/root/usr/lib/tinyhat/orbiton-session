@@ -1,0 +1,8 @@
+#!/bin/sh
+export TINYHAT_KMSCON=1
+rm -f /tmp/.orbiton-failed
+if ! /usr/bin/o "$HOME"; then
+	printf '\nOrbiton exited with an error. Press Enter to power off.\n'
+	read -r _
+	: >/tmp/.orbiton-failed
+fi

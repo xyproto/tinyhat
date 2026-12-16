@@ -37,7 +37,6 @@ cmdline_keyboard() {
 	done
 	if localectl set-x11-keymap "$layout" "" "$variant" 2>/dev/null; then
 		! mountpoint -q /persist || cp /etc/vconsole.conf /persist/vconsole.conf
-		systemctl --no-block restart tinyhat-console.service
 	fi
 }
 
