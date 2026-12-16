@@ -1,0 +1,26 @@
+pkgname = kmscon
+pkgver = 10.1.3
+pkgrel = 1
+pkgdesc = 'Terminal emulator on KMS and DRM, the text console of systems without kernel VTs'
+arch = i486 i686 x86_64 x86_64_v3 aarch64
+url = https://github.com/kmscon/kmscon
+nvchecker = source=git git=https://github.com/kmscon/kmscon.git prefix=v
+license = MIT
+depends = glibc libdrm libtsm libxkbcommon systemd-libs freetype2 fontconfig
+makedepends = meson ninja ncurses
+source = "$pkgname-$pkgver.tar.gz::https://github.com/kmscon/kmscon/archive/refs/tags/v$pkgver.tar.gz"
+sha256sums = e4695251af0ea8584bcd9eb5e426ecdee4b2ef76fb826a9e39c56fc482021e9e
+flags = arch
+
+build {
+    meson setup --prefix=/usr --buildtype=plain -Dtests=false -Ddocs=disabled -Dlibseat=disabled \
+        -Dvideo_fbdev=disabled -Dvideo_drm2d=enabled -Dvideo_drm3d=disabled -Drenderer_gltex=disabled \
+        -Dfont_psf=disabled -Dfont_unifont=disabled -Dfont_freetype=enabled -Dfont_pango=disabled -Ddbus=disabled \
+        "$pkgname-$pkgver" build
+    meson compile -C build
+}
+
+package {
+    meson install -C build --destdir="$pkgdir"
+    install -Dm644 "$pkgname-$pkgver"/COPYING "$pkgdir/usr/share/licenses/$pkgname/COPYING"
+}

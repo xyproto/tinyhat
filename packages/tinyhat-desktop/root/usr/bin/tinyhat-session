@@ -1,4 +1,7 @@
 #!/bin/sh
+if [ -z "${TINYHAT_DESKTOP-}" ]; then
+    exec doas systemctl --no-block start tinyhat-desktop.service
+fi
 mkdir -p "$HOME/downloads"
 udevadm settle -t 30 2>/dev/null
 tinyhat-soundd &
@@ -97,6 +100,14 @@ esac
 log=${XDG_RUNTIME_DIR:-/tmp}/dwl.log
 printf '\033[?25l'
 bar=${XDG_RUNTIME_DIR:-/tmp}/tinyhat-bar
+if [ -p /run/tinyhat-splash ]; then
+    timeout 1 sh -c 'echo release >/run/tinyhat-splash' 2>/dev/null
+    i=0
+    while [ -p /run/tinyhat-splash ] && [ ! -e /run/tinyhat-splash.released ] && [ "$i" -lt 20 ]; do
+        sleep 0.05
+        i=$((i + 1))
+    done
+fi
 for try in 1 2 3; do
     udevadm settle -t 30 2>/dev/null
     start=$(cut -d. -f1 /proc/uptime)
@@ -108,25 +119,18 @@ for try in 1 2 3; do
     rc=$?
     kill "$status" 2>/dev/null
     rm -f "$bar"
-    [ "$rc" = 0 ] && exit 0
+    if [ "$rc" = 0 ]; then
+        [ -e /etc/tinyhat/login-required ] && exec doas systemctl --no-block start tinyhat-console.service
+        exit 0
+    fi
     [ "$(systemctl is-system-running 2>/dev/null)" = stopping ] && exit 0
     [ $(($(cut -d. -f1 /proc/uptime) - start)) -ge 20 ] && break
     grep -q 'Could not initialize renderer\|Failed to create renderer' "$log" && export WLR_RENDERER=pixman
     sleep 3
 done
 [ -p /run/tinyhat-splash ] && timeout 1 sh -c 'echo quit >/run/tinyhat-splash' 2>/dev/null
-while :; do
-    tinyhat-guru "The graphical session (dwl) stopped $try times" 3 "$log" "Enter=Try again,T=Text console,R=Restart,P=Power off"
-    case $? in
-    10) exec tinyhat-session ;;
-    114) exec doas systemctl reboot ;;
-    112) exec doas systemctl poweroff ;;
-    116) break ;;
-    esac
-done
-printf '\033[?25h'
-tail -n 15 "$log"
-echo "The graphical session stopped. The log is in $log. Type tinyhat-session to start it again."
-[ -t 0 ] || exit 0
-command -v fish >/dev/null || TINYHAT_SESSION_STOPPED=1 exec bash -l
-TINYHAT_SESSION_STOPPED=1 exec fish -l
+state=$HOME/.cache/tinyhat
+mkdir -p "$state"
+cp "$log" "$state/dwl.log"
+echo "$try" >"$state/session-failed"
+exec doas systemctl --no-block start tinyhat-console.service

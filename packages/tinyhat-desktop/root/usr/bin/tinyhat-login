@@ -1,0 +1,74 @@
+#!/bin/sh
+usage() {
+	echo "usage: ${0##*/} on|off|toggle|status" >&2
+	exit 2
+}
+save() {
+	mountpoint -q /persist || return 0
+	doas cp /etc/shadow /persist/shadow
+	if [ -e /etc/tinyhat/login-required ]; then
+		doas sh -c ': >/persist/login-required'
+	else
+		doas rm -f /persist/login-required
+	fi
+}
+newpassword() {
+	printf 'Logging in at start needs a password that is not the default one.\n\n'
+	while :; do
+		stty -echo
+		printf 'New password: '
+		read -r a
+		printf '\nType it again: '
+		read -r b
+		stty echo
+		printf '\n'
+		if [ -z "$a" ]; then
+			printf 'The password can not be empty.\n\n'
+		elif [ "$a" != "$b" ]; then
+			printf 'The passwords are not the same. Try again.\n\n'
+		elif [ "$a" = tinyhat ]; then
+			printf 'That is the default password. Choose another one.\n\n'
+		else
+			printf '%s:%s\n' "$(id -un)" "$a" | doas chpasswd && return 0
+			printf 'The password could not be set.\n\n'
+		fi
+	done
+}
+main() {
+	case ${1-} in
+	on)
+		if doas /usr/lib/tinyhat/default-password "$(id -un)"; then
+			tinyhat-term tinyhat-login --set-password || exec tinyhat-notice "Login at start is still off" 3
+		fi
+		doas mkdir -p /etc/tinyhat && doas sh -c ': >/etc/tinyhat/login-required' || exit 1
+		save
+		tinyhat-notice "Login at start is on: the password is asked for when Tiny Hat starts" 4
+		;;
+	off)
+		doas rm -f /etc/tinyhat/login-required || exit 1
+		save
+		tinyhat-notice "Login at start is off: Tiny Hat starts without asking for the password" 4
+		;;
+	toggle)
+		if [ -e /etc/tinyhat/login-required ]; then
+			main off
+		else
+			main on
+		fi
+		;;
+	status)
+		if [ -e /etc/tinyhat/login-required ]; then
+			echo on
+		else
+			echo off
+		fi
+		;;
+	--set-password)
+		newpassword
+		;;
+	*)
+		usage
+		;;
+	esac
+}
+main "$@"; exit

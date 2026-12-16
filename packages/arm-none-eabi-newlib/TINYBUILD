@@ -1,7 +1,7 @@
 _target = arm-none-eabi
 pkgname = $_target-newlib
 pkgver = 4.6.0.20260123
-pkgrel = 2
+pkgrel = 3
 _upstream_ver = $pkgver
 pkgdesc = 'A C standard library implementation intended for use on embedded systems, built with clang for the ARM7TDMI (Game Boy Advance)'
 arch = any
@@ -22,6 +22,10 @@ build {
     local export AR_FOR_TARGET = llvm-ar
     local export RANLIB_FOR_TARGET = llvm-ranlib
     local export LD_FOR_TARGET = ld.lld
+    local export READELF_FOR_TARGET = llvm-readelf
+    local export NM_FOR_TARGET = llvm-nm
+    local export OBJDUMP_FOR_TARGET = llvm-objdump
+    local export OBJCOPY_FOR_TARGET = llvm-objcopy
     local export CFLAGS_FOR_TARGET = "-mthumb -O2 -ffunction-sections -fdata-sections -ffile-prefix-map=$srcdir=. -Wno-unused-command-line-argument -Wno-unknown-pragmas"
     ../newlib-$_upstream_ver/configure \
         --target=$_target \

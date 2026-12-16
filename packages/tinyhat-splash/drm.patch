@@ -1,0 +1,431 @@
+diff --git a/arch/initcpio-hook b/arch/initcpio-hook
+index 3631fc7..d92296c 100755
+--- a/arch/initcpio-hook
++++ b/arch/initcpio-hook
+@@ -3,11 +3,11 @@
+ run_hook() {
+     grep -qw quiet /proc/cmdline || return 0
+     i=0
+-    while [ ! -c /dev/fb0 ] && [ "$i" -lt 20 ]; do
++    while [ ! -c /dev/dri/card0 ] && [ ! -c /dev/dri/card1 ] && [ "$i" -lt 20 ]; do
+         sleep 0.1
+         i=$((i + 1))
+     done
+-    [ -c /dev/fb0 ] || return 0
++    [ -c /dev/dri/card0 ] || [ -c /dev/dri/card1 ] || return 0
+     /usr/bin/tinyhat-splash
+     if [ -x /usr/lib/tinyhat-bootsplash/active ] && [ -p /run/tinyhat-splash ]; then
+         echo "hat / /usr/lib/tinyhat-bootsplash/active" >/run/tinyhat-splash
+diff --git a/arch/tinyhat-bootsplash-quit.service b/arch/tinyhat-bootsplash-quit.service
+index fddb058..7782755 100644
+--- a/arch/tinyhat-bootsplash-quit.service
++++ b/arch/tinyhat-bootsplash-quit.service
+@@ -1,7 +1,7 @@
+ [Unit]
+ Description=Stop the Tiny Hat boot splash
+ After=systemd-user-sessions.service
+-Before=display-manager.service getty@tty1.service
++Before=display-manager.service getty@tty1.service kmscon.service
+ 
+ [Service]
+ Type=oneshot
+diff --git a/splash/tinyhat-splash.c b/splash/tinyhat-splash.c
+index 056f599..1a622f0 100644
+--- a/splash/tinyhat-splash.c
++++ b/splash/tinyhat-splash.c
+@@ -1,9 +1,11 @@
+ #define _GNU_SOURCE
++#define _FILE_OFFSET_BITS 64
+ #include <errno.h>
+ #include <fcntl.h>
+ #include <grp.h>
+-#include <linux/fb.h>
+-#include <linux/kd.h>
++#include <dirent.h>
++#include <drm/drm.h>
++#include <drm/drm_mode.h>
+ #include <math.h>
+ #include <poll.h>
+ #include <signal.h>
+@@ -30,8 +32,8 @@
+ #define FIFO "/run/tinyhat-splash"
+ #define HAT_ACK "/run/tinyhat-splash.hat"
+ #define SHUTDOWN_DONE "/run/tinyhat-splash.done"
+-#define FBDEV "/dev/fb0"
+-#define TTY "/dev/tty1"
++#define RELEASED "/run/tinyhat-splash.released"
++#define DRI "/dev/dri"
+ #define FRAME_MS 80
+ #define BOOT_TIMEOUT_MS 120000
+ #define HAT_FIRST_MS 3000
+@@ -59,9 +61,10 @@ static struct {
+ 	unsigned char *mem;
+ 	size_t len;
+ 	unsigned line, offset;
+-	char id[16];
+-	struct fb_var_screeninfo var;
+-} fb = { -1, NULL, 0, 0, 0, "", { 0 } };
++	uint32_t handle, fb_id, crtc, conn;
++	dev_t rdev;
++	struct drm_mode_modeinfo mode;
++} fb = { -1, NULL, 0, 0, 0, 0, 0, 0, 0, 0, { 0 } };
+ 
+ static unsigned char *back;
+ static int W, H, BPP;
+@@ -71,12 +74,12 @@ static char failure[128];
+ static int failures;
+ static int progress = -1;
+ static long tick;
++static int released;
+ static volatile sig_atomic_t stop;
+ static struct {
+ 	int x, y, base, period, phase, shade;
+ } stars[MAXSTARS];
+ static int nstars, starsize;
+-static int handoff;
+ static int shutdown_mode, shutdown_anim, shutdown_frames, shutdown_done, hero = -1;
+ static unsigned char shutdown_cache[SHUTDOWN_FRAMES][LOW * LOW];
+ static long shutdown_t0, burst_t0 = -1;
+@@ -97,10 +100,7 @@ static long now_ms(void)
+ 
+ static uint32_t pack(Rgb c)
+ {
+-	const struct fb_var_screeninfo *v = &fb.var;
+-	return ((uint32_t)(c.r >> (8 - v->red.length)) << v->red.offset) |
+-	       ((uint32_t)(c.g >> (8 - v->green.length)) << v->green.offset) |
+-	       ((uint32_t)(c.b >> (8 - v->blue.length)) << v->blue.offset);
++	return (uint32_t)c.r << 16 | (uint32_t)c.g << 8 | c.b;
+ }
+ 
+ static void dirty(int x0, int y0, int x1, int y1)
+@@ -409,14 +409,24 @@ static void draw_status(void)
+ 	}
+ }
+ 
++static void damage(int x0, int y0, int x1, int y1)
++{
++	struct drm_clip_rect r = { (unsigned short)x0, (unsigned short)y0, (unsigned short)x1, (unsigned short)y1 };
++	struct drm_mode_fb_dirty_cmd d = { .fb_id = fb.fb_id, .num_clips = 1, .clips_ptr = (uintptr_t)&r };
++	ioctl(fb.fd, DRM_IOCTL_MODE_DIRTYFB, &d);
++}
++
+ static void blit(int x0, int y0, int x1, int y1)
+ {
+-	if (!fb.mem)
++	if (!fb.mem || released)
+ 		return;
+ 	clip(&x0, &y0, &x1, &y1);
++	if (x1 <= x0 || y1 <= y0)
++		return;
+ 	for (int y = y0; y < y1; y++)
+ 		memcpy(fb.mem + fb.offset + (size_t)y * fb.line + (size_t)x0 * BPP, back + ((size_t)y * W + x0) * BPP,
+ 		       (size_t)(x1 - x0) * BPP);
++	damage(x0, y0, x1, y1);
+ }
+ 
+ static int star_ok(int x, int y)
+@@ -579,11 +589,12 @@ static void draw_all(void)
+ 
+ static void flush(void)
+ {
+-	if (!fb.mem || dx1 <= dx0 || dy1 <= dy0)
++	if (!fb.mem || released || dx1 <= dx0 || dy1 <= dy0)
+ 		return;
+ 	for (int y = dy0; y < dy1; y++)
+ 		memcpy(fb.mem + fb.offset + (size_t)y * fb.line + (size_t)dx0 * BPP, back + ((size_t)y * W + dx0) * BPP,
+ 		       (size_t)(dx1 - dx0) * BPP);
++	damage(dx0, dy0, dx1, dy1);
+ 	dx0 = dy0 = dx1 = dy1 = 0;
+ }
+ 
+@@ -591,39 +602,159 @@ static void unmap(void)
+ {
+ 	if (fb.mem)
+ 		munmap(fb.mem, fb.len);
+-	if (fb.fd >= 0)
++	if (fb.fd >= 0) {
++		if (fb.fb_id)
++			ioctl(fb.fd, DRM_IOCTL_MODE_RMFB, &fb.fb_id);
++		if (fb.handle) {
++			struct drm_mode_destroy_dumb d = { fb.handle };
++			ioctl(fb.fd, DRM_IOCTL_MODE_DESTROY_DUMB, &d);
++		}
+ 		close(fb.fd);
++	}
+ 	fb.mem = NULL;
+ 	fb.fd = -1;
++	fb.fb_id = fb.handle = 0;
++}
++
++static int pick_output(int fd, uint32_t *crtc, uint32_t *conn, struct drm_mode_modeinfo *mode)
++{
++	uint32_t crtcs[16], conns[32], encs[32];
++	struct drm_mode_card_res res = { 0 };
++	if (ioctl(fd, DRM_IOCTL_MODE_GETRESOURCES, &res) || !res.count_crtcs || !res.count_connectors)
++		return 0;
++	if (res.count_crtcs > 16)
++		res.count_crtcs = 16;
++	if (res.count_connectors > 32)
++		res.count_connectors = 32;
++	if (res.count_encoders > 32)
++		res.count_encoders = 32;
++	res.count_fbs = 0;
++	res.crtc_id_ptr = (uintptr_t)crtcs;
++	res.connector_id_ptr = (uintptr_t)conns;
++	res.encoder_id_ptr = (uintptr_t)encs;
++	if (ioctl(fd, DRM_IOCTL_MODE_GETRESOURCES, &res))
++		return 0;
++	for (uint32_t i = 0; i < res.count_connectors; i++) {
++		struct drm_mode_modeinfo modes[64];
++		uint32_t cencs[8];
++		struct drm_mode_get_connector c = { .connector_id = conns[i] };
++		if (ioctl(fd, DRM_IOCTL_MODE_GETCONNECTOR, &c) || c.connection != 1 || !c.count_modes)
++			continue;
++		if (c.count_modes > 64)
++			c.count_modes = 64;
++		if (c.count_encoders > 8)
++			c.count_encoders = 8;
++		c.count_props = 0;
++		c.modes_ptr = (uintptr_t)modes;
++		c.encoders_ptr = (uintptr_t)cencs;
++		if (ioctl(fd, DRM_IOCTL_MODE_GETCONNECTOR, &c) || !c.count_modes)
++			continue;
++		*mode = modes[0];
++		for (uint32_t m = 0; m < c.count_modes; m++)
++			if (modes[m].type & DRM_MODE_TYPE_PREFERRED) {
++				*mode = modes[m];
++				break;
++			}
++		for (uint32_t e = 0; e < c.count_encoders; e++) {
++			struct drm_mode_get_encoder enc = { .encoder_id = cencs[e] };
++			if (ioctl(fd, DRM_IOCTL_MODE_GETENCODER, &enc))
++				continue;
++			if (enc.crtc_id && (!c.encoder_id || c.encoder_id == enc.encoder_id)) {
++				*crtc = enc.crtc_id;
++				*conn = conns[i];
++				return 1;
++			}
++			for (uint32_t k = 0; k < res.count_crtcs; k++)
++				if (enc.possible_crtcs & (1u << k)) {
++					*crtc = crtcs[k];
++					*conn = conns[i];
++					return 1;
++				}
++		}
++	}
++	return 0;
++}
++
++static int open_card(char *path, size_t size, uint32_t *crtc, uint32_t *conn, struct drm_mode_modeinfo *mode)
++{
++	DIR *d = opendir(DRI);
++	struct dirent *e;
++	int best = -1;
++	char name[300] = "";
++	if (!d)
++		return -1;
++	while ((e = readdir(d)))
++		if (!strncmp(e->d_name, "card", 4) && (!name[0] || strcmp(e->d_name, name) < 0)) {
++			char p[300];
++			int fd;
++			uint32_t cr, co;
++			struct drm_mode_modeinfo m;
++			snprintf(p, sizeof(p), DRI "/%s", e->d_name);
++			fd = open(p, O_RDWR | O_CLOEXEC);
++			if (fd < 0)
++				continue;
++			if (!pick_output(fd, &cr, &co, &m)) {
++				close(fd);
++				continue;
++			}
++			if (best >= 0)
++				close(best);
++			best = fd;
++			*crtc = cr, *conn = co, *mode = m;
++			snprintf(name, sizeof(name), "%s", e->d_name);
++			snprintf(path, size, "%s", p);
++		}
++	closedir(d);
++	return best;
+ }
+ 
+ static int map(void)
+ {
+-	struct fb_fix_screeninfo fix;
+-	int fd = open(FBDEV, O_RDWR | O_CLOEXEC);
++	char path[300];
++	struct stat st;
++	uint32_t crtc, conn;
++	struct drm_mode_modeinfo mode;
++	int fd = open_card(path, sizeof(path), &crtc, &conn, &mode);
+ 	if (fd < 0)
+ 		return 0;
+-	if (ioctl(fd, FBIOGET_FSCREENINFO, &fix) || ioctl(fd, FBIOGET_VSCREENINFO, &fb.var) ||
+-	    (fb.var.bits_per_pixel != 16 && fb.var.bits_per_pixel != 24 && fb.var.bits_per_pixel != 32)) {
++	struct drm_mode_create_dumb cd = { .width = mode.hdisplay, .height = mode.vdisplay, .bpp = 32 };
++	if (ioctl(fd, DRM_IOCTL_MODE_CREATE_DUMB, &cd)) {
+ 		close(fd);
+ 		return 0;
+ 	}
+-	unmap();
+-	fb.fd = fd;
+-	fb.len = fix.smem_len;
+-	fb.line = fix.line_length;
+-	memcpy(fb.id, fix.id, sizeof(fb.id));
+-	fb.mem = mmap(NULL, fb.len, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
+-	if (fb.mem == MAP_FAILED) {
+-		fb.mem = NULL;
+-		unmap();
++	struct drm_mode_fb_cmd fc = { .width = cd.width, .height = cd.height, .pitch = cd.pitch, .bpp = 32, .depth = 24,
++				      .handle = cd.handle };
++	struct drm_mode_map_dumb md = { .handle = cd.handle };
++	unsigned char *mem = MAP_FAILED;
++	if (!ioctl(fd, DRM_IOCTL_MODE_ADDFB, &fc) && !ioctl(fd, DRM_IOCTL_MODE_MAP_DUMB, &md))
++		mem = mmap(NULL, cd.size, PROT_READ | PROT_WRITE, MAP_SHARED, fd, (off_t)md.offset);
++	if (mem == MAP_FAILED) {
++		if (fc.fb_id)
++			ioctl(fd, DRM_IOCTL_MODE_RMFB, &fc.fb_id);
++		struct drm_mode_destroy_dumb dd = { cd.handle };
++		ioctl(fd, DRM_IOCTL_MODE_DESTROY_DUMB, &dd);
++		close(fd);
+ 		return 0;
+ 	}
+-	BPP = (int)fb.var.bits_per_pixel / 8;
+-	fb.offset = fb.var.yoffset * fb.line + fb.var.xoffset * (unsigned)BPP;
+-	if ((int)fb.var.xres != W || (int)fb.var.yres != H || !back) {
+-		W = (int)fb.var.xres;
+-		H = (int)fb.var.yres;
++	struct drm_mode_crtc sc = { .set_connectors_ptr = (uintptr_t)&conn, .count_connectors = 1, .crtc_id = crtc,
++				    .fb_id = fc.fb_id, .mode_valid = 1, .mode = mode };
++	ioctl(fd, DRM_IOCTL_MODE_SETCRTC, &sc);
++	unmap();
++	fb.fd = fd;
++	fb.mem = mem;
++	fb.len = cd.size;
++	fb.line = cd.pitch;
++	fb.offset = 0;
++	fb.handle = cd.handle;
++	fb.fb_id = fc.fb_id;
++	fb.crtc = crtc;
++	fb.conn = conn;
++	fb.mode = mode;
++	fb.rdev = stat(path, &st) ? 0 : st.st_rdev;
++	BPP = 4;
++	if ((int)cd.width != W || (int)cd.height != H || !back) {
++		W = (int)cd.width;
++		H = (int)cd.height;
+ 		free(back);
+ 		back = malloc((size_t)W * H * 4);
+ 		if (!back)
+@@ -635,16 +766,28 @@ static int map(void)
+ 
+ static int fb_changed(void)
+ {
+-	struct fb_fix_screeninfo fix;
+-	struct fb_var_screeninfo var;
+-	int changed = 0, fd = open(FBDEV, O_RDONLY | O_CLOEXEC);
++	char path[300];
++	struct stat st;
++	uint32_t crtc, conn;
++	struct drm_mode_modeinfo mode;
++	struct drm_mode_crtc cur = { .crtc_id = fb.crtc };
++	int fd;
++	if (fb.fd < 0)
++		return 1;
++	if (ioctl(fb.fd, DRM_IOCTL_MODE_GETCRTC, &cur))
++		return 1;
++	if (cur.fb_id != fb.fb_id) {
++		struct drm_mode_crtc sc = { .set_connectors_ptr = (uintptr_t)&fb.conn, .count_connectors = 1,
++					    .crtc_id = fb.crtc, .fb_id = fb.fb_id, .mode_valid = 1, .mode = fb.mode };
++		ioctl(fb.fd, DRM_IOCTL_MODE_SETCRTC, &sc);
++		dirty(0, 0, W, H);
++	}
++	fd = open_card(path, sizeof(path), &crtc, &conn, &mode);
+ 	if (fd < 0)
+ 		return 0;
+-	if (!ioctl(fd, FBIOGET_FSCREENINFO, &fix) && !ioctl(fd, FBIOGET_VSCREENINFO, &var))
+-		changed = memcmp(fix.id, fb.id, sizeof(fb.id)) || var.xres != fb.var.xres || var.yres != fb.var.yres ||
+-			  var.bits_per_pixel != fb.var.bits_per_pixel;
+ 	close(fd);
+-	return changed;
++	return stat(path, &st) || st.st_rdev != fb.rdev || mode.hdisplay != fb.mode.hdisplay ||
++	       mode.vdisplay != fb.mode.vdisplay;
+ }
+ 
+ static void command(char *line)
+@@ -679,7 +822,12 @@ static void command(char *line)
+ 		stop = 1;
+ 	} else if (!strcmp(line, "handoff")) {
+ 		stop = 1;
+-		handoff = 1;
++	} else if (!strcmp(line, "release")) {
++		flush();
++		if (fb.fd >= 0)
++			ioctl(fb.fd, DRM_IOCTL_DROP_MASTER, 0);
++		released = 1;
++		close(open(RELEASED, O_WRONLY | O_CREAT | O_CLOEXEC, 0644));
+ 	} else if (!strcmp(line, "burst")) {
+ 		if (burst_t0 < 0)
+ 			burst_t0 = now_ms();
+@@ -699,7 +847,7 @@ int main(int argc, char *argv[])
+ 	char buf[512];
+ 	size_t have = 0;
+ 	long start, last_check = 0, last_full = 0;
+-	int ff, tty;
++	int ff;
+ 	shutdown_mode = argc > 1 && !strcmp(argv[1], "--shutdown");
+ 	shutdown_t0 = now_ms();
+ 	if (fork() > 0)
+@@ -712,15 +860,13 @@ int main(int argc, char *argv[])
+ 	unlink(FIFO);
+ 	unlink(HAT_ACK);
+ 	unlink(SHUTDOWN_DONE);
++	unlink(RELEASED);
+ 	if (mkfifo(FIFO, 0600) || chmod(FIFO, 0622) || (ff = open(FIFO, O_RDWR | O_NONBLOCK | O_CLOEXEC)) < 0)
+ 		return 1;
+ 	if (!map()) {
+ 		unlink(FIFO);
+ 		return 1;
+ 	}
+-	tty = open(TTY, O_RDWR | O_NOCTTY | O_CLOEXEC);
+-	if (tty >= 0)
+-		ioctl(tty, KDSETMODE, KD_GRAPHICS);
+ 	if (shutdown_mode && argc > 2 && access(argv[2], X_OK) == 0) {
+ 		char spec[4096];
+ 		snprintf(spec, sizeof(spec), "/ %s", argv[2]);
+@@ -759,7 +905,7 @@ int main(int argc, char *argv[])
+ 		tick = shutdown_anim ? (t - shutdown_t0) / FRAME_MS : t / FRAME_MS;
+ 		if (!shutdown_mode && t - start > BOOT_TIMEOUT_MS)
+ 			break;
+-		if (t - last_check >= 500) {
++		if (!released && t - last_check >= 500) {
+ 			last_check = t;
+ 			if (fb_changed())
+ 				map();
+@@ -780,13 +926,6 @@ int main(int argc, char *argv[])
+ 			shutdown_done = 1;
+ 			close(open(SHUTDOWN_DONE, O_WRONLY | O_CREAT | O_CLOEXEC, 0644));
+ 		}
+-		if (tty >= 0) {
+-			int mode;
+-			if (!ioctl(tty, KDGETMODE, &mode) && mode != KD_GRAPHICS) {
+-				ioctl(tty, KDSETMODE, KD_GRAPHICS);
+-				dirty(0, 0, W, H);
+-			}
+-		}
+ 		if (!shutdown_mode && t - last_full >= 2000) {
+ 			last_full = t;
+ 			dirty(0, 0, W, H);
+@@ -796,11 +935,7 @@ int main(int argc, char *argv[])
+ 	hat_stop();
+ 	unlink(FIFO);
+ 	unlink(HAT_ACK);
+-	if (tty >= 0) {
+-		if (!handoff)
+-			ioctl(tty, KDSETMODE, KD_TEXT);
+-		close(tty);
+-	}
++	unlink(RELEASED);
+ 	unmap();
+ 	return 0;
+ }

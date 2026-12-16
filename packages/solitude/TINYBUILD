@@ -1,0 +1,48 @@
+pkgname = solitude
+pkgver = 0.1.0
+pkgrel = 1
+_commit = 421a963058e5497b50fa9f24e9fef7341aa470e9
+_tesserae = a43e56aa7312c1710160acbbe25d383d91046951
+pkgdesc = 'Solitaire card games: Klondike, FreeCell, Spider, Pyramid, Golf, TriPeaks, Yukon and more, ported to SDL3'
+arch = i486 i686 x86_64 x86_64_v3 aarch64
+url = https://liamoc.itch.io/mep-solitude
+license = 'BSD-3-Clause AND CC0-1.0'
+depends = glibc libgcc sdl3
+makedepends = cargo git
+nvchecker = source=git git=https://github.com/liamoc/desktop_games.git use_commit=true
+source = (
+    "git+https://github.com/liamoc/desktop_games#commit=$_commit"
+    "git+https://github.com/liamoc/tesserae#commit=$_tesserae"
+    sdl3.patch
+    solitude.desktop
+)
+sha256sums = (
+    80f657007d4967da6b1f0637acc203a93a629a21bd15adcb53e941c445b52b74
+    5cb64ce507c38c5f6f5b2131669bfdaab2cda8a75cab0ede78402fd38970a8f6
+    0ba0aa152caee18e672590a566718ddd3c6f3204ac2649f3cb13ecd6443948a7
+    2bf5be8ed858b0abea12fb457a9445cc0c762596a797af1230829ae6d99fae6e
+)
+flags = arch
+
+options += network
+
+prepare {
+    cd desktop_games
+    rm -rf tesserae .cargo
+    cp -a ../tesserae tesserae
+    patch -Np1 -i ../sdl3.patch
+    cargo fetch --locked --target "$(rustc --print host-tuple)"
+}
+
+build {
+    cd desktop_games
+    cargo build --release --frozen -p solitude
+}
+
+package {
+    cd desktop_games
+    install -Dm755 target/release/solitude "$pkgdir/usr/bin/solitude"
+    install -Dm644 solitude/icon@2x.png "$pkgdir/usr/share/pixmaps/solitude.png"
+    install -Dm644 ../solitude.desktop "$pkgdir/usr/share/applications/solitude.desktop"
+    install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

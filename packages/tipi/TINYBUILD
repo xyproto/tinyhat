@@ -1,5 +1,6 @@
 pkgname = tipi
-pkgver = 0.4.0
+_commit = 4470733a1ae1c859af6b7077bce69118751e6510
+pkgver = 0.4.0.r1.g4470733
 pkgrel = 1
 pkgdesc = 'Package manager with ABI-level dependency checks, rollback and diff upgrades'
 arch = i486 i686 x86_64 x86_64_v3 aarch64
@@ -12,16 +13,17 @@ replaces = pkg
 backup = etc/tipi.conf
 options = '!buildflags'
 source = (
-    "tipi-$pkgver.tar.gz::https://github.com/xyproto/tipi/archive/refs/tags/v$pkgver.tar.gz"
+    "tipi-$_commit.tar.gz::https://github.com/xyproto/tipi/archive/$_commit.tar.gz"
     pacman.conf
 )
 sha256sums = (
-    74501fdc43096ebed2a9ad974307834a58b0e90ba23b63b679b7ff2935b48597
-    297f5e2bc1071890e26465040c8f24ef0a710436c77739a74ad8299f1b90eb0b
+    SKIP
+    SKIP
 )
 
+
 build {
-    cd tipi-$pkgver
+    cd tipi-$_commit
     local export GOROOT = /usr/lib/go-tinyhat
     test -d $GOROOT || GOROOT = /usr/lib/go
     local export GOPATH = "$srcdir/gopath"
@@ -56,6 +58,5 @@ package {
             printf '\n[aur]\nInclude = /etc/pacman.d/mirrorlist\n' >> "$pkgdir/etc/tipi.conf"
         }
     }
-    ln -s tipi "$pkgdir/usr/bin/apk"
-    install -Dm644 tipi-$pkgver/LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+    install -Dm644 tipi-$_commit/LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
 }

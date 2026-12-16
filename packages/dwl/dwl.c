@@ -372,7 +372,6 @@ static Buffer *bufmon(Monitor *m);
 static void bufrelease(struct wl_listener *listener, void *data);
 static void buttonpress(struct wl_listener *listener, void *data);
 static void capturerequest(struct wl_listener *listener, void *data);
-static void chvt(const Arg *arg);
 static void checkidleinhibitor(struct wlr_surface *exclude);
 static void cleanup(void);
 static void cleanupmon(struct wl_listener *listener, void *data);
@@ -773,7 +772,6 @@ static const struct {
 	{ "togglelayout", togglelayout, 0 },
 	{ "focusmon", focusmon, 'd' },
 	{ "tagmon", tagmon, 'd' },
-	{ "chvt", chvt, 'u' },
 	{ "next_background", nextbackground, 0 },
 	{ "quit", quit, 0 },
 };
@@ -2436,12 +2434,6 @@ capturerequest(struct wl_listener *listener, void *data)
 		request, view->image_capture_source);
 
 	client_set_suspended(view, 0);
-}
-
-void
-chvt(const Arg *arg)
-{
-	wlr_session_change_vt(session, arg->ui);
 }
 
 void
@@ -6421,7 +6413,7 @@ keybinding(uint32_t mods, xkb_keysym_t sym)
 		}
 	}
 	for (k = keys; k < END(keys); k++) {
-		if (confloaded && k->func != quit && k->func != chvt)
+		if (confloaded && k->func != quit)
 			continue;
 		if (CLEANMASK(mods) == CLEANMASK(k->mod) && sym == k->keysym && k->func)
 			return k;

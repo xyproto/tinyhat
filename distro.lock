@@ -14,8 +14,6 @@ toolpkgs = [
     "archlinux-keyring",
     "archlinux-wallpaper",
     "argyllcms",
-    "arm-none-eabi-binutils",
-    "arm-none-eabi-gcc",
     "arm-none-eabi-newlib",
     "asciidoctor",
     "autoconf",
@@ -120,6 +118,7 @@ toolpkgs = [
     "joe",
     "jomon",
     "kbd",
+    "kmscon",
     "ladspa-host",
     "lazygit",
     "lemon",
@@ -130,7 +129,6 @@ toolpkgs = [
     "libinput-tools",
     "libitm.so",
     "libmakepkg-dropins",
-    "libquadmath.so",
     "libresprite",
     "libretro-blastem",
     "libretro-nestopia",
@@ -429,6 +427,7 @@ harfbuzz = ["harfbuzz"]
 htop = ["htop"]
 hwdata = ["hwdata"]
 iana-etc = ["iana-etc"]
+icode = ["icode"]
 impala = ["impala"]
 inetutils = ["inetutils"]
 innoextract = ["innoextract"]
@@ -443,6 +442,7 @@ json-glib = ["json-glib"]
 kbd = ["kbd"]
 keyutils = ["keyutils"]
 kmod = ["kmod"]
+kmscon = ["kmscon"]
 koules = ["koules"]
 krb5 = ["krb5"]
 lame = ["lame"]
@@ -510,6 +510,7 @@ libthai = ["libthai"]
 libtheora = ["libtheora"]
 libtiff = ["libtiff"]
 libtirpc = ["libtirpc"]
+libtsm = ["libtsm"]
 libunistring = ["libunistring"]
 libunwind = ["libunwind"]
 liburcu = ["liburcu"]
@@ -612,6 +613,7 @@ setconf = ["setconf"]
 shadow = ["shadow"]
 shared-mime-info = ["shared-mime-info"]
 sl = ["sl"]
+solitude = ["solitude"]
 soltys = ["soltys"]
 soundfont-generaluser-gs = ["soundfont-generaluser-gs"]
 spandsp = ["spandsp"]
@@ -647,6 +649,7 @@ tinyhat-games = ["tinyhat-games"]
 tinyhat-gtk-theme = ["tinyhat-gtk-theme"]
 tinyhat-gui = ["tinyhat-gui"]
 tinyhat-guru = ["tinyhat-guru"]
+tinyhat-install = ["tinyhat-install"]
 tinyhat-keyring = ["tinyhat-keyring"]
 tinyhat-mixer = ["tinyhat-mixer"]
 tinyhat-mountroot = []
@@ -821,6 +824,7 @@ htop = ["htop"]
 hwdata = ["hwdata"]
 i486-cross = []
 iana-etc = ["iana-etc"]
+icode = ["icode"]
 impala = ["impala"]
 inetutils = ["inetutils"]
 innoextract = ["innoextract"]
@@ -835,6 +839,7 @@ json-glib = ["json-glib"]
 kbd = ["kbd"]
 keyutils = ["keyutils"]
 kmod = ["kmod"]
+kmscon = ["kmscon"]
 koules = ["koules"]
 krb5 = ["krb5"]
 lame = ["lame"]
@@ -903,6 +908,7 @@ libthai = ["libthai"]
 libtheora = ["libtheora"]
 libtiff = ["libtiff"]
 libtirpc = ["libtirpc"]
+libtsm = ["libtsm"]
 libunistring = ["libunistring"]
 libunwind = ["libunwind"]
 liburcu = ["liburcu"]
@@ -1003,6 +1009,7 @@ shadow = ["shadow"]
 shared-mime-info = ["shared-mime-info"]
 sl = ["sl"]
 sof-bin = ["sof-firmware"]
+solitude = ["solitude"]
 soltys = ["soltys"]
 soundfont-generaluser-gs = ["soundfont-generaluser-gs"]
 spandsp = ["spandsp"]
@@ -1035,6 +1042,7 @@ tinyhat-games = ["tinyhat-games"]
 tinyhat-gtk-theme = ["tinyhat-gtk-theme"]
 tinyhat-gui = ["tinyhat-gui"]
 tinyhat-guru = ["tinyhat-guru"]
+tinyhat-install = ["tinyhat-install"]
 tinyhat-keyring = ["tinyhat-keyring"]
 tinyhat-mixer = ["tinyhat-mixer"]
 tinyhat-notify = ["tinyhat-notify"]
@@ -1161,7 +1169,7 @@ file = { repo = "core", version = "5.48-1", file = "file-5.48-1-aarch64.pkg.tar.
 filesystem = { repo = "core", version = "2025.10.12-1", file = "filesystem-2025.10.12-1-any.pkg.tar.xz", sha256 = "228b63ef4a88501a68856231a19325a1ad31d92016a692d0a8be181edc70703f" }
 findutils = { repo = "core", version = "4.11.0-1", file = "findutils-4.11.0-1-aarch64.pkg.tar.xz", sha256 = "83bacaa55d1b28e5d800adf969221458695f0eb5cf7d300e2cb26a7b78f9c321" }
 flac = { repo = "extra", version = "1.5.0-1", file = "flac-1.5.0-1-aarch64.pkg.tar.xz", sha256 = "100b54b7c4efbb41f1f18a560825477f9f403b6996a226dd86ca5227f0a6b83e" }
-flex = { repo = "core", version = "2.7.15-1", file = "flex-2.7.15-1-aarch64.pkg.tar.xz", sha256 = "7a648a542af59405f84c68553c14defea3ff8f29a16ba6be38a2129a1d7c912d" }
+flex = { repo = "core", version = "2.7.20-1", file = "flex-2.7.20-1-aarch64.pkg.tar.xz", sha256 = "d34d0fc866f342532fe230b29351bc75073cba8ca9e460c51fa4e5a1d10543e0" }
 fmt = { repo = "extra", version = "12.2.0-1", file = "fmt-12.2.0-1-aarch64.pkg.tar.xz", sha256 = "c4236f71fbcbff20d7e28b69a844ed6868f1c9ebb9e7b8cd236c1de2ded7618a" }
 fontconfig = { repo = "extra", version = "2:2.18.4-1", file = "fontconfig-2:2.18.4-1-aarch64.pkg.tar.xz", sha256 = "d68515befe913772867f35a740f7d6d1067874f6b38ef5133d42dd28b7a89ab4" }
 freetype2 = { repo = "extra", version = "2.15.0-1", file = "freetype2-2.15.0-1-aarch64.pkg.tar.xz", sha256 = "9f155b171de0169d9b87b9ad8ac1effb8aa226bf6dcc631c2b0f2a495738d7d0" }
@@ -1210,7 +1218,7 @@ jsoncpp = { repo = "extra", version = "1.9.8-1", file = "jsoncpp-1.9.8-1-aarch64
 kbd = { repo = "core", version = "2.10.0-1", file = "kbd-2.10.0-1-aarch64.pkg.tar.xz", sha256 = "05072eacf9417bc06c1369f91de46561682ccdd895767248ed8147abe679fe87" }
 keyutils = { repo = "core", version = "1.6.3-4", file = "keyutils-1.6.3-4-aarch64.pkg.tar.xz", sha256 = "7ee05c67895771b838dc035219290095e79866c61ce63bd726b002df7dfbfdd5" }
 kmod = { repo = "core", version = "34.4-1", file = "kmod-34.4-1-aarch64.pkg.tar.xz", sha256 = "395427fde05de216255373242b12144da2a2dbed1f45e89052aeee55121d4bed" }
-krb5 = { repo = "core", version = "1.22.2-2", file = "krb5-1.22.2-2-aarch64.pkg.tar.xz", sha256 = "9eaf616da77aba5ff10808d4a27a13e70c7a71886a0e767b1d5efbfc80548fff" }
+krb5 = { repo = "core", version = "1.22.4-1", file = "krb5-1.22.4-1-aarch64.pkg.tar.xz", sha256 = "2bd46619054f29539dbc4c9d49aa84d22f5af17721a12e7f0e650798bb49780d" }
 lame = { repo = "extra", version = "4.0-1", file = "lame-4.0-1-aarch64.pkg.tar.xz", sha256 = "38f9981bc4f9ecb5d42263ea5a2f9c19531364d57b3b34b0bfa6e8d9601fc24f" }
 leancrypto = { repo = "core", version = "1.9.1-1", file = "leancrypto-1.9.1-1-aarch64.pkg.tar.xz", sha256 = "dff917183d2a2149c6a698ca3bbf6f645accdcf632b404159ff85d4e4a711fbb" }
 libaio = { repo = "core", version = "0.3.113-5", file = "libaio-0.3.113-5-aarch64.pkg.tar.xz", sha256 = "18af1ae9233952a6a505f09cc632b09b2eff5898ebff7e1e931829146169de47" }
@@ -1236,14 +1244,14 @@ libgcc = { repo = "core", version = "16.1.1+r12+g301eb08fa2c5-1", file = "libgcc
 libgcrypt = { repo = "core", version = "1.12.5-1", file = "libgcrypt-1.12.5-1-aarch64.pkg.tar.xz", sha256 = "c471781b83c1753d21b74d204439b3cd544381b8f6ccf3ef0cf3c2cb8391a094" }
 libgfortran = { repo = "core", version = "16.1.1+r12+g301eb08fa2c5-1", file = "libgfortran-16.1.1+r12+g301eb08fa2c5-1-aarch64.pkg.tar.xz", sha256 = "08b86638b136c637713115b5de78e04fb25310eaf16fe4db21a16510c591cc12" }
 libgirepository = { repo = "extra", version = "1.86.0-2", file = "libgirepository-1.86.0-2-aarch64.pkg.tar.xz", sha256 = "c9c9715f03a1b4bbbd9e03c203275f4571a4c8b6bd1e5307eafc02ebf1789fed" }
-libgit2 = { repo = "extra", version = "1:1.9.7-2", file = "libgit2-1:1.9.7-2-aarch64.pkg.tar.xz", sha256 = "61e745c2c8366ac751b02846e2bbdc9f3cee7878499b67e0cd876f982c1576b6" }
+libgit2 = { repo = "extra", version = "1:1.9.8-1", file = "libgit2-1:1.9.8-1-aarch64.pkg.tar.xz", sha256 = "9c4cb4af6c34ae5a472a17dfc86269bd4396e8526c31f297d9c6341725b8a5d8" }
 libglvnd = { repo = "extra", version = "1.7.1-1", file = "libglvnd-1.7.1-1-aarch64.pkg.tar.xz", sha256 = "15c792ef5fa3c937693f8a581f8ced9d9b60710a4fa61bdaa5e5a16b434bee6b" }
 libgomp = { repo = "core", version = "16.1.1+r12+g301eb08fa2c5-1", file = "libgomp-16.1.1+r12+g301eb08fa2c5-1-aarch64.pkg.tar.xz", sha256 = "117e58e103b45888561d7e39b69b5632ee16ac0b2e6e36c6f91f51f70ff85183" }
 libgpg-error = { repo = "core", version = "1.62-1", file = "libgpg-error-1.62-1-aarch64.pkg.tar.xz", sha256 = "36edaa7e7e37fd4c6f6f05154774e29561046191b87dab431c1ecdb863b75be4" }
 libgudev = { repo = "extra", version = "238-4", file = "libgudev-238-4-aarch64.pkg.tar.xz", sha256 = "bdb77f57d81268f03b5f38ff74de80d319a39c391cd3f8b5149feadd15a10abe" }
 libidn2 = { repo = "core", version = "2.3.8-1", file = "libidn2-2.3.8-1-aarch64.pkg.tar.xz", sha256 = "43224d721d0afb6bc99af5c7a546dd0c7cff44b597224fc5f5f8d6c5a7c14d89" }
 libinih = { repo = "core", version = "62-2", file = "libinih-62-2-aarch64.pkg.tar.xz", sha256 = "c561dff1db53c3b11bcef7e694e6b9dc4b36133ff81038e52777568ba470f1fc" }
-libinput = { repo = "extra", version = "1.32.0-2", file = "libinput-1.32.0-2-aarch64.pkg.tar.xz", sha256 = "019546ccb6375df4f4bccf586161678dba0bce12d320c5b986b667e409190b79" }
+libinput = { repo = "extra", version = "1.33.0-1", file = "libinput-1.33.0-1-aarch64.pkg.tar.xz", sha256 = "e7a06228023560c5e217b0ec45baf27c22a4e4c302e68a01c06aa75098232acf" }
 libisl = { repo = "core", version = "0.28-1", file = "libisl-0.28-1-aarch64.pkg.tar.xz", sha256 = "09fbdc36a162be970ca6a2bdf95e778b998eeaacfc1655a8d73ae262ad1f9298" }
 libisoburn = { repo = "extra", version = "1.5.8.2-1", file = "libisoburn-1.5.8.2-1-aarch64.pkg.tar.xz", sha256 = "de67177c4b9867014a9f83a2db4cfeddec87a426704bf67e06a45d561b96bb7a" }
 libisofs = { repo = "extra", version = "1.5.8.2-2", file = "libisofs-1.5.8.2-2-aarch64.pkg.tar.xz", sha256 = "7894d1aecb38a2f1a8daea261833775718de3926ac0f5f369d06036060d1cf30" }
@@ -1323,7 +1331,7 @@ lz4 = { repo = "core", version = "1:1.11.1-1", file = "lz4-1:1.11.1-1-aarch64.pk
 lzo = { repo = "core", version = "2.10-5", file = "lzo-2.10-5-aarch64.pkg.tar.xz", sha256 = "7831512f18a7764b64f04c2c3483405c7576aefaf543b3fcfd462721afcf3c7d" }
 m4 = { repo = "core", version = "1.4.21-2", file = "m4-1.4.21-2-aarch64.pkg.tar.xz", sha256 = "9bb3f7d0c943311c4e0423e4b723a7f4d62b1bd1b955e4b2b95c83fb01434028" }
 make = { repo = "core", version = "4.4.1-3", file = "make-4.4.1-3-aarch64.pkg.tar.xz", sha256 = "c5c8b56bfbacd875d72823f10c910747714730c4180994d94a176c89ecea1e06" }
-mesa = { repo = "extra", version = "1:26.3.1-3", file = "mesa-1:26.3.1-3-aarch64.pkg.tar.xz", sha256 = "1aac151ff03544a0515a1d6d82a2c4bbab9c0371336ed26496ed46612d1d0c8c" }
+mesa = { repo = "extra", version = "1:26.3.2-1", file = "mesa-1:26.3.2-1-aarch64.pkg.tar.xz", sha256 = "b9f22ab1e441232dcc3b5b8ddd823ed209237250f67a7acffe7a37da06bbe689" }
 meson = { repo = "extra", version = "1.12.1-2", file = "meson-1.12.1-2-any.pkg.tar.xz", sha256 = "8b5f5b2168be053485f512debbb935f189c4b19f9a79d0e201fc91ccb5d15492" }
 mpdecimal = { repo = "core", version = "4.0.1-3", file = "mpdecimal-4.0.1-3-aarch64.pkg.tar.xz", sha256 = "388611eba7f9b0dddcc03adb4f28bcb8fd2c42fbd8c930ca6b9b0f9e4ece0f1e" }
 mpfr = { repo = "core", version = "4.2.2-1", file = "mpfr-4.2.2-1-aarch64.pkg.tar.xz", sha256 = "6ae04b170fe6aed89519f0b2cba2f60a34e8a8ea74963e8f3619b12ddefc5117" }
@@ -1349,7 +1357,7 @@ pam = { repo = "core", version = "1.7.3-1", file = "pam-1.7.3-1-aarch64.pkg.tar.
 pambase = { repo = "core", version = "20260616-1", file = "pambase-20260616-1-any.pkg.tar.xz", sha256 = "8824b4ddde15770edd4a760901b4c73add68bb18f639ded8316024bc1ab0210f" }
 patch = { repo = "core", version = "2.8.1-1", file = "patch-2.8.1-1-aarch64.pkg.tar.xz", sha256 = "7f4463475dec756cab93cdfc678eb612177ea1ffa734d74585aa5b6cc4f4dde9" }
 patchelf = { repo = "extra", version = "0.19.3-1", file = "patchelf-0.19.3-1-aarch64.pkg.tar.xz", sha256 = "e0419cf2419f339ba234cd241b568b7b5a965b100c207673b7b42c4db5bd4d15" }
-pcre2 = { repo = "core", version = "10.49-1", file = "pcre2-10.49-1-aarch64.pkg.tar.xz", sha256 = "8334385fdb4ed51807d6345cbe23c961ada160b589855d362c28127f5065a5a6" }
+pcre2 = { repo = "core", version = "10.50-1", file = "pcre2-10.50-1-aarch64.pkg.tar.xz", sha256 = "27942ba53670209b0450a23be6a4e2c324c4491edfdce7f5b7b3f20fb75ec7d1" }
 perl = { repo = "core", version = "5.44.0-1", file = "perl-5.44.0-1-aarch64.pkg.tar.xz", sha256 = "9b2156550793a373a7a288edc9143d20918bfc0503c78060ef6677926f04f4e2" }
 pinentry = { repo = "core", version = "1.3.3-1", file = "pinentry-1.3.3-1-aarch64.pkg.tar.xz", sha256 = "a4e7aea581effe0bcd2c90ad7062597ac83bab88116cf31cda21940ca626a1c1" }
 pipewire = { repo = "extra", version = "1:1.6.12-1", file = "pipewire-1:1.6.12-1-aarch64.pkg.tar.xz", sha256 = "b75a2f2d3bf5d5ed44bf54d058b49bad18ed3018542728aa2a7385b1fedcf15c" }
@@ -1393,7 +1401,7 @@ sccache = { repo = "extra", version = "0.18.0-1", file = "sccache-0.18.0-1-aarch
 scdoc = { repo = "extra", version = "1.11.5-1", file = "scdoc-1.11.5-1-aarch64.pkg.tar.xz", sha256 = "d8afceb6ff7714f0b0086062a26c0296661f7532e69ec2143155fdbbd466175b" }
 seatd = { repo = "extra", version = "0.9.3-1", file = "seatd-0.9.3-1-aarch64.pkg.tar.xz", sha256 = "0eb64d4af642f43af2309176be32e66534f84cb03edd49ad0666fc6a1c4063b7" }
 sed = { repo = "core", version = "4.10-2", file = "sed-4.10-2-aarch64.pkg.tar.xz", sha256 = "06d68115408b4ab7ca59b9e6f386dcc1015bdb0033686d115d6621711602ed8e" }
-shadow = { repo = "core", version = "4.20.4.arch1-1", file = "shadow-4.20.4.arch1-1-aarch64.pkg.tar.xz", sha256 = "6afdd9564a1259c2a4f81e033d11aff55384d4ef89bde72c06be6fd744e18435" }
+shadow = { repo = "core", version = "4.20.5.arch1-1", file = "shadow-4.20.5.arch1-1-aarch64.pkg.tar.xz", sha256 = "b1c6f3d6dfa68cb99dc634f0d49ab7768fc1f27a7ce10752d4b82078ca8d2624" }
 source-highlight = { repo = "extra", version = "3.1.9-19", file = "source-highlight-3.1.9-19-aarch64.pkg.tar.xz", sha256 = "a57c75341cead24523eb282a4ba8e739e0a560fdd49325fe5025504f28b42b4d" }
 spirv-headers = { repo = "extra", version = "1:1.4.363.0-1", file = "spirv-headers-1:1.4.363.0-1-any.pkg.tar.xz", sha256 = "9f73b4f89a82ffcba74870ed205328fe633617629e79a453a9fb93ac7bb801d3" }
 spirv-llvm-translator = { repo = "extra", version = "23.1.4-1", file = "spirv-llvm-translator-23.1.4-1-aarch64.pkg.tar.xz", sha256 = "4ae77730810b994d3680ae03ad356a5629873bb1e6dda242ffc5931cabb71d76" }
@@ -1509,7 +1517,7 @@ file = { repo = "core", version = "5.48-1", file = "file-5.48-1-x86_64.pkg.tar.z
 filesystem = { repo = "core", version = "2025.10.12-1", file = "filesystem-2025.10.12-1-any.pkg.tar.zst", sha256 = "6b6c3fee7432204840d3b6afc9bc1a68c28f591a47fb220071715c40cca956df" }
 findutils = { repo = "core", version = "4.11.0-1", file = "findutils-4.11.0-1-x86_64.pkg.tar.zst", sha256 = "76ac56a7f03039d163306701e5c02777b9b7170ad5388e66e46c363dd2792edf" }
 flac = { repo = "extra", version = "1.5.0-1", file = "flac-1.5.0-1-x86_64.pkg.tar.zst", sha256 = "7c8dce6bde402b9d243fd240847722a57b94df1dbf53e0cabc9119219dd04735" }
-flex = { repo = "core", version = "2.7.15-1", file = "flex-2.7.15-1-x86_64.pkg.tar.zst", sha256 = "3a3088835a2eb1aa07cda12b77eeab40d40542862699c4abee3696e10fcaeef5" }
+flex = { repo = "core", version = "2.7.20-1", file = "flex-2.7.20-1-x86_64.pkg.tar.zst", sha256 = "1bbab9fd8de5faea65c8974507844379c08b58fb22efd4e22ba62cf396451e49" }
 fluidsynth = { repo = "extra", version = "2.6.3-1", file = "fluidsynth-2.6.3-1-x86_64.pkg.tar.zst", sha256 = "a2e9c4f65f1bb3d4423120726b78f0e20bfaef9b929b0fd64040597e20e52a1a" }
 fmt = { repo = "extra", version = "12.2.0-1", file = "fmt-12.2.0-1-x86_64.pkg.tar.zst", sha256 = "c4a52130bd29119063c5b8b5209926c8f0d74773047234fcf7ce68ae078dc948" }
 fontconfig = { repo = "extra", version = "2:2.18.4-1", file = "fontconfig-2:2.18.4-1-x86_64.pkg.tar.zst", sha256 = "944d1de8b213ba0e9d0002f202cfd757413e33a8d462795f0045599d1806a30e" }
@@ -1587,7 +1595,7 @@ jsoncpp = { repo = "extra", version = "1.9.8-1", file = "jsoncpp-1.9.8-1-x86_64.
 kbd = { repo = "core", version = "2.10.0-1", file = "kbd-2.10.0-1-x86_64.pkg.tar.zst", sha256 = "9322a5fb74f43341835d22d3ea0cf1d88d91eb4c98ab9fcb816955e2159b4b41" }
 keyutils = { repo = "core", version = "1.6.3-4", file = "keyutils-1.6.3-4-x86_64.pkg.tar.zst", sha256 = "e3e5d4226bb7d213a6baddb997bf679a2b1106d95b5c2845b79bf8df1c3ef5fe" }
 kmod = { repo = "core", version = "34.4-1", file = "kmod-34.4-1-x86_64.pkg.tar.zst", sha256 = "f1d909a336480a198b679733c83a59d2aebcfe29e6b4c91687caa50e11a894f7" }
-krb5 = { repo = "core", version = "1.22.2-2", file = "krb5-1.22.2-2-x86_64.pkg.tar.zst", sha256 = "a546d2cc6a223de9ff1d06793c68c183844df54fc8cf5ef46babdc1bc47c7a9f" }
+krb5 = { repo = "core", version = "1.22.4-1", file = "krb5-1.22.4-1-x86_64.pkg.tar.zst", sha256 = "a32a8c3e9c727437e21127c3071c768c718a44554d440e162106e0d2763a41d1" }
 lame = { repo = "extra", version = "4.0-1", file = "lame-4.0-1-x86_64.pkg.tar.zst", sha256 = "2c7bf7150e41a12b7b2ef62fec6ab5a071e20b537ac734490922fa64c204af77" }
 lcms2 = { repo = "extra", version = "2.20-1", file = "lcms2-2.20-1-x86_64.pkg.tar.zst", sha256 = "48da9f8eafcd71ea9e4d47f6315d154ba2a2044829904876ebaa0f63e0ad1b63" }
 leancrypto = { repo = "core", version = "1.9.1-1", file = "leancrypto-1.9.1-1-x86_64.pkg.tar.zst", sha256 = "0494b72775287ab8a9f87dbb9a579cdde1e39fbb855e9040cf7bae793f04339f" }
@@ -1626,7 +1634,7 @@ libgcc = { repo = "core", version = "16.2.1+r23+gd564253eb6c8-1", file = "libgcc
 libgcrypt = { repo = "core", version = "1.12.5-1", file = "libgcrypt-1.12.5-1-x86_64.pkg.tar.zst", sha256 = "311845e6284e842d9a9d42fc9784ab45b3c5e609ccfd09d7bd25e526c8e68fa1" }
 libgfortran = { repo = "core", version = "16.2.1+r23+gd564253eb6c8-1", file = "libgfortran-16.2.1+r23+gd564253eb6c8-1-x86_64.pkg.tar.zst", sha256 = "0b40387c87793ed7b72fc3138c6877630ed66d8b5f841e436f4372a6405663e6" }
 libgirepository = { repo = "extra", version = "1.86.0-2", file = "libgirepository-1.86.0-2-x86_64.pkg.tar.zst", sha256 = "edf68340a4aab5c4e5a7a2886512367c7ed6ad2be5e1f07ffc6aff07ebb0a1bf" }
-libgit2 = { repo = "extra", version = "1:1.9.7-2", file = "libgit2-1:1.9.7-2-x86_64.pkg.tar.zst", sha256 = "24f4792756a139075750df9395c0d0486f4755fc8b434fcf8f4b99bb79b13634" }
+libgit2 = { repo = "extra", version = "1:1.9.8-1", file = "libgit2-1:1.9.8-1-x86_64.pkg.tar.zst", sha256 = "13af5f33aff14996faccb451cb67fc541cffc1683bb6c48b6577eb8b2144856a" }
 libglvnd = { repo = "extra", version = "1.7.1-1", file = "libglvnd-1.7.1-1-x86_64.pkg.tar.zst", sha256 = "b7f86d8de798886e186916e593586572d4b5b26c700ad6a5623438c3048f137e" }
 libgomp = { repo = "core", version = "16.2.1+r23+gd564253eb6c8-1", file = "libgomp-16.2.1+r23+gd564253eb6c8-1-x86_64.pkg.tar.zst", sha256 = "ffad807ed2ea36a29fe6da70dd77a6c476f1a1d5357cbec0b2481dbc84f303f4" }
 libgpg-error = { repo = "core", version = "1.62-1", file = "libgpg-error-1.62-1-x86_64.pkg.tar.zst", sha256 = "3e59b981d1353581e5faa66f3831f7e2e0aabd1b514c12aad3d60a4c18612f58" }
@@ -1634,7 +1642,7 @@ libgudev = { repo = "extra", version = "238-4", file = "libgudev-238-4-x86_64.pk
 libhwasan = { repo = "core", version = "16.2.1+r23+gd564253eb6c8-1", file = "libhwasan-16.2.1+r23+gd564253eb6c8-1-x86_64.pkg.tar.zst", sha256 = "299ad02f954643c8b0fb919b0d545ebba34816f0facc673399f79252b33ec018" }
 libidn2 = { repo = "core", version = "2.3.8-1", file = "libidn2-2.3.8-1-x86_64.pkg.tar.zst", sha256 = "1749bdd4c395913df18c57fdd42820d3de88738b7163b7aa254d13e3da7b1d9d" }
 libinih = { repo = "core", version = "62-2", file = "libinih-62-2-x86_64.pkg.tar.zst", sha256 = "a31257bca509c845a77374a8696596ac39d3456a33788ce9af2dc555d8a19a9a" }
-libinput = { repo = "extra", version = "1.32.0-2", file = "libinput-1.32.0-2-x86_64.pkg.tar.zst", sha256 = "262989e6d2982cbf34b8b5707c3752b8f8698be9478e64de0985a27ee7ac2b52" }
+libinput = { repo = "extra", version = "1.33.0-1", file = "libinput-1.33.0-1-x86_64.pkg.tar.zst", sha256 = "3c6839bb8a99d996db584345eecdea0ceebb1fe4c60aaa0dc2778481b831692c" }
 libisl = { repo = "core", version = "0.28-1", file = "libisl-0.28-1-x86_64.pkg.tar.zst", sha256 = "e72fd1165d674f440ff9882b514c999423098a5852ea41fa692db65f391c98c1" }
 libisoburn = { repo = "extra", version = "1.5.8.2-1", file = "libisoburn-1.5.8.2-1-x86_64.pkg.tar.zst", sha256 = "8702472232e805676e46961948ef28980c97c56329cbc00e9861ba2218892beb" }
 libisofs = { repo = "extra", version = "1.5.8.2-2", file = "libisofs-1.5.8.2-2-x86_64.pkg.tar.zst", sha256 = "ede3c95bf2b4065dc0f4719b33af99e3cc23eb2a5731049d1a91c6709f990d52" }
@@ -1665,7 +1673,7 @@ libobjc = { repo = "core", version = "16.2.1+r23+gd564253eb6c8-1", file = "libob
 libogg = { repo = "extra", version = "1.3.6-1", file = "libogg-1.3.6-1-x86_64.pkg.tar.zst", sha256 = "b6d4724c1ed16b4806fa596cd823a2930efeeddeb95f7d8a869644b665a9ba37" }
 libp11-kit = { repo = "core", version = "0.26.6-1", file = "libp11-kit-0.26.6-1-x86_64.pkg.tar.zst", sha256 = "d7aeee5e9f20e0af6d682c853ab9cf8fdc60f1140b222e23dc03be8e26e70669" }
 libpcap = { repo = "core", version = "1.11.1-1", file = "libpcap-1.11.1-1-x86_64.pkg.tar.zst", sha256 = "70482ef1b1a33f0b465f7eba7b7aea3fc7fdd0f3f5b3ef3f442fdbbbfda763dd" }
-libpciaccess = { repo = "extra", version = "0.19-1", file = "libpciaccess-0.19-1-x86_64.pkg.tar.zst", sha256 = "ef533895e7688da61749bee185103435dbe635d9773d092fb0516e132817e39f" }
+libpciaccess = { repo = "extra", version = "0.19.1-1", file = "libpciaccess-0.19.1-1-x86_64.pkg.tar.zst", sha256 = "8a13f0cca694a6e833205ef3399ceb7df99b0535cbd6826fabb36e497eeae2c4" }
 libpipewire = { repo = "extra", version = "1:1.6.12-1", file = "libpipewire-1:1.6.12-1-x86_64.pkg.tar.zst", sha256 = "5369c9a0421dcb4914efbafd786b02647907ae1a135eb7e0ebc4c2d6d41eb334" }
 libpng = { repo = "extra", version = "1.6.59-1", file = "libpng-1.6.59-1-x86_64.pkg.tar.zst", sha256 = "c25e3f039aa598e65d01ee4404cb4a83b383b53b483a7b8627e391cc2c036de1" }
 libproxy = { repo = "extra", version = "0.5.12-1", file = "libproxy-0.5.12-1-x86_64.pkg.tar.zst", sha256 = "d8c945f0acc851077b4dc68a653478100a6e50133dc927ec9a86796c6916abea" }
@@ -1679,7 +1687,7 @@ libseccomp = { repo = "core", version = "2.6.2-1", file = "libseccomp-2.6.2-1-x8
 libsecret = { repo = "core", version = "0.21.8.2-1", file = "libsecret-0.21.8.2-1-x86_64.pkg.tar.zst", sha256 = "311a982a109a3814ebc8f467215f9c92660b85833e1c65b6da16ba21d6f406ad" }
 libslirp = { repo = "extra", version = "4.9.8-1", file = "libslirp-4.9.8-1-x86_64.pkg.tar.zst", sha256 = "e8f13a0180a4e26965ecdb5416a9a4f259b1c7d9cfe66e98b11c41dd764c3289" }
 libsndfile = { repo = "extra", version = "1.2.2-4", file = "libsndfile-1.2.2-4-x86_64.pkg.tar.zst", sha256 = "9b580a25a4d38f688c3561bacdd1d8c2d3451eee657f317220a38cffe41fa512" }
-libsoup3 = { repo = "extra", version = "3.8.1-1", file = "libsoup3-3.8.1-1-x86_64.pkg.tar.zst", sha256 = "a8c637736c948e01b9096b7e9251dc59404d51497fea7b68349546ef1aeb9b93" }
+libsoup3 = { repo = "extra", version = "3.8.2-1", file = "libsoup3-3.8.2-1-x86_64.pkg.tar.zst", sha256 = "3e234a0451e32d682f01a2e24e22dc7f31d6211a69cd507786ff24649caf79be" }
 libssh2 = { repo = "core", version = "1.11.1-8", file = "libssh2-1.11.1-8-x86_64.pkg.tar.zst", sha256 = "bffde249160fa014b6adb2ee46babb1978d3188d51e24a4de0d83689d7c1887f" }
 "libstdc++" = { repo = "core", version = "16.2.1+r23+gd564253eb6c8-1", file = "libstdc++-16.2.1+r23+gd564253eb6c8-1-x86_64.pkg.tar.zst", sha256 = "15dc6bd2f3a2ee17fcd79a14325e9e0037722a592b2bdc55e1665d92112eaa51" }
 libstemmer = { repo = "extra", version = "3.2.1-1", file = "libstemmer-3.2.1-1-x86_64.pkg.tar.zst", sha256 = "17f55b338b1c1f4b7d2196af36d5ef2f842cc4c48bbcad5664402d3499229588" }
@@ -1725,7 +1733,7 @@ libxml2 = { repo = "core", version = "2.15.4-1", file = "libxml2-2.15.4-1-x86_64
 libxrandr = { repo = "extra", version = "1.5.5-1", file = "libxrandr-1.5.5-1-x86_64.pkg.tar.zst", sha256 = "49d3a3596311477f8ad2e1735dae612013118802822f21ce22886f65103dd899" }
 libxrender = { repo = "extra", version = "0.9.13-1", file = "libxrender-0.9.13-1-x86_64.pkg.tar.zst", sha256 = "893571a9e101faf7a8d3fbdb13a76513236e6ceffd7c2229721bcc53e957b9a4" }
 libxshmfence = { repo = "extra", version = "1.3.3-1", file = "libxshmfence-1.3.3-1-x86_64.pkg.tar.zst", sha256 = "39d0f128e4efc393fcd3b42f20046ec0e854341b601f14b457d67add86036d13" }
-libxslt = { repo = "extra", version = "1.1.45-3", file = "libxslt-1.1.45-3-x86_64.pkg.tar.zst", sha256 = "755ed3949fabdba7ddce286d0d8608fbb7edbb213414712217de8d7583e6cc86" }
+libxslt = { repo = "extra", version = "1.1.45-5", file = "libxslt-1.1.45-5-x86_64.pkg.tar.zst", sha256 = "9236b4005c3c02c4086a2c9bec5c425e961d75af6ecce9cc2a2ee629da9007a9" }
 libxtst = { repo = "extra", version = "1.2.6-1", file = "libxtst-1.2.6-1-x86_64.pkg.tar.zst", sha256 = "c2a5db58aa5b4af3de2f985644b6573b4c34692a74478f0bdf913a5865966265" }
 libxv = { repo = "extra", version = "1.0.13-1", file = "libxv-1.0.13-1-x86_64.pkg.tar.zst", sha256 = "9cae2311e50945fd5144575aa010da6009ca85d68a492f253920ac16c936e290" }
 libxxf86vm = { repo = "extra", version = "1.1.7-1", file = "libxxf86vm-1.1.7-1-x86_64.pkg.tar.zst", sha256 = "b9215b44734a0149f6e9b3c9bfcbb5abef2b6f32b2767ed628bafc3f0cc38934" }
@@ -1746,7 +1754,7 @@ lz4 = { repo = "core", version = "1:1.11.1-1", file = "lz4-1:1.11.1-1-x86_64.pkg
 lzo = { repo = "core", version = "2.10-5", file = "lzo-2.10-5-x86_64.pkg.tar.zst", sha256 = "dd5ec871aea5ddfd38d4a25539e966dc05e75d6969ebc31917c8d25b97ccd69e" }
 m4 = { repo = "core", version = "1.4.21-2", file = "m4-1.4.21-2-x86_64.pkg.tar.zst", sha256 = "d33224f8f2aad6a4f38cf997f88c23b2a4e4dffba20348a80a50805f98455934" }
 make = { repo = "core", version = "4.4.1-3", file = "make-4.4.1-3-x86_64.pkg.tar.zst", sha256 = "b03efac9175b986a5f29302336fb1271874464644de3191e6a40079eb8cc5276" }
-mesa = { repo = "extra", version = "1:26.3.1-3", file = "mesa-1:26.3.1-3-x86_64.pkg.tar.zst", sha256 = "cdc8d24d30887522213081c9ad62c0b58ccc7255fdfd5293f04a24202309a379" }
+mesa = { repo = "extra", version = "1:26.3.2-1", file = "mesa-1:26.3.2-1-x86_64.pkg.tar.zst", sha256 = "4cd82740b3bfed182475591fd430cc14e48c7e0ac84772760f08b1337685ea90" }
 meson = { repo = "extra", version = "1.12.1-2", file = "meson-1.12.1-2-any.pkg.tar.zst", sha256 = "d7dd6a03661d12e52b739381f5290579bcc79189316513c1000a7c6cb3f2f900" }
 mingw-w64-binutils = { repo = "extra", version = "2.47-1", file = "mingw-w64-binutils-2.47-1-x86_64.pkg.tar.zst", sha256 = "a174f1b5894674b039d356878198e146053fa9527b282d6fac3acb46309b117d" }
 mingw-w64-crt = { repo = "extra", version = "14.0.0-1", file = "mingw-w64-crt-14.0.0-1-any.pkg.tar.zst", sha256 = "a809d9b6608235e5b693f1ebda97aa6c3539783c84509cb8db3306ef56ad0a4f" }
@@ -1781,7 +1789,7 @@ pambase = { repo = "core", version = "20260616-1", file = "pambase-20260616-1-an
 pango = { repo = "extra", version = "1:1.59.0-1", file = "pango-1:1.59.0-1-x86_64.pkg.tar.zst", sha256 = "3eb3ad5afb8daf8c170355c004e86ea8a5d4178fd555bf3f3070e93dd34e4dac" }
 patch = { repo = "core", version = "2.8.1-1", file = "patch-2.8.1-1-x86_64.pkg.tar.zst", sha256 = "b8588edee237a313229576bdc9270f371419aafe8efb88727b23c30a068f7b5e" }
 patchelf = { repo = "extra", version = "0.19.3-1", file = "patchelf-0.19.3-1-x86_64.pkg.tar.zst", sha256 = "e7ce2ec6519704de0ca3695ff4697f8a9514726d7cb34b43f5d90ab468909f40" }
-pcre2 = { repo = "core", version = "10.49-1", file = "pcre2-10.49-1-x86_64.pkg.tar.zst", sha256 = "e37f4152ff869a6ba050ad08307d7b6b474f4d48cbe0c6ccc01ce9118a774dbf" }
+pcre2 = { repo = "core", version = "10.50-1", file = "pcre2-10.50-1-x86_64.pkg.tar.zst", sha256 = "bf0822053028156773e490815bd16d67b0cdb28486ede23ef627daf19ae63c02" }
 perl = { repo = "core", version = "5.44.0-1", file = "perl-5.44.0-1-x86_64.pkg.tar.zst", sha256 = "f7170b9ac09dfc4d46decd5e953888a379215af0207e361bbd426efa53968c70" }
 pinentry = { repo = "core", version = "1.3.3-1", file = "pinentry-1.3.3-1-x86_64.pkg.tar.zst", sha256 = "16dfcc18fc60f8c654687970a9b7253ce17a987c44119fe2ee37c760460fc557" }
 pipewire = { repo = "extra", version = "1:1.6.12-1", file = "pipewire-1:1.6.12-1-x86_64.pkg.tar.zst", sha256 = "46f2f6a21b2ca36d730b8dcd4a1ae7f3a1bc53d82443eb7d96f1833164f845c9" }
@@ -1854,7 +1862,7 @@ seatd = { repo = "extra", version = "0.9.3-1", file = "seatd-0.9.3-1-x86_64.pkg.
 sed = { repo = "core", version = "4.10-2", file = "sed-4.10-2-x86_64.pkg.tar.zst", sha256 = "90733f34fe5791b554b935998df858350bcea53061257dba06829ce3533f8e01" }
 sequoia-sq = { repo = "extra", version = "1.4.1-2", file = "sequoia-sq-1.4.1-2-x86_64.pkg.tar.zst", sha256 = "6146cf299821d1e07226a999eb809c34f57451afabb4569ed4fef71e4f6214fa" }
 serd = { repo = "extra", version = "0.32.10-1", file = "serd-0.32.10-1-x86_64.pkg.tar.zst", sha256 = "7a86b0bca67dd3391016f0ca08382f102a64a860a75af883c6503a62b88f6815" }
-shadow = { repo = "core", version = "4.20.4.arch1-1", file = "shadow-4.20.4.arch1-1-x86_64.pkg.tar.zst", sha256 = "2825d6c16518be046d461a651deee36ab895c683359a9dacc5dd1507714ddd4e" }
+shadow = { repo = "core", version = "4.20.5.arch1-1", file = "shadow-4.20.5.arch1-1-x86_64.pkg.tar.zst", sha256 = "336e5d46881b10c06e02837e30c68ccd38848e36ee1701f4edf34a5617c4c21d" }
 shared-mime-info = { repo = "extra", version = "2.5.1-2", file = "shared-mime-info-2.5.1-2-x86_64.pkg.tar.zst", sha256 = "e71f0788fbb52679b9a75f3558ef8a2b5c3c9f691f136b7574caefc0240461c1" }
 sord = { repo = "extra", version = "0.16.22-1", file = "sord-0.16.22-1-x86_64.pkg.tar.zst", sha256 = "2d6a5986fb8904a4ab9a8270e8325003a86480decce6ba10e88971562a0166a8" }
 source-highlight = { repo = "extra", version = "3.1.9-19", file = "source-highlight-3.1.9-19-x86_64.pkg.tar.zst", sha256 = "2f6665e8277797f557e9d69bc4f0677e1c3486c16fbcb07010bb06b27f5ff26e" }
@@ -1873,7 +1881,7 @@ tinysparql = { repo = "extra", version = "3.12.0-1", file = "tinysparql-3.12.0-1
 tllist = { repo = "extra", version = "1.1.0-2", file = "tllist-1.1.0-2-x86_64.pkg.tar.zst", sha256 = "f7c009f0f594f4a876375cf6a4aa5bcabc386f97f2182d123d808f08b97e63fc" }
 tpm2-tss = { repo = "core", version = "4.2.2s-2", file = "tpm2-tss-4.2.2s-2-x86_64.pkg.tar.zst", sha256 = "04bae6177ed83b204bc4ff1e054b25eea8e820ac619809dcdaf67d97cff0e82a" }
 tzdata = { repo = "core", version = "2026f-1", file = "tzdata-2026f-1-x86_64.pkg.tar.zst", sha256 = "01436856cacfbac7eb539a25a91570f6c6a806d3bd2bfb2bcdf79e8bc49af5f4" }
-uasm = { repo = "extra", version = "2.57-3", file = "uasm-2.57-3-x86_64.pkg.tar.zst", sha256 = "d72f41ee69cbd9dd58d7d9db1670838784f493c6d85d2473de447a8b9cd092d8" }
+uasm = { repo = "extra", version = "2.62-1", file = "uasm-2.62-1-x86_64.pkg.tar.zst", sha256 = "812d71c83776295ca764803c6d5e5f2668d7c0de04406fc3d6900f2078166555" }
 unzip = { repo = "extra", version = "6.0-23", file = "unzip-6.0-23-x86_64.pkg.tar.zst", sha256 = "12afd31b30f4335ed56cda717fc2ea0e817ee8d13e0562177ddbb20bd2dc937a" }
 uthash = { repo = "extra", version = "2.3.0-3", file = "uthash-2.3.0-3-any.pkg.tar.zst", sha256 = "d4bfd007bf5dde773f13fa91fe0116b12ebd1cc2f91ddd9239a81bc12ce860d4" }
 util-linux = { repo = "core", version = "2.42.4-1", file = "util-linux-2.42.4-1-x86_64.pkg.tar.zst", sha256 = "95b7096bf4b45274645f6bb96f5b5508af6ea80e5fccba29244abaa53a341962" }
@@ -1889,7 +1897,7 @@ which = { repo = "core", version = "2.25-1", file = "which-2.25-1-x86_64.pkg.tar
 wireplumber = { repo = "extra", version = "0.5.21-1", file = "wireplumber-0.5.21-1-x86_64.pkg.tar.zst", sha256 = "bfe02212fb33523a4d5c06277c1f39f7ab506fba938f79d08d8146a55af0d74b" }
 xa = { repo = "extra", version = "2.4.1-2", file = "xa-2.4.1-2-x86_64.pkg.tar.zst", sha256 = "9830ced22c4c4b609be723c505f4cb4d73c4db3ce52c668a713cca05b8f235a1" }
 xcb-proto = { repo = "extra", version = "1.17.0-4", file = "xcb-proto-1.17.0-4-any.pkg.tar.zst", sha256 = "98f661ef7c7e05eb7a687e859cf123a92806ceed8f55c0d70ddbac799988239a" }
-xdg-desktop-portal = { repo = "extra", version = "1.22.1-2", file = "xdg-desktop-portal-1.22.1-2-x86_64.pkg.tar.zst", sha256 = "7df21ee565cd6f5b42dc374b77cd8a19ab31fb4bc5f76481f06713b5bd40d889" }
+xdg-desktop-portal = { repo = "extra", version = "1.22.2-1", file = "xdg-desktop-portal-1.22.2-1-x86_64.pkg.tar.zst", sha256 = "2c35fce61bd6c23e2dd6d9511476d9509b28f619f0567f733b2b06edbb825e66" }
 xdg-desktop-portal-gtk = { repo = "extra", version = "1.15.3-2", file = "xdg-desktop-portal-gtk-1.15.3-2-x86_64.pkg.tar.zst", sha256 = "9d42f58def4b36629f18268627f23eaf561facd2dbc114379c782d6a9f96ab49" }
 xfsprogs = { repo = "core", version = "7.2.1-1", file = "xfsprogs-7.2.1-1-x86_64.pkg.tar.zst", sha256 = "856adfac0afe51be444303497f5bdea41e89c52409dc17137df6b91ae1e6d12e" }
 xkeyboard-config = { repo = "extra", version = "2.49-1", file = "xkeyboard-config-2.49-1-any.pkg.tar.zst", sha256 = "79827e026c2d0fd52a8d3dfa3fa75d990cf5ff3b93b73ff95c9d6b19037df340" }
@@ -1910,7 +1918,7 @@ zlib-ng = { repo = "extra", version = "2.3.3-1", file = "zlib-ng-2.3.3-1-x86_64.
 zstd = { repo = "core", version = "1.6.0-1", file = "zstd-1.6.0-1-x86_64.pkg.tar.zst", sha256 = "db992d0d45957537d9839328060eea985cb30981622f3f9f71b70092ec203b7e" }
 
 [host-x86_64]
-inputs = "f342e56ad668c7fcc7431ce97f2ff578fc6b818b4127908a0481f577fe99e179"
+inputs = "121bf62a88bd86eaffb602868ee6f8fbda6453850fc9cf928a813639b674e05c"
 packages = ["autoconf", "automake", "bash", "bc", "ca-certificates", "ca-certificates-java", "ca-certificates-utils", "cpio", "curl", "docbook-xml", "docbook-xsl", "doxygen", "git", "go", "go-pie", "gperf", "gtk-update-icon-cache", "jq", "libalpm.so", "libcrypto.so", "libcurl.so", "libssl.so", "mingw-w64-binutils", "mingw-w64-crt", "mingw-w64-gcc", "mingw-w64-headers", "mingw-w64-headers-bootstrap", "mingw-w64-winpthreads", "openssl", "pacman", "perl", "perl-archive-tar", "perl-attribute-handlers", "perl-autodie", "perl-autoloader", "perl-autouse", "perl-base", "perl-bignum", "perl-carp", "perl-compress-raw-bzip2", "perl-compress-raw-zlib", "perl-config-perl-v", "perl-constant", "perl-cpan", "perl-cpan-meta", "perl-cpan-meta-requirements", "perl-cpan-meta-yaml", "perl-data-dumper", "perl-db_file", "perl-devel-ppport", "perl-devel-selfstubber", "perl-digest", "perl-digest-md5", "perl-digest-sha", "perl-dumpvalue", "perl-encode", "perl-encoding-warnings", "perl-env", "perl-experimental", "perl-exporter", "perl-extutils-cbuilder", "perl-extutils-constant", "perl-extutils-install", "perl-extutils-makemaker", "perl-extutils-manifest", "perl-extutils-parsexs", "perl-extutils-pl2bat", "perl-file-fetch", "perl-file-path", "perl-file-temp", "perl-filter-simple", "perl-filter-util-call", "perl-findbin", "perl-getopt-long", "perl-http-tiny", "perl-i18n-collate", "perl-i18n-langtags", "perl-if", "perl-io", "perl-io-compress", "perl-io-socket-ip", "perl-io-zlib", "perl-ipc-cmd", "perl-ipc-sysv", "perl-json-pp", "perl-lib", "perl-libnet", "perl-locale-maketext", "perl-locale-maketext-simple", "perl-math-bigint", "perl-math-bigint-fastcalc", "perl-math-complex", "perl-memoize", "perl-mime-base64", "perl-module-corelist", "perl-module-load", "perl-module-load-conditional", "perl-module-loaded", "perl-module-metadata", "perl-net-ping", "perl-params-check", "perl-parent", "perl-pathtools", "perl-perl-ostype", "perl-perlfaq", "perl-perlio-via-quotedprint", "perl-pod-checker", "perl-pod-escapes", "perl-pod-perldoc", "perl-pod-simple", "perl-pod-usage", "perl-podlators", "perl-safe", "perl-scalar-list-utils", "perl-search-dict", "perl-selfloader", "perl-socket", "perl-storable", "perl-sys-syslog", "perl-term-ansicolor", "perl-term-cap", "perl-term-complete", "perl-term-readline", "perl-term-table", "perl-test", "perl-test-harness", "perl-test-simple", "perl-text-abbrev", "perl-text-balanced", "perl-text-parsewords", "perl-text-tabs", "perl-thread-queue", "perl-thread-semaphore", "perl-threads", "perl-threads-shared", "perl-tie-file", "perl-tie-refhash", "perl-time-hires", "perl-time-local", "perl-time-piece", "perl-unicode-collate", "perl-unicode-normalize", "perl-version", "perl-xsloader", "python-sphinx", "re2c", "sassc", "sccache", "sequoia-sq", "sh", "xa", "xmlto", "xorg-bdftopcf", "xorg-xcursorgen", "yasm"]
 
 [imports]

@@ -1,0 +1,45 @@
+pkgname = icode
+pkgver = 1.0.0
+pkgrel = 1
+pkgdesc = 'Encodes and decodes ICODE installation codes: installation settings as sentences about hats'
+arch = i486 i686 x86_64 x86_64_v3 aarch64
+url = https://github.com/xyproto/icode
+nvchecker = source=github github=xyproto/icode prefix=v use_max_tag=true
+license = CC0-1.0
+makedepends_build = go-tinyhat
+source = (
+    "icode-$pkgver.tar.gz::https://github.com/xyproto/icode/archive/refs/tags/v$pkgver.tar.gz"
+)
+sha256sums = a2e8f0f6dad333d86863e21e39c1a7a1eab843721ffa1a91cf2b90f0c8d71366
+flags = arch
+
+build {
+    cd icode-$pkgver
+    local export GOROOT = /usr/lib/go-tinyhat
+    test -d $GOROOT || GOROOT = /usr/lib/go
+    local export GOPATH = "$srcdir/gopath"
+    local export GOTOOLCHAIN = local
+    local export CGO_ENABLED = 0
+    local export GOARCH = 386
+    local export GO386 = $(test $CARCH = i686 && echo sse2 || echo softfloat)
+    match $CARCH {
+        aarch64 {
+            GOROOT = /usr/lib/go
+            GOARCH = arm64
+        }
+        x86_64 {
+            GOROOT = /usr/lib/go
+            GOARCH = amd64
+        }
+    }
+    local export PATH = $GOROOT/bin $PATH
+    for tool in icode2json json2icode {
+        go build -buildvcs=false -ldflags "-s -w" -mod=readonly -modcacherw -trimpath -o $tool ./cmd/$tool
+    }
+}
+
+package {
+    cd icode-$pkgver
+    install -Dm755 -t "$pkgdir/usr/bin" icode2json json2icode
+    install -Dm644 icode.schema.json "$pkgdir/usr/share/icode/icode.schema.json"
+}

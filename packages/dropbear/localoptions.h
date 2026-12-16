@@ -16,9 +16,8 @@
 /* Disable reverse DNS lookups */
 #define DO_HOST_LOOKUP 0
 
-/* Enable twofish128 and twofish256 */
-#define DROPBEAR_TWOFISH128 1
-#define DROPBEAR_TWOFISH256 1
+#define DROPBEAR_TWOFISH128 0
+#define DROPBEAR_TWOFISH256 0
 
 /* Disable SHA-96 */
 #define DROPBEAR_SHA1_HMAC 0
@@ -44,3 +43,9 @@
 
 /* Enable GCM mode, ref. FS#70781 */
 #define DROPBEAR_ENABLE_GCM_MODE 1
+
+#define DROPBEAR_MLKEM768 1
+#define DROPBEAR_SNTRUP761 1
+#define DROPBEAR_CURVE25519 1
+#define DROPBEAR_DH_GROUP14_SHA256 0
+#define DROPBEAR_DH_GROUP14_SHA1 0

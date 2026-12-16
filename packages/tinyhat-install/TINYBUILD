@@ -1,0 +1,22 @@
+pkgname = tinyhat-install
+pkgver = 1.0.0
+pkgrel = 1
+pkgdesc = 'Installs Tiny Hat on a disk, set up from an ICODE: installation settings as sentences about hats'
+arch = i486 i686 x86_64 x86_64_v3 aarch64
+url = https://github.com/xyproto/tinyhat-installer
+nvchecker = source=github github=xyproto/tinyhat-installer prefix=v use_max_tag=true
+license = BSD-3-Clause
+depends = glib2 gtk4 json-glib icode opendoas util-linux xfsprogs e2fsprogs dosfstools tipi
+source = (
+    "tinyhat-installer-$pkgver.tar.gz::https://github.com/xyproto/tinyhat-installer/archive/refs/tags/v$pkgver.tar.gz"
+)
+sha256sums = 7d090d61f09b711acdc367d809462e3cc264825a8901b3c5002585f51a73aa51
+
+build {
+    make -C tinyhat-installer-$pkgver
+}
+
+package {
+    make -C tinyhat-installer-$pkgver DESTDIR="$pkgdir" PREFIX=/usr install
+    install -Dm644 tinyhat-installer-$pkgver/LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}
