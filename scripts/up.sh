@@ -68,7 +68,7 @@ done
 
 if [ -n "$bumped" ]; then
 	if [ -e build/.buildroot ]; then
-		scripts/patchcheck.sh $bumped || echo "up.sh: prepare() fails for the packages above" >&2
+		SOURCE_DATE_EPOCH=${SOURCE_DATE_EPOCH:-$(git log -1 --format=%ct)} scripts/patchcheck.sh $bumped || echo "up.sh: prepare() fails for the packages above" >&2
 	else
 		echo "up.sh: no build environment (build/.buildroot), so prepare() of$bumped is not checked" >&2
 	fi

@@ -177,12 +177,51 @@ cd "$(dirname "$0")"
 pct=${1:-50}
 case $pct in '' | *[!0-9]*) pct=50 ;; esac
 [ "$pct" -ge 1 ] && [ "$pct" -le 80 ] || pct=50
+low=10
+[ "$low" -le "$pct" ] || low=$pct
+unit=packagetest-distcc.scope
+mem=$(awk '/^MemTotal:/ { print $2 }' /proc/meminfo)
+limit() {
+	systemctl --user set-property --runtime "$unit" CPUQuota=$(($(nproc --all) * $1))% \
+		MemoryHigh=$((mem * $1 * 9 / 1000))K MemoryMax=$((mem * $1 / 100))K
+}
 if [ -z "${TINYHAT_SCOPED-}" ] && command -v systemd-run > /dev/null; then
-	mem=$(awk '/^MemTotal:/ { print $2 }' /proc/meminfo)
-	TINYHAT_SCOPED=1 exec systemd-run --user --scope --quiet -p CPUQuota=$(($(nproc) * pct))% -p CPUWeight=1 \
-		-p IOWeight=1 -p MemoryHigh=$((mem * pct * 9 / 1000))K -p MemoryMax=$((mem * pct / 100))K "$PWD/serve.sh" "$pct"
+	systemctl --user stop "$unit" 2> /dev/null
+	TINYHAT_SCOPED=1 exec systemd-run --user --scope --quiet --unit="$unit" -p CPUQuota=$(($(nproc --all) * pct))% \
+		-p CPUWeight=1 -p IOWeight=1 -p MemoryHigh=$((mem * pct * 9 / 1000))K -p MemoryMax=$((mem * pct / 100))K \
+		"$PWD/serve.sh" "$pct"
 fi
-n=$(($(nproc) * pct / 100))
+n=$(($(nproc --all) * pct / 100))
+cg=/sys/fs/cgroup$(sed -n 's/^0:://p' /proc/self/cgroup)
+govern() {
+	cur=$pct quiet=0 prev=
+	while sleep 30; do
+		now=$(awk '/^cpu / { print ($2 + $3 + $4 + $7 + $8 + $9) * 10000 }' /proc/stat)
+		ours=$(awk '/^usage_usec/ { print $2 }' "$cg/cpu.stat" 2> /dev/null) || break
+		if [ -n "$prev" ]; then
+			others=$(awk -v a="$now" -v b="$ours" -v p="$prev" 'BEGIN { split(p, q, " "); print int((a - q[1] - (b - q[2])) / 30000000) }')
+			if [ "$others" -ge 8 ]; then
+				quiet=0
+				if [ "$cur" != "$low" ]; then
+					cur=$low
+					limit "$cur"
+					echo "$(date '+%F %T') others use $others cores, down to $cur%"
+				fi
+			elif [ "$others" -lt 6 ] && [ "$cur" != "$pct" ]; then
+				quiet=$((quiet + 1))
+				if [ "$quiet" -ge 10 ]; then
+					cur=$pct
+					limit "$cur"
+					echo "$(date '+%F %T') others idle for 5 minutes, up to $cur%"
+				fi
+			else
+				quiet=0
+			fi
+		fi
+		prev="$now $ours"
+	done >> log-governor 2>&1
+}
+[ -z "${TINYHAT_SCOPED-}" ] || govern &
 for e in x86_64 i486 aarch64; do
 	case $e in x86_64) p=3632 ;; i486) p=3633 ;; aarch64) p=3634 ;; esac
 	host=

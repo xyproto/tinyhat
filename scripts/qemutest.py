@@ -93,9 +93,13 @@ def qemu_command(img, disk, uefi, serial, sock):
             for node, prop in QEMU_RPI4_SUPPLIES:
                 subprocess.run(["fdtput", "-d", dtb, node, prop], stderr=subprocess.DEVNULL)
             subprocess.run(["fdtput", "-r", dtb, "/soc/mmc@7e300000/wifi@1"], stderr=subprocess.DEVNULL)
+        usb = []
+        if k == "rpi3":
+            cmdline = re.sub(r"loglevel=\d+", "loglevel=7", cmdline)
+            usb = ["-usb", "-device", "usb-kbd", "-device", "usb-mouse"]
         return ["qemu-system-aarch64", "-M", PI_MACHINE[k], "-kernel", f["kernel8.img"], "-dtb", dtb,
                 "-initrd", f["initramfs.img"], "-append", cmdline,
-                "-drive", f"if=sd,file={disk},format=raw"] + common
+                "-drive", f"if=sd,file={disk},format=raw"] + usb + common
     if k == "aarch64":
         return ["qemu-system-aarch64", "-M", "virt", "-cpu", "max", "-smp", "2", "-m", "1024", "-bios", AAVMF,
                 "-drive", f"if=none,id=stick,file={disk},format=raw",
@@ -297,8 +301,16 @@ def main():
     if ok:
         reached = "the autologin session" if k in PI_MACHINE else "the desktop"
         print(f"qemutest: {label} reached {reached} in {up} s (screenshot and serial log in build/qmt)")
-        if k in PI_MACHINE:
-            print("qemutest: the emulated Raspberry Pi has no USB keyboard, so there is no health report")
+        if k == "rpi3":
+            log = open(serial, errors="replace").read()
+            found = [d for d in ("Keyboard", "Mouse") if re.search(rf"input: QEMU QEMU USB {d}", log)]
+            if len(found) == 2:
+                print("qemutest: the USB keyboard and mouse were found (dwc2 works)")
+            else:
+                print(f"qemutest: USB input missing, found only {found or 'nothing'}: dwc2 or USB HID does not work")
+                ok = False
+        elif k in PI_MACHINE:
+            print("qemutest: the emulated Raspberry Pi 4 has no USB, so there is no health report")
         elif report is None:
             print("qemutest: no health report on the serial port")
         else:
