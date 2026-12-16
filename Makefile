@@ -2,7 +2,7 @@ VERSION := 1.0.11
 
 UNAME := $(shell uname -s)
 
-.PHONY: help all img iso ova up sumcheck tinybuildcheck $(PLATFORMS) $(addsuffix _iso,$(PLATFORMS)) 486 686 64 64v3 arm64 dist dist_nosign dist86 dist86_nosign dist_full dist_full_nosign sign createsign package check scriptcheck bump-patch bump-minor bump-major release verify upgrade upgrade-base packages cross orbiton aarch64packages x86_64packages fetch sources licenses lock lock-aarch64 lock-x86_64 lock-check vendor-release autoupdate latest import srcinfo icons alpine-pins abicheck test compilers patchcheck sourcecheck fuzzelcheck tinyshellcheck run boottest qemutest $(addprefix boottest-,$(PLATFORMS)) status cleantest cleanchroot clean distclean FORCE
+.PHONY: help all img iso ova up sumcheck tinybuildcheck $(PLATFORMS) $(addsuffix _iso,$(PLATFORMS)) 486 686 64 64v3 arm64 dist dist_nosign dist86 dist86_nosign dist_full dist_full_nosign sign package check scriptcheck bump-patch bump-minor bump-major release verify upgrade upgrade-base packages cross orbiton aarch64packages x86_64packages fetch sources licenses lock lock-aarch64 lock-x86_64 lock-check vendor-release autoupdate latest import srcinfo icons alpine-pins abicheck test compilers patchcheck sourcecheck fuzzelcheck tinyshellcheck run boottest qemutest $(addprefix boottest-,$(PLATFORMS)) status cleantest cleanchroot clean distclean FORCE
 
 ifeq ($(UNAME),Darwin)
 include mac/mac.mk
@@ -29,7 +29,6 @@ endif
 export SOURCE_DATE_EPOCH
 DIST_HOME ?= https://github.com/xyproto/tinyhat
 B := build
-SIGN_HOME ?= $(HOME)/.config/tinyhat/gnupg
 SOURCES := $(addprefix vendor/src/,$(shell python3 scripts/distro.py sources | awk '{ print $$1 }'))
 QEMU_MEM ?= 1024
 DISK_SIZE ?= 20G
@@ -102,7 +101,6 @@ help:
 	$(call target,release,"everything for tagging v$(VERSION): checks$(comma) full build and QEMU tests$(comma) upgrade layers$(comma) signature")
 	$(call target,verify,"check the signature and checksums of $(B)/dist against the keyring that Tiny Hat ships")
 	$(call target,upgrade-base,"after publishing a release: make it the base that later upgrade layers go over")
-	$(call target,createsign,"make the key that make sign uses$(comma) certified by your smartcard key")
 	@printf '\n$(C_GRP)Images$(C_OFF)\n'
 	$(foreach p,$(PLATFORMS),$(call target,$(p),"$(B)/tinyhat-$(p).img$(comma) the Tiny Hat $(shell python3 scripts/distro.py platform $(p) label) image")$(nl))
 	@printf '  (also 486$(comma) 686$(comma) 64$(comma) 64v3 and arm64; PLATFORM_iso makes the .iso)\n'
@@ -358,24 +356,8 @@ verify:
 
 sign:
 	@test -f $(B)/dist/SHA256SUMS || { echo "make sign: no $(B)/dist/SHA256SUMS, run make dist86_nosign or dist_full_nosign first" >&2; exit 1; }
-	@if [ -z "$$GPG_KEY" ] && [ -d $(SIGN_HOME) ]; then export GNUPGHOME=$(SIGN_HOME); fi; \
-	gpg --batch --yes --armor --detach-sign $${GPG_KEY:+-u "$$GPG_KEY"} -o $(B)/dist/SHA256SUMS.asc $(B)/dist/SHA256SUMS
-	@[ ! -f config/tinyhat-signing.asc ] || cp config/tinyhat-signing.asc $(B)/dist/
+	@gpg --batch --yes --armor --detach-sign $${GPG_KEY:+-u "$$GPG_KEY"} -o $(B)/dist/SHA256SUMS.asc $(B)/dist/SHA256SUMS
 	@ls -l $(B)/dist/SHA256SUMS.asc
-
-createsign:
-	@mkdir -p -m 700 $(SIGN_HOME)
-	@GNUPGHOME=$(SIGN_HOME) gpg --list-secret-keys --with-colons 2>/dev/null | grep -q '^sec' || \
-		GNUPGHOME=$(SIGN_HOME) gpg --batch --passphrase '' --quick-gen-key 'Tiny Hat image signing key' ed25519 sign 2y
-	@fpr=$$(GNUPGHOME=$(SIGN_HOME) gpg --list-secret-keys --with-colons | awk -F: '/^fpr/ { print $$10; exit }'); \
-	cert=$${CERT_KEY:-$$(gpg --card-status --with-colons 2>/dev/null | awk -F: '/^fpr/ { print $$2; exit }')}; \
-	[ -n "$$cert" ] || { echo "make createsign: insert the smartcard, or set CERT_KEY to the key that certifies $$fpr" >&2; exit 1; }; \
-	GNUPGHOME=$(SIGN_HOME) gpg --armor --export $$fpr | gpg --quiet --import && \
-	gpg -u "$$cert!" --quick-sign-key $$fpr && \
-	gpg --armor --export-options export-clean --export $$fpr > config/tinyhat-signing.asc && \
-	GNUPGHOME=$(SIGN_HOME) gpg --quiet --import config/tinyhat-signing.asc && \
-	gpg --check-sigs $$fpr | grep -q "^sig!.*$${cert#$${cert%????????????????}}" && \
-	echo "make createsign: $$fpr is certified by $$cert; its public key is in config/tinyhat-signing.asc"
 
 fetch: sources
 
