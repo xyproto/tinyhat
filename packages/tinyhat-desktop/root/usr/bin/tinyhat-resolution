@@ -12,7 +12,7 @@ outs=$(printf '%s\n' "$info" | awk '
 	/^[^ ]/ { o = $1; d = $0; sub(/^[^ ]+ */, "", d); gsub(/"/, "", d); sub(" \\(" o "\\)$", "", d); desc[o] = d }
 	/^  Enabled: yes/ { order[++n] = o }
 	/^    [0-9]+x[0-9]+ px.*current/ { res[o] = $1 }
-	END { for (i = 1; i <= n; i++) { o = order[i]; printf "%s\t%s%s%s\n", o, o, desc[o] == "" ? "" : "  " desc[o], res[o] == "" ? "" : "  " res[o] } }')
+	END { for (i = 1; i <= n; i++) { o = order[i]; printf "%s\t%s%s%s\n", o, o, (desc[o] == "" ? "" : "  " desc[o]), (res[o] == "" ? "" : "  " res[o]) } }')
 [ -n "$outs" ] || exit 1
 place=
 [ "${1-}" = --from-bar ] && place="--anchor top-left --x-margin 8 --y-margin 5"

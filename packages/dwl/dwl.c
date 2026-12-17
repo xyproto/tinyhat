@@ -1876,6 +1876,7 @@ arrange(Monitor *m)
 			setboost(c, c->isfullscreen && VISIBLEON(c, m));
 	motionnotify(0, NULL, 0, 0, 0, 0);
 	checkidleinhibitor(NULL);
+	tipupdate();
 }
 
 void
@@ -4974,6 +4975,7 @@ tipupdate(void)
 	wl_list_for_each(m, &mons, link) {
 		int cx;
 		if (!m->wlr_output->enabled || !m->scene_buffer->node.enabled || m != selmon
+				|| m->fullscreen_bg->node.enabled
 				|| cursor->x < m->m.x || cursor->x >= m->m.x + m->m.width
 				|| cursor->y < m->m.y + (topbar ? 0 : m->m.height - m->b.real_height)
 				|| cursor->y >= m->m.y + (topbar ? m->b.real_height : m->m.height))
