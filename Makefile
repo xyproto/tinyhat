@@ -114,7 +114,7 @@ help:
 	$(call target,sign,"sign $(B)/dist/SHA256SUMS")
 	@printf '\n$(C_GRP)Packages and maintenance$(C_OFF)\n'
 	$(call target,packages,"build or fetch every package the images need")
-	$(call target,cross,"build the i486 packages of [image-orbiton] from our TINYBUILDs$(comma) with the i486-cross toolchain")
+	$(call target,cross,"build the i486 pkgs of [image-orbiton] from TINYBUILDs$(comma) w/ the i486-cross toolchain")
 	$(call target,orbiton,"$(B)/tinyhat-orbiton.img with only GRUB$(comma) Linux and Orbiton$(comma) from those packages")
 	$(call target,sumcheck,"check the checksums of the files in the package directories")
 	$(call target,icons,"draw the Tiny Hat icon theme of tinyhat-desktop (scripts/mkicons.py)")
