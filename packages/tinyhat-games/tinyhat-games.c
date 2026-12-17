@@ -2,6 +2,7 @@
 #include <unistd.h>
 #include <gtk/gtk.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <sys/utsname.h>
 
@@ -2370,30 +2371,6 @@ static void show_settings(game *g)
 	gtk_window_present(GTK_WINDOW(w));
 }
 
-static void remove_answer(GObject *src, GAsyncResult *res, gpointer user)
-{
-	int choice = gtk_alert_dialog_choose_finish(GTK_ALERT_DIALOG(src), res, NULL);
-	game *g = find_game(user);
-	g_free(user);
-	if (choice != 1 || !g)
-		return;
-	if (g->running)
-		stop(g);
-	char *argv[] = { "rm", "-rf", "--", g->dir, NULL };
-	GError *err = NULL;
-	GSubprocess *p = g_subprocess_newv((const char *const *)argv, G_SUBPROCESS_FLAGS_NONE, &err);
-	if (!p) {
-		alert("Could not remove the game", err->message);
-		g_error_free(err);
-		return;
-	}
-	g_subprocess_wait(p, NULL, NULL);
-	g_object_unref(p);
-	remove_shortcut(g);
-	g_ptr_array_remove(games, g);
-	refresh();
-}
-
 static guint64 disk_usage(const char *path)
 {
 	GStatBuf st;
@@ -2416,17 +2393,257 @@ static guint64 disk_usage(const char *path)
 	return total;
 }
 
+static gboolean owned_path(const char *path)
+{
+	if (!path || !g_path_is_absolute(path) || g_str_has_suffix(path, "/"))
+		return FALSE;
+	char **parts = g_strsplit(path + 1, "/", -1);
+	gboolean clean = TRUE;
+	for (char **p = parts; *p; p++)
+		if (!**p || strcmp(*p, ".") == 0 || strcmp(*p, "..") == 0)
+			clean = FALSE;
+	g_strfreev(parts);
+	if (!clean)
+		return FALSE;
+	const char *home = g_get_home_dir();
+	char *roms = g_build_filename(home, "roms", NULL);
+	char *box = NULL;
+	if (inside(path, roms) && strlen(path) > strlen(roms)) {
+		const char *slash = strchr(path + strlen(roms) + 1, '/');
+		if (slash && slash[1])
+			box = g_strndup(path, (gsize)(slash - path));
+	} else {
+		char *fixed[] = {
+			g_build_filename(g_get_user_data_dir(), "tinyhat", "scummvm", NULL),
+			g_build_filename(home, ".local", "share", "tinyhat", "retro", NULL),
+			g_build_filename(g_get_user_cache_dir(), "tinyhat", "dos-setup", NULL),
+		};
+		for (guint i = 0; i < G_N_ELEMENTS(fixed); i++) {
+			if (!box && inside(path, fixed[i]) && strcmp(path, fixed[i]) != 0)
+				box = g_strdup(fixed[i]);
+			g_free(fixed[i]);
+		}
+	}
+	gboolean ok = FALSE;
+	GStatBuf st;
+	if (box && g_lstat(path, &st) == 0) {
+		char *parent = g_path_get_dirname(path);
+		char *rp = realpath(parent, NULL), *rb = realpath(box, NULL), *rh = realpath(home, NULL);
+		ok = rp && rb && rh && strcmp(rb, "/") != 0 && !inside(rh, rb) && inside(rp, rb);
+		free(rp);
+		free(rb);
+		free(rh);
+		g_free(parent);
+	}
+	g_free(box);
+	g_free(roms);
+	return ok;
+}
+
+static char *getgame_output(const char *what, const char *title)
+{
+	char *argv[] = { "tinyhat-getgame", (char *)what, (char *)title, NULL };
+	char *out = NULL;
+	if (!g_spawn_sync(NULL, argv, NULL, G_SPAWN_SEARCH_PATH | G_SPAWN_STDERR_TO_DEV_NULL, NULL, NULL, &out, NULL, NULL, NULL))
+		return g_strdup("");
+	return out ? out : g_strdup("");
+}
+
+static GPtrArray *game_files(game *g, guint *refused)
+{
+	GPtrArray *files = g_ptr_array_new_with_free_func(g_free);
+	*refused = 0;
+	char *out = getgame_output("--files", g->catalog);
+	char **lines = g_strsplit(out, "\n", -1);
+	for (char **l = lines; *l; l++) {
+		if (!**l)
+			continue;
+		if (owned_path(*l)) {
+			g_ptr_array_add(files, g_strdup(*l));
+		} else {
+			g_printerr("tinyhat-games: not removing %s, it is outside the game folders\n", *l);
+			(*refused)++;
+		}
+	}
+	g_strfreev(lines);
+	g_free(out);
+	return files;
+}
+
+static char *game_packages(game *g)
+{
+	if (g_strcmp0(g->platform, "linux") != 0)
+		return g_strdup("");
+	char *out = getgame_output("--packages", g->catalog);
+	char **words = g_strsplit_set(out, " \t\n", -1);
+	GString *s = g_string_new(NULL);
+	for (char **w = words; *w; w++)
+		if (**w)
+			g_string_append_printf(s, "%s%s", s->len ? " " : "", *w);
+	g_strfreev(words);
+	g_free(out);
+	return g_string_free(s, FALSE);
+}
+
+static void forget_scummvm(GPtrArray *files)
+{
+	char *ini = g_build_filename(g_get_user_config_dir(), "scummvm", "scummvm.ini", NULL);
+	GKeyFile *k = g_key_file_new();
+	if (g_key_file_load_from_file(k, ini, G_KEY_FILE_KEEP_COMMENTS, NULL)) {
+		gboolean changed = FALSE;
+		char **groups = g_key_file_get_groups(k, NULL);
+		for (char **gr = groups; *gr; gr++) {
+			char *path = g_key_file_get_value(k, *gr, "path", NULL);
+			for (guint i = 0; path && i < files->len; i++) {
+				if (inside(path, g_ptr_array_index(files, i))) {
+					g_key_file_remove_group(k, *gr, NULL);
+					changed = TRUE;
+					break;
+				}
+			}
+			g_free(path);
+		}
+		g_strfreev(groups);
+		if (changed && !g_key_file_save_to_file(k, ini, NULL))
+			g_printerr("tinyhat-games: could not update %s\n", ini);
+	}
+	g_key_file_unref(k);
+	g_free(ini);
+}
+
+static gboolean delete_paths(GPtrArray *paths)
+{
+	if (!paths->len)
+		return TRUE;
+	GPtrArray *argv = g_ptr_array_new();
+	g_ptr_array_add(argv, "rm");
+	g_ptr_array_add(argv, "-rf");
+	g_ptr_array_add(argv, "--one-file-system");
+	g_ptr_array_add(argv, "--");
+	for (guint i = 0; i < paths->len; i++)
+		g_ptr_array_add(argv, g_ptr_array_index(paths, i));
+	g_ptr_array_add(argv, NULL);
+	GError *err = NULL;
+	GSubprocess *p = g_subprocess_newv((const char *const *)argv->pdata, G_SUBPROCESS_FLAGS_NONE, &err);
+	g_ptr_array_free(argv, TRUE);
+	gboolean ok = p && g_subprocess_wait_check(p, NULL, &err);
+	if (!ok) {
+		alert("Could not remove the game", err ? err->message : NULL);
+		g_clear_error(&err);
+	}
+	g_clear_object(&p);
+	return ok;
+}
+
+static void forget_game(game *g)
+{
+	GPtrArray *dir = g_ptr_array_new();
+	g_ptr_array_add(dir, g->dir);
+	gboolean ok = delete_paths(dir);
+	g_ptr_array_free(dir, TRUE);
+	if (!ok)
+		return;
+	remove_shortcut(g);
+	g_ptr_array_remove(games, g);
+}
+
+static gboolean uninstalled_step(game *g, step *s)
+{
+	(void)s;
+	busy_game = NULL;
+	forget_game(g);
+	return TRUE;
+}
+
+static void remove_answer(GObject *src, GAsyncResult *res, gpointer user)
+{
+	int choice = gtk_alert_dialog_choose_finish(GTK_ALERT_DIALOG(src), res, NULL);
+	game *g = find_game(user);
+	g_free(user);
+	if (choice != 1 || !g)
+		return;
+	if (busy_game) {
+		alert("Please wait", busy_game == g ? "The game is being installed." : "Another installation is running.");
+		return;
+	}
+	if (g->running)
+		stop(g);
+	if (g->catalog) {
+		char *pkgs = game_packages(g);
+		if (*pkgs) {
+			char *label = g_strdup_printf("Uninstalling %s", g->name);
+			queue_run(label, TRUE, NULL, NULL, "foot", "-T", label, "tinyhat-getgame", "--uninstall", g->catalog, NULL);
+			queue_fn(label, uninstalled_step, NULL);
+			g_free(label);
+			g_free(pkgs);
+			g->fresh = FALSE;
+			busy_game = g;
+			refresh();
+			run_next();
+			return;
+		}
+		g_free(pkgs);
+		guint refused;
+		GPtrArray *files = game_files(g, &refused);
+		gboolean ok = delete_paths(files);
+		if (ok && g_strcmp0(g->platform, "scummvm") == 0)
+			forget_scummvm(files);
+		g_ptr_array_free(files, TRUE);
+		if (!ok)
+			return;
+	}
+	forget_game(g);
+	refresh();
+}
+
+static char *remove_detail(game *g)
+{
+	if (!g->catalog) {
+		char *size = g_format_size(disk_usage(g->dir));
+		char *detail = g_strdup_printf("This deletes the game's Wine folder, with everything installed in it and its saved games. "
+			"That frees %s.", size);
+		g_free(size);
+		return detail;
+	}
+	char *pkgs = game_packages(g);
+	if (*pkgs) {
+		char *detail = g_strdup_printf("This uninstalls %s, in a terminal that may ask for your password. "
+			"Its settings and saved games in your home folder stay.", pkgs);
+		g_free(pkgs);
+		return detail;
+	}
+	g_free(pkgs);
+	if (g_strcmp0(g->platform, "linux") == 0)
+		return g_strdup("This removes it from the Game Library. The game itself stays installed, since the Game Library did not install it.");
+	guint refused;
+	GPtrArray *files = game_files(g, &refused);
+	guint64 total = 0;
+	for (guint i = 0; i < files->len; i++)
+		total += disk_usage(g_ptr_array_index(files, i));
+	char *size = g_format_size(total);
+	char *detail;
+	if (!files->len && !refused)
+		detail = g_strdup("This removes it from the Game Library. Its files are already gone.");
+	else if (g_strcmp0(g->platform, "scummvm") == 0)
+		detail = g_strdup_printf("This deletes the game's files, with its saved games. That frees %s.", size);
+	else
+		detail = g_strdup_printf("This deletes the game's files from the roms folder, with its saved games. That frees %s.", size);
+	if (refused) {
+		char *more = g_strdup_printf("%s Some of its files are outside the folders where Tiny Hat keeps games, so they stay.", detail);
+		g_free(detail);
+		detail = more;
+	}
+	g_free(size);
+	g_ptr_array_free(files, TRUE);
+	return detail;
+}
+
 static void ask_remove(game *g)
 {
 	GtkAlertDialog *d = gtk_alert_dialog_new("Remove %s?", g->name);
-	char *size = g_format_size(disk_usage(g->dir));
-	char *detail = g_strdup_printf("This deletes the game's Wine folder, with everything installed in it and its saved games. "
-		"That frees %s.", size);
-	gtk_alert_dialog_set_detail(d, g->catalog
-		? "This removes it from the Game Library. Its files stay where Tiny Hat keeps games (like the roms folder), so emulators and Homebrew Search still find them."
-		: detail);
+	char *detail = remove_detail(g);
+	gtk_alert_dialog_set_detail(d, detail);
 	g_free(detail);
-	g_free(size);
 	const char *buttons[] = { "Cancel", "Remove", NULL };
 	gtk_alert_dialog_set_buttons(d, buttons);
 	gtk_alert_dialog_set_cancel_button(d, 0);
@@ -2606,6 +2823,43 @@ static void remove_shortcut(game *g)
 	g_free(path);
 }
 
+static GdkTexture *pixel_icon(int *size)
+{
+	static GdkTexture *icon;
+	static int shown;
+	static gboolean tried;
+	if (!tried) {
+		tried = TRUE;
+		GtkIconPaintable *p = gtk_icon_theme_lookup_icon(gtk_icon_theme_get_for_display(gdk_display_get_default()),
+			"applications-games", NULL, 32, 1, GTK_TEXT_DIR_NONE, 0);
+		GFile *f = gtk_icon_paintable_get_file(p);
+		char *path = f ? g_file_get_path(f) : NULL;
+		GdkTexture *t = path && g_str_has_suffix(path, ".png") ? gdk_texture_new_from_filename(path, NULL) : NULL;
+		int w = t ? gdk_texture_get_width(t) : 0, h = t ? gdk_texture_get_height(t) : 0, side = MAX(w, h);
+		int k = side > 0 ? 64 / side : 0;
+		if (k >= 1) {
+			gsize stride = (gsize)w * 4, out_stride = stride * k * 2;
+			guchar *src = g_malloc((gsize)h * stride), *dst = g_malloc((gsize)h * k * 2 * out_stride);
+			gdk_texture_download(t, src, stride);
+			for (int y = 0; y < h * k * 2; y++)
+				for (int x = 0; x < w * k * 2; x++)
+					memcpy(dst + (gsize)y * out_stride + (gsize)x * 4, src + (gsize)(y / (k * 2)) * stride + (gsize)(x / (k * 2)) * 4, 4);
+			GBytes *b = g_bytes_new_take(dst, (gsize)h * k * 2 * out_stride);
+			icon = gdk_memory_texture_new(w * k * 2, h * k * 2, GDK_MEMORY_DEFAULT, b, out_stride);
+			g_bytes_unref(b);
+			g_free(src);
+			shown = side * k;
+		}
+		g_clear_object(&t);
+		g_free(path);
+		g_clear_object(&f);
+		g_object_unref(p);
+	}
+	if (icon)
+		*size = shown;
+	return icon;
+}
+
 static GtkWidget *make_card(game *g)
 {
 	GtkWidget *box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 6);
@@ -2616,8 +2870,12 @@ static GtkWidget *make_card(game *g)
 	gtk_widget_set_margin_top(box, 6);
 	gtk_widget_set_margin_bottom(box, 6);
 	GdkTexture *t = game_icon(g);
-	GtkWidget *icon = t ? gtk_image_new_from_paintable(GDK_PAINTABLE(t)) : gtk_image_new_from_icon_name("applications-games");
-	gtk_image_set_pixel_size(GTK_IMAGE(icon), 64);
+	int size = 64;
+	GdkTexture *pixel = t ? NULL : pixel_icon(&size);
+	GtkWidget *icon = t ? gtk_image_new_from_paintable(GDK_PAINTABLE(t))
+		: pixel ? gtk_image_new_from_paintable(GDK_PAINTABLE(pixel)) : gtk_image_new_from_icon_name("applications-games");
+	gtk_image_set_pixel_size(GTK_IMAGE(icon), size);
+	gtk_widget_set_size_request(icon, 64, 64);
 	gtk_widget_set_margin_top(icon, 10);
 	gtk_box_append(GTK_BOX(box), icon);
 	GtkWidget *name = gtk_label_new(g->name);
@@ -2810,9 +3068,6 @@ static GtkWidget *welcome_page(void)
 	gtk_widget_set_valign(box, GTK_ALIGN_CENTER);
 	gtk_widget_set_margin_start(box, 24);
 	gtk_widget_set_margin_end(box, 24);
-	GtkWidget *img = gtk_image_new_from_icon_name("applications-games");
-	gtk_image_set_pixel_size(GTK_IMAGE(img), 96);
-	gtk_box_append(GTK_BOX(box), img);
 	GtkWidget *title = gtk_label_new("Welcome to your Game Library");
 	gtk_widget_add_css_class(title, "title-1");
 	gtk_box_append(GTK_BOX(box), title);

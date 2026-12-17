@@ -315,7 +315,7 @@ typedef struct {
 } FirePart;
 
 static struct {
-	int active, count, shape, huecycle, lastw, lasth, lastx, lasty;
+	int active, count, shape, huecycle, pixel, lastw, lasth, lastx, lasty;
 	double x0, y0, px, py;
 	Monitor *m;
 	struct wlr_scene_buffer *node;
@@ -325,6 +325,9 @@ static struct {
 	FirePart part[FIREPARTS];
 	int nparts, npoints, firstpoint, strokepoints;
 	struct { float x, y; int age; } points[FIREPOINTS];
+	struct { float x, y; } stroke[FIREPOINTS];
+	int nstroke, fdir;
+	float fx, fy, fsize;
 	float *acc;
 	size_t accsize;
 } doodle;
@@ -441,6 +444,9 @@ static void doodleend(void);
 static int doodleclassify(void);
 static void glitchstart(Monitor *m);
 static void heartstart(Monitor *m);
+static void pixelstart(Monitor *m, float x, float y, float size);
+static void hypnostart(Monitor *m, float x, float y, int dir);
+static void fxmongone(Monitor *m);
 static void doodlestop(void);
 static void wallupdate(void);
 static void togglelayout(const Arg *arg);
@@ -1423,6 +1429,7 @@ doodlereset(void)
 	doodle.shapepending = 0;
 	doodle.count = 0;
 	doodle.huecycle = 0;
+	doodle.pixel = 0;
 	return 1;
 }
 
@@ -1445,6 +1452,7 @@ nextbackground(const Arg *arg)
 {
 	doodle.count = 0;
 	doodle.huecycle = 0;
+	doodle.pixel = 0;
 	if (!conf.nbgs)
 		return;
 	bgindex++;
@@ -2470,6 +2478,7 @@ buttonpress(struct wl_listener *listener, void *data)
 					doodle.points[idx].age = MAX(doodle.points[idx].age, 38);
 				}
 				doodle.strokepoints = 0;
+				doodle.nstroke = 0;
 			}
 			doodle.px = cursor->x;
 			doodle.py = cursor->y;
@@ -2605,6 +2614,7 @@ cleanupmon(struct wl_listener *listener, void *data)
 
 	if (m->gametimer)
 		wl_event_source_remove(m->gametimer);
+	fxmongone(m);
 
 	/* m->layers[i] are intentionally not unlinked */
 	for (i = 0; i < LENGTH(m->layers); i++) {
@@ -4319,44 +4329,29 @@ doodlefrand(void)
 	return (float)(doodlerand() & 0xffff) / 65535.0f;
 }
 
+static void
+doodlehue(float h, float *c)
+{
+	int sector = (int)h % 6;
+	float f = h - floorf(h);
+	c[0] = sector == 0 || sector == 5 ? 1 : sector == 1 ? 1 - f : sector == 4 ? f : 0;
+	c[1] = sector == 1 || sector == 2 ? 1 : sector == 0 ? f : sector == 3 ? 1 - f : 0;
+	c[2] = sector == 3 || sector == 4 ? 1 : sector == 2 ? f : sector == 5 ? 1 - f : 0;
+}
+
 static bool
 doodlenoinput(struct wlr_scene_buffer *buffer, double *sx, double *sy)
 {
 	return false;
 }
 
-enum { ShapeNone, ShapePentagram, ShapeHeart, ShapeCircle };
+enum { ShapeNone, ShapePentagram, ShapeHeart, ShapeCircle, ShapeSquare, ShapeSpiral };
 
 static int
-doodleclassify(void)
+doodleresample(const float *x, const float *y, int n, float len, float *rx, float *ry, int N)
 {
-	enum { N = 80 };
-	const double pi = 3.14159265358979;
-	int n = MIN(doodle.strokepoints, doodle.npoints);
-	float x[FIREPOINTS], y[FIREPOINTS], rx[N + 1], ry[N + 1];
-	float minx = 1e9f, miny = 1e9f, maxx = -1e9f, maxy = -1e9f, len = 0, step, acc = 0, w, h;
-	double total = 0, turn[N + 1];
-	int corners = 0, prevcorner = 0, k = 1, dips = 0, dipok = 0, tipok = 0;
-	if (n < 16)
-		return ShapeNone;
-	for (int i = 0; i < n; i++) {
-		int idx = (doodle.firstpoint + doodle.npoints - n + i) % FIREPOINTS;
-		x[i] = doodle.points[idx].x;
-		y[i] = doodle.points[idx].y;
-		minx = MIN(minx, x[i]);
-		maxx = MAX(maxx, x[i]);
-		miny = MIN(miny, y[i]);
-		maxy = MAX(maxy, y[i]);
-		if (i)
-			len += hypotf(x[i] - x[i - 1], y[i] - y[i - 1]);
-	}
-	w = maxx - minx;
-	h = maxy - miny;
-	if (w < 60 || h < 60 || len < 250)
-		return ShapeNone;
-	if (hypotf(x[n - 1] - x[0], y[n - 1] - y[0]) > 0.3f * MAX(w, h))
-		return ShapeNone;
-	step = len / N;
+	float step = len / N, acc = 0;
+	int k = 1;
 	rx[0] = x[0];
 	ry[0] = y[0];
 	for (int i = 1; i < n && k < N; i++) {
@@ -4373,6 +4368,171 @@ doodleclassify(void)
 		}
 		acc += d;
 	}
+	return k;
+}
+
+static float
+doodlesegdist(float px, float py, float ax, float ay, float bx, float by)
+{
+	float vx = bx - ax, vy = by - ay, l = vx * vx + vy * vy;
+	float t = l > 0 ? MAX(0, MIN(1, ((px - ax) * vx + (py - ay) * vy) / l)) : 0;
+	return hypotf(px - ax - t * vx, py - ay - t * vy);
+}
+
+static int
+doodlesquare(const float *x, const float *y, int n, float size)
+{
+	enum { N = 80 };
+	const double pi = 3.14159265358979;
+	float rx[N + 1], ry[N + 1], len = 0, best = 1e9f, side[4], smin = 1e9f, smax = 0, mean = 0;
+	double t[N], total = 0;
+	int m = n, k, c[4], nc = 0, s0 = -1, run = -1, near = 0;
+	for (int i = n * 3 / 4; i < n; i++) {
+		float d = hypotf(x[i] - x[0], y[i] - y[0]);
+		if (d < best) {
+			best = d;
+			m = i + 1;
+		}
+	}
+	if (best > 0.15f * size)
+		m = n;
+	for (int i = 1; i < m; i++)
+		len += hypotf(x[i] - x[i - 1], y[i] - y[i - 1]);
+	if ((k = doodleresample(x, y, m, len, rx, ry, N)) < N / 2)
+		return 0;
+	for (int i = 0; i < k; i++) {
+		int a = (i + k - 1) % k, b = (i + 1) % k, a3 = (i + k - 3) % k, b3 = (i + 3) % k;
+		total += remainder(atan2(ry[b] - ry[i], rx[b] - rx[i]) - atan2(ry[i] - ry[a], rx[i] - rx[a]), 2 * pi);
+		t[i] = remainder(atan2(ry[b3] - ry[i], rx[b3] - rx[i]) - atan2(ry[i] - ry[a3], rx[i] - rx[a3]), 2 * pi);
+	}
+	if (fabs(total) < 1.6 * pi || fabs(total) > 2.4 * pi)
+		return 0;
+	for (int i = 0; i < k; i++)
+		t[i] *= total > 0 ? 1 : -1;
+	for (int i = 0; i < k && s0 < 0; i++)
+		if (t[i] <= 0.7)
+			s0 = i;
+	if (s0 < 0)
+		return 0;
+	for (int j = 1; j <= k; j++) {
+		int i = (s0 + j) % k;
+		if (t[i] > 0.7) {
+			if (run < 0 || t[i] > t[run])
+				run = i;
+		} else if (run >= 0) {
+			if (nc == 4)
+				return 0;
+			c[nc++] = run;
+			run = -1;
+		}
+	}
+	if (nc != 4)
+		return 0;
+	for (int j = 0; j < 4; j++) {
+		int a = c[(j + 3) % 4], b = c[j], d = c[(j + 1) % 4];
+		float ax = rx[a] - rx[b], ay = ry[a] - ry[b], dx = rx[d] - rx[b], dy = ry[d] - ry[b];
+		side[j] = hypotf(dx, dy);
+		if (fabsf(ax * dx + ay * dy) > 0.4f * hypotf(ax, ay) * side[j])
+			return 0;
+		smin = MIN(smin, side[j]);
+		smax = MAX(smax, side[j]);
+		mean += side[j] / 4;
+	}
+	if (smax > 1.5f * smin)
+		return 0;
+	for (int i = 0; i < k; i++) {
+		float d = 1e9f;
+		for (int j = 0; j < 4; j++)
+			d = MIN(d, doodlesegdist(rx[i], ry[i], rx[c[j]], ry[c[j]], rx[c[(j + 1) % 4]], ry[c[(j + 1) % 4]]));
+		near += d < 0.1f * mean;
+	}
+	return near >= k * 9 / 10;
+}
+
+static int
+doodlespiral(const float *x, const float *y, int n, float len, float cx, float cy)
+{
+	enum { N = 96 };
+	const double pi = 3.14159265358979;
+	float rx[N + 1], ry[N + 1], r[N + 1], head = 0, tail = 0;
+	double total = 0, back = 0, dir[N / 2], mi = 0, mr = 0, sxy = 0, sxx = 0, syy = 0;
+	int k = doodleresample(x, y, n, len, rx, ry, N), nd = 0, sharp = 0, q;
+	if (k < N / 2)
+		return 0;
+	for (int i = 0; i + 2 < k; i += 2)
+		dir[nd++] = atan2(ry[i + 2] - ry[i], rx[i + 2] - rx[i]);
+	for (int i = 1; i < nd; i++) {
+		double t = remainder(dir[i] - dir[i - 1], 2 * pi);
+		total += t;
+		sharp += fabs(t) > 2.0;
+	}
+	for (int i = 1; i < nd; i++) {
+		double t = remainder(dir[i] - dir[i - 1], 2 * pi);
+		if (t * total < 0)
+			back += fabs(t);
+	}
+	if (fabs(total) < 3.5 * pi || back > 0.12 * fabs(total) || sharp > 1)
+		return 0;
+	for (int i = 0; i < k; i++) {
+		r[i] = hypotf(rx[i] - cx, ry[i] - cy);
+		mi += (double)i / k;
+		mr += r[i] / k;
+	}
+	for (int i = 0; i < k; i++) {
+		sxy += (i - mi) * (r[i] - mr);
+		sxx += (i - mi) * (i - mi);
+		syy += (r[i] - mr) * (r[i] - mr);
+	}
+	q = k / 5;
+	for (int i = 0; i < q; i++) {
+		head += r[i];
+		tail += r[k - 1 - i];
+	}
+	if (syy <= 0 || fabs(sxy) < 0.8 * sqrt(sxx * syy) || (sxy < 0 ? tail > 0.55f * head : head > 0.55f * tail))
+		return 0;
+	return total > 0 ? 1 : -1;
+}
+
+static int
+doodleclassify(void)
+{
+	enum { N = 80 };
+	const double pi = 3.14159265358979;
+	int n = MIN(doodle.nstroke, FIREPOINTS);
+	float x[FIREPOINTS], y[FIREPOINTS], rx[N + 1], ry[N + 1];
+	float minx = 1e9f, miny = 1e9f, maxx = -1e9f, maxy = -1e9f, len = 0, w, h;
+	double total = 0, turn[N + 1];
+	int corners = 0, prevcorner = 0, k, dips = 0, dipok = 0, tipok = 0;
+	if (n < 16)
+		return ShapeNone;
+	for (int i = 0; i < n; i++) {
+		x[i] = doodle.stroke[i].x;
+		y[i] = doodle.stroke[i].y;
+		minx = MIN(minx, x[i]);
+		maxx = MAX(maxx, x[i]);
+		miny = MIN(miny, y[i]);
+		maxy = MAX(maxy, y[i]);
+		if (i)
+			len += hypotf(x[i] - x[i - 1], y[i] - y[i - 1]);
+	}
+	w = maxx - minx;
+	h = maxy - miny;
+	doodle.fx = minx + w / 2;
+	doodle.fy = miny + h / 2;
+	doodle.fsize = MAX(w, h);
+	if (w < 60 || h < 60 || len < 250)
+		return ShapeNone;
+	if (hypotf(x[n - 1] - x[0], y[n - 1] - y[0]) > 0.3f * MAX(w, h)) {
+		int e = hypotf(x[0] - doodle.fx, y[0] - doodle.fy) < hypotf(x[n - 1] - doodle.fx, y[n - 1] - doodle.fy) ? 0 : n - 1;
+		if (!(doodle.fdir = doodlespiral(x, y, n, len, doodle.fx, doodle.fy)))
+			return ShapeNone;
+		if (!e)
+			doodle.fdir = -doodle.fdir;
+		doodle.fx = x[e];
+		doodle.fy = y[e];
+		return ShapeSpiral;
+	}
+	k = doodleresample(x, y, n, len, rx, ry, N);
 	if (k < N / 2)
 		return ShapeNone;
 	for (int i = 0; i < k; i++) {
@@ -4392,6 +4552,8 @@ doodleclassify(void)
 	}
 	if (fabs(total) > 3.0 * pi && fabs(total) < 5.0 * pi && corners >= 4 && corners <= 7)
 		return ShapePentagram;
+	if (doodlesquare(x, y, n, MAX(w, h)))
+		return ShapeSquare;
 	if (fabs(total) < 1.4 * pi || fabs(total) > 2.7 * pi || w > 1.8f * h || h > 1.8f * w)
 		return ShapeNone;
 	for (int i = 0; i < k; i++) {
@@ -4650,6 +4812,179 @@ heartstart(Monitor *m)
 		wl_event_source_timer_update(heartfx.timer, GlitchMs);
 }
 
+enum { PixelFrames = 54, HypnoFrames = 64, HypnoArms = 4, HypnoDots = 13 };
+
+static struct {
+	struct wlr_scene_tree *tree;
+	struct wl_event_source *timer;
+	int frame, cell;
+	float x, y;
+	long long started;
+	Monitor *m;
+} pixelfx;
+
+static struct {
+	struct wlr_scene_tree *tree;
+	struct wl_event_source *timer;
+	int frame, dir;
+	float x, y;
+	long long started;
+	Monitor *m;
+} hypnofx;
+
+static struct wlr_scene_tree *
+fxtree(struct wlr_scene_tree *tree, int on)
+{
+	if (tree)
+		wlr_scene_node_destroy(&tree->node);
+	if (!on || !wall_tree || locked || !(tree = wlr_scene_tree_create(wall_tree->node.parent)))
+		return NULL;
+	wlr_scene_node_place_above(&tree->node, &wall_tree->node);
+	return tree;
+}
+
+static void
+fxrect(struct wlr_scene_tree *tree, int x, int y, int w, int h, const float *c, float a)
+{
+	float color[4] = { c[0] * a, c[1] * a, c[2] * a, a };
+	struct wlr_scene_rect *rect;
+	if (w > 0 && h > 0 && (rect = wlr_scene_rect_create(tree, w, h, color)))
+		wlr_scene_node_set_position(&rect->node, x, y);
+}
+
+static void
+pixeldraw(void)
+{
+	static const float pal[][3] = { { 0.33f, 1, 1 }, { 1, 0.33f, 1 }, { 1, 1, 0.33f }, { 0.33f, 1, 0.33f }, { 1, 0.33f, 0.33f }, { 0.33f, 0.33f, 1 } };
+	struct wlr_box mb;
+	double t, front;
+	int c, i0, i1, j0, j1, far;
+	if (!(pixelfx.tree = fxtree(pixelfx.tree, pixelfx.frame < PixelFrames && pixelfx.m)))
+		return;
+	mb = pixelfx.m->m;
+	c = pixelfx.cell;
+	t = (double)pixelfx.frame / PixelFrames;
+	i0 = (int)floorf((mb.x - pixelfx.x) / c - 0.5f);
+	i1 = (int)ceilf((mb.x + mb.width - pixelfx.x) / c + 0.5f);
+	j0 = (int)floorf((mb.y - pixelfx.y) / c - 0.5f);
+	j1 = (int)ceilf((mb.y + mb.height - pixelfx.y) / c + 0.5f);
+	far = MAX(MAX(-i0, i1), MAX(-j0, j1));
+	front = t * (far + 3);
+	for (int j = j0; j <= j1; j++)
+		for (int i = i0; i <= i1; i++) {
+			int d = MAX(abs(i), abs(j)), x, y, w, h;
+			double a = 1 - (front - d) / 3;
+			uint32_t hash = (uint32_t)(i * 73856093) ^ (uint32_t)(j * 19349663) ^ (uint32_t)(pixelfx.frame / 3 * 83492791);
+			if (d > front || a <= 0 || (a < 0.6 && hash % 3 == 0))
+				continue;
+			x = MAX(mb.x, (int)(pixelfx.x + (i - 0.5f) * c) + 1);
+			y = MAX(mb.y, (int)(pixelfx.y + (j - 0.5f) * c) + 1);
+			w = MIN(mb.x + mb.width, (int)(pixelfx.x + (i + 0.5f) * c) - 1) - x;
+			h = MIN(mb.y + mb.height, (int)(pixelfx.y + (j + 0.5f) * c) - 1) - y;
+			fxrect(pixelfx.tree, x, y, w, h, pal[d % 6], (float)((0.55 + 0.05 * (hash % 4)) * a * (1 - 0.5 * t)));
+		}
+}
+
+static int
+pixeltick(void *data)
+{
+	pixelfx.frame = MAX(pixelfx.frame + 1, (int)((nowms() - pixelfx.started) / GlitchMs));
+	if (locked)
+		pixelfx.frame = PixelFrames;
+	pixeldraw();
+	if (pixelfx.frame < PixelFrames)
+		wl_event_source_timer_update(pixelfx.timer, GlitchMs);
+	return 0;
+}
+
+static void
+pixelstart(Monitor *m, float x, float y, float size)
+{
+	if (!m || !wall_tree || locked)
+		return;
+	pixelfx.m = m;
+	pixelfx.x = x;
+	pixelfx.y = y;
+	pixelfx.cell = MAX(24, MIN(64, (int)(size / 4)));
+	pixelfx.frame = 0;
+	pixelfx.started = nowms();
+	if (!pixelfx.timer)
+		pixelfx.timer = wl_event_loop_add_timer(event_loop, pixeltick, NULL);
+	pixeldraw();
+	if (pixelfx.timer)
+		wl_event_source_timer_update(pixelfx.timer, GlitchMs);
+}
+
+static void
+hypnodraw(void)
+{
+	const double pi = 3.14159265358979;
+	struct wlr_box mb;
+	double t, fade, reach;
+	if (!(hypnofx.tree = fxtree(hypnofx.tree, hypnofx.frame < HypnoFrames && hypnofx.m)))
+		return;
+	mb = hypnofx.m->m;
+	t = (double)hypnofx.frame / HypnoFrames;
+	fade = t < 0.15 ? t / 0.15 : t > 0.6 ? (1 - t) / 0.4 : 1;
+	reach = 0.55 * hypot(MAX(hypnofx.x - mb.x, mb.x + mb.width - hypnofx.x), MAX(hypnofx.y - mb.y, mb.y + mb.height - hypnofx.y));
+	for (int a = 0; a < HypnoArms; a++)
+		for (int k = 0; k < HypnoDots; k++) {
+			double u = fmod(t * 1.6 + (k + a * 0.25) / HypnoDots, 1.0), r = reach * pow(1 - u, 1.4);
+			double th = hypnofx.dir * (u * 3.5 * pi + t * 2 * pi) + a * 2 * pi / HypnoArms;
+			int s = 3 + (int)(22 * (1 - u)), x = (int)(hypnofx.x + r * cos(th)) - s / 2, y = (int)(hypnofx.y + r * sin(th)) - s / 2;
+			float c[3];
+			if (x + s <= mb.x || y + s <= mb.y || x >= mb.x + mb.width || y >= mb.y + mb.height)
+				continue;
+			doodlehue((float)fmod(6.0 * a / HypnoArms + 4.0 * u + 3.0 * t, 6.0), c);
+			fxrect(hypnofx.tree, x, y, s, s, c, (float)(0.85 * fade * MIN(1.0, (1 - u) * 4) * MIN(1.0, u * 8)));
+		}
+}
+
+static int
+hypnotick(void *data)
+{
+	hypnofx.frame = MAX(hypnofx.frame + 1, (int)((nowms() - hypnofx.started) / GlitchMs));
+	if (locked)
+		hypnofx.frame = HypnoFrames;
+	hypnodraw();
+	if (hypnofx.frame < HypnoFrames)
+		wl_event_source_timer_update(hypnofx.timer, GlitchMs);
+	return 0;
+}
+
+static void
+hypnostart(Monitor *m, float x, float y, int dir)
+{
+	if (!m || !wall_tree || locked)
+		return;
+	hypnofx.m = m;
+	hypnofx.x = x;
+	hypnofx.y = y;
+	hypnofx.dir = dir < 0 ? -1 : 1;
+	hypnofx.frame = 0;
+	hypnofx.started = nowms();
+	if (!hypnofx.timer)
+		hypnofx.timer = wl_event_loop_add_timer(event_loop, hypnotick, NULL);
+	hypnodraw();
+	if (hypnofx.timer)
+		wl_event_source_timer_update(hypnofx.timer, GlitchMs);
+}
+
+static void
+fxmongone(Monitor *m)
+{
+	if (doodle.m == m)
+		doodle.m = NULL;
+	if (glitch.m == m)
+		glitch.m = NULL;
+	if (heartfx.m == m)
+		heartfx.m = NULL;
+	if (pixelfx.m == m)
+		pixelfx.m = NULL;
+	if (hypnofx.m == m)
+		hypnofx.m = NULL;
+}
+
 static void
 doodlestop(void)
 {
@@ -4675,6 +5010,10 @@ doodlepoint(float x, float y)
 	doodle.points[i].x = x;
 	doodle.points[i].y = y;
 	doodle.points[i].age = 0;
+	if (doodle.active && doodle.nstroke < FIREPOINTS) {
+		doodle.stroke[doodle.nstroke].x = x;
+		doodle.stroke[doodle.nstroke++].y = y;
+	}
 }
 
 static void
@@ -4705,15 +5044,9 @@ doodlespawn(void)
 		v = doodlefrand() / 1.7f;
 		if (doodle.huecycle) {
 			struct timespec ts;
-			float h, f, c[3];
-			int sector;
+			float c[3];
 			clock_gettime(CLOCK_MONOTONIC, &ts);
-			h = (float)((ts.tv_sec % 6) * 1000 + ts.tv_nsec / 1000000) / 1000.0f;
-			sector = (int)h;
-			f = h - (float)sector;
-			c[0] = sector == 0 || sector == 5 ? 1 : sector == 1 ? 1 - f : sector == 4 ? f : 0;
-			c[1] = sector == 1 || sector == 2 ? 1 : sector == 0 ? f : sector == 3 ? 1 - f : 0;
-			c[2] = sector == 3 || sector == 4 ? 1 : sector == 2 ? f : sector == 5 ? 1 - f : 0;
+			doodlehue((float)((ts.tv_sec % 6) * 1000 + ts.tv_nsec / 1000000) / 1000.0f, c);
 			p->r = (0.15f + 0.85f * c[0]) * (1 - v);
 			p->g = (0.15f + 0.85f * c[1]) * (1 - v);
 			p->b = (0.15f + 0.85f * c[2]) * (1 - v);
@@ -4728,7 +5061,7 @@ doodlespawn(void)
 static int
 doodletick(void *data)
 {
-	float minx = 1e9f, miny = 1e9f, maxx = -1e9f, maxy = -1e9f, q = 3;
+	float minx = 1e9f, miny = 1e9f, maxx = -1e9f, maxy = -1e9f, q = doodle.pixel ? 7 : 3;
 	int bw, bh, n = 0, again;
 	WallBuffer *b;
 	float *acc;
@@ -4771,6 +5104,10 @@ doodletick(void *data)
 		again = 1;
 		goto rearm;
 	}
+	if (doodle.pixel) {
+		minx = floorf(minx / q) * q;
+		miny = floorf(miny / q) * q;
+	}
 	bw = MAX(1, (int)((maxx - minx) / q) + 1);
 	bh = MAX(1, (int)((maxy - miny) / q) + 1);
 	if ((size_t)bw * bh * 3 > doodle.accsize) {
@@ -4788,7 +5125,7 @@ doodletick(void *data)
 		for (int y = y0; y <= y1; y++) {
 			float dy = (y + 0.5f - cy) / r;
 			for (int x = x0; x <= x1; x++) {
-				float dx = (x + 0.5f - cx) / r, d = dx * dx + dy * dy, w;
+				float dx = (x + 0.5f - cx) / r, d = doodle.pixel ? MAX(dx * dx, dy * dy) : dx * dx + dy * dy, w;
 				if (d >= 1)
 					continue;
 				w = (1 - d) * (1 - d) * a;
@@ -4817,6 +5154,8 @@ doodletick(void *data)
 	if (doodle.node) {
 		wlr_scene_node_lower_to_bottom(&doodle.node->node);
 		wlr_scene_buffer_set_dest_size(doodle.node, (int)(bw * q), (int)(bh * q));
+		if (doodle.pixel)
+			wlr_scene_buffer_set_filter_mode(doodle.node, WLR_SCALE_FILTER_NEAREST);
 		wlr_scene_node_set_position(&doodle.node->node, (int)minx, (int)miny);
 	}
 	again = 1;
@@ -4933,7 +5272,7 @@ static int
 doodleshapetick(void *data)
 {
 	doodle.shapepending = 0;
-	if (doodle.active && doodle.shape != 3)
+	if (doodle.active && doodle.shape != 3 && doodle.m)
 		doodleshape();
 	return 0;
 }
@@ -4968,6 +5307,11 @@ doodleend(void)
 		return;
 	doodle.active = 0;
 	if (doodle.shape == 3) {
+		static int flamed;
+		if (!flamed) {
+			flamed = 1;
+			achieve("doodle-flame");
+		}
 		doodle.count++;
 		switch (doodleclassify()) {
 		case ShapePentagram:
@@ -4985,6 +5329,15 @@ doodleend(void)
 		case ShapeCircle:
 			achieve("doodle-circle");
 			doodle.huecycle = !doodle.huecycle;
+			break;
+		case ShapeSquare:
+			achieve("doodle-square");
+			doodle.pixel = !doodle.pixel;
+			pixelstart(doodle.m ? doodle.m : selmon, doodle.fx, doodle.fy, doodle.fsize);
+			break;
+		case ShapeSpiral:
+			achieve("doodle-spiral");
+			hypnostart(doodle.m ? doodle.m : selmon, doodle.fx, doodle.fy, doodle.fdir);
 			break;
 		}
 		return;

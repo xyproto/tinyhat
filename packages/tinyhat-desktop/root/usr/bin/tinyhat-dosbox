@@ -116,9 +116,17 @@ if [ -n "$prog" ]; then
 			esac
 		done
 		mkdir -p "${mark%/*}" && : >"$mark"
-		[ -z "$setup" ] || ae "$setup"
+		case $setup in
+		'') ;;
+		*.bat | *.BAT | *.Bat) ae "call $setup" ;;
+		*) ae "$setup" ;;
+		esac
 	fi
-	ae "${prog##*/}"
+	case $prog in
+	*.bat | *.BAT | *.Bat) ae "call ${prog##*/}" ;;
+	*) ae "${prog##*/}" ;;
+	esac
+	ae "exit"
 elif [ -n "$disc" ]; then
 	ae "d:" "dir /w"
 	installer=$(bsdtar -tf "$disc" 2>/dev/null | sed 's|^\./||' | grep -i -m1 -x '\(install\|setup\)\.\(exe\|bat\|com\)')

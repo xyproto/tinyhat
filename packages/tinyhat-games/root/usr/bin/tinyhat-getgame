@@ -18,6 +18,7 @@ entry() {
 	*) dir=$HOME/roms/$plat ;;
 	esac
 	target=$dir/$run
+	mark=${XDG_DATA_HOME:-$HOME/.local/share}/tinyhat/getgame/preinstalled/$(printf '%s' "$title" | tr -c 'A-Za-z0-9' '_')
 	case $plat in
 	scummvm) target=$dir/.complete ;;
 	dos) target=$dir/${run##*/} ;;
@@ -32,8 +33,12 @@ install() {
 		exit 1
 		;;
 	linux)
-		command -v "$run" >/dev/null && exit 0
+		if command -v "$run" >/dev/null; then
+			mkdir -p "${mark%/*}" && : >"$mark"
+			exit 0
+		fi
 		doas tipi -y install --needed $file || exit 1
+		rm -f "$mark"
 		command -v "$run" >/dev/null || exit 1
 		exit 0
 		;;
@@ -85,6 +90,57 @@ play() {
 	esac
 }
 
+packages() {
+	[ "$plat" = linux ] && [ ! -e "$mark" ] && command -v tipi >/dev/null || return 0
+	tipi -q list $file 2>/dev/null
+}
+
+save_file() {
+	case ${1##*.} in
+	sav | srm | state | ss[0-9]) return 0 ;;
+	esac
+	return 1
+}
+
+files() {
+	entry "$1"
+	case $plat in
+	linux | windows | win32 | win64) ;;
+	dos)
+		[ ! -e "$dir" ] || printf '%s\n' "$dir"
+		setup=${XDG_CACHE_HOME:-$HOME/.cache}/tinyhat/dos-setup/${dir##*/}
+		[ ! -e "$setup" ] || printf '%s\n' "$setup"
+		;;
+	scummvm) [ ! -e "$dir" ] || printf '%s\n' "$dir" ;;
+	*)
+		[ ! -e "$target" ] || printf '%s\n' "$target"
+		stem=${run%.*}
+		shared=
+		for f in "$dir/$stem".*; do
+			[ -e "$f" ] && [ "$f" != "$target" ] && ! save_file "$f" && shared=1
+		done
+		if [ -z "$shared" ]; then
+			for f in "$dir/$stem".*; do
+				[ -f "$f" ] && [ "$f" != "$target" ] && save_file "$f" && printf '%s\n' "$f"
+			done
+		fi
+		retro=$HOME/.local/share/tinyhat/retro/$run
+		for f in "$retro.srm" "$retro.state"; do
+			[ ! -f "$f" ] || printf '%s\n' "$f"
+		done
+		;;
+	esac
+	return 0
+}
+
+uninstall() {
+	entry "$1"
+	pkgs=$(packages)
+	[ -n "$pkgs" ] || exit 0
+	echo "Uninstalling $title"
+	doas tipi -y remove -s $pkgs
+}
+
 missing() {
 	for t; do
 		(
@@ -102,13 +158,19 @@ main() {
 	case ${1-} in
 	--install) install "$2" ;;
 	--run) play "$2" ;;
+	--files) files "$2" ;;
+	--packages)
+		entry "$2"
+		packages
+		;;
+	--uninstall) uninstall "$2" ;;
 	--missing)
 		shift
 		missing "$@"
 		;;
 	"") exec tinyhat-games ;;
 	*)
-		echo "usage: tinyhat-getgame [--install TITLE | --run TITLE | --missing TITLE...]" >&2
+		echo "usage: tinyhat-getgame [--install TITLE | --run TITLE | --files TITLE | --packages TITLE | --uninstall TITLE | --missing TITLE...]" >&2
 		exit 2
 		;;
 	esac

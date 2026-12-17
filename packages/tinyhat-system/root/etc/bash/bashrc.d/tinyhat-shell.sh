@@ -43,6 +43,8 @@ alias ls='command ls --color=auto --group-directories-first'
 alias la='command ls -A --color=auto --group-directories-first'
 alias ll='command ls -l --color=auto --group-directories-first'
 alias l.="command ls -A | grep -e '^\.'"
+alias lss='command ls --color=auto -N -F -ralS'
+alias lsd='command ls --color=auto -N -F -ralt'
 alias tarnow='tar acf '
 alias untar='tar xvf '
 alias psmem='ps auxf | sort -nr -k 4'
