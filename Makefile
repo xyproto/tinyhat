@@ -2,7 +2,7 @@ VERSION := 1.0.11
 
 UNAME := $(shell uname -s)
 
-.PHONY: help all img iso ova up sumcheck tinybuildcheck $(PLATFORMS) $(addsuffix _iso,$(PLATFORMS)) 486 686 64 64v3 arm64 dist dist_nosign dist86 dist86_nosign dist_full dist_full_nosign sign package check scriptcheck bump-patch bump-minor bump-major release verify upgrade upgrade-base packages cross orbiton aarch64packages x86_64packages fetch sources licenses lock lock-aarch64 lock-x86_64 lock-check vendor-release autoupdate latest import srcinfo icons alpine-pins abicheck test compilers patchcheck sourcecheck fuzzelcheck tinyshellcheck run boottest qemutest $(addprefix boottest-,$(PLATFORMS)) status cleantest cleanchroot clean distclean FORCE
+.PHONY: help all img iso ova up sumcheck tinybuildcheck $(PLATFORMS) $(addsuffix _iso,$(PLATFORMS)) 486 686 64 64v3 arm64 dist dist_nosign dist86 dist86_nosign dist_full dist_full_nosign sign package check scriptcheck bump-patch bump-minor bump-major release verify packages cross orbiton aarch64packages x86_64packages fetch sources licenses lock lock-aarch64 lock-x86_64 lock-check vendor-release autoupdate latest import srcinfo icons alpine-pins abicheck test compilers patchcheck sourcecheck fuzzelcheck tinyshellcheck run boottest qemutest $(addprefix boottest-,$(PLATFORMS)) status cleantest cleanchroot clean distclean FORCE
 
 ifeq ($(UNAME),Darwin)
 include mac/mac.mk
@@ -98,9 +98,8 @@ help:
 	$(call target,status,"show what still needs building")
 	@printf '\n$(C_GRP)Versions and releases$(C_OFF)\n'
 	$(call target,bump-patch,"$(VERSION) -> the next patch version (also bump-minor and bump-major)")
-	$(call target,release,"everything for tagging v$(VERSION): checks$(comma) full build and QEMU tests$(comma) upgrade layers$(comma) signature")
+	$(call target,release,"everything for tagging v$(VERSION): checks$(comma) full build and QEMU tests$(comma) signature")
 	$(call target,verify,"check the signature and checksums of $(B)/dist against the keyring that Tiny Hat ships")
-	$(call target,upgrade-base,"after publishing a release: make it the base that later upgrade layers go over")
 	@printf '\n$(C_GRP)Images$(C_OFF)\n'
 	$(foreach p,$(PLATFORMS),$(call target,$(p),"$(B)/tinyhat-$(p).img$(comma) the Tiny Hat $(shell python3 scripts/distro.py platform $(p) label) image")$(nl))
 	@printf '  (also 486$(comma) 686$(comma) 64$(comma) 64v3 and arm64; PLATFORM_iso makes the .iso)\n'
@@ -112,7 +111,6 @@ help:
 	$(call target,dist86_nosign,"the same$(comma) not signed (also: dist_nosign)")
 	$(call target,dist_full,"release files for every image$(comma) signed")
 	$(call target,dist_full_nosign,"the same$(comma) not signed")
-	$(call target,upgrade,"upgrade layers for running systems in $(B)/dist$(comma) after make dist* (before make sign)")
 	$(call target,sign,"sign $(B)/dist/SHA256SUMS")
 	@printf '\n$(C_GRP)Packages and maintenance$(C_OFF)\n'
 	$(call target,packages,"build or fetch every package the images need")
@@ -325,12 +323,6 @@ dist_full_nosign: $(NINJA_DEPS)
 	$(MKDIST) $(DIST_FULL_FILES)
 	@ls -l $(B)/dist
 
-upgrade:
-	scripts/mkupgrade.sh layers $(VERSION) $(PLATFORMS)
-
-upgrade-base:
-	scripts/mkupgrade.sh base $(VERSION) $(PLATFORMS)
-
 bump-patch bump-minor bump-major:
 	@new=$$(echo $(VERSION) | awk -F. -v p=$(@:bump-%=%) '{ if (p == "major") print $$1 + 1 ".0.0"; else if (p == "minor") print $$1 "." $$2 + 1 ".0"; else print $$1 "." $$2 "." $$3 + 1 }'); \
 	sed -i "s/^VERSION := $(VERSION)$$/VERSION := $$new/" Makefile && \
@@ -339,18 +331,17 @@ bump-patch bump-minor bump-major:
 
 release: check
 	./build.sh --test
-	@$(MAKE) --no-print-directory upgrade sign verify
+	@$(MAKE) --no-print-directory sign verify
 	@echo
 	@echo "Tiny Hat $(VERSION) is ready in $(B)/dist. Next:"
 	@echo "  git commit -a && git tag v$(VERSION) && git push && git push --tags"
 	@echo "  upload $(B)/dist/* to the GitHub release v$(VERSION)"
-	@echo "  make upgrade-base, if later releases should be upgrade layers over this one"
 	@echo "  make bump-patch, to start on the next version"
 
 verify:
 	@test -f $(B)/dist/SHA256SUMS.asc || { echo "make verify: no $(B)/dist/SHA256SUMS.asc, run make sign first" >&2; exit 1; }
 	@gpgv --keyring $(CURDIR)/packages/tinyhat-keyring/tinyhat.gpg $(B)/dist/SHA256SUMS.asc $(B)/dist/SHA256SUMS 2>/dev/null || \
-		{ echo "make verify: SHA256SUMS.asc is not signed by a key in packages/tinyhat-keyring, so Tiny Hat would refuse the upgrade" >&2; exit 1; }
+		{ echo "make verify: SHA256SUMS.asc is not signed by a key in packages/tinyhat-keyring" >&2; exit 1; }
 	@cd $(B)/dist && sha256sum --quiet -c SHA256SUMS
 	@echo "make verify: $(B)/dist is signed by a key that Tiny Hat trusts, and every checksum matches"
 

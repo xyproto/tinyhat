@@ -230,12 +230,12 @@ finalize_here() {
 	rsync -a --delete "build:packagetest/tree/build/licenses-$v/" "build/licenses-$v/" || die "$v: copying the licenses failed"
 	rsync -a "build:packagetest/tree/build/rootfs-$v.lock" build/ || die "$v: copying the lock failed"
 	local s=$(date +%s)
-	scripts/userns.sh scripts/mkrootfs.sh finalize "build/rootfs-$v" "build/root-$v.erofs" "build/rootfs-$v.lock" "build/licenses-$v" \
+	scripts/userns.sh scripts/mkrootfs.sh finalize "build/rootfs-$v" "build/root-$v.sfs" "build/rootfs-$v.lock" "build/licenses-$v" \
 		>"build/log/finalize-$v.log" 2>&1 || { tail -20 "build/log/finalize-$v.log"; die "$v: finalize failed (build/log/finalize-$v.log)"; }
 	echo "  done in $(($(date +%s) - s)) s"
-	rsync -a "build/root-$v.erofs" "build:packagetest/tree/build/root-$v.erofs.new" &&
-		ssh build "cd ~/packagetest/tree && mv build/root-$v.erofs.new build/root-$v.erofs && touch build/root-$v.erofs" ||
-		die "$v: copying root-$v.erofs to the build server failed"
+	rsync -a "build/root-$v.sfs" "build:packagetest/tree/build/root-$v.sfs.new" &&
+		ssh build "cd ~/packagetest/tree && mv build/root-$v.sfs.new build/root-$v.sfs && touch build/root-$v.sfs" ||
+		die "$v: copying root-$v.sfs to the build server failed"
 }
 
 fetch_results() {
