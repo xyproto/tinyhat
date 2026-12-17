@@ -22,7 +22,7 @@ bsdtar -xf "$(python3 "$top/scripts/pkg.py" repofile "$top/build/repo" aarch64 g
 bsdtar -xf "$(host kbd)" -C "$work/kbd" usr/share/kbd/consolefonts/default8x16.psfu.gz
 cp "$top/config/grub.cfg" "$work/root/boot/grub/grub.cfg"
 echo "set tinyhat_arch=aarch64" > "$work/root/boot/grub/arch.cfg"
-cp "$rootimg" "$work/root/tinyhat/root.erofs"
+cp "$rootimg" "$work/root/tinyhat/root.sfs"
 cp "$top/config/grub-early.cfg" "$work/early.cfg"
 theme=$work/root/boot/grub/themes/tinyhat
 python3 "$top/scripts/mkgrubtheme.py" "$theme" "$work/kbd/usr/share/kbd/consolefonts/default8x16.psfu.gz"

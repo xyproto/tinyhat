@@ -10,7 +10,7 @@ cd "$top"
 export SOURCE_DATE_EPOCH
 out=${1:-build/tinyhat-orbiton.img}
 root=build/rootfs-orbiton
-rootimg=build/root-orbiton.erofs
+rootimg=build/root-orbiton.sfs
 initrd=build/initramfs-orbiton.img
 # [image-orbiton] packages in distro.toml ("make cross" builds them), and what they need at run time
 pkgs=$(python3 scripts/distro.py packages image-orbiton)
@@ -50,7 +50,8 @@ chmod 700 "$root/home/tinyhat"
 # Only the firmware that the kernel modules ask for
 scripts/fwprune.sh "$root"
 
-scripts/mkerofs.sh "$root" "$rootimg"
+rm -f "$rootimg"
+scripts/x86_64-tool.sh mksquashfs "$root" "$rootimg" -comp xz -Xbcj x86 -b 1M -noappend -quiet
 ls -l "$rootimg"
 
 TINYHAT_OWN=1 scripts/mkinitramfs.sh "$initrd"

@@ -25,7 +25,7 @@ EXAMPLES = ("sh -c 'mkdir -p /tmp/th-ex; for d in $HOME/cprojects/* $HOME/bproje
             "if (cd /tmp/th-ex/$n && timeout 300 o -b >/tmp/th-ex/$n.log 2>&1); then echo $n=ok; else echo $n=failed; "
             "tail -n 4 /tmp/th-ex/$n.log | cut -c1-160; fi; done >/tmp/th-ex.txt 2>&1'; ")
 REPORT = (EXAMPLES + "/usr/lib/tinyhat/startcheck >/tmp/th-start.txt 2>&1; doas sh -c '(echo TH-FAILED; systemctl --failed --no-legend --plain --no-pager; echo TH-MEMORY; grep -E \"^(MemTotal|MemFree|Buffers|Cached|SReclaimable|AnonPages|Shmem):\" /proc/meminfo; "
-          "echo TH-PROCESSES; ps -eo rss=,comm= --sort=-rss | head -15; echo TH-BOOT; systemd-analyze | head -1; "
+          "echo TH-PROCESSES; ps -eo rss=,comm= --sort=-rss | head -15; echo TH-PSS; for p in /proc/[0-9]*; do echo $(sed -n \"s/^Pss: *//p\" $p/smaps_rollup 2>/dev/null) $(cat $p/comm 2>/dev/null); done | sort -rn | head -20; echo TH-BOOT; systemd-analyze | head -1; "
           "systemd-analyze blame --no-pager | head -8; systemd-analyze critical-chain --no-pager | tail -n +3 | head -12; echo TH-COMPILE; R=/usr/share/tinyhat-bootsplash; "
           "for c in cc tcc; do command -v $c >/dev/null || continue; $c -o /tmp/th-$c -I$R/runtime $R/templates/basic/anim.c "
           "$R/runtime/draw.c $R/runtime/main.c -lm >/dev/null 2>&1 && echo $c=ok || echo $c=failed; done; "
@@ -42,6 +42,7 @@ TINYSURF = ("sh -c 'tinysurf -v \"" + SEARCH + "\" 2>/tmp/th-ns1.log & sleep 30;
             "tinysurf -v " + LOBSTERS + " 2>/tmp/th-ns2.log & sleep 30; kill $!; "
             "doas sh -c \"(echo TH-TINYSURF; grep -c ip3/ /tmp/th-ns1.log; grep -c done.https://lobste.rs /tmp/th-ns2.log; "
             "grep -i -e curl -e ssl -e cert -e error -e llcache /tmp/th-ns1.log | head -n 40 | cut -c1-220; "
+            "echo TH-TINYSURF-TAIL; tail -n 25 /tmp/th-ns1.log | cut -c1-220; "
             "echo TH-TINYSURF-END) >/dev/ttyS0\"' &\n")
 QEMU_RPI4_SUPPLIES = [("/emmc2-bus@fe000000/mmc@7e340000", "vqmmc-supply"), ("/emmc2-bus@fe000000/mmc@7e340000", "vmmc-supply"),
                       ("/soc/mmc@7e300000", "mmc-pwrseq")]
@@ -136,18 +137,18 @@ def type_text(sock, text):
 
 def health(serial):
     text = open(serial, errors="replace").read() if os.path.exists(serial) else ""
-    text = re.sub(r"(?i)\bth-(failed|memory|processes|boot|compile|examples|start|end)\b", lambda m: "TH-" + m.group(1).upper(), text)
+    text = re.sub(r"(?i)\bth-(failed|memory|processes|pss|boot|compile|examples|start|end)\b", lambda m: "TH-" + m.group(1).upper(), text)
     m = text.rfind("TH-FAILED")
     if m < 0 or "TH-END" not in text[m:]:
         return None
     block = text[m:text.index("TH-END", m)].replace("\r", "")
     sections = {}
-    for name in ("TH-FAILED", "TH-MEMORY", "TH-PROCESSES", "TH-BOOT", "TH-COMPILE", "TH-EXAMPLES", "TH-START"):
+    for name in ("TH-FAILED", "TH-MEMORY", "TH-PROCESSES", "TH-PSS", "TH-BOOT", "TH-COMPILE", "TH-EXAMPLES", "TH-START"):
         if name not in block:
             sections[name] = []
             continue
         start = block.index(name) + len(name)
-        ends = [block.index(n) for n in ("TH-MEMORY", "TH-PROCESSES", "TH-BOOT", "TH-COMPILE", "TH-EXAMPLES", "TH-START") if n in block and block.index(n) > start]
+        ends = [block.index(n) for n in ("TH-MEMORY", "TH-PROCESSES", "TH-PSS", "TH-BOOT", "TH-COMPILE", "TH-EXAMPLES", "TH-START") if n in block and block.index(n) > start]
         sections[name] = [l for l in block[start:min(ends) if ends else len(block)].splitlines() if l.strip()]
     return sections
 
@@ -327,6 +328,10 @@ def main():
             print("qemutest: largest processes (RSS KiB):")
             for line in report["TH-PROCESSES"][:12]:
                 print("  " + line.strip())
+            if report.get("TH-PSS"):
+                print("qemutest: largest processes (PSS, shared pages divided among their users):")
+                for line in report["TH-PSS"][:20]:
+                    print("  " + line.strip())
             if report["TH-FAILED"]:
                 print("qemutest: failed units:")
                 for line in report["TH-FAILED"]:

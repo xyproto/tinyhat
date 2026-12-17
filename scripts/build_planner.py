@@ -570,7 +570,7 @@ IMAGES_NINJA = os.path.join(TOP, "build", "images.ninja")
 X86_BOOT = ["grub", "linux-firmware", "intel-ucode", "memtest86+", "tinyhat-freedos", "kbd"]
 ROOTFS_TOOLS = ("scripts/mkrootfs.sh scripts/pkg.py scripts/inrootfs.sh scripts/mklocaldb.py scripts/fwprune.sh "
                 "scripts/elfshrink.py")
-ROOT_CHECKS = "scripts/mkerofs.sh scripts/forbidcheck.py scripts/libcheck.py scripts/symcheck.sh scripts/elfshrink.py"
+ROOT_CHECKS = "scripts/forbidcheck.py scripts/libcheck.py scripts/symcheck.sh scripts/elfshrink.py"
 
 
 def check_cmd(target, produce):
@@ -663,7 +663,7 @@ def images_ninja(groups):
         arch, kpkg, kbuild = p["arch"], p["kernel"], f"build/pkg/{p['arch']}/{p['kernel']}"
         fam = "x86" if name in x86 else "arm"
         img = f"build/tinyhat-{name}"
-        lock, rootfs, rootimg = f"build/rootfs-{name}.lock", f"build/rootfs-{name}", f"build/root-{name}.erofs"
+        lock, rootfs, rootimg = f"build/rootfs-{name}.lock", f"build/rootfs-{name}", f"build/root-{name}.sfs"
         lic, licstamp, base = f"build/licenses-{name}", f"build/.licenses-{name}", f"build/rootfs-{name}.base.stamp"
         kernel = f"build/vmlinuz-{name}" if fam == "x86" else f"build/Image-{name}"
         efi64 = "efi64" in p["boot"]
@@ -684,8 +684,10 @@ def images_ninja(groups):
             libdeps = "build/pkg/i486/licenses"
         build(licstamp, "run", f"{lock} {libdeps} build/sources.list scripts/mklicenses.py {kbuild}",
               f"python3 scripts/mklicenses.py {lock} {lic} {arch} {arch} && touch {licstamp}", f"licenses ({name})")
+        build(f"build/platform-{name}.toml", "check", "distro.toml scripts/distro.py",
+              f"python3 scripts/distro.py view platform-{name} build/platform-{name}.toml")
         build(base, "run", f"build/.buildroot-x86_64 scripts/x86_64-tool.sh build/image.toml build/theme.toml "
-              f"{ROOTFS_TOOLS} {lock}", f"$mkrootfs base {rootfs} {rootimg} {lock} {lic} && touch {base}",
+              f"build/platform-{name}.toml {ROOTFS_TOOLS} {lock}", f"$mkrootfs base {rootfs} {rootimg} {lock} {lic} && touch {base}",
               f"root file system ({name})")
         incompat = ""
         if arch in ("x86_64", "x86_64_v3", "aarch64"):

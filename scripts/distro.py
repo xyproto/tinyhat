@@ -153,8 +153,9 @@ def sources():
     return {name: (s["sha256"], s["url"]) for name, s in section("sources").items()}
 
 
-def setcaps(root):
+def caps(root):
     names = {}
+    out = []
     with open("/usr/include/linux/capability.h") as f:
         for line in f:
             w = line.split()
@@ -165,7 +166,8 @@ def setcaps(root):
             if os.path.isfile(os.path.join(root, path)):
                 bits = sum(1 << names[c] for c in cs.split(","))
                 v = (0x02000001).to_bytes(4, "little") + (bits & 0xffffffff).to_bytes(4, "little") + bytes(4) + (bits >> 32).to_bytes(4, "little") + bytes(4)
-                os.setxattr(os.path.join(root, path), "security.capability", v)
+                out.append(f"/{path} x security.capability=0x{v.hex()}")
+    return out
 
 
 def locked(name):
@@ -224,6 +226,9 @@ def view(name):
         return "".join(f"{k} = {value(d[k])}\n" for k in THEME if k in d)
     if name == "image":
         return f"image = {value(section('image'))}\nimage-x32 = {value(section('image-x32'))}\nproviders = {value(providers())}\n"
+    if name.startswith("platform-"):
+        p = section("platform")[name[len("platform-"):]]
+        return "".join(f"{k} = {value(p[k])}\n" for k in sorted(p))
     sys.exit(f"distro.py: unknown view {name}")
 
 
@@ -264,10 +269,10 @@ def main():
         print(1 if tables().get(args[0], {}).get("heavy") else 0)
     elif cmd == "theme-env":
         sys.stdout.write(theme_env(args[0]))
-    elif cmd == "setcaps":
-        setcaps(args[0])
+    elif cmd == "caps":
+        print("\n".join(caps(args[0])))
     else:
-        sys.exit("usage: distro.py view theme|image OUT | lockfile SECTION OUT | source BASE | mirrors | sources | unignored | setcaps ROOT | heavy BASE | packages SECTION | local SECTION | get SECTION KEY | theme-env BASE")
+        sys.exit("usage: distro.py view theme|image OUT | lockfile SECTION OUT | source BASE | mirrors | sources | unignored | caps ROOT | heavy BASE | packages SECTION | local SECTION | get SECTION KEY | theme-env BASE")
 
 
 if __name__ == "__main__":

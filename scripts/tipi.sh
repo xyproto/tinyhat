@@ -1,6 +1,6 @@
 #!/bin/bash
 main() {
-    local top bin ver rel sum src sums patches
+    local top bin ver rel sum src sums patches commit ref
     top=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
     bin=$top/build/tipi/tipi
     ver=$(sed -n 's/^pkgver = //p' "$top/packages/tipi/TINYBUILD")
@@ -8,7 +8,13 @@ main() {
     sums=$(sed -n 's/^[[:space:]]*sha256sums = //p' "$top/packages/tipi/.SRCINFO" | tr '\n' ' ')
     sum=${sums%% *}
     patches=$(sed -n 's/^[[:space:]]*source = \([^:/]*\.patch\)$/\1/p' "$top/packages/tipi/.SRCINFO")
+    commit=$(sed -n 's/^_commit = //p' "$top/packages/tipi/TINYBUILD")
+    ref=refs/tags/v$ver
     src=$top/build/tipi/src/tipi-$ver
+    if [[ -n $commit ]]; then
+        ref=$commit
+        src=$top/build/tipi/src/tipi-$commit
+    fi
     stale() {
         [[ ! -x $bin ]] || [[ $(cat "$top/build/tipi/version" 2>/dev/null) != "$ver-$rel $sums" ]]
     }
@@ -46,7 +52,7 @@ main() {
 fetch() {
     local tarball=$top/build/tipi/tipi-$ver.tar.gz
     if [[ ! -f $tarball ]] || ! echo "$sum  $tarball" | sha256sum -c --quiet - > /dev/null 2>&1; then
-        curl -sfL -o "$tarball.part" "https://github.com/xyproto/tipi/archive/refs/tags/v$ver.tar.gz" || {
+        curl -sfL -o "$tarball.part" "https://github.com/xyproto/tipi/archive/$ref.tar.gz" || {
             echo "tipi.sh: could not download tipi $ver" >&2
             return 1
         }

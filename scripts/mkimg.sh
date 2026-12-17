@@ -34,7 +34,7 @@ else
 fi
 echo "set tinyhat_edition=${TINYHAT_ARCH-}" >> "$work/root/boot/grub/arch.cfg"
 bsdtar -xf "$(pkg memtest86+)" -C "$work/root" boot/memtest86+/memtest.bin
-cp "$rootimg" "$work/root/tinyhat/root.erofs"
+cp "$rootimg" "$work/root/tinyhat/root.sfs"
 cp "$top/config/grub-early.cfg" "$work/early.cfg"
 theme=$work/root/boot/grub/themes/tinyhat
 python3 "$top/scripts/mkgrubtheme.py" "$theme" "$work/kbd/usr/share/kbd/consolefonts/default8x16.psfu.gz"
@@ -49,7 +49,7 @@ done
 "$top/scripts/inbuildroot.sh" "$br" --bind "$work" /img /img/grub/usr/bin/grub-script-check /img/root/boot/grub/grub.cfg
 "$top/scripts/inbuildroot.sh" "$br" --bind "$work" /img \
   /img/grub/usr/bin/grub-mkimage -d /img/grub/usr/lib/grub/i386-pc -O i386-pc -o /img/core.img -c /img/early.cfg -p /boot/grub \
-  biosdisk part_msdos xfs search search_label normal linux linux16 chain vbe echo test sleep reboot halt configfile cpuid font gfxterm gfxmenu png fat loadenv smbios regexp
+  biosdisk part_msdos xfs search search_label normal linux linux16 chain drivemap vbe echo test sleep reboot halt configfile cpuid font gfxterm gfxmenu png fat loadenv smbios regexp
 mkdir -p "$work/efi/EFI/BOOT" "$work/efi/tinyhat"
 {
   echo "# GRUB Environment Block"

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # Removes what executables do not need to run (section headers, sstrip) in usr/bin and usr/lib of a root file system.
-# No upx: the image is a compressed EROFS image, which compresses unpacked executables better than upx does, and packed
+# No upx: the image is a compressed squashfs, which compresses unpacked executables better than upx does, and packed
 # executables cannot share their pages in RAM
 import os
 import struct
