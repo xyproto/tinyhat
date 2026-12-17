@@ -1,14 +1,14 @@
 _target = arm-none-eabi
 pkgname = $_target-newlib
 pkgver = 4.6.0.20260123
-pkgrel = 3
+pkgrel = 4
 _upstream_ver = $pkgver
 pkgdesc = 'A C standard library implementation intended for use on embedded systems, built with clang for the ARM7TDMI (Game Boy Advance)'
 arch = any
 url = https://www.sourceware.org/newlib/
 nvchecker = source=regex url=https://sourceware.org/pub/newlib/ 'regex=newlib-([\d.]+).tar'
 license = BSD
-makedepends = clang lld
+makedepends = clang lld llvm
 options = '!buildflags' '!emptydirs' '!strip'
 source = "https://sourceware.org/pub/newlib/newlib-$_upstream_ver.tar.gz"
 sha256sums = 6ff27e3bf022666f43f7802255be680eeff722ac181b1725d21e2e8318604ee3
@@ -38,6 +38,7 @@ build {
         --disable-newlib-supplied-syscalls \
         --disable-nls
     make all-target-newlib
+    grep -q '^#define _HAVE_INITFINI_ARRAY 1$' $_target/newlib/newlib.h
 }
 
 package {
