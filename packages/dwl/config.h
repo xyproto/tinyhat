@@ -37,6 +37,11 @@ static uint32_t colors[][3]                = {
     [SchemeTaskMin]   = { 0x737aa2ff, 0x2f344bff, 0x2f344bff },
     [SchemeStatus]    = { 0x7dcfffff, 0x292e42ff, 0x414868ff },
 };
+static const uint32_t tabcolors[][7]       = {
+    [SchemeNorm] = { 0xe8e8e8ff, 0xcbcbcbff, 0x5a5a5aff, 0xf8f8f8ff, 0xa8a8a8ff, 0x7c7c7cff, 0x414868ff },
+    [SchemeSel]  = { 0xffe14dff, 0xffcb00ff, 0x000000ff, 0xfff2a6ff, 0xc89f00ff, 0x6e5a00ff, 0xffcb00ff },
+    [SchemeUrg]  = { 0xffb0b0ff, 0xf07a7aff, 0x000000ff, 0xffdcdcff, 0xb84a4aff, 0x6e2020ff, 0xf7768eff },
+};
 
 /* tagging */
 static char *tags[] = { "1", "2", "3", "4" };

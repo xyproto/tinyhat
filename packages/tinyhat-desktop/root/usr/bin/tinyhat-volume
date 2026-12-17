@@ -1,9 +1,15 @@
 #!/bin/sh
-# Change the volume with one wpctl call and read it back with one more. Every wpctl run makes PipeWire
-# send its whole registry, so this runs at the lowest CPU and I/O priority, one key press at a time,
-# to keep the audio that is playing (DOSBox-X, for instance) from stuttering on a slow PC.
-renice -n 19 -p $$ >/dev/null 2>&1
-ionice -c 3 -p $$ >/dev/null 2>&1
+urgent() {
+	chrt -f -p 20 $$ >/dev/null 2>&1 || renice -n -15 -p $$ >/dev/null 2>&1
+}
+normal() {
+	chrt -o -p 0 $$ >/dev/null 2>&1
+	renice -n -15 -p $$ >/dev/null 2>&1
+}
+lowering() {
+	set -- $(cat "$want" 2>/dev/null) $(cat "$applied" 2>/dev/null)
+	[ -n "$2" ] && { [ "$2" = 1 ] && [ "${4-0}" != 1 ] || [ "$1" -lt "${3-101}" ]; }
+}
 quiet=
 [ "$2" = --quiet ] && quiet=1
 run=${XDG_RUNTIME_DIR:-/tmp}
@@ -53,6 +59,7 @@ if [ "$1" = apply ]; then
 		exec 9>"$run/tinyhat-volume.lock"
 		flock 9
 		while pending; do
+			if lowering; then urgent; else normal; fi
 			apply_want
 		done
 		report
@@ -60,6 +67,10 @@ if [ "$1" = apply ]; then
 	done
 	exit 0
 fi
+case $1 in
+down | mute) urgent ;;
+*) normal ;;
+esac
 exec 9>"$run/tinyhat-volume.lock"
 flock 9
 retry set_volume "$1"

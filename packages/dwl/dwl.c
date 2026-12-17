@@ -115,6 +115,7 @@
 /* enums */
 enum { SchemeNorm, SchemeSel, SchemeUrg, SchemeTask, SchemeTaskSel, SchemeTaskHover, SchemeTaskMin, SchemeStatus }; /* color schemes */
 enum { CurNormal, CurPressed, CurMove, CurResize }; /* cursor */
+enum { TabTop, TabBottom, TabText, TabLight, TabShadow, TabFrame, TabBorder };
 enum { XDGShell, LayerShell, X11 }; /* client types */
 enum { LyrBg, LyrBottom, LyrTile, LyrFloat, LyrTop, LyrFS, LyrUnmanaged, LyrOverlay,
 	LyrIMPopup, LyrBlock, NUM_LAYERS }; /* scene layers */
@@ -199,10 +200,10 @@ typedef struct {
 	long long flipt0;
 	int flips, nogamemode, usermoved, placew, placeh, automax, selfsized;
 	float renderscale;
-	int boostable, boosted, savednice;
+	int boostable, boosted, savednice, savedgroup;
 	struct wlr_scene_buffer *tab;
 	char tabtitle[256];
-	int tabscheme, tabnat, tabbw, tabw, tabh, taboff;
+	int tabscheme, tabnat, tabbw, tabw, tabh, taboff, tabpress, tabpressed, tabclosex, tabzoomx;
 	float tabscale;
 	Fnt *tabfont;
 } Client;
@@ -522,12 +523,15 @@ static int statusin(int fd, unsigned int mask, void *data);
 static bool tabacceptsinput(struct wlr_scene_buffer *buffer, double *sx, double *sy);
 static int tabbed(Client *c);
 static int tabheight(Monitor *m);
+static int tabhitbox(Client *c);
 static void tabplace(Client *c);
 static void tabpress(const Arg *arg);
+static void tabrelease(void);
 static void tabslide(const Arg *arg);
 static struct wlr_box tabslot(Client *c, struct wlr_box b);
 static void tabsupdate(void);
 static void tabupdate(Client *c, Client *sel);
+static void selborder(Client *c);
 static void tag(const Arg *arg);
 static void tagmon(const Arg *arg);
 static void tile(Monitor *m);
@@ -628,7 +632,7 @@ static int wintabs;
 static struct {
 	Client *c, *last;
 	double x, y;
-	int slide, off;
+	int slide, off, box;
 	long long lastms;
 } tabdrag;
 
@@ -2075,6 +2079,7 @@ volumeapply(void *data)
 static void
 volumehint(int pct, int muted)
 {
+	int urgent = (muted && !volwantmuted) || pct < volwant;
 	snprintf(voltip, sizeof voltip, "%d%% volume%s (right click to configure)", pct, muted ? ", muted" : "");
 	volwant = pct;
 	volwantmuted = muted;
@@ -2084,7 +2089,10 @@ volumehint(int pct, int muted)
 	tipupdate();
 	if (!voltimer)
 		voltimer = wl_event_loop_add_timer(event_loop, volumeapply, NULL);
-	if (voltimer && !volarmed) {
+	if (voltimer && urgent) {
+		volarmed = 1;
+		wl_event_source_timer_update(voltimer, 1);
+	} else if (voltimer && !volarmed) {
 		long long wait = 200 - (volchanged - volapplied);
 		volarmed = 1;
 		wl_event_source_timer_update(voltimer, (int)MAX(1, MIN(200, wait)));
@@ -2495,6 +2503,7 @@ buttonpress(struct wl_listener *listener, void *data)
 		}
 		break;
 	case WL_POINTER_BUTTON_STATE_RELEASED:
+		tabrelease();
 		tabdrag.c = NULL;
 		if (hotkeyclicked) {
 			hotkeyclicked = 0;
@@ -6148,13 +6157,6 @@ drawbar(Monitor *m)
 	}
 	w = m->b.height * 3 / 2;
 	drawlayout(m, x, w);
-	if (m == selmon && m->ntips < (int)LENGTH(m->tips)) {
-		snprintf(m->tips[m->ntips], sizeof(m->tips[0]), "%s windows (right click to %s window tabs)",
-				m->lt[m->sellt]->arrange ? "Float" : "Tile", wintabs ? "hide" : "show");
-		m->tipx[m->ntips][0] = x;
-		m->tipx[m->ntips][1] = x + w;
-		m->ntips++;
-	}
 	x += w;
 
 	if ((w = m->b.width - tw - x) > m->b.height) {
@@ -6376,7 +6378,7 @@ tabacceptsinput(struct wlr_scene_buffer *buffer, double *sx, double *sy)
 int
 tabbed(Client *c)
 {
-	return wintabs && c->mon && !c->isfullscreen && !client_is_unmanaged(c);
+	return wintabs && c->mon && !c->isfullscreen && !c->ismaximized && !client_is_unmanaged(c);
 }
 
 int
@@ -6400,13 +6402,68 @@ tabplace(Client *c)
 	wlr_scene_node_set_position(&c->tab->node, MAX(0, MIN(c->taboff, c->geom.width - c->tabw)), -c->tabh);
 }
 
+static uint32_t
+tabmix(uint32_t a, uint32_t b, int t, int n)
+{
+	uint32_t out = 0;
+	if (n <= 0)
+		return a;
+	for (int s = 0; s < 32; s += 8)
+		out |= (uint32_t)((int)(a >> s & 0xff) * (n - t) / n + (int)(b >> s & 0xff) * t / n) << s;
+	return out;
+}
+
+static void
+tabfill(pixman_image_t *img, uint32_t color, int x, int y, int w, int h)
+{
+	pixman_color_t clr = convert_color(color);
+	if (w > 0 && h > 0)
+		pixman_image_fill_rectangles(PIXMAN_OP_SRC, img, &clr, 1,
+			&(pixman_rectangle16_t){ x, y, (uint16_t)w, (uint16_t)h });
+}
+
+static void
+tabgrad(pixman_image_t *img, uint32_t top, uint32_t bottom, int x, int y, int w, int h)
+{
+	for (int i = 0; i < h; i++)
+		tabfill(img, tabmix(top, bottom, i, h - 1), x, y + i, w, 1);
+}
+
+static void
+tabbevel(pixman_image_t *img, uint32_t light, uint32_t shadow, int x, int y, int w, int h, int u)
+{
+	tabfill(img, light, x, y, w, u);
+	tabfill(img, light, x, y, u, h);
+	tabfill(img, shadow, x, y + h - u, w, u);
+	tabfill(img, shadow, x + w - u, y, u, h);
+}
+
+static void
+tabsquare(pixman_image_t *img, const uint32_t *p, int x, int y, int sz, int u, int down)
+{
+	int in = sz - 2 * u;
+	tabfill(img, p[TabFrame], x, y, sz, sz);
+	if (in <= 0)
+		return;
+	if (down) {
+		tabgrad(img, p[TabShadow], p[TabBottom], x + u, y + u, in, in);
+		if (in > 2 * u)
+			tabbevel(img, tabmix(p[TabShadow], p[TabFrame], 1, 2), p[TabTop], x + u, y + u, in, in, u);
+	} else {
+		tabgrad(img, p[TabLight], p[TabBottom], x + u, y + u, in, in);
+		if (in > 2 * u)
+			tabbevel(img, 0xffffffff, p[TabShadow], x + u, y + u, in, in, u);
+	}
+}
+
 void
 tabupdate(Client *c, Client *sel)
 {
 	Monitor *m = c->mon;
 	char title[256], shown[256];
 	const char *text = title;
-	int scheme, maxw, tw, bw, bh, pad, ob;
+	const uint32_t *p;
+	int scheme, maxw, tw, bw, bh, pad, u, gap, bs, by, fixed, avail, zx;
 	double s;
 	WallBuffer *b;
 	Drwl d = { 0 };
@@ -6425,26 +6482,49 @@ tabupdate(Client *c, Client *sel)
 	scheme = c->isurgent ? SchemeUrg : c == sel ? SchemeSel : SchemeNorm;
 	maxw = MAX(1, (int)(c->geom.width * s));
 	snprintf(title, sizeof(title), "%s", client_get_title(c));
-	pad = m->lrpad / 2;
-	ob = MAX(1, (int)s);
 	if (!c->tab || scheme != c->tabscheme || (float)s != c->tabscale || m->drw->font != c->tabfont
-			|| tabheight(m) != c->tabh || strcmp(title, c->tabtitle) || MIN(maxw, c->tabnat) != c->tabbw) {
+			|| tabheight(m) != c->tabh || strcmp(title, c->tabtitle) || MIN(maxw, c->tabnat) != c->tabbw
+			|| c->tabpress != c->tabpressed) {
+		p = tabcolors[scheme];
 		c->tabh = tabheight(m);
 		bh = MAX(1, (int)(c->tabh * s + 0.5));
+		u = MAX(1, (int)(s + 0.5));
+		bs = MAX(3 * u, (bh - u) * 3 / 5);
+		gap = MAX(u, (bh - u - bs) / 2);
+		by = u + (bh - u - bs) / 2;
+		pad = m->lrpad / 2;
 		tw = drwl_font_getwidth(m->drw, title);
-		c->tabnat = tw + 2 * pad + 2 * ob;
+		fixed = 2 * u + 2 * gap + 2 * bs + 2 * pad;
+		c->tabnat = fixed + tw;
 		bw = MIN(maxw, c->tabnat);
-		if (tw > bw - 2 * pad - 2 * ob) {
-			fittext(m, title, bw - 2 * pad - 2 * ob, shown, sizeof(shown));
+		avail = MAX(0, bw - fixed);
+		if (tw > avail) {
+			fittext(m, title, avail, shown, sizeof(shown));
 			text = shown;
 		}
+		zx = bw - u - gap - bs;
+		if (zx < u + gap + bs + u)
+			zx = -1;
 		b = wallbuffer(bw, bh, 0);
-		d.font = m->drw->font;
-		drwl_setimage(&d, b->image);
-		drwl_setscheme(&d, (uint32_t[3]){ colors[scheme][ColBorder], colors[scheme][ColBorder], 0 });
-		drwl_rect(&d, 0, 0, bw, bh, 1, 0);
-		drwl_setscheme(&d, colors[scheme]);
-		drwl_text(&d, ob, ob, MAX(0, bw - 2 * ob), MAX(0, bh - ob), pad, text, 0);
+		tabgrad(b->image, p[TabTop], p[TabBottom], 0, 0, bw, bh);
+		tabfill(b->image, p[TabLight], u, u, bw - 2 * u, u);
+		tabfill(b->image, p[TabLight], u, u, u, bh - u);
+		tabfill(b->image, p[TabShadow], bw - 2 * u, u, u, bh - u);
+		tabfill(b->image, p[TabFrame], 0, 0, bw, u);
+		tabfill(b->image, p[TabFrame], 0, 0, u, bh);
+		tabfill(b->image, p[TabFrame], bw - u, 0, u, bh);
+		tabsquare(b->image, p, u + gap, by, bs, u, c->tabpress == 1);
+		if (zx >= 0) {
+			int big = MAX(2 * u + 1, bs * 3 / 4), small = MAX(2 * u + 1, bs / 2);
+			tabsquare(b->image, p, zx + bs - big, by + bs - big, big, u, c->tabpress == 2);
+			tabsquare(b->image, p, zx, by, small, u, c->tabpress == 2);
+		}
+		if (avail > 0) {
+			d.font = m->drw->font;
+			drwl_setimage(&d, b->image);
+			drwl_setscheme(&d, (uint32_t[3]){ p[TabText], 0, 0 });
+			drwl_text(&d, u + gap + bs + pad, u, (unsigned int)avail, (unsigned int)MAX(1, bh - u), 0, text, 0);
+		}
 		if (!c->tab) {
 			c->tab = wlr_scene_buffer_create(c->scene, &b->base);
 			if (c->tab) {
@@ -6464,10 +6544,34 @@ tabupdate(Client *c, Client *sel)
 		c->tabbw = bw;
 		c->tabscale = (float)s;
 		c->tabfont = m->drw->font;
+		c->tabpressed = c->tabpress;
+		c->tabclosex = u + gap + bs + pad / 2;
+		c->tabzoomx = zx >= 0 ? zx - pad / 2 : bw + 1;
 		snprintf(c->tabtitle, sizeof(c->tabtitle), "%s", title);
 	}
 	wlr_scene_node_set_enabled(&c->tab->node, 1);
 	tabplace(c);
+}
+
+int
+tabhitbox(Client *c)
+{
+	int lx, ly;
+	double x, y;
+
+	if (!c->tab || !c->tab->node.enabled || !wlr_scene_node_coords(&c->tab->node, &lx, &ly))
+		return 0;
+	x = (cursor->x - lx) * c->tabscale;
+	y = cursor->y - ly;
+	if (y < 0 || y >= c->tabh || x < 0 || x >= c->tabbw)
+		return 0;
+	return x < c->tabclosex ? 1 : x >= c->tabzoomx ? 2 : 0;
+}
+
+void
+selborder(Client *c)
+{
+	client_set_border_color(c, (float[])COLOR((wintabs ? tabcolors[SchemeSel][TabBorder] : colors[SchemeSel][ColBorder])));
 }
 
 void
@@ -6504,6 +6608,8 @@ settabs(int on)
 		if (!c->isfullscreen && (c->isfloating || !c->mon->lt[c->mon->sellt]->arrange))
 			resize(c, c->geom, 0);
 	}
+	if ((c = focustop(selmon)) && !c->isurgent && c->border[0])
+		selborder(c);
 	wl_list_for_each(m, &mons, link)
 		arrange(m);
 	drawbars();
@@ -6513,7 +6619,6 @@ void
 toggletabs(const Arg *arg)
 {
 	settabs(!wintabs);
-	tipupdate();
 }
 
 void
@@ -6524,17 +6629,42 @@ tabpress(const Arg *arg)
 
 	if (!c)
 		return;
+	tabdrag.c = c;
+	tabdrag.x = cursor->x;
+	tabdrag.y = cursor->y;
+	tabdrag.slide = 0;
+	if ((tabdrag.box = tabhitbox(c))) {
+		tabdrag.last = NULL;
+		c->tabpress = tabdrag.box;
+		tabupdate(c, focustop(selmon));
+		return;
+	}
 	if (c == tabdrag.last && now - tabdrag.lastms < 400) {
 		tabdrag.last = NULL;
+		tabdrag.c = NULL;
 		taskmaximize(arg);
 		return;
 	}
 	tabdrag.last = c;
 	tabdrag.lastms = now;
-	tabdrag.c = c;
-	tabdrag.x = cursor->x;
-	tabdrag.y = cursor->y;
-	tabdrag.slide = 0;
+}
+
+void
+tabrelease(void)
+{
+	Client *c = tabdrag.c;
+	int box = tabdrag.box, hit;
+
+	tabdrag.box = 0;
+	if (!c || !box)
+		return;
+	hit = tabhitbox(c) == box;
+	c->tabpress = 0;
+	tabupdate(c, focustop(selmon));
+	if (hit && box == 1)
+		taskclose(&(Arg){ .v = c });
+	else if (hit)
+		taskmaximize(&(Arg){ .v = c });
 }
 
 void
@@ -6549,6 +6679,7 @@ tabslide(const Arg *arg)
 	tabdrag.x = cursor->x;
 	tabdrag.y = cursor->y;
 	tabdrag.slide = 1;
+	tabdrag.box = 0;
 	tabdrag.off = MAX(0, MIN(c->taboff, c->geom.width - c->tabw));
 }
 
@@ -6599,7 +6730,7 @@ focusclient(Client *c, int lift)
 		/* Don't change border color if there is an exclusive focus or we are
 		 * handling a drag operation */
 		if (!exclusive_focus && !seat->drag)
-			client_set_border_color(c, (float[])COLOR(colors[SchemeSel][ColBorder]));
+			selborder(c);
 	}
 
 	/* If an overlay is focused, don't focus or activate the client,
@@ -7567,7 +7698,11 @@ motionnotify(uint32_t time, struct wlr_input_device *device, double dx, double d
 				tabplace(w);
 			return;
 		}
-		if (fabs(cursor->x - tabdrag.x) >= 4 || fabs(cursor->y - tabdrag.y) >= 4) {
+		if (tabdrag.box) {
+			w->tabpress = tabhitbox(w) == tabdrag.box ? tabdrag.box : 0;
+			if (w->tabpress != w->tabpressed)
+				tabupdate(w, focustop(selmon));
+		} else if (fabs(cursor->x - tabdrag.x) >= 4 || fabs(cursor->y - tabdrag.y) >= 4) {
 			tabdrag.c = NULL;
 			movestart(w, CurMove);
 		}
@@ -8003,6 +8138,7 @@ run(char *startup_cmd)
 		if ((child_pid = fork()) < 0)
 			die("startup: fork:");
 		if (child_pid == 0) {
+			setpriority(PRIO_PROCESS, 0, 0);
 			close(STDIN_FILENO);
 			setsid();
 			unblocksignals();
@@ -8197,6 +8333,23 @@ setboost(Client *c, int on)
 		syscall(SYS_ioprio_set, 1, tid, on ? 2 << 13 : 0);
 	}
 	closedir(d);
+	snprintf(path, sizeof(path), "/proc/%d/autogroup", (int)pid);
+	if (on) {
+		FILE *g = fopen(path, "r");
+		c->savedgroup = 0;
+		if (g) {
+			if (fscanf(g, "%*s nice %d", &c->savedgroup) != 1)
+				c->savedgroup = 0;
+			fclose(g);
+		}
+	}
+	{
+		FILE *g = fopen(path, "w");
+		if (g) {
+			fprintf(g, "%d\n", on ? MIN(c->savedgroup, gamenice) : c->savedgroup);
+			fclose(g);
+		}
+	}
 	c->boosted = on;
 }
 
@@ -8878,6 +9031,7 @@ spawn(const Arg *arg)
 		wl_event_source_timer_update(menutimer, 200);
 	}
 	if (fork() == 0) {
+		setpriority(PRIO_PROCESS, 0, 0);
 		close(STDIN_FILENO);
 		open("/dev/null", O_RDWR);
 		dup2(STDERR_FILENO, STDOUT_FILENO);
@@ -9673,6 +9827,8 @@ main(int argc, char *argv[])
 {
 	char *startup_cmd = NULL;
 	int c;
+
+	setpriority(PRIO_PROCESS, 0, -15);
 
 	while ((c = getopt(argc, argv, "s:hdvp")) != -1) {
 		if (c == 'p') {
