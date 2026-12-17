@@ -502,6 +502,29 @@ def ninja_path(p):
     return p.replace("$", "$$").replace(" ", "$ ").replace(":", "$:")
 
 
+ANY_ORDER = ("x86_64", "x86_64_v3", "i686", "i486", "cross", "aarch64")
+
+
+def share_any(by_base):
+    """Build each package directory that only makes arch=any packages once: they are the same files in build/repo
+    for every architecture, so the other builds of it take its stamp (like an i486 build that comes from the cross
+    build) instead of building and overwriting the same files."""
+    builders = {}
+    for key, b in BUILDS.items():
+        info = by_base.get(b["base"])
+        if b["mode"] == "built" and info and info["pkgnames"] and all("any" in info["arch"][n] for n in info["pkgnames"]):
+            builders.setdefault(b["base"], []).append(key)
+    for base, keys in builders.items():
+        if len(keys) < 2:
+            continue
+        rank = lambda k: (ANY_ORDER.index(BUILDS[k]["kind"]) if BUILDS[k]["kind"] in ANY_ORDER else len(ANY_ORDER), k)
+        first = min(keys, key=rank)
+        for key in keys:
+            if key != first:
+                BUILDS[key] = {"kind": BUILDS[key]["kind"], "base": base, "name": BUILDS[key]["name"], "mode": "cross",
+                               "deps": [first]}
+
+
 def drop_unbuildable(groups):
     """Leave out the builds that need one that is not in the plan, and what needs those, unless an image needs them.
     Returns GROUPS without them."""
@@ -539,7 +562,7 @@ def write_plan(groups, extra):
            "# An i486 package directory that \"make cross\" builds: its i486 packages are the ones of the cross build",
            "rule fromcross",
            "  command = cmp -s $in $out || cp -f $in $out",
-           "  description = $name (from the cross build)",
+           "  description = $name (from $in)",
            "  restat = 1",
            "",
            "rule group",
@@ -840,6 +863,7 @@ def cmd_mk():
     cross_keys = cross_rules(by_base, cross_roots())
     rootfs_i686 = sorted({stamp("i686" if p["base"] in i686_built else "i486", p["base"]) for p in rootfs_i686})
     rootfs_i486 = keys_for(rootfs_i486)
+    share_any(by_base)
     groups = drop_unbuildable({"i486": i486_keys, "i686": i686_keys, "aarch64": aarch64_keys, "x86_64": x86_64_keys,
                                "x86_64_v3": x86_64_v3_keys, "cross": cross_keys, "rootfs-i486": rootfs_i486,
                                "rootfs-i686": rootfs_i686})

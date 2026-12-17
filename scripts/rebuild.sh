@@ -7,8 +7,10 @@ out=build/pkg/$1/$2
 scripts/plan.sh > /dev/null
 rule=$(awk -v t="build $out:" 'index($0, t) == 1 { print $3; exit }' build/pkgs.ninja)
 if [ "$rule" = fromcross ]; then
-	"$0" cross "$2"
-	cp -f "build/pkg/cross/$2" "$out"
+	from=$(awk -v t="build $out:" 'index($0, t) == 1 { print $4; exit }' build/pkgs.ninja)
+	from=${from#build/pkg/}
+	"$0" "${from%%/*}" "${from#*/}"
+	cp -f "build/pkg/$from" "$out"
 	exit
 fi
 block=$(awk -v t="build $out:" 'index($0, t) == 1 { on = 1; next } on && /^  / { print; next } on { exit }' build/pkgs.ninja)

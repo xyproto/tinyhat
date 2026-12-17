@@ -194,20 +194,20 @@ fi
 n=$(($(nproc --all) * pct / 100))
 cg=/sys/fs/cgroup$(sed -n 's/^0:://p' /proc/self/cgroup)
 govern() {
-	cur=$pct quiet=0 prev=
+	cur=$pct quiet=0 prev= all=$(nproc --all)
 	while sleep 30; do
 		now=$(awk '/^cpu / { print ($2 + $3 + $4 + $7 + $8 + $9) * 10000 }' /proc/stat)
 		ours=$(awk '/^usage_usec/ { print $2 }' "$cg/cpu.stat" 2> /dev/null) || break
 		if [ -n "$prev" ]; then
 			others=$(awk -v a="$now" -v b="$ours" -v p="$prev" 'BEGIN { split(p, q, " "); print int((a - q[1] - (b - q[2])) / 30000000) }')
-			if [ "$others" -ge 8 ]; then
+			if [ $((others * 100)) -gt $((all * 10)) ]; then
 				quiet=0
 				if [ "$cur" != "$low" ]; then
 					cur=$low
 					limit "$cur"
 					echo "$(date '+%F %T') others use $others cores, down to $cur%"
 				fi
-			elif [ "$others" -lt 6 ] && [ "$cur" != "$pct" ]; then
+			elif [ $((others * 100)) -lt $((all * 7)) ] && [ "$cur" != "$pct" ]; then
 				quiet=$((quiet + 1))
 				if [ "$quiet" -ge 10 ]; then
 					cur=$pct
