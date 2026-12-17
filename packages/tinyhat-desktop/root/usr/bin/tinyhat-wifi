@@ -157,7 +157,7 @@ join_network() {
 		case ${#pw} in
 		[0-7]) tinyhat-notice "Wi-Fi passwords are at least 8 characters long" 5; continue ;;
 		esac
-		printf '[Security]\nPassphrase=%s\n' "$pw" | doas sh -c 'umask 077; cat > "$1"' sh "$file" || exit 1
+		printf '[Security]\nPassphrase=%s\n' "$pw" | tinyhat-root --stdin --why "Saving the Wi-Fi password for $name." sh -c 'umask 077; cat > "$1"' sh "$file" || exit 1
 		pw=
 		for _ in $(seq 10); do
 			known "$path" && break
@@ -167,7 +167,9 @@ join_network() {
 			connected_ok "$name"
 			return
 		fi
-		doas rm -f -- "$file"
+		k=$(prop "$path" net.connman.iwd.Network KnownNetwork)
+		{ [ -n "$k" ] && [ "$k" != / ] && busctl --system call net.connman.iwd "$k" net.connman.iwd.KnownNetwork Forget >/dev/null 2>&1; } ||
+			tinyhat-root --why "Removing the wrong Wi-Fi password for $name." rm -f -- "$file"
 	done
 	tinyhat-notice "Could not connect to $name" 6
 	exit 1

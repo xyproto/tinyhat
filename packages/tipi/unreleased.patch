@@ -1,0 +1,1411 @@
+diff --git a/README.md b/README.md
+index 72c11c3..9d37de2 100644
+--- a/README.md
++++ b/README.md
+@@ -18,8 +18,6 @@ For a static 32-bit build without SSE:
+     tipi remove [-s] [--cascade] NAME...
+     tipi autoremove                 remove dependencies that nothing needs anymore
+     tipi upgrade                    download the databases and upgrade the installed packages
+-    tipi distupgrade                upgrade Tiny Hat itself (the base layer, zsync from GitHub); also dist-upgrade
+-    tipi distrollback               go back to the Tiny Hat version before the last distupgrade
+     tipi clean                      remove cached package files of versions that are not installed
+     tipi downgrade NAME=VERSION     from the cache or the Arch archive; the package is then held
+     tipi hold|unhold NAME...
+@@ -35,7 +33,6 @@ The pacman forms work too: `-S`, `-Sy`, `-Syu`, `-Ss`, `-Si`, `-Sc`, `-U`, `-R`,
+ `-Qi`, `-Ql`, `-Qo`, `-Qdt` and `-Qdtt`, and apt's `show`, `dist-upgrade`, `full-upgrade`, `--assume-yes` and `--simulate`.
+ 
+     tipi needs FILE | why NAME | breaks NAME | check | scan
+-    tipi zsyncmake FILE [URL] | zsync URL.zsync -i SEED -o OUT
+     tipi abisig [--headers] PKGDIR NAME | abidiff OLD.abi NEW.abi   function signature tables
+ 
+ * `-r ROOT` works on another root (the host's configuration, keyring and package cache are used when the root has none)
+diff --git a/base_test.go b/base_test.go
+deleted file mode 100644
+index b1c18be..0000000
+--- a/base_test.go
++++ /dev/null
+@@ -1,80 +0,0 @@
+-package main
+-
+-import (
+-	"bytes"
+-	"context"
+-	"crypto/sha256"
+-	"encoding/hex"
+-	"errors"
+-	"fmt"
+-	"net/http"
+-	"net/http/httptest"
+-	"os"
+-	"path/filepath"
+-	"strings"
+-	"testing"
+-
+-	"github.com/ProtonMail/go-crypto/openpgp"
+-	"github.com/ProtonMail/go-crypto/openpgp/armor"
+-)
+-
+-func armored(t *testing.T, e *openpgp.Entity) []byte {
+-	var b bytes.Buffer
+-	w, _ := armor.Encode(&b, openpgp.PublicKeyType, nil)
+-	if err := e.Serialize(w); err != nil {
+-		t.Fatal(err)
+-	}
+-	w.Close()
+-	return b.Bytes()
+-}
+-
+-func TestUpgradeInfoSignature(t *testing.T) {
+-	ours, _ := openpgp.NewEntity("Tiny Hat", "", "", nil)
+-	other, _ := openpgp.NewEntity("Someone", "", "", nil)
+-	root := t.TempDir()
+-	kd := filepath.Join(root, "usr/share/pacman/keyrings")
+-	os.MkdirAll(kd, 0o755)
+-	os.WriteFile(filepath.Join(kd, "tinyhat.gpg"), armored(t, ours), 0o644)
+-	os.WriteFile(filepath.Join(kd, "tinyhat-trusted"), []byte(fmt.Sprintf("%X:4:\n", ours.PrimaryKey.Fingerprint)), 0o644)
+-	os.WriteFile(filepath.Join(kd, "other.gpg"), armored(t, other), 0o644)
+-	os.WriteFile(filepath.Join(kd, "other-trusted"), []byte(fmt.Sprintf("%X:4:\n", other.PrimaryKey.Fingerprint)), 0o644)
+-	os.MkdirAll(filepath.Join(root, "etc"), 0o755)
+-	os.WriteFile(filepath.Join(root, "etc/pacman.conf"), []byte("[options]\n"), 0o644)
+-
+-	info := []byte("version=9.9.9\nbase=1\nfile=x.sfs\n")
+-	served := map[string][]byte{}
+-	setup := func(signer *openpgp.Entity, txt []byte) {
+-		sum := sha256.Sum256(info)
+-		sums := []byte(hex.EncodeToString(sum[:]) + "  upgrade-x86_64.txt\n")
+-		var sig bytes.Buffer
+-		openpgp.ArmoredDetachSign(&sig, signer, bytes.NewReader(sums), nil)
+-		served["/upgrade-x86_64.txt"] = txt
+-		served["/SHA256SUMS"] = sums
+-		served["/SHA256SUMS.asc"] = sig.Bytes()
+-	}
+-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+-		if d, ok := served[r.URL.Path]; ok {
+-			w.Write(d)
+-			return
+-		}
+-		http.NotFound(w, r)
+-	}))
+-	defer srv.Close()
+-	a := &app{root: root}
+-	get := func() error {
+-		_, err := a.fetchUpgradeInfo(context.Background(), srv.URL+"/upgrade-x86_64.txt")
+-		return err
+-	}
+-	setup(ours, info)
+-	if err := get(); err != nil {
+-		t.Fatal(err)
+-	}
+-	setup(ours, []byte("version=6.6.6\nbase=1\nfile=evil.sfs\n"))
+-	if err := get(); !errors.Is(err, errUntrusted) || !strings.Contains(err.Error(), "does not match") {
+-		t.Fatalf("tampered: %v", err)
+-	}
+-	setup(other, info)
+-	if err := get(); !errors.Is(err, errUntrusted) {
+-		t.Fatalf("other signer: %v", err)
+-	}
+-}
+diff --git a/cmd_base.go b/cmd_base.go
+index 7a995eb..eaeea48 100644
+--- a/cmd_base.go
++++ b/cmd_base.go
+@@ -1,97 +1,12 @@
+ package main
+ 
+ import (
+-	"bufio"
+-	"bytes"
+-	"context"
+-	"crypto/sha256"
+-	"encoding/hex"
+-	"errors"
+-	"fmt"
+-	"io"
+-	"net/http"
+-	"os"
+ 	"path/filepath"
+ 	"regexp"
+-	"strings"
+ 	"syscall"
+-
+-	"github.com/xyproto/tipi/repo"
+-	"github.com/xyproto/tipi/zsync"
+ )
+ 
+-func (a *app) zsyncmakeCmd(args []string) int {
+-	if len(args) < 1 || len(args) > 2 {
+-		fail("usage: tipi zsyncmake FILE [URL] [-o OUT]")
+-	}
+-	u := ""
+-	if len(args) == 2 {
+-		u = args[1]
+-	}
+-	out := a.out
+-	if out == "" {
+-		out = args[0] + ".zsync"
+-	}
+-	tmp := out + ".part"
+-	f, err := os.Create(tmp)
+-	if err != nil {
+-		fail("%v", err)
+-	}
+-	w := bufio.NewWriterSize(f, 1<<20)
+-	if err := zsync.Make(args[0], u, w); err != nil {
+-		f.Close()
+-		os.Remove(tmp)
+-		fail("%v", err)
+-	}
+-	if err := w.Flush(); err != nil {
+-		fail("%v", err)
+-	}
+-	if err := f.Close(); err != nil {
+-		fail("%v", err)
+-	}
+-	if err := os.Rename(tmp, out); err != nil {
+-		fail("%v", err)
+-	}
+-	return 0
+-}
+-
+-func (a *app) zsyncCmd(args []string) int {
+-	if len(args) != 1 || a.out == "" {
+-		fail("usage: tipi zsync URL.zsync [-i SEED]... -o OUT")
+-	}
+-	cx, cancel := ctx()
+-	defer cancel()
+-	z := &zsync.Client{}
+-	c, err := z.FetchControl(cx, args[0])
+-	if err != nil {
+-		fail("%v", err)
+-	}
+-	seeds := a.seeds
+-	if exists(a.out) {
+-		seeds = append(seeds, a.out)
+-	}
+-	res, err := z.Sync(cx, c, seeds, a.out)
+-	if err != nil {
+-		fail("%v", err)
+-	}
+-	fmt.Printf("%s: reused %s, downloaded %s\n", a.out, mib(res.Reused), mib(res.Downloaded))
+-	return 0
+-}
+-
+-func osRelease(root string) map[string]string {
+-	out := make(map[string]string)
+-	data, err := os.ReadFile(filepath.Join(root, "etc", "os-release"))
+-	if err != nil {
+-		return out
+-	}
+-	for line := range strings.SplitSeq(string(data), "\n") {
+-		k, v, ok := strings.Cut(line, "=")
+-		if ok {
+-			out[k] = strings.Trim(v, `"'`)
+-		}
+-	}
+-	return out
+-}
++var safeName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]*$`)
+ 
+ func isMountpoint(p string) bool {
+ 	var a, b syscall.Stat_t
+@@ -100,317 +15,3 @@ func isMountpoint(p string) bool {
+ 	}
+ 	return a.Dev != b.Dev
+ }
+-
+-type upgradeInfo struct {
+-	version, base, baseVersion, file, sha, url, zsync string
+-	size                                              int64
+-}
+-
+-var safeName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]*$`)
+-
+-func readPointer(dir, name string) string {
+-	data, _ := os.ReadFile(filepath.Join(dir, name))
+-	return strings.TrimSpace(string(data))
+-}
+-
+-func writePointer(dir, name, value string) error {
+-	tmp := filepath.Join(dir, "."+name+".new")
+-	f, err := os.Create(tmp)
+-	if err != nil {
+-		return err
+-	}
+-	fmt.Fprintln(f, value)
+-	if err := f.Sync(); err != nil {
+-		f.Close()
+-		return err
+-	}
+-	f.Close()
+-	return os.Rename(tmp, filepath.Join(dir, name))
+-}
+-
+-func (a *app) baseDir() (string, string, error) {
+-	if a.root != "/" {
+-		return "", "", errors.New("the base system is only upgraded on the running system")
+-	}
+-	base, err := os.ReadFile("/run/tinyhat/base")
+-	if err != nil {
+-		return "", "", errors.New("this system was not started from a Tiny Hat boot image, so its base is upgraded with its packages")
+-	}
+-	if !isMountpoint("/persist") {
+-		return "", "", errors.New(`upgrades are kept with the saved data: start Tiny Hat with "save config to this memory stick" first`)
+-	}
+-	return "/persist/upgrade", strings.TrimSpace(string(base)), nil
+-}
+-
+-func (a *app) baseUpgrade() int {
+-	dir, base, err := a.baseDir()
+-	if err != nil {
+-		fmt.Fprintf(os.Stderr, "tipi: %v\n", err)
+-		return 1
+-	}
+-	rel := osRelease("/")
+-	platform, version := rel["VARIANT_ID"], rel["VERSION_ID"]
+-	if platform == "" {
+-		fmt.Fprintln(os.Stderr, "tipi: unknown Tiny Hat edition (no VARIANT_ID in /etc/os-release)")
+-		return 1
+-	}
+-	if err := os.MkdirAll(dir, 0o755); err != nil {
+-		fail("%v", err)
+-	}
+-	baseURL := os.Getenv("TINYHAT_UPGRADE_URL")
+-	if baseURL == "" {
+-		baseURL = "https://github.com/xyproto/tinyhat/releases/latest/download"
+-	}
+-	cx, cancel := ctx()
+-	defer cancel()
+-	info, err := a.fetchUpgradeInfo(cx, baseURL+"/upgrade-"+platform+".txt")
+-	if errors.Is(err, errUntrusted) {
+-		fmt.Fprintf(os.Stderr, "tipi: %v; nothing was changed\n", err)
+-		return 1
+-	}
+-	if err != nil {
+-		fmt.Fprintf(os.Stderr, "tipi: could not get the upgrade information (is the network up?): %v\n", err)
+-		return 1
+-	}
+-	if info.version == version {
+-		fmt.Printf("The Tiny Hat base system %s is up to date.\n", version)
+-		return 0
+-	}
+-	if info.base != base || info.file == "" {
+-		v := info.baseVersion
+-		if v == "" {
+-			v = info.version
+-		}
+-		fmt.Printf("Tiny Hat %s is out, but it needs a new image (this one is based on a version before %s).\n", info.version, v)
+-		fmt.Println("Write the new image to the memory stick: https://github.com/xyproto/tinyhat/releases/latest")
+-		return 0
+-	}
+-	if !safeName.MatchString(info.file) || info.size <= 0 || len(info.sha) != 64 {
+-		fmt.Fprintln(os.Stderr, "tipi: the upgrade information is not valid")
+-		return 1
+-	}
+-	if readPointer(dir, "current") == info.file {
+-		fmt.Printf("Tiny Hat %s is downloaded. Restart to start it.\n", info.version)
+-		return 0
+-	}
+-	fmt.Printf("Tiny Hat %s is available (now %s): a download of at most %s.\n", info.version, version, mib(info.size))
+-	if a.dryRun || !a.confirm("Upgrade the base system now?") {
+-		return 0
+-	}
+-	var st syscall.Statfs_t
+-	if syscall.Statfs(dir, &st) == nil && int64(st.Bavail)*int64(st.Bsize) < info.size+16<<20 {
+-		fmt.Fprintf(os.Stderr, "tipi: not enough room on the memory stick: %s needed\n", mib(info.size))
+-		return 1
+-	}
+-	cur := readPointer(dir, "current")
+-	out := filepath.Join(dir, info.file)
+-	var seeds []string
+-	if cur != "" && exists(filepath.Join(dir, cur)) {
+-		seeds = append(seeds, filepath.Join(dir, cur))
+-	}
+-	z := &zsync.Client{}
+-	done := false
+-	if info.zsync != "" && len(seeds) > 0 {
+-		fmt.Println("Downloading only the changes...")
+-		if c, err := z.FetchControl(cx, info.zsync); err == nil {
+-			c.URL = info.url
+-			if res, err := z.Sync(cx, c, seeds, out); err == nil {
+-				fmt.Printf("Reused %s, downloaded %s.\n", mib(res.Reused), mib(res.Downloaded))
+-				done = true
+-			} else {
+-				fmt.Fprintf(os.Stderr, "tipi: the diff download failed (%v), so the whole file is downloaded\n", err)
+-			}
+-		}
+-	}
+-	if !done {
+-		fmt.Println("Downloading...")
+-		if err := downloadWhole(cx, info.url, out); err != nil {
+-			fmt.Fprintf(os.Stderr, "tipi: the download failed: %v\n", err)
+-			return 1
+-		}
+-	}
+-	if sum := sha256File(out); sum != info.sha {
+-		os.Remove(out)
+-		fmt.Fprintln(os.Stderr, "tipi: the download is damaged (wrong SHA-256); nothing was changed")
+-		return 1
+-	}
+-	if err := writePointer(dir, "previous", cur); err != nil {
+-		fail("%v", err)
+-	}
+-	if err := writePointer(dir, "current", info.file); err != nil {
+-		fail("%v", err)
+-	}
+-	cleanupBase(dir)
+-	fmt.Printf("Tiny Hat %s is ready. Restart to start it. The current version stays available under Boot options (or tipi distrollback).\n", info.version)
+-	return 0
+-}
+-
+-var errUntrusted = errors.New("the upgrade information is not signed by Tiny Hat")
+-
+-func fetchSmall(cx context.Context, u string) ([]byte, error) {
+-	req, err := http.NewRequestWithContext(cx, http.MethodGet, u, nil)
+-	if err != nil {
+-		return nil, err
+-	}
+-	req.Header.Set("User-Agent", "tipi")
+-	resp, err := http.DefaultClient.Do(req)
+-	if err != nil {
+-		return nil, err
+-	}
+-	defer resp.Body.Close()
+-	if resp.StatusCode != http.StatusOK {
+-		return nil, errors.New(resp.Status)
+-	}
+-	return io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+-}
+-
+-func (a *app) checkUpgradeInfo(cx context.Context, dir, name string, data []byte) error {
+-	sums, err := fetchSmall(cx, dir+"/SHA256SUMS")
+-	if err != nil {
+-		return fmt.Errorf("the release has no SHA256SUMS: %w", err)
+-	}
+-	sig, err := fetchSmall(cx, dir+"/SHA256SUMS.asc")
+-	if err != nil {
+-		return fmt.Errorf("the release has no signature (SHA256SUMS.asc): %w", err)
+-	}
+-	k, err := repo.NewSources(a.cfg()).Keyring()
+-	if err != nil {
+-		return err
+-	}
+-	if _, err := k.VerifyFrom(bytes.NewReader(sums), sig, "tinyhat.gpg", "tinyhat-upgrade"); err != nil {
+-		return fmt.Errorf("SHA256SUMS: %w", err)
+-	}
+-	sum := sha256.Sum256(data)
+-	want := hex.EncodeToString(sum[:])
+-	for line := range strings.SplitSeq(string(sums), "\n") {
+-		f := strings.Fields(line)
+-		if len(f) == 2 && strings.TrimPrefix(f[1], "*") == name {
+-			if f[0] == want {
+-				return nil
+-			}
+-			return fmt.Errorf("%s does not match the signed SHA256SUMS", name)
+-		}
+-	}
+-	return fmt.Errorf("%s is not in the signed SHA256SUMS", name)
+-}
+-
+-func (a *app) fetchUpgradeInfo(cx context.Context, u string) (*upgradeInfo, error) {
+-	data, err := fetchSmall(cx, u)
+-	if err != nil {
+-		return nil, err
+-	}
+-	if err := a.checkUpgradeInfo(cx, u[:strings.LastIndex(u, "/")], u[strings.LastIndex(u, "/")+1:], data); err != nil {
+-		return nil, fmt.Errorf("%w: %w", errUntrusted, err)
+-	}
+-	info := &upgradeInfo{}
+-	sc := bufio.NewScanner(bytes.NewReader(data))
+-	for sc.Scan() {
+-		k, v, _ := strings.Cut(sc.Text(), "=")
+-		switch k {
+-		case "version":
+-			info.version = v
+-		case "base":
+-			info.base = v
+-		case "base_version":
+-			info.baseVersion = v
+-		case "file":
+-			info.file = v
+-		case "size":
+-			fmt.Sscan(v, &info.size)
+-		case "sha256":
+-			info.sha = strings.ToLower(v)
+-		case "url":
+-			info.url = v
+-		case "zsync":
+-			info.zsync = v
+-		}
+-	}
+-	if info.version == "" {
+-		return nil, errors.New("the upgrade information is incomplete")
+-	}
+-	if info.url == "" {
+-		info.url = strings.TrimSuffix(u[:strings.LastIndex(u, "/")], "/latest/download") + "/download/v" + info.version + "/" + info.file
+-	}
+-	return info, nil
+-}
+-
+-func downloadWhole(cx context.Context, u, out string) error {
+-	req, err := http.NewRequestWithContext(cx, http.MethodGet, u, nil)
+-	if err != nil {
+-		return err
+-	}
+-	req.Header.Set("User-Agent", "tipi")
+-	resp, err := http.DefaultClient.Do(req)
+-	if err != nil {
+-		return err
+-	}
+-	defer resp.Body.Close()
+-	if resp.StatusCode != http.StatusOK {
+-		return errors.New(resp.Status)
+-	}
+-	part := out + ".part"
+-	f, err := os.Create(part)
+-	if err != nil {
+-		return err
+-	}
+-	_, err = io.Copy(f, resp.Body)
+-	if err == nil {
+-		err = f.Sync()
+-	}
+-	f.Close()
+-	if err != nil {
+-		os.Remove(part)
+-		return err
+-	}
+-	return os.Rename(part, out)
+-}
+-
+-func sha256File(p string) string {
+-	f, err := os.Open(p)
+-	if err != nil {
+-		return ""
+-	}
+-	defer f.Close()
+-	h := sha256.New()
+-	io.Copy(h, f)
+-	return hex.EncodeToString(h.Sum(nil))
+-}
+-
+-func cleanupBase(dir string) {
+-	cur, prev := readPointer(dir, "current"), readPointer(dir, "previous")
+-	entries, _ := os.ReadDir(dir)
+-	for _, e := range entries {
+-		n := e.Name()
+-		if n == cur || n == prev || n == "current" || n == "previous" {
+-			continue
+-		}
+-		if strings.HasSuffix(n, ".erofs") || strings.HasSuffix(n, ".part") || strings.HasSuffix(n, ".zsync") {
+-			os.Remove(filepath.Join(dir, n))
+-		}
+-	}
+-}
+-
+-func (a *app) baseRollback() int {
+-	dir, _, err := a.baseDir()
+-	if err != nil {
+-		fmt.Fprintf(os.Stderr, "tipi: %v\n", err)
+-		return 1
+-	}
+-	cur, prev := readPointer(dir, "current"), readPointer(dir, "previous")
+-	if cur == "" && prev == "" {
+-		fmt.Fprintln(os.Stderr, "tipi: there is no earlier base version to go back to")
+-		return 1
+-	}
+-	if err := writePointer(dir, "previous", cur); err != nil {
+-		fail("%v", err)
+-	}
+-	if err := writePointer(dir, "current", prev); err != nil {
+-		fail("%v", err)
+-	}
+-	if prev == "" {
+-		fmt.Println("Restart to start the version on the memory stick, without upgrades.")
+-	} else {
+-		fmt.Printf("Restart to start %s (the version before the last upgrade).\n", strings.TrimSuffix(prev, "-layer.erofs"))
+-	}
+-	return 0
+-}
+diff --git a/cmd_net.go b/cmd_net.go
+index 95e63b6..191f38d 100644
+--- a/cmd_net.go
++++ b/cmd_net.go
+@@ -5,6 +5,7 @@ import (
+ 	"context"
+ 	"fmt"
+ 	"io"
++	"math/rand/v2"
+ 	"net"
+ 	"net/http"
+ 	"net/url"
+@@ -233,43 +234,49 @@ func (a *app) rankMirrors() bool {
+ 		return false
+ 	}
+ 	arch := a.cfg().Arch
+-	cands := mirrorCandidates(string(data), a.country())
+-	fmt.Println(":: Timing the package mirrors...")
+ 	type timed struct {
+ 		url   string
+ 		speed float64
+ 	}
+ 	var mu sync.Mutex
+ 	var results []timed
+-	sem := make(chan struct{}, 8)
+-	var wg sync.WaitGroup
+-	client := &http.Client{Timeout: 6 * time.Second, Transport: &http.Transport{DialContext: (&net.Dialer{Timeout: 3 * time.Second}).DialContext}}
+-	for _, c := range cands {
+-		wg.Add(1)
+-		sem <- struct{}{}
+-		go func(c string) {
+-			defer wg.Done()
+-			defer func() { <-sem }()
+-			u := strings.NewReplacer("$repo", "core", "$arch", arch).Replace(c) + "/core.db"
+-			start := time.Now()
+-			resp, err := client.Get(u)
+-			if err != nil {
+-				return
+-			}
+-			defer resp.Body.Close()
+-			if resp.StatusCode != http.StatusOK {
+-				return
+-			}
+-			n, err := io.Copy(io.Discard, resp.Body)
+-			if err != nil || n == 0 {
+-				return
+-			}
+-			mu.Lock()
+-			results = append(results, timed{c, float64(n) / time.Since(start).Seconds()})
+-			mu.Unlock()
+-		}(c)
++	measure := func(cands []string) {
++		sem := make(chan struct{}, 8)
++		var wg sync.WaitGroup
++		client := &http.Client{Timeout: 6 * time.Second, Transport: &http.Transport{DialContext: (&net.Dialer{Timeout: 3 * time.Second}).DialContext}}
++		for _, c := range cands {
++			wg.Add(1)
++			sem <- struct{}{}
++			go func(c string) {
++				defer wg.Done()
++				defer func() { <-sem }()
++				u := strings.NewReplacer("$repo", "core", "$arch", arch).Replace(c) + "/core.db"
++				start := time.Now()
++				resp, err := client.Get(u)
++				if err != nil {
++					return
++				}
++				defer resp.Body.Close()
++				if resp.StatusCode != http.StatusOK {
++					return
++				}
++				n, err := io.Copy(io.Discard, resp.Body)
++				if err != nil || n == 0 {
++					return
++				}
++				mu.Lock()
++				results = append(results, timed{c, float64(n) / time.Since(start).Seconds()})
++				mu.Unlock()
++			}(c)
++		}
++		wg.Wait()
++	}
++	fmt.Println(":: Timing the package mirrors...")
++	measure(mirrorCandidates(string(data), a.country()))
++	if len(results) == 0 {
++		fmt.Println(":: No nearby mirror answered, trying mirrors from the whole list...")
++		measure(otherMirrors(string(data), 40))
+ 	}
+-	wg.Wait()
+ 	if len(results) == 0 {
+ 		fmt.Fprintln(os.Stderr, "tipi: no mirror answered; the mirror list is unchanged")
+ 		return false
+@@ -300,3 +307,23 @@ func (a *app) rankedRecently() bool {
+ 	fi, err := os.Stat(a.host("/var/lib/tinyhat/mirrors-ranked"))
+ 	return err == nil && time.Since(fi.ModTime()) < 7*24*time.Hour
+ }
++
++func otherMirrors(data string, n int) []string {
++	var out []string
++	seen := make(map[string]bool)
++	for _, l := range strings.Split(data, "\n") {
++		key, value, ok := strings.Cut(strings.TrimLeft(strings.TrimSpace(l), "# "), "=")
++		if !ok || strings.TrimSpace(key) != "Server" {
++			continue
++		}
++		value = strings.TrimSpace(value)
++		u, err := url.Parse(value)
++		if err != nil || u.Scheme != "https" || strings.HasSuffix(u.Hostname(), ".ru") || seen[value] {
++			continue
++		}
++		seen[value] = true
++		out = append(out, value)
++	}
++	rand.Shuffle(len(out), func(i, j int) { out[i], out[j] = out[j], out[i] })
++	return out[:min(n, len(out))]
++}
+diff --git a/cmd_pkg.go b/cmd_pkg.go
+index cebbc1a..f9ba28f 100644
+--- a/cmd_pkg.go
++++ b/cmd_pkg.go
+@@ -103,6 +103,20 @@ func (a *app) runUpdate(src *repo.Sources) bool {
+ 		m.Close()
+ 		src.Fetcher.Watch = nil
+ 	}
++	failed := 0
++	for _, r := range results {
++		if r.Err != nil {
++			failed++
++		}
++	}
++	if len(results) > 0 && failed == len(results) && a.root == "/" && os.Geteuid() == 0 && !a.reranked {
++		a.reranked = true
++		fmt.Println(":: No package mirror could be reached, looking for others...")
++		if a.rankMirrors() {
++			*src = *repo.NewSources(a.cfg())
++			return a.runUpdate(src)
++		}
++	}
+ 	for _, r := range results {
+ 		switch {
+ 		case r.Err != nil:
+@@ -937,6 +951,7 @@ func (a *app) color() bool {
+ 
+ func (a *app) initPacmanKeys() {
+ 	if conf, err := os.ReadFile("/etc/tipi.conf"); err == nil {
++		conf = pacmanConf(conf)
+ 		if old, err := os.ReadFile("/etc/pacman.conf"); err == nil && string(old) != string(conf) {
+ 			os.WriteFile("/etc/pacman.conf.pacnew", old, 0o644)
+ 		}
+@@ -1009,3 +1024,19 @@ func (a *app) repoHas(c *repo.Config, name string) bool {
+ 	}
+ 	return a.repoSrc.Get(name) != nil
+ }
++
++func pacmanConf(conf []byte) []byte {
++	lines := strings.Split(string(conf), "\n")
++	for _, l := range lines {
++		if strings.TrimSpace(l) == "ILoveCandy" {
++			return conf
++		}
++	}
++	for i, l := range lines {
++		if strings.TrimSpace(l) == "[options]" {
++			lines = slices.Insert(lines, i+1, "ILoveCandy")
++			return []byte(strings.Join(lines, "\n"))
++		}
++	}
++	return conf
++}
+diff --git a/main.go b/main.go
+index 4b33003..45e97e8 100644
+--- a/main.go
++++ b/main.go
+@@ -32,10 +32,7 @@ Packages:
+   autoremove            remove the dependencies that no installed package needs anymore
+   update                download the repository databases (only those that changed); ranks the mirrors once a week
+   upgrade               upgrade the installed packages (also downloads the databases first), Alpine Linux
+-                        packages, and TINYBUILD packages with newer TINYBUILDs
+-  distupgrade           upgrade Tiny Hat itself to the latest release (on a Tiny Hat stick), downloading only
+-                        what changed; the current version stays for going back (also: dist-upgrade, full-upgrade)
+-  distrollback          go back to the Tiny Hat version before the last distupgrade, at the next restart
++                        packages, and TINYBUILD packages with newer TINYBUILDs (also: dist-upgrade, full-upgrade)
+   clean                 remove the cached package files of versions that are not installed
+   downgrade NAME=VER... install an older version from the cache or the Arch archive, and hold it
+   hold NAME... | unhold NAME... | holds
+@@ -66,8 +63,6 @@ Queries:
+   abidiff OLD NEW       compare two signature tables
+ 
+ Base system:
+-  zsyncmake FILE [URL]  write FILE.zsync for diff downloads
+-  zsync URL.zsync [-i SEED]... -o OUT   download a file, reusing what SEED files already have
+ 
+ pacman style:
+   -S NAME... | -Sy | -Syu | -Ss WORD | -Si NAME | -Sc | -U FILE...
+@@ -97,6 +92,7 @@ type app struct {
+ 	asDeps    bool
+ 	needed    bool
+ 	refresh   bool
++	reranked  bool
+ 	repoSrc   *repo.Sources
+ 	noDeps    bool
+ 	ignoreABI bool
+@@ -130,9 +126,30 @@ func main() {
+ 	if filepath.Base(os.Args[0]) == "apk" {
+ 		raw = a.apkArgs(raw)
+ 	}
+-	if len(raw) > 0 {
+-		if cmd, ok := a.pacmanOp(raw[0], raw[1:]); ok {
+-			raw = append([]string{cmd}, raw[1:]...)
++	valued := map[string]bool{"-r": true, "--root": true, "--db": true, "--config": true, "--on": true,
++		"--overwrite": true, "--keep": true, "-i": true, "-o": true}
++	operands := func(from int) []string {
++		var out []string
++		for i := from; i < len(raw); i++ {
++			if valued[raw[i]] {
++				i++
++			} else if !strings.HasPrefix(raw[i], "-") || raw[i] == "-" {
++				out = append(out, raw[i])
++			}
++		}
++		return out
++	}
++	for j := 0; j < len(raw); j++ {
++		if valued[raw[j]] {
++			j++
++			continue
++		}
++		if !strings.HasPrefix(raw[j], "-") || raw[j] == "-" {
++			break
++		}
++		if cmd, ok := a.pacmanOp(raw[j], operands(j+1)); ok {
++			raw = append(append(append([]string{}, raw[:j]...), cmd), raw[j+1:]...)
++			break
+ 		}
+ 	}
+ 	for i := 0; i < len(raw); i++ {
+@@ -220,8 +237,8 @@ func main() {
+ 	}
+ 	cmd, rest := args[0], args[1:]
+ 	switch cmd {
+-	case "install", "add", "remove", "rm", "update", "upgrade", "distupgrade", "dist-upgrade", "full-upgrade",
+-		"distrollback", "autoremove", "clean", "downgrade", "hold", "unhold", "rollback", "recover", "mirrors", "key":
++	case "install", "add", "remove", "rm", "update", "upgrade", "dist-upgrade", "full-upgrade",
++		"autoremove", "clean", "downgrade", "hold", "unhold", "rollback", "recover", "mirrors", "key":
+ 		if os.Geteuid() != 0 && a.root == "/" && !a.dryRun {
+ 			fail("%s changes the system, so it needs root: doas %s %s", cmd, filepath.Base(os.Args[0]), strings.Join(os.Args[1:], " "))
+ 		}
+@@ -256,12 +273,8 @@ func main() {
+ 		rc = a.removeCmd(rest)
+ 	case "update":
+ 		rc = a.updateCmd(rest)
+-	case "upgrade":
++	case "upgrade", "dist-upgrade", "full-upgrade":
+ 		rc = a.upgradeCmd(rest)
+-	case "distupgrade", "dist-upgrade", "full-upgrade":
+-		rc = a.baseUpgrade()
+-	case "distrollback":
+-		rc = a.baseRollback()
+ 	case "autoremove":
+ 		rc = a.autoremoveCmd()
+ 	case "orphans":
+@@ -288,8 +301,6 @@ func main() {
+ 		rc = a.recoverCmd()
+ 	case "build":
+ 		rc = a.buildCmd(rest)
+-	case "zsyncmake":
+-		rc = a.zsyncmakeCmd(rest)
+ 	case "keys":
+ 		rc = a.keysCmd()
+ 	case "key":
+@@ -300,8 +311,6 @@ func main() {
+ 		rc = a.abisigCmd(rest)
+ 	case "abidiff":
+ 		rc = a.abidiffCmd(rest)
+-	case "zsync":
+-		rc = a.zsyncCmd(rest)
+ 	case "version":
+ 		fmt.Println(version)
+ 	case "help":
+diff --git a/net_test.go b/net_test.go
+index 7dd2a6f..98eb099 100644
+--- a/net_test.go
++++ b/net_test.go
+@@ -50,3 +50,19 @@ func TestCandyBar(t *testing.T) {
+ 		t.Fatalf("100%%: %q", got)
+ 	}
+ }
++
++func TestOtherMirrors(t *testing.T) {
++	data := "## Norway\n#Server = https://a.example/$repo\n#Server = http://b.example/$repo\nServer = https://c.example/$repo\n#Server = https://d.ru/$repo\n#Server = https://a.example/$repo\n"
++	got := otherMirrors(data, 10)
++	if len(got) != 2 {
++		t.Fatalf("got %v", got)
++	}
++	for _, u := range got {
++		if !strings.HasPrefix(u, "https://") || strings.Contains(u, ".ru/") {
++			t.Fatalf("bad mirror %s", u)
++		}
++	}
++	if len(otherMirrors(data, 1)) != 1 {
++		t.Fatal("limit not applied")
++	}
++}
+diff --git a/zsync/zsync.go b/zsync/zsync.go
+deleted file mode 100644
+index 7ba4d4d..0000000
+--- a/zsync/zsync.go
++++ /dev/null
+@@ -1,443 +0,0 @@
+-package zsync
+-
+-import (
+-	"bufio"
+-	"bytes"
+-	"context"
+-	"crypto/sha1"
+-	"encoding/binary"
+-	"encoding/hex"
+-	"errors"
+-	"fmt"
+-	"io"
+-	"net/http"
+-	"net/url"
+-	"os"
+-	"sort"
+-	"strconv"
+-	"strings"
+-	"sync"
+-	"time"
+-
+-	"golang.org/x/crypto/md4"
+-)
+-
+-type Control struct {
+-	Filename    string
+-	MTime       time.Time
+-	BlockSize   int
+-	Length      int64
+-	SeqMatches  int
+-	RsumBytes   int
+-	ChecksumLen int
+-	URL         string
+-	SHA1        string
+-	Rsums       []uint32
+-	Checksums   [][]byte
+-}
+-
+-func (c *Control) Blocks() int {
+-	return int((c.Length + int64(c.BlockSize) - 1) / int64(c.BlockSize))
+-}
+-
+-type rsum struct{ a, b uint16 }
+-
+-func (r rsum) value() uint32 { return uint32(r.a)<<16 | uint32(r.b) }
+-
+-func weak(block []byte) rsum {
+-	var a, b uint16
+-	n := len(block)
+-	for i, c := range block {
+-		a += uint16(c)
+-		b += uint16(n-i) * uint16(c)
+-	}
+-	return rsum{a, b}
+-}
+-
+-func strong(block []byte) []byte {
+-	h := md4.New()
+-	h.Write(block)
+-	return h.Sum(nil)
+-}
+-
+-func Make(path, rawURL string, out io.Writer) error {
+-	f, err := os.Open(path)
+-	if err != nil {
+-		return err
+-	}
+-	defer f.Close()
+-	fi, err := f.Stat()
+-	if err != nil {
+-		return err
+-	}
+-	bs := 2048
+-	if fi.Size() >= 100_000_000 {
+-		bs = 4096
+-	}
+-	c := &Control{Filename: fi.Name(), MTime: fi.ModTime(), BlockSize: bs, Length: fi.Size(), SeqMatches: 1, RsumBytes: 4, ChecksumLen: 8, URL: rawURL}
+-	if c.URL == "" {
+-		c.URL = fi.Name()
+-	}
+-	sh := sha1.New()
+-	r := bufio.NewReaderSize(f, 1<<20)
+-	block := make([]byte, bs)
+-	var sums bytes.Buffer
+-	for {
+-		n, err := io.ReadFull(r, block)
+-		if n == 0 {
+-			break
+-		}
+-		sh.Write(block[:n])
+-		for i := n; i < bs; i++ {
+-			block[i] = 0
+-		}
+-		w := weak(block)
+-		var rb [4]byte
+-		binary.BigEndian.PutUint32(rb[:], w.value())
+-		sums.Write(rb[4-c.RsumBytes:])
+-		sums.Write(strong(block)[:c.ChecksumLen])
+-		if err != nil {
+-			break
+-		}
+-	}
+-	c.SHA1 = hex.EncodeToString(sh.Sum(nil))
+-	fmt.Fprintf(out, "zsync: 0.6.2\nFilename: %s\nMTime: %s\nBlocksize: %d\nLength: %d\nHash-Lengths: %d,%d,%d\nURL: %s\nSHA-1: %s\n\n",
+-		c.Filename, c.MTime.UTC().Format(time.RFC1123Z), c.BlockSize, c.Length, c.SeqMatches, c.RsumBytes, c.ChecksumLen, c.URL, c.SHA1)
+-	_, err = out.Write(sums.Bytes())
+-	return err
+-}
+-
+-func Parse(r io.Reader) (*Control, error) {
+-	br := bufio.NewReader(r)
+-	c := &Control{SeqMatches: 1, RsumBytes: 4, ChecksumLen: 16}
+-	for {
+-		line, err := br.ReadString('\n')
+-		if err != nil {
+-			return nil, errors.New("the .zsync header is cut short")
+-		}
+-		line = strings.TrimRight(line, "\r\n")
+-		if line == "" {
+-			break
+-		}
+-		key, value, _ := strings.Cut(line, ": ")
+-		switch key {
+-		case "Filename":
+-			c.Filename = value
+-		case "MTime":
+-			c.MTime, _ = time.Parse(time.RFC1123Z, value)
+-		case "Blocksize":
+-			c.BlockSize, _ = strconv.Atoi(value)
+-		case "Length":
+-			c.Length, _ = strconv.ParseInt(value, 10, 64)
+-		case "Hash-Lengths":
+-			parts := strings.Split(value, ",")
+-			if len(parts) == 3 {
+-				c.SeqMatches, _ = strconv.Atoi(parts[0])
+-				c.RsumBytes, _ = strconv.Atoi(parts[1])
+-				c.ChecksumLen, _ = strconv.Atoi(parts[2])
+-			}
+-		case "URL":
+-			if c.URL == "" {
+-				c.URL = value
+-			}
+-		case "SHA-1":
+-			c.SHA1 = strings.ToLower(value)
+-		}
+-	}
+-	if c.BlockSize <= 0 || c.BlockSize&(c.BlockSize-1) != 0 || c.Length < 0 || c.RsumBytes < 1 || c.RsumBytes > 4 || c.ChecksumLen < 3 || c.ChecksumLen > 16 {
+-		return nil, errors.New("the .zsync header has bad values")
+-	}
+-	n := c.Blocks()
+-	rec := c.RsumBytes + c.ChecksumLen
+-	data := make([]byte, n*rec)
+-	if _, err := io.ReadFull(br, data); err != nil {
+-		return nil, errors.New("the .zsync block list is cut short")
+-	}
+-	c.Rsums = make([]uint32, n)
+-	c.Checksums = make([][]byte, n)
+-	for i := range n {
+-		var rb [4]byte
+-		copy(rb[4-c.RsumBytes:], data[i*rec:i*rec+c.RsumBytes])
+-		c.Rsums[i] = binary.BigEndian.Uint32(rb[:])
+-		c.Checksums[i] = data[i*rec+c.RsumBytes : (i+1)*rec]
+-	}
+-	return c, nil
+-}
+-
+-func (c *Control) mask() uint32 {
+-	if c.RsumBytes == 4 {
+-		return 0xffffffff
+-	}
+-	return 1<<(8*c.RsumBytes) - 1
+-}
+-
+-type Result struct {
+-	Reused     int64
+-	Downloaded int64
+-}
+-
+-type Client struct {
+-	HTTP     *http.Client
+-	Parallel int
+-	Progress func(done, total int64)
+-}
+-
+-func (z *Client) http() *http.Client {
+-	if z.HTTP != nil {
+-		return z.HTTP
+-	}
+-	return http.DefaultClient
+-}
+-
+-func (z *Client) FetchControl(ctx context.Context, controlURL string) (*Control, error) {
+-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, controlURL, nil)
+-	if err != nil {
+-		return nil, err
+-	}
+-	req.Header.Set("User-Agent", "tipi")
+-	resp, err := z.http().Do(req)
+-	if err != nil {
+-		return nil, err
+-	}
+-	defer resp.Body.Close()
+-	if resp.StatusCode != http.StatusOK {
+-		return nil, fmt.Errorf("%s: %s", controlURL, resp.Status)
+-	}
+-	c, err := Parse(io.LimitReader(resp.Body, 256<<20))
+-	if err != nil {
+-		return nil, err
+-	}
+-	base, err := url.Parse(controlURL)
+-	if err == nil {
+-		if ref, err := url.Parse(c.URL); err == nil {
+-			c.URL = base.ResolveReference(ref).String()
+-		}
+-	}
+-	return c, nil
+-}
+-
+-func (z *Client) Sync(ctx context.Context, c *Control, seeds []string, out string) (*Result, error) {
+-	part := out + ".part"
+-	f, err := os.OpenFile(part, os.O_RDWR|os.O_CREATE|os.O_TRUNC, 0o644)
+-	if err != nil {
+-		return nil, err
+-	}
+-	defer f.Close()
+-	if err := f.Truncate(int64(c.Blocks()) * int64(c.BlockSize)); err != nil {
+-		return nil, err
+-	}
+-	have := make([]bool, c.Blocks())
+-	res := &Result{}
+-	index := make(map[uint32][]int)
+-	for i, r := range c.Rsums {
+-		index[r] = append(index[r], i)
+-	}
+-	for _, seed := range seeds {
+-		n, err := z.scanSeed(ctx, c, seed, index, have, f)
+-		if err != nil && ctx.Err() != nil {
+-			return nil, ctx.Err()
+-		}
+-		res.Reused += n
+-	}
+-	var ranges [][2]int
+-	for i := 0; i < len(have); i++ {
+-		if have[i] {
+-			continue
+-		}
+-		j := i
+-		for j+1 < len(have) && !have[j+1] && j+1-i < 4096 {
+-			j++
+-		}
+-		ranges = append(ranges, [2]int{i, j})
+-		i = j
+-	}
+-	n, err := z.fetchRanges(ctx, c, ranges, f)
+-	res.Downloaded = n
+-	if err != nil {
+-		return res, err
+-	}
+-	if err := f.Truncate(c.Length); err != nil {
+-		return res, err
+-	}
+-	if _, err := f.Seek(0, io.SeekStart); err != nil {
+-		return res, err
+-	}
+-	h := sha1.New()
+-	if _, err := io.Copy(h, bufio.NewReaderSize(f, 1<<20)); err != nil {
+-		return res, err
+-	}
+-	if c.SHA1 != "" && hex.EncodeToString(h.Sum(nil)) != c.SHA1 {
+-		os.Remove(part)
+-		return res, errors.New("the assembled file has the wrong SHA-1")
+-	}
+-	if err := f.Sync(); err != nil {
+-		return res, err
+-	}
+-	if err := f.Close(); err != nil {
+-		return res, err
+-	}
+-	if !c.MTime.IsZero() {
+-		os.Chtimes(part, c.MTime, c.MTime)
+-	}
+-	return res, os.Rename(part, out)
+-}
+-
+-func (z *Client) scanSeed(ctx context.Context, c *Control, seed string, index map[uint32][]int, have []bool, out *os.File) (int64, error) {
+-	f, err := os.Open(seed)
+-	if err != nil {
+-		return 0, err
+-	}
+-	defer f.Close()
+-	bs := c.BlockSize
+-	mask := c.mask()
+-	filter := make([]uint64, 1<<18)
+-	for r := range index {
+-		h := (r * 2654435761) >> 8 & (1<<24 - 1)
+-		filter[h>>6] |= 1 << (h & 63)
+-	}
+-	r := bufio.NewReaderSize(f, 4<<20)
+-	win := make([]byte, 0, 4*bs)
+-	var reused int64
+-	fill := func() bool {
+-		for len(win) < bs {
+-			c, err := r.ReadByte()
+-			if err != nil {
+-				break
+-			}
+-			win = append(win, c)
+-		}
+-		return len(win) == bs
+-	}
+-	if !fill() {
+-		return 0, nil
+-	}
+-	cur := weak(win)
+-	pos := 0
+-	buf := make([]byte, bs)
+-	for {
+-		if pos&0xfffff == 0 && ctx.Err() != nil {
+-			return reused, ctx.Err()
+-		}
+-		v := cur.value() & mask
+-		h := (v * 2654435761) >> 8 & (1<<24 - 1)
+-		matched := false
+-		if filter[h>>6]&(1<<(h&63)) != 0 {
+-			if blocks := index[v]; len(blocks) > 0 {
+-				copy(buf, win[pos:pos+bs])
+-				sum := strong(buf)
+-				for _, b := range blocks {
+-					if bytes.Equal(sum[:c.ChecksumLen], c.Checksums[b]) {
+-						matched = true
+-						if !have[b] {
+-							if _, err := out.WriteAt(buf, int64(b)*int64(bs)); err != nil {
+-								return reused, err
+-							}
+-							have[b] = true
+-							reused += int64(bs)
+-						}
+-					}
+-				}
+-			}
+-		}
+-		if matched {
+-			win = append(win[:0], win[pos+bs:]...)
+-			pos = 0
+-			if !fill() {
+-				return reused, nil
+-			}
+-			cur = weak(win[:bs])
+-			continue
+-		}
+-		next, err := r.ReadByte()
+-		if err != nil {
+-			return reused, nil
+-		}
+-		old := win[pos]
+-		cur.a += uint16(next) - uint16(old)
+-		cur.b += cur.a - uint16(bs)*uint16(old)
+-		win = append(win, next)
+-		pos++
+-		if pos >= 2*bs {
+-			win = append(win[:0], win[pos:]...)
+-			pos = 0
+-		}
+-	}
+-}
+-
+-func (z *Client) fetchRanges(ctx context.Context, c *Control, ranges [][2]int, out *os.File) (int64, error) {
+-	par := z.Parallel
+-	if par < 1 {
+-		par = 4
+-	}
+-	var total int64
+-	for _, rg := range ranges {
+-		total += int64(rg[1]-rg[0]+1) * int64(c.BlockSize)
+-	}
+-	var mu sync.Mutex
+-	var got int64
+-	var firstErr error
+-	sem := make(chan struct{}, par)
+-	var wg sync.WaitGroup
+-	sort.Slice(ranges, func(i, j int) bool { return ranges[i][0] < ranges[j][0] })
+-	for _, rg := range ranges {
+-		wg.Add(1)
+-		sem <- struct{}{}
+-		go func(rg [2]int) {
+-			defer wg.Done()
+-			defer func() { <-sem }()
+-			n, err := z.fetchRange(ctx, c, rg, out)
+-			mu.Lock()
+-			got += n
+-			if err != nil && firstErr == nil {
+-				firstErr = err
+-			}
+-			if z.Progress != nil {
+-				z.Progress(got, total)
+-			}
+-			mu.Unlock()
+-		}(rg)
+-	}
+-	wg.Wait()
+-	return got, firstErr
+-}
+-
+-func (z *Client) fetchRange(ctx context.Context, c *Control, rg [2]int, out *os.File) (int64, error) {
+-	start := int64(rg[0]) * int64(c.BlockSize)
+-	end := int64(rg[1]+1)*int64(c.BlockSize) - 1
+-	if end >= c.Length {
+-		end = c.Length - 1
+-	}
+-	var lastErr error
+-	for range 3 {
+-		req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.URL, nil)
+-		if err != nil {
+-			return 0, err
+-		}
+-		req.Header.Set("User-Agent", "tipi")
+-		req.Header.Set("Range", fmt.Sprintf("bytes=%d-%d", start, end))
+-		resp, err := z.http().Do(req)
+-		if err != nil {
+-			lastErr = err
+-			continue
+-		}
+-		if resp.StatusCode != http.StatusPartialContent {
+-			resp.Body.Close()
+-			return 0, fmt.Errorf("%s does not support ranged downloads (%s)", c.URL, resp.Status)
+-		}
+-		data, err := io.ReadAll(io.LimitReader(resp.Body, end-start+2))
+-		resp.Body.Close()
+-		if err != nil {
+-			lastErr = err
+-			continue
+-		}
+-		if int64(len(data)) != end-start+1 {
+-			lastErr = errors.New("short ranged download")
+-			continue
+-		}
+-		if _, err := out.WriteAt(data, start); err != nil {
+-			return 0, err
+-		}
+-		return int64(len(data)), nil
+-	}
+-	return 0, lastErr
+-}
+diff --git a/zsync/zsync_test.go b/zsync/zsync_test.go
+deleted file mode 100644
+index 32cfceb..0000000
+--- a/zsync/zsync_test.go
++++ /dev/null
+@@ -1,105 +0,0 @@
+-package zsync
+-
+-import (
+-	"bytes"
+-	"context"
+-	"math/rand"
+-	"net/http"
+-	"net/http/httptest"
+-	"os"
+-	"os/exec"
+-	"path/filepath"
+-	"testing"
+-	"time"
+-)
+-
+-func randomData(seed int64, n int) []byte {
+-	r := rand.New(rand.NewSource(seed))
+-	b := make([]byte, n)
+-	r.Read(b)
+-	return b
+-}
+-
+-func serve(t *testing.T, dir string) *httptest.Server {
+-	srv := httptest.NewServer(http.FileServer(http.Dir(dir)))
+-	t.Cleanup(srv.Close)
+-	return srv
+-}
+-
+-func TestSyncReusesSeed(t *testing.T) {
+-	dir := t.TempDir()
+-	old := randomData(1, 3_000_000)
+-	var nw []byte
+-	nw = append(nw, old[:1_000_000]...)
+-	nw = append(nw, []byte("inserted bytes shift everything after them")...)
+-	nw = append(nw, randomData(2, 50_000)...)
+-	nw = append(nw, old[1_000_000:2_500_000]...)
+-	nw = append(nw, old[2_600_000:]...)
+-	os.WriteFile(filepath.Join(dir, "old.img"), old, 0o644)
+-	os.WriteFile(filepath.Join(dir, "new.img"), nw, 0o644)
+-	var ctl bytes.Buffer
+-	if err := Make(filepath.Join(dir, "new.img"), "new.img", &ctl); err != nil {
+-		t.Fatal(err)
+-	}
+-	os.WriteFile(filepath.Join(dir, "new.img.zsync"), ctl.Bytes(), 0o644)
+-	srv := serve(t, dir)
+-	z := &Client{}
+-	c, err := z.FetchControl(context.Background(), srv.URL+"/new.img.zsync")
+-	if err != nil {
+-		t.Fatal(err)
+-	}
+-	out := filepath.Join(t.TempDir(), "got.img")
+-	start := time.Now()
+-	res, err := z.Sync(context.Background(), c, []string{filepath.Join(dir, "old.img")}, out)
+-	if err != nil {
+-		t.Fatal(err)
+-	}
+-	got, _ := os.ReadFile(out)
+-	if !bytes.Equal(got, nw) {
+-		t.Fatal("the result differs from the new file")
+-	}
+-	t.Logf("reused %d, downloaded %d of %d bytes in %v", res.Reused, res.Downloaded, len(nw), time.Since(start))
+-	if res.Downloaded > 120_000 {
+-		t.Errorf("downloaded too much: %d", res.Downloaded)
+-	}
+-	res, err = z.Sync(context.Background(), c, nil, out+"2")
+-	if err != nil || res.Downloaded < int64(len(nw)) {
+-		t.Fatalf("without a seed: %v %+v", err, res)
+-	}
+-}
+-
+-func TestCompatibleWithZsyncmake(t *testing.T) {
+-	bin, err := exec.LookPath("zsyncmake")
+-	if err != nil {
+-		t.Skip("zsyncmake is not installed")
+-	}
+-	dir := t.TempDir()
+-	data := randomData(3, 700_001)
+-	os.WriteFile(filepath.Join(dir, "f.bin"), data, 0o644)
+-	cmd := exec.Command(bin, "-u", "f.bin", "-o", "f.bin.zsync", "f.bin")
+-	cmd.Dir = dir
+-	if out, err := cmd.CombinedOutput(); err != nil {
+-		t.Fatalf("%v %s", err, out)
+-	}
+-	srv := serve(t, dir)
+-	z := &Client{}
+-	c, err := z.FetchControl(context.Background(), srv.URL+"/f.bin.zsync")
+-	if err != nil {
+-		t.Fatal(err)
+-	}
+-	seed := filepath.Join(t.TempDir(), "seed")
+-	os.WriteFile(seed, data[:600_000], 0o644)
+-	res, err := z.Sync(context.Background(), c, []string{seed}, filepath.Join(t.TempDir(), "out"))
+-	if err != nil {
+-		t.Fatal(err)
+-	}
+-	if res.Reused < 500_000 {
+-		t.Errorf("reused only %d bytes with zsyncmake's file (Hash-Lengths %d,%d,%d)", res.Reused, c.SeqMatches, c.RsumBytes, c.ChecksumLen)
+-	}
+-}
+-
+-func TestParseRejectsGarbage(t *testing.T) {
+-	if _, err := Parse(bytes.NewReader([]byte("zsync: 0.6.2\nBlocksize: 1000\nLength: 5\n\n"))); err == nil {
+-		t.Error("a block size that is not a power of two was accepted")
+-	}
+-}
+diff --git a/pacmanconf_test.go b/pacmanconf_test.go
+new file mode 100644
+index 0000000..ed4e95c
+--- /dev/null
++++ b/pacmanconf_test.go
+@@ -0,0 +1,14 @@
++package main
++
++import "testing"
++
++func TestPacmanConfCandy(t *testing.T) {
++	got := string(pacmanConf([]byte("[options]\nCheckSpace\n\n[core]\n")))
++	if got != "[options]\nILoveCandy\nCheckSpace\n\n[core]\n" {
++		t.Fatalf("got %q", got)
++	}
++	same := "[options]\nILoveCandy\n"
++	if string(pacmanConf([]byte(same))) != same {
++		t.Fatal("ILoveCandy added twice")
++	}
++}

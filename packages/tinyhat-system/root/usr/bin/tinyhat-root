@@ -1,0 +1,56 @@
+#!/bin/sh
+usage() {
+	echo "usage: ${0##*/} [--stdin] [--why TEXT] COMMAND [ARG]..." >&2
+	exit 2
+}
+run() {
+	[ "$(id -u)" = 0 ] || set -- doas "$@"
+	if [ -n "$input" ] && [ "$input" != - ]; then
+		"$@" <"$input"
+	else
+		"$@"
+	fi
+}
+main() {
+	input= status= why=
+	while :; do
+		case ${1-} in
+		--stdin) input=- ;;
+		--input) [ $# -ge 2 ] || usage; input=$2; shift ;;
+		--status) [ $# -ge 2 ] || usage; status=$2; shift ;;
+		--why) [ $# -ge 2 ] || usage; why=$2; shift ;;
+		*) break ;;
+		esac
+		shift
+	done
+	[ $# -gt 0 ] || usage
+	if [ -n "$status" ]; then
+		printf '%s\nType the password of %s to continue.\n\n' "${why:-Running as root: $*}" "$(id -un)"
+		run "$@"
+		rc=$?
+		echo "$rc" >"$status"
+		exit "$rc"
+	fi
+	if [ "$(id -u)" = 0 ] || doas -n true 2>/dev/null || (: </dev/tty) 2>/dev/null || [ -z "${WAYLAND_DISPLAY-}" ] || ! command -v tinyhat-term >/dev/null; then
+		run "$@"
+		exit
+	fi
+	dir=${XDG_RUNTIME_DIR:?}
+	file=
+	status=$(mktemp "$dir/tinyhat-root.XXXXXX") || exit 1
+	trap 'rm -f "$status" ${file:+"$file"}' EXIT
+	trap 'exit 1' INT TERM HUP
+	if [ "$input" = - ]; then
+		file=$(mktemp "$dir/tinyhat-root.XXXXXX") || exit 1
+		cat >"$file" || exit 1
+		set -- --input "$file" "$@"
+	fi
+	tinyhat-term -T "Password needed" tinyhat-root --status "$status" ${why:+--why "$why"} "$@"
+	rc=
+	{ read -r rc <"$status"; } 2>/dev/null
+	case $rc in
+	'' | *[!0-9]*) exit 1 ;;
+	esac
+	exit "$rc"
+}
+main "$@"; exit

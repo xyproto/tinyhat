@@ -1,0 +1,79 @@
+#!/bin/sh
+usage() {
+	echo "usage: ${0##*/} timezone ZONE | keymap LAYOUT | clock TIME | umount DIR | rmdir DIR... | eject DEVICE" >&2
+	exit 2
+}
+media() {
+	case $1 in
+	/media/?*/* | /media/. | /media/..) return 1 ;;
+	/media/?*) [ -d "$1" ] && [ ! -L "$1" ] ;;
+	*) return 1 ;;
+	esac
+}
+main() {
+	[ $# -ge 2 ] || usage
+	what=$1
+	shift
+	case $what in
+	timezone)
+		[ $# = 1 ] || usage
+		case $1 in
+		/* | *..* | *[!A-Za-z0-9/_+-]*) exit 1 ;;
+		esac
+		[ -f "/usr/share/zoneinfo/$1" ] || exit 1
+		timedatectl set-timezone "$1" || exit 1
+		if mountpoint -q /persist; then
+			echo "$1" >/persist/timezone
+		fi
+		/usr/lib/tinyhat/tzkeyboard --chosen "$1"
+		exit 0
+		;;
+	keymap)
+		[ $# = 1 ] || usage
+		case $1 in
+		*[!a-z0-9_-]*) exit 1 ;;
+		esac
+		awk -v l="$1" '/^! layout/ { f = 1; next } /^!/ { f = 0 } f && $1 == l { found = 1 } END { exit !found }' /usr/share/X11/xkb/rules/base.lst || exit 1
+		localectl set-x11-keymap "$1" || exit 1
+		if mountpoint -q /persist; then
+			cp /etc/vconsole.conf /persist/vconsole.conf
+		fi
+		;;
+	clock)
+		[ $# = 1 ] || usage
+		date -d "$1" >/dev/null 2>&1 || exit 1
+		date -s "$1" >/dev/null || exit 1
+		hwclock --systohc 2>/dev/null
+		exit 0
+		;;
+	umount)
+		[ $# = 1 ] || usage
+		media "$1" && mountpoint -q "$1" || exit 1
+		systemd-mount --umount "$1"
+		;;
+	rmdir)
+		rc=0
+		for d in "$@"; do
+			if media "$d" && ! mountpoint -q "$d"; then
+				rmdir -- "$d" || rc=1
+			else
+				rc=1
+			fi
+		done
+		exit "$rc"
+		;;
+	eject)
+		[ $# = 1 ] || usage
+		case $1 in
+		/dev/sr[0-9] | /dev/sr[0-9][0-9]) ;;
+		*) exit 1 ;;
+		esac
+		[ -b "$1" ] || exit 1
+		eject "$1"
+		;;
+	*)
+		usage
+		;;
+	esac
+}
+main "$@"; exit

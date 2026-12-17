@@ -1,0 +1,70 @@
+#!/bin/sh
+usage() {
+	echo "usage: ${0##*/} [NAME] | --check NAME" >&2
+	exit 2
+}
+msg() { echo "Tiny Hat: $*"; }
+valid() {
+	case $1 in
+	'' | [!a-z_]* | *[!a-z0-9_-]*) return 1 ;;
+	esac
+	[ ${#1} -le 32 ] || return 1
+	id=$(getent passwd "$1" | cut -d: -f3)
+	[ -z "$id" ] || [ "$id" = 1000 ] || return 1
+	id=$(getent group "$1" | cut -d: -f3)
+	[ -z "$id" ] || [ "$id" = 1000 ]
+}
+fail() {
+	msg "the user name stays $old: $*"
+	exit 1
+}
+main() {
+	case ${1-} in
+	--check)
+		[ $# = 2 ] || usage
+		valid "$2"
+		exit
+		;;
+	-*) usage ;;
+	esac
+	new=${1-}
+	old=$(getent passwd 1000 | cut -d: -f1)
+	home=$(getent passwd 1000 | cut -d: -f6)
+	valid "$old" || exit 1
+	if [ "$old" != tinyhat ] && grep -q '^tinyhat:' /etc/shadow && ! grep -q "^$old:" /etc/shadow; then
+		sed -i "s/^tinyhat:/$old:/" /etc/shadow || fail "could not update /etc/shadow"
+	fi
+	[ -n "$new" ] && [ "$new" != "$old" ] || exit 0
+	valid "$new" || fail "$new can not be used as a user name"
+	src=$(readlink -f "$home")
+	case $src in
+	/home/?*/* | /home/. | /home/..) fail "$home is not a directory in /home" ;;
+	/home/?*) [ -d "$src" ] && [ ! -L "$src" ] || fail "$home is missing" ;;
+	*) fail "$home is not a directory in /home" ;;
+	esac
+	moved=
+	if [ "$src" != "/home/$new" ]; then
+		[ ! -e "/home/$new" ] && [ ! -L "/home/$new" ] || fail "/home/$new is in the way"
+		mv "$src" "/home/$new" || fail "could not move $src to /home/$new"
+		moved=1
+	fi
+	if ! usermod -l "$new" -d "/home/$new" "$old"; then
+		[ -z "$moved" ] || mv "/home/$new" "$src"
+		fail "usermod failed"
+	fi
+	group=$(getent group 1000 | cut -d: -f1)
+	if [ -n "$group" ] && [ "$group" != "$new" ]; then
+		groupmod -n "$new" "$group" || msg "the group of $new is still called $group"
+	fi
+	case $home in
+	/home/?*/*) ;;
+	/home/?*)
+		if [ "$home" != "/home/$new" ] && { [ -L "$home" ] || [ ! -e "$home" ]; }; then
+			ln -sfn "$new" "$home" || msg "could not link $home to /home/$new"
+		fi
+		;;
+	esac
+	runuser -u "$new" -- sh -c 'u=$1/.wine/drive_c/users; [ -d "$u/$2" ] && [ ! -e "$u/$3" ] && [ ! -L "$u/$3" ] && ln -s "$2" "$u/$3"; exit 0' sh "/home/$new" "$old" "$new"
+	msg "the user name is now $new"
+}
+main "$@"; exit

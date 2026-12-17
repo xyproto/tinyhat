@@ -25,6 +25,12 @@ run() {
 		--ro-bind-try /etc/localtime /etc/localtime --ro-bind-try /etc/machine-id /etc/machine-id
 		--setenv PATH /usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin:/usr/lib/tinyhat-host/bin
 		--setenv XDG_CONFIG_DIRS /etc/xdg/tinyhat:/etc/xdg --die-with-parent)
+	local home
+	home=$(getent passwd "$(id -u)" | cut -d: -f6)
+	case $home in
+	/home/*|/home|/|'') ;;
+	*) [ -d "$home" ] && a+=(--bind "$home" "$home") ;;
+	esac
 	if [ "$(id -u)" != 0 ]; then
 		a+=(--ro-bind /etc/passwd /etc/passwd --ro-bind /etc/group /etc/group --chdir "${PWD:-/}")
 	fi

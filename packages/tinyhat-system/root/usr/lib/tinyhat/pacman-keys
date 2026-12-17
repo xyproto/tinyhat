@@ -1,0 +1,12 @@
+#!/bin/sh
+[ -f /etc/pacman.d/gnupg/trustdb.gpg ] || pacman-key --init || exit 1
+set --
+for k in /usr/share/pacman/keyrings/*.gpg; do
+	[ -f "$k" ] || continue
+	n=${k##*/}
+	set -- "$@" "${n%.gpg}"
+done
+rc=0
+[ $# -eq 0 ] || pacman-key --populate "$@" || rc=1
+gpgconf --homedir /etc/pacman.d/gnupg --kill gpg-agent 2>/dev/null
+exit $rc

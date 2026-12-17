@@ -1,0 +1,102 @@
+#!/bin/sh
+cache=/persist/rtcmode
+probe=/run/tinyhat/rtcprobe
+
+removable() {
+	v=
+	{ read -r v <"/sys/block/$1/removable"; } 2>/dev/null
+	[ "$v" = 1 ] && return 0
+	case $(readlink -f "/sys/block/$1/device" 2>/dev/null) in */usb*) return 0 ;; esac
+	v=
+	{ read -r v <"/sys/block/$1/device/type"; } 2>/dev/null
+	[ "$v" = SD ]
+}
+
+disks() {
+	for b in /sys/block/*; do
+		n=${b##*/}
+		case $n in loop* | ram* | zram* | sr* | fd* | nbd* | dm-* | md*) continue ;; esac
+		removable "$n" && continue
+		echo "$n"
+	done
+}
+
+signature() {
+	for n in $(disks); do
+		printf '%s %s %s' "$n" "$(cat "/sys/block/$n/dev")" "$(cat "/sys/block/$n/size")"
+		for p in /sys/block/"$n"/"$n"*/start; do
+			[ -f "$p" ] && printf ' %s+%s' "$(cat "$p")" "$(cat "${p%/start}/size")"
+		done
+		echo
+	done | cksum | cut -d' ' -f1
+}
+
+system32() {
+	for w in "$1"/[Ww][Ii][Nn][Dd][Oo][Ww][Ss]; do
+		for s in "$w"/[Ss][Yy][Ss][Tt][Ee][Mm]32; do
+			[ -d "$s" ] && return 0
+		done
+	done
+	return 1
+}
+
+windows() {
+	for n in $(disks); do
+		for p in /sys/block/"$n"/"$n"*/partition; do
+			[ -f "$p" ] || continue
+			p=${p%/partition}
+			d=/dev/${p##*/}
+			[ -b "$d" ] || continue
+			case $(blkid -p -s TYPE -o value "$d" 2>/dev/null) in
+			BitLocker) return 0 ;;
+			ntfs) ;;
+			*) continue ;;
+			esac
+			m=$(findmnt -rno TARGET -S "$d" | head -n 1)
+			if [ -n "$m" ]; then
+				system32 "$m" && return 0
+				continue
+			fi
+			mkdir -p "$probe"
+			mount -t ntfs3 -o ro "$d" "$probe" 2>/dev/null || return 0
+			found=1
+			system32 "$probe" || found=0
+			umount "$probe"
+			[ "$found" = 1 ] && return 0
+		done
+	done
+	return 1
+}
+
+main() {
+	mode=
+	for arg in $(cat /proc/cmdline); do
+		case $arg in
+		tinyhat.rtc=local) mode=LOCAL ;;
+		tinyhat.rtc=utc) mode=UTC ;;
+		esac
+	done
+	if [ -z "$mode" ]; then
+		sig=$(signature)
+		if mountpoint -q /persist; then
+			csig= cmode=
+			{ read -r csig cmode <"$cache"; } 2>/dev/null
+			[ "$csig" = "$sig" ] && case $cmode in LOCAL | UTC) mode=$cmode ;; esac
+		fi
+		if [ -z "$mode" ]; then
+			mode=UTC
+			windows && mode=LOCAL
+			mountpoint -q /persist && echo "$sig $mode" >"$cache"
+		fi
+	fi
+	rmdir "$probe" 2>/dev/null
+	[ "$(sed -n 3p /etc/adjtime 2>/dev/null)" = "$mode" ] && exit 0
+	drift="0.0 0 0.0"
+	last=0
+	if [ -f /etc/adjtime ]; then
+		drift=$(sed -n 1p /etc/adjtime)
+		last=$(sed -n 2p /etc/adjtime)
+	fi
+	printf '%s\n%s\n%s\n' "${drift:-0.0 0 0.0}" "${last:-0}" "$mode" >/etc/adjtime.new && mv -f /etc/adjtime.new /etc/adjtime
+}
+main "$@"; exit

@@ -1,13 +1,14 @@
 #!/bin/bash
 usage() {
 	echo "usage: ${0##*/} [--home DIR]... [--] COMMAND [ARG]..." >&2
-	echo "Runs COMMAND with bubblewrap: no access to the home directory except ~/Downloads and each" >&2
-	echo "--home DIR (relative to the home directory), and a read-only view of the rest of the system." >&2
+	echo "Runs COMMAND with bubblewrap: no access to the home directory except the download directory" >&2
+	echo "(~/downloads) and each --home DIR (relative to the home directory, or absolute), and a read-only" >&2
+	echo "view of the rest of the system." >&2
 	exit 2
 }
 
 main() {
-	local homes=(Downloads) d rt=${XDG_RUNTIME_DIR-}
+	local homes=() d rt=${XDG_RUNTIME_DIR-}
 	while [ $# -gt 0 ]; do
 		case $1 in
 		--home)
@@ -23,6 +24,7 @@ main() {
 	done
 	[ $# -gt 0 ] || usage
 	[ -n "${HOME-}" ] || { echo "${0##*/}: HOME is not set" >&2; exit 1; }
+	homes+=("$(tinyhat-userdir DOWNLOAD)")
 	local args=(
 		--die-with-parent --unshare-all --share-net --new-session
 		--ro-bind /usr /usr --ro-bind /etc /etc --ro-bind-try /opt /opt
@@ -33,8 +35,10 @@ main() {
 		--tmpfs "$HOME"
 	)
 	for d in "${homes[@]}"; do
-		mkdir -p "$HOME/$d" || exit 1
-		args+=(--bind "$HOME/$d" "$HOME/$d")
+		[ "${d#/}" != "$d" ] || d=$HOME/$d
+		[ "${d%/}" != "${HOME%/}" ] || continue
+		mkdir -p "$d" || exit 1
+		args+=(--bind "$d" "$d")
 	done
 	if [ -n "$rt" ]; then
 		args+=(--tmpfs "$rt")

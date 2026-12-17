@@ -5,16 +5,16 @@ busy=
 for d in /media/*/; do
 	d=${d%/}
 	mountpoint -q "$d" || continue
-	if doas systemd-mount --umount "$d" 2>/dev/null; then
+	if doas /usr/lib/tinyhat/safe-admin umount "$d" 2>/dev/null; then
 		n=$((n + 1))
 	else
 		busy="$busy ${d##*/}"
 	fi
 done
 for c in /dev/sr[0-9]*; do
-	[ -b "$c" ] && doas eject "$c" 2>/dev/null
+	[ -b "$c" ] && doas /usr/lib/tinyhat/safe-admin eject "$c" 2>/dev/null
 done
-doas rmdir /media/* 2>/dev/null
+doas /usr/lib/tinyhat/safe-admin rmdir /media/* 2>/dev/null
 if [ -n "$busy" ]; then
 	exec tinyhat-notice "Still in use, close programs first:$busy" 6
 elif [ "$n" -gt 0 ]; then

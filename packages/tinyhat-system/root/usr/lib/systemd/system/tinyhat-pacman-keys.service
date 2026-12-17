@@ -1,0 +1,14 @@
+[Unit]
+Description=Set up pacman's keyring
+ConditionPathExists=/usr/bin/pacman-key
+ConditionPathExists=!/etc/pacman.d/gnupg/trustdb.gpg
+After=tinyhat-persist.service
+
+[Service]
+Type=oneshot
+Nice=19
+IOSchedulingClass=idle
+ExecStart=/usr/lib/tinyhat/pacman-keys
+
+[Install]
+WantedBy=multi-user.target

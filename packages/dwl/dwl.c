@@ -262,6 +262,7 @@ struct Monitor {
 	Client *gameclient;
 	struct wl_event_source *gametimer;
 	long long gamelast;
+	float rulescale;
 	struct wl_listener frame;
 	struct wl_listener destroy;
 	struct wl_listener request_state;
@@ -532,6 +533,7 @@ static void virtualkeyboard(struct wl_listener *listener, void *data);
 static void virtualpointer(struct wl_listener *listener, void *data);
 static Monitor *xytomon(double x, double y);
 static int ondesktop(double x, double y);
+static int inbar(double x, double y);
 static void xytonode(double x, double y, struct wlr_surface **psurface,
 		Client **pc, LayerSurface **pl, double *nx, double *ny);
 static void zoom(const Arg *arg);
@@ -605,6 +607,8 @@ static struct wlr_box sgeom;
 static struct wl_list mons;
 static Monitor *selmon;
 static int consumed[KEY_MAX + 1];
+static int hotkeyclicked;
+static int hotkeyclick(double x, double y);
 
 static char stext[256];
 static char notice[128];
@@ -725,7 +729,7 @@ typedef struct {
 	int nrules;
 	int layout, nmaster, border, gap, sloppy, showbar, topbar, rate, delay, winsize;
 	int maccel, mnatural, lefthanded, tap, tnatural, dwt, numlock;
-	double mfact, mspeed, tspeed;
+	double mfact, mspeed, tspeed, scale;
 	char *kblayout, *kbvariant, *kboptions;
 	char *title, *footer, *gameres;
 	Background *bgs;
@@ -783,6 +787,7 @@ confunset(Conf *c)
 	c->layout = c->nmaster = c->border = c->gap = c->sloppy = c->showbar = c->topbar = c->winsize = -1;
 	c->rate = c->delay = c->maccel = c->mnatural = c->lefthanded = c->tap = c->tnatural = c->dwt = c->numlock = -1;
 	c->mfact = c->mspeed = c->tspeed = NAN;
+	c->scale = 0;
 }
 
 static void
@@ -871,6 +876,25 @@ confchoice(int *dst, toml_datum_t t, const char *key, const char *a, const char 
 		return 1;
 	}
 	snprintf(err, errlen, "line %d: %s must be \"%s\" or \"%s\"", d.lineno, key, a, b);
+	return 0;
+}
+
+static int
+confscale(double *dst, toml_datum_t t, const char *key, char *err, size_t errlen)
+{
+	toml_datum_t d = toml_seek(t, key);
+	double v = d.type == TOML_FP64 ? d.u.fp64 : d.type == TOML_INT64 ? (double)d.u.int64 : NAN;
+	if (d.type == TOML_UNKNOWN)
+		return 1;
+	if (d.type == TOML_STRING && !strcmp(d.u.s, "auto")) {
+		*dst = 0;
+		return 1;
+	}
+	if (v >= 0.5 && v <= 4) {
+		*dst = v;
+		return 1;
+	}
+	snprintf(err, errlen, "line %d: %s must be \"auto\" or a number from 0.5 to 4", d.lineno, key);
 	return 0;
 }
 
@@ -1100,7 +1124,8 @@ confparse(Conf *c, const char *path, char *err, size_t errlen)
 		}
 	}
 	if (!confchoice(&c->layout, r.toptab, "windows.layout", "float", "tile", err, errlen)
-			|| !confchoice(&c->topbar, r.toptab, "bar.position", "bottom", "top", err, errlen)) {
+			|| !confchoice(&c->topbar, r.toptab, "bar.position", "bottom", "top", err, errlen)
+			|| !confscale(&c->scale, r.toptab, "display.scale", err, errlen)) {
 		toml_free(r);
 		return 0;
 	}
@@ -1416,7 +1441,6 @@ static int
 confkeymap(struct xkb_rule_names *names, char *buf, size_t len)
 {
 	char path[PATH_MAX], user[PATH_MAX], *variant;
-	const char *home = getenv("HOME");
 	struct stat kst, ust;
 	FILE *f;
 
@@ -1427,7 +1451,7 @@ confkeymap(struct xkb_rule_names *names, char *buf, size_t len)
 		names->variant = conf.kbvariant;
 	if (conf.kboptions && *conf.kboptions)
 		names->options = conf.kboptions;
-	snprintf(path, sizeof(path), "%s/.config/tinyhat/keyboard", home ? home : "");
+	confpath(path, sizeof(path), "/tinyhat/keyboard");
 	confpath(user, sizeof(user), "/tinyhat/dwl.toml");
 	if (stat(path, &kst) || (conf.kblayout && *conf.kblayout && !stat(user, &ust) && ust.st_mtime > kst.st_mtime) || !(f = fopen(path, "r")))
 		return 0;
@@ -1498,6 +1522,41 @@ confmon(Monitor *m)
 		m->nmaster = conf.nmaster;
 }
 
+static double
+physdpi(struct wlr_output *o, int w, int h)
+{
+	double pw = o->phys_width, ph = o->phys_height;
+	if (w <= 0 || h <= 0 || pw < 50 || ph < 50 || pw > 1500 || ph > 1500
+			|| (pw == 160 && (ph == 90 || ph == 100))
+			|| fabs(log(pw / ph * h / w)) > 0.25)
+		return 0;
+	return hypot(w, h) * 25.4 / hypot(pw, ph);
+}
+
+static float
+monscale(Monitor *m, int w, int h)
+{
+	if (conf.scale > 0)
+		return (float)conf.scale;
+	if (m->rulescale > 0)
+		return m->rulescale;
+	return physdpi(m->wlr_output, w, h) >= 170 && MAX(w, h) / 2 >= 1024 && MIN(w, h) / 2 >= 600 ? 2 : 1;
+}
+
+static void
+monrescale(Monitor *m)
+{
+	struct wlr_output_state state;
+	float s = monscale(m, m->wlr_output->width, m->wlr_output->height);
+	if (!m->wlr_output->enabled || s == m->wlr_output->scale)
+		return;
+	wlr_output_state_init(&state);
+	wlr_output_state_set_scale(&state, s);
+	if (!wlr_output_commit_state(m->wlr_output, &state))
+		wlr_log(WLR_ERROR, "could not set scale %.2f on %s", s, m->wlr_output->name);
+	wlr_output_state_finish(&state);
+}
+
 static void
 confsettings(const Conf *old)
 {
@@ -1520,6 +1579,11 @@ confsettings(const Conf *old)
 	repeat_delay = conf.delay >= 0 ? conf.delay : confdef.delay;
 	if (!kb_group)
 		return;
+	if (old->scale != conf.scale) {
+		wl_list_for_each(m, &mons, link)
+			monrescale(m);
+		updatemons(NULL, NULL);
+	}
 	winchanged = old->layout != conf.layout || old->nmaster != conf.nmaster
 		|| (isnan(old->mfact) ? !isnan(conf.mfact) : old->mfact != conf.mfact);
 	wl_list_for_each(m, &mons, link) {
@@ -2210,6 +2274,10 @@ buttonpress(struct wl_listener *listener, void *data)
 
 	switch (event->state) {
 	case WL_POINTER_BUTTON_STATE_PRESSED:
+		if (!locked && hotkeyclick(cursor->x, cursor->y)) {
+			hotkeyclicked = 1;
+			return;
+		}
 		cursor_mode = CurPressed;
 		selmon = xytomon(cursor->x, cursor->y);
 		if (locked)
@@ -2383,6 +2451,10 @@ buttonpress(struct wl_listener *listener, void *data)
 		}
 		break;
 	case WL_POINTER_BUTTON_STATE_RELEASED:
+		if (hotkeyclicked) {
+			hotkeyclicked = 0;
+			return;
+		}
 		if (doodle.active) {
 			doodleend();
 			cursor_mode = CurNormal;
@@ -2939,7 +3011,7 @@ createmon(struct wl_listener *listener, void *data)
 			m->lt[0] = r->lt;
 			m->lt[1] = &layouts[LENGTH(layouts) > 1 && r->lt != &layouts[1]];
 			strncpy(m->ltsymbol, m->lt[m->sellt]->symbol, sizeof(m->ltsymbol));
-			wlr_output_state_set_scale(&state, r->scale);
+			m->rulescale = r->scale;
 			wlr_output_state_set_transform(&state, r->rr);
 			break;
 		}
@@ -2958,6 +3030,14 @@ createmon(struct wl_listener *listener, void *data)
 		free(m);
 		return;
 	}
+	if (!(state.committed & WLR_OUTPUT_STATE_MODE))
+		wlr_output_state_set_scale(&state, monscale(m, wlr_output->width, wlr_output->height));
+	else if (state.mode_type == WLR_OUTPUT_STATE_MODE_FIXED)
+		wlr_output_state_set_scale(&state, monscale(m, state.mode->width, state.mode->height));
+	else
+		wlr_output_state_set_scale(&state, monscale(m, state.custom_mode.width, state.custom_mode.height));
+	if (!wlr_output_test_state(wlr_output, &state))
+		wlr_output_state_set_scale(&state, 1);
 
 	/* Set up event listeners */
 	LISTEN(&wlr_output->events.frame, &m->frame, rendermon);
@@ -4965,6 +5045,15 @@ hotkeyhide(void)
 		wl_event_source_timer_update(hk.timer, 0);
 }
 
+static int
+hotkeyclick(double x, double y)
+{
+	if (!hk.node || !wlr_scene_node_at(&hk.node->node, x, y, NULL, NULL))
+		return 0;
+	hotkeyhide();
+	return 1;
+}
+
 static void
 hotkeyplace(void)
 {
@@ -5035,7 +5124,7 @@ hotkeyshow(Client *c)
 	uint32_t ink = 0x1a1b26ff, paper = 0xfdf6e3ff, head = colors[SchemeSel][ColBg], cap = 0xffffffff;
 	pid_t pid = clientpid(c);
 	int n = 0, kw = 0, aw = 0, rh, pad = 6, gap = 8, tw, fw, y;
-	const char *foot = "Shown once - press a key to hide";
+	const char *foot = "Shown once - press a key or click to hide";
 	const char *base;
 	ssize_t len;
 	FILE *fp;
@@ -5243,8 +5332,9 @@ static int
 lowdpi(Monitor *m)
 {
 	struct wlr_output *o = m->wlr_output;
-	if (o->phys_width > 0)
-		return o->width * 25.4 / o->phys_width < 72;
+	double dpi = physdpi(o, o->width, o->height);
+	if (dpi > 0)
+		return dpi < 72;
 	return o->width < 1024 || o->height < 768;
 }
 
@@ -5252,8 +5342,9 @@ static int
 barzoom(Monitor *m)
 {
 	struct wlr_output *o = m->wlr_output;
-	if (o->phys_width > 0)
-		return o->width * 25.4 / o->phys_width / o->scale >= 144 ? 2 : 1;
+	double dpi = physdpi(o, o->width, o->height);
+	if (dpi > 0)
+		return dpi / o->scale >= 144 ? 2 : 1;
 	return o->width / o->scale > 2560 ? 2 : 1;
 }
 
@@ -5574,6 +5665,25 @@ drawtagpill(Monitor *m, int x, int w)
 		}
 }
 
+static void
+selmonsave(Monitor *m)
+{
+	static char last[64];
+	const char *dir = getenv("XDG_RUNTIME_DIR");
+	char path[PATH_MAX], tmp[PATH_MAX];
+	FILE *f;
+	if (!dir || !*dir || !strncmp(last, m->wlr_output->name, sizeof(last)))
+		return;
+	snprintf(last, sizeof(last), "%s", m->wlr_output->name);
+	snprintf(path, sizeof(path), "%s/tinyhat-output", dir);
+	snprintf(tmp, sizeof(tmp), "%s/.tinyhat-output", dir);
+	if (!(f = fopen(tmp, "w")))
+		return;
+	fprintf(f, "%s\n", last);
+	if (fclose(f) || rename(tmp, path))
+		unlink(tmp);
+}
+
 void
 drawbar(Monitor *m)
 {
@@ -5584,6 +5694,8 @@ drawbar(Monitor *m)
 	Client *c;
 	Buffer *buf;
 
+	if (m == selmon)
+		selmonsave(m);
 	if (!m->scene_buffer->node.enabled)
 		return;
 	if (!(buf = bufmon(m)))
@@ -6481,10 +6593,15 @@ keypress(struct wl_listener *listener, void *data)
 				break;
 			}
 		}
-		if (hk.node && nowms() > hk.shown + 2500)
+		if (!handled && hk.node) {
+			consumed[event->keycode] = 1;
+			if (nowms() > hk.shown + 400)
+				hotkeyhide();
+		} else if (hk.node && nowms() > hk.shown + 2500) {
 			hotkeyhide();
-		if (!handled)
+		} else if (!handled) {
 			keysound(group->keysyms[0]);
+		}
 	}
 
 	if (handled && group->wlr_group->keyboard.repeat_info.delay > 0)
@@ -7023,9 +7140,19 @@ outputmgrapplyortest(struct wlr_output_configuration_v1 *config, int test)
 	struct wlr_output_configuration_head_v1 *config_head;
 	size_t states_len, i;
 	struct wlr_output_swapchain_manager swapchain_manager;
-	struct wlr_backend_output_state *states =
-		wlr_output_configuration_v1_build_state(config, &states_len);
+	struct wlr_backend_output_state *states;
 	int ok = 0;
+
+	wl_list_for_each(config_head, &config->heads, link) {
+		struct wlr_output_head_v1_state *hs = &config_head->state;
+		Monitor *m = hs->output->data;
+		int w = hs->mode ? hs->mode->width : hs->custom_mode.width;
+		int h = hs->mode ? hs->mode->height : hs->custom_mode.height;
+		if (m && hs->enabled && w > 0 && h > 0 && (w != hs->output->width || h != hs->output->height)
+				&& hs->scale == hs->output->scale)
+			hs->scale = monscale(m, w, h);
+	}
+	states = wlr_output_configuration_v1_build_state(config, &states_len);
 
 	if (!states) {
 		wlr_output_configuration_v1_send_failed(config);
@@ -7546,6 +7673,7 @@ gamemodeset(Monitor *m, struct wlr_output_mode *mode)
 	int ok;
 	wlr_output_state_init(&state);
 	wlr_output_state_set_mode(&state, mode);
+	wlr_output_state_set_scale(&state, monscale(m, mode->width, mode->height));
 	ok = wlr_output_test_state(m->wlr_output, &state) && wlr_output_commit_state(m->wlr_output, &state);
 	if (!ok)
 		fprintf(stderr, "dwl: could not switch %s to %dx%d\n", m->wlr_output->name, mode->width, mode->height);
@@ -8588,6 +8716,8 @@ updatebar(Monitor *m)
 	m->b.scale = m->wlr_output->scale;
 	m->lrpad = m->drw->font->height;
 	m->b.height = m->drw->font->height + 2 + 2 * barvpad;
+	if (m->b.scale > 1 && m->b.scale == (int)m->b.scale)
+		m->b.height += ((int)m->b.scale - (m->b.height + m->b.top) % (int)m->b.scale) % (int)m->b.scale;
 	m->b.real_height = (int)((float)(m->b.height + m->b.top) / m->wlr_output->scale);
 }
 
@@ -8712,11 +8842,30 @@ xytonode(double x, double y, struct wlr_surface **psurface,
 					wlr_scene_buffer_from_node(node));
 			if (!scene_surface) continue;
 			surface = scene_surface->surface;
+			if ((layer == LyrTile || layer == LyrFloat) && inbar(x, y)) {
+				Client *c = NULL;
+				toplevel_from_wlr_surface(surface, &c, NULL);
+				if (c && surface == client_surface(c) && (x < c->geom.x || x >= c->geom.x + c->geom.width
+						|| y < c->geom.y || y >= c->geom.y + c->geom.height))
+					surface = NULL;
+			}
 		}
 	}
 
 	if (psurface) *psurface = surface;
 	toplevel_from_wlr_surface(surface, pc, pl);
+}
+
+int
+inbar(double x, double y)
+{
+	Monitor *m;
+	wl_list_for_each(m, &mons, link)
+		if (m->scene_buffer->node.enabled && x >= m->m.x && x < m->m.x + m->m.width
+				&& y >= m->m.y + (topbar ? 0 : m->m.height - m->b.real_height)
+				&& y < m->m.y + (topbar ? m->b.real_height : m->m.height))
+			return 1;
+	return 0;
 }
 
 void

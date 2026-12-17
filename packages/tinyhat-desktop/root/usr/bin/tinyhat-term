@@ -1,5 +1,10 @@
 #!/bin/sh
+title=
+if [ "${1-}" = -T ] && [ $# -ge 3 ]; then
+	title=$2
+	shift 2
+fi
 if [ $# -gt 0 ]; then
-	exec foot -T "$1" sh -c '"$@" || { rc=$?; printf "\nPress Enter to close."; read -r _; exit "$rc"; }' sh "$@"
+	exec foot -T "${title:-$1}" sh -c '"$@" || { rc=$?; printf "\nPress Enter to close."; read -r _; exit "$rc"; }' sh "$@"
 fi
 exec foot

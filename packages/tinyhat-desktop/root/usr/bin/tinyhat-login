@@ -3,14 +3,26 @@ usage() {
 	echo "usage: ${0##*/} on|off|toggle|status" >&2
 	exit 2
 }
-save() {
-	mountpoint -q /persist || return 0
-	doas cp /etc/shadow /persist/shadow
-	if [ -e /etc/tinyhat/login-required ]; then
-		doas sh -c ': >/persist/login-required'
-	else
-		doas rm -f /persist/login-required
-	fi
+pending() {
+	n=
+	{ read -r n </persist/username; } 2>/dev/null
+	[ -n "$n" ] && [ "$n" != "$(id -un)" ] && /usr/lib/tinyhat/apply-username --check "$n" && echo "$n"
+}
+newname() {
+	def=$(pending) || def=$(id -un)
+	while :; do
+		printf 'User name (Enter keeps %s): ' "$def"
+		read -r n || return 1
+		[ -n "$n" ] || n=$def
+		if ! /usr/lib/tinyhat/apply-username --check "$n"; then
+			printf 'Use up to 32 lowercase letters, digits, _ and -, starting with a letter or _.\nThe name of another account or group can not be used.\n\n'
+		elif doas /usr/lib/tinyhat/login-mode name "$n"; then
+			printf '\n'
+			return 0
+		else
+			printf 'The user name could not be saved.\n\n'
+		fi
+	done
 }
 newpassword() {
 	printf 'Logging in at start needs a password that is not the default one.\n\n'
@@ -37,16 +49,17 @@ newpassword() {
 main() {
 	case ${1-} in
 	on)
-		if doas /usr/lib/tinyhat/default-password "$(id -un)"; then
-			tinyhat-term tinyhat-login --set-password || exec tinyhat-notice "Login at start is still off" 3
+		if mountpoint -q /persist || doas /usr/lib/tinyhat/default-password; then
+			tinyhat-term -T "Login at start" tinyhat-login --set-password || exec tinyhat-notice "Login at start is still off" 3
 		fi
-		doas mkdir -p /etc/tinyhat && doas sh -c ': >/etc/tinyhat/login-required' || exit 1
-		save
+		tinyhat-root /usr/lib/tinyhat/login-mode on || exec tinyhat-notice "Login at start is still off" 3
+		if name=$(pending); then
+			exec tinyhat-notice "Login at start is on: the password is asked for when Tiny Hat starts. From the next start, the user name is $name" 8
+		fi
 		tinyhat-notice "Login at start is on: the password is asked for when Tiny Hat starts" 4
 		;;
 	off)
-		doas rm -f /etc/tinyhat/login-required || exit 1
-		save
+		tinyhat-root --why "Turning off login at start." /usr/lib/tinyhat/login-mode off || exec tinyhat-notice "Login at start is still on" 3
 		tinyhat-notice "Login at start is off: Tiny Hat starts without asking for the password" 4
 		;;
 	toggle)
@@ -64,7 +77,12 @@ main() {
 		fi
 		;;
 	--set-password)
-		newpassword
+		if mountpoint -q /persist; then
+			newname || exit 1
+		fi
+		if doas /usr/lib/tinyhat/default-password; then
+			newpassword
+		fi
 		;;
 	*)
 		usage

@@ -8,8 +8,25 @@ else
 	done
 fi
 info=$(wlr-randr) || exit 1
-out=$(printf '%s\n' "$info" | awk '/^[^ ]/ { o = $1 } /^  Enabled: yes/ { print o; exit }')
-[ -n "$out" ] || exit 1
+outs=$(printf '%s\n' "$info" | awk '
+	/^[^ ]/ { o = $1; d = $0; sub(/^[^ ]+ */, "", d); gsub(/"/, "", d); sub(" \\(" o "\\)$", "", d); desc[o] = d }
+	/^  Enabled: yes/ { order[++n] = o }
+	/^    [0-9]+x[0-9]+ px.*current/ { res[o] = $1 }
+	END { for (i = 1; i <= n; i++) { o = order[i]; printf "%s\t%s%s%s\n", o, o, desc[o] == "" ? "" : "  " desc[o], res[o] == "" ? "" : "  " res[o] } }')
+[ -n "$outs" ] || exit 1
+place=
+[ "${1-}" = --from-bar ] && place="--anchor top-left --x-margin 8 --y-margin 5"
+if [ "$(printf '%s\n' "$outs" | wc -l)" -gt 1 ]; then
+	focused=
+	[ -r "${XDG_RUNTIME_DIR:-/nonexistent}/tinyhat-output" ] && read -r focused < "$XDG_RUNTIME_DIR/tinyhat-output"
+	sel=$(printf '%s\n' "$outs" | awk -F'\t' -v f="$focused" '$1 == f { print NR - 1; exit }')
+	idx=$(printf '%s\n' "$outs" | cut -f2 | fuzzel --dmenu --index --minimal-lines $place --select-index "${sel:-0}" --prompt "Display ❯ ") || exit 0
+	case $idx in ''|*[!0-9]*) exit 0 ;; esac
+	out=$(printf '%s\n' "$outs" | awk -F'\t' -v i="$idx" 'NR == i + 1 { print $1; exit }')
+else
+	out=$(printf '%s\n' "$outs" | cut -f1)
+fi
+[ -n "$out" ] || exit 0
 list=$(printf '%s\n' "$info" | awk -v o="$out" '
 	/^[^ ]/ { cur = ($1 == o) }
 	cur && /^  Modes:/ { m = 1; next }
@@ -30,8 +47,6 @@ list=$(printf '%s\n' "$info" | awk -v o="$out" '
 		}
 	}')
 [ -n "$list" ] || exit 1
-place=
-[ "${1-}" = --from-bar ] && place="--anchor top-left --x-margin 8 --y-margin 5"
 choice=$(printf '%s\n' "$list" | cut -f1 | fuzzel --dmenu --minimal-lines $place --prompt "Resolution ❯ ") || exit 0
 mode=$(printf '%s\n' "$list" | awk -F'\t' -v c="$choice" '$1 == c { print $2; exit }')
 [ -n "$mode" ] || exit 0

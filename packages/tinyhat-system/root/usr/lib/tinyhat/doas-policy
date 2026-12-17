@@ -1,0 +1,56 @@
+#!/bin/sh
+conf=/etc/doas.conf
+open() {
+	echo 'permit nopass :wheel'
+}
+strict() {
+	echo 'permit persist :wheel'
+	while read -r rule; do
+		echo "permit nopass :wheel cmd $rule"
+	done <<EOT
+systemctl args poweroff
+systemctl args poweroff --no-wall
+systemctl args reboot
+systemctl args reboot --no-wall
+systemctl args suspend
+systemctl args --no-block start tinyhat-desktop.service
+systemctl args --no-block start tinyhat-console.service
+systemctl args start --no-block tinyhat-shutdown-sound.service
+systemctl args start --no-block tinyhat-timesync-now.service
+systemctl args start iwd.service
+journalctl args -p err -b --no-pager
+dmesg args
+/usr/lib/tinyhat/default-password args
+/usr/lib/tinyhat/save-shadow args
+/usr/lib/tinyhat/safe-admin
+/usr/lib/tinyhat/freedos-drive args find
+/usr/lib/tinyhat/freedos-drive args take
+/usr/lib/tinyhat/freedos-drive args give
+/usr/bin/tinyhat-alpine args --setup
+EOT
+}
+generated() {
+	[ "$1" = "$(open)" ] && return 0
+	[ "$(printf '%s\n' "$1" | head -n 1)" = 'permit persist :wheel' ] || return 1
+	! printf '%s\n' "$1" | sed 1d | grep -qv '^permit nopass :wheel cmd '
+}
+main() {
+	command -v doas >/dev/null || exit 0
+	if [ -e /etc/tinyhat/login-required ]; then
+		want=$(strict)
+	else
+		want=$(open)
+	fi
+	have=
+	[ -e "$conf" ] && have=$(cat "$conf")
+	[ "$have" != "$want" ] || exit 0
+	if [ -e "$conf" ] && ! generated "$have"; then
+		echo "${0##*/}: $conf was changed by hand, so it is left as it is" >&2
+		exit 1
+	fi
+	umask 077
+	printf '%s\n' "$want" >"$conf.new" && chmod 400 "$conf.new" && doas -C "$conf.new" && mv -f "$conf.new" "$conf" && exit 0
+	rm -f "$conf.new"
+	exit 1
+}
+main "$@"; exit

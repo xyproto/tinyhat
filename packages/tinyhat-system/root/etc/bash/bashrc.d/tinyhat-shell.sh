@@ -195,9 +195,11 @@ help() {
 }
 
 if command -v fastfetch > /dev/null; then
-  if [ ! -e "${XDG_CONFIG_HOME:-$HOME/.config}/tinyhat/no-first-help" ] && mkdir /tmp/.tinyhat-fastfetch 2> /dev/null; then
+  tinyhat_seen=${XDG_STATE_HOME:-$HOME/.local/state}/tinyhat/fastfetch-seen
+  if [ ! -e "${XDG_CONFIG_HOME:-$HOME/.config}/tinyhat/no-first-help" ] && [ ! -e "$tinyhat_seen" ] && mkdir -p "${tinyhat_seen%/*}" && : > "$tinyhat_seen"; then
     fastfetch
   elif command -v o > /dev/null; then
     o --upsie
   fi
+  unset tinyhat_seen
 fi

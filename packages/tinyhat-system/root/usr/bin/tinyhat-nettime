@@ -23,6 +23,15 @@ http_time() {
 	return 1
 }
 
+userconf() {
+	c=
+	for p in $(pgrep -u "$1" -x dwl); do
+		c=$(tr '\0' '\n' <"/proc/$p/environ" 2>/dev/null | sed -n 's/^XDG_CONFIG_HOME=\(\/.*\)/\1/p' | tail -n 1)
+		break
+	done
+	echo "${c:-${2%/}/.config}"
+}
+
 cmdline_keyboard() {
 	kb=$(tr ' ' '\n' </proc/cmdline | sed -n 's/^tinyhat\.keyboard=//p' | tr : ' ')
 	[ -n "$kb" ] || return 0
@@ -31,8 +40,10 @@ cmdline_keyboard() {
 	[ "$kb" = "$layout" ] || variant=${kb#* }
 	for h in /home/*/; do
 		u=$(stat -c %U "$h") || continue
-		[ "$u" != root ] && [ ! -e "$h.config/tinyhat/keyboard" ] || continue
-		runuser -u "$u" -- sh -c 'mkdir -p "$1/.config/tinyhat" && echo "$2" > "$1/.config/tinyhat/keyboard" && : > "$1/.config/tinyhat/keyboard-chosen"' sh "${h%/}" "$kb" || continue
+		[ "$u" != root ] || continue
+		conf=$(userconf "$u" "$h")
+		[ ! -e "$conf/tinyhat/keyboard" ] || continue
+		runuser -u "$u" -- sh -c 'mkdir -p "$1/tinyhat" && echo "$2" > "$1/tinyhat/keyboard" && : > "$1/tinyhat/keyboard-chosen"' sh "$conf" "$kb" || continue
 		for p in $(pgrep -u "$u" -x dwl); do kill -USR1 "$p"; done
 	done
 	if localectl set-x11-keymap "$layout" "" "$variant" 2>/dev/null; then
@@ -70,7 +81,7 @@ guess_timezone() {
 
 sync_clock() {
 	if timeout 120 /usr/lib/systemd/systemd-time-wait-sync || http_time http://ip-api.com http://www.gnu.org; then
-		# Store the current clock in the RTC, which the LOCAL adjtime policy interprets in the timezone
+		# Store the current clock in the RTC, in UTC or local time as /etc/adjtime says
 		hwclock --systohc 2>/dev/null || true
 	fi
 }

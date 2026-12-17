@@ -1,5 +1,5 @@
 #!/bin/sh
-export PATH=/usr/bin LANG=C.UTF-8 HOME=/home/tinyhat USER=tinyhat
+export PATH=/usr/bin LANG=C.UTF-8
 mount -t proc proc /proc
 mount -t sysfs sys /sys
 mountpoint -q /dev || mount -t devtmpfs dev /dev
@@ -12,7 +12,10 @@ udevadm trigger --type=subsystems --action=add
 udevadm trigger --type=devices --action=add
 udevadm settle -t 10
 /usr/lib/tinyhat/persist >/dev/null 2>&1
-export SDL_AUDIO_DRIVER=alsa SDL_AUDIO_ALSA_DEFAULT_DEVICE=sysdefault
+USER=$(getent passwd 1000 | cut -d: -f1)
+HOME=$(getent passwd 1000 | cut -d: -f6)
+export USER=${USER:-tinyhat} HOME=${HOME:-/home/tinyhat}
+export SDL_AUDIO_DRIVER=alsa SDL_AUDIO_ALSA_DEFAULT_DEVICE="$(/usr/lib/tinyhat/alsa-card)"
 ls /dev/snd/pcmC*p >/dev/null 2>&1 || SDL_AUDIO_DRIVER=dummy
 cd "$HOME"
 action=reboot

@@ -69,7 +69,7 @@ static const MonitorRule monrules[] = {
    /* name        mfact  nmaster scale layout       rotate/reflect                x    y
     * example of a HiDPI laptop monitor:
     { "eDP-1",    0.5f,  1,      2,    &layouts[0], WL_OUTPUT_TRANSFORM_NORMAL,   -1,  -1 }, */
-    { NULL,       0.55f, 1,      1,    &layouts[0], WL_OUTPUT_TRANSFORM_NORMAL,   -1,  -1 },
+    { NULL,       0.55f, 1,      0,    &layouts[0], WL_OUTPUT_TRANSFORM_NORMAL,   -1,  -1 },
     /* default monitor rule: can be changed but cannot be eliminated; at least one monitor rule must exist */
 };
 
@@ -169,7 +169,7 @@ static const char *runcmd[] = { "tinyhat-run", NULL };
 static const char *librespritecmd[] = { "tinyhat-run", "-g", "-n", "LibreSprite", "libresprite", NULL };
 static const char *keyboardcmd[] = { "tinyhat-keyboard", NULL };
 static const char *sharecmd[] = { "tinyhat-share", NULL };
-static const char *lockcmd[] = { "swaylock", "-f", NULL };
+static const char *lockcmd[] = { "tinyhat-lock", NULL };
 static const char *menucmd[] = { "tinyhat-menu", NULL };
 static const char *barmenucmd[] = { "tinyhat-menu", "--from-bar", NULL };
 static const char *resolutioncmd[] = { "tinyhat-resolution", "--from-bar", NULL };

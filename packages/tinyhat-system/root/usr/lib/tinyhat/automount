@@ -49,15 +49,17 @@ if [ "$host" = 1 ]; then
 	mkdir -p "$dir" && mount --bind /run/tinyhat/host "$dir" && notice "$what: $dir"
 	exit 0
 fi
-uid=$(id -u tinyhat 2>/dev/null || echo 1000)
+uid=1000
+gid=$(getent passwd "$uid" | cut -d: -f4)
+gid=${gid:-$uid}
 opts=noatime
 case " $(cat /proc/cmdline) " in
 *" tinyhat.persist=none "* | *" tinyhat.nopersist "*) [ "$what" = "Hard disk" ] && opts=ro ;;
 esac
 case $type in
-vfat) opts=$opts,uid=$uid,gid=$uid,fmask=0022,dmask=0022,flush,iocharset=iso8859-1,utf8 ;;
-exfat) opts=$opts,uid=$uid,gid=$uid,fmask=0022,dmask=0022 ;;
-ntfs) type=ntfs3 opts=$opts,uid=$uid,gid=$uid ;;
+vfat) opts=$opts,uid=$uid,gid=$gid,fmask=0022,dmask=0022,flush,iocharset=iso8859-1,utf8 ;;
+exfat) opts=$opts,uid=$uid,gid=$gid,fmask=0022,dmask=0022 ;;
+ntfs) type=ntfs3 opts=$opts,uid=$uid,gid=$gid ;;
 ext2 | ext3 | ext4) [ "$opts" = ro ] && opts=ro,noload ;;
 xfs) [ "$opts" = ro ] && opts=ro,norecovery ;;
 iso9660 | udf) opts=ro ;;
@@ -68,7 +70,7 @@ if systemd-mount --collect --fsck=$fsck -t "$type" -o "$opts" "$dev" "$dir"; the
 	if [ "$label" = TINYDOS ] && [ -f "$dir/TINYHAT.TAG" ]; then
 		home=$(getent passwd "$uid" | cut -d: -f6)
 		if [ -d "$home" ] && [ ! -e "$home/freedos" ] && [ ! -L "$home/freedos" ]; then
-			ln -s "$dir" "$home/freedos" && chown -h "$uid:$uid" "$home/freedos"
+			ln -s "$dir" "$home/freedos" && chown -h "$uid:$gid" "$home/freedos"
 		fi
 		exit 0
 	fi

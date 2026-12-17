@@ -2,14 +2,17 @@
 if [ -z "${TINYHAT_DESKTOP-}" ]; then
     exec doas systemctl --no-block start tinyhat-desktop.service
 fi
-mkdir -p "$HOME/downloads"
+if grep -q '^CapAmb:.*[1-9a-f]' /proc/self/status; then
+    exec setpriv --inh-caps=-all --ambient-caps=-all "$0" "$@"
+fi
+tinyhat-userdir --setup
 udevadm settle -t 30 2>/dev/null
 tinyhat-soundd &
 : "${BROWSER:=/usr/bin/tinysurf}"
 : "${EDITOR:=/usr/bin/o}"
 : "${MANPAGER:=/usr/bin/o}"
 export BROWSER EDITOR MANPAGER
-export GTK_A11Y=none WLR_LIBINPUT_NO_DEVICES=1 WLR_XWAYLAND=/usr/bin/Xwayland DOSBOX_CONF=/etc/tinyhat/dosbox-x.conf:/run/tinyhat-bench/dosbox-x.conf EGL_LOG_LEVEL=fatal XDG_SESSION_TYPE=wayland XDG_CURRENT_DESKTOP=dwl SDL_VIDEODRIVER=wayland SDL_FRAMEBUFFER_ACCELERATION=opengles2 SDL_RENDER_DRIVER=software SDL_VIDEO_WAYLAND_MODE_SCALING=aspect O_THEME=xoria SDL_GAMECONTROLLERCONFIG_FILE="$HOME/.config/tinyhat/gamecontrollerdb.txt"
+export GTK_A11Y=none WLR_LIBINPUT_NO_DEVICES=1 WLR_XWAYLAND=/usr/bin/Xwayland DOSBOX_CONF=/etc/tinyhat/dosbox-x.conf:/run/tinyhat-bench/dosbox-x.conf EGL_LOG_LEVEL=fatal XDG_SESSION_TYPE=wayland XDG_CURRENT_DESKTOP=dwl SDL_VIDEODRIVER=wayland SDL_FRAMEBUFFER_ACCELERATION=opengles2 SDL_RENDER_DRIVER=software SDL_VIDEO_WAYLAND_MODE_SCALING=aspect O_THEME=xoria SDL_GAMECONTROLLERCONFIG_FILE="${XDG_CONFIG_HOME:-$HOME/.config}/tinyhat/gamecontrollerdb.txt"
 eval "$(MESA_SHADER_CACHE_DISABLE=true tinyhat-glinfo 2>/dev/null)"
 virt=$(systemd-detect-virt 2>/dev/null)
 run=${XDG_RUNTIME_DIR:-/tmp}
@@ -129,7 +132,7 @@ for try in 1 2 3; do
     sleep 3
 done
 [ -p /run/tinyhat-splash ] && timeout 1 sh -c 'echo quit >/run/tinyhat-splash' 2>/dev/null
-state=$HOME/.cache/tinyhat
+state=${XDG_CACHE_HOME:-$HOME/.cache}/tinyhat
 mkdir -p "$state"
 cp "$log" "$state/dwl.log"
 echo "$try" >"$state/session-failed"

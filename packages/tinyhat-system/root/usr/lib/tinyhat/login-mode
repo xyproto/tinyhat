@@ -1,0 +1,36 @@
+#!/bin/sh
+usage() {
+	echo "usage: ${0##*/} on | off | name NAME" >&2
+	exit 2
+}
+main() {
+	case ${1-} in
+	on)
+		/usr/lib/tinyhat/save-shadow || exit 1
+		mkdir -p /etc/tinyhat && : >/etc/tinyhat/login-required || exit 1
+		if mountpoint -q /persist; then
+			: >/persist/login-required || exit 1
+		fi
+		;;
+	off)
+		rm -f /etc/tinyhat/login-required || exit 1
+		if mountpoint -q /persist; then
+			rm -f /persist/login-required || exit 1
+		fi
+		/usr/lib/tinyhat/save-shadow
+		;;
+	name)
+		[ $# = 2 ] || usage
+		mountpoint -q /persist || exit 1
+		/usr/lib/tinyhat/apply-username --check "$2" || exit 1
+		umask 022
+		echo "$2" >/persist/username.new && mv -f /persist/username.new /persist/username
+		exit
+		;;
+	*)
+		usage
+		;;
+	esac
+	/usr/lib/tinyhat/doas-policy
+}
+main "$@"; exit

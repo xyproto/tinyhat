@@ -230,7 +230,8 @@ end
 
 if type -q o; and type -q fastfetch
     set -l nohelp (set -q XDG_CONFIG_HOME; and echo $XDG_CONFIG_HOME; or echo ~/.config)/tinyhat/no-first-help
-    if not test -e $nohelp; and mkdir /tmp/.tinyhat-fastfetch 2>/dev/null
+    set -l seen (set -q XDG_STATE_HOME; and echo $XDG_STATE_HOME; or echo ~/.local/state)/tinyhat/fastfetch-seen
+    if not test -e $nohelp; and not test -e $seen; and mkdir -p (path dirname $seen); and touch $seen
         fastfetch
     else
         o --upsie

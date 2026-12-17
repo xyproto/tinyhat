@@ -1,5 +1,5 @@
 #!/bin/sh
-state=$HOME/.cache/tinyhat
+state=${XDG_CACHE_HOME:-$HOME/.cache}/tinyhat
 [ -e "$state/session-failed" ] || exit 0
 try=$(cat "$state/session-failed")
 rm -f "$state/session-failed"

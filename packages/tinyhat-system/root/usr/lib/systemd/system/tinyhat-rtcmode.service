@@ -1,0 +1,13 @@
+[Unit]
+Description=Keep the hardware clock in local time when Windows is installed, else in UTC
+DefaultDependencies=no
+After=tinyhat-persist.service systemd-udev-trigger.service
+Before=sysinit.target time-set.target tinyhat-hwclock.service systemd-timesyncd.service systemd-timedated.service tinyhat-nettime.service tinyhat-timesync-now.service tinyhat-timesync-once.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/lib/tinyhat/rtcmode
+
+[Install]
+WantedBy=multi-user.target

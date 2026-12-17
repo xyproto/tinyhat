@@ -1,0 +1,110 @@
+--- a/extern/pfd-fixed/portable-file-dialogs.h
++++ b/extern/pfd-fixed/portable-file-dialogs.h
+@@ -143,6 +143,7 @@
+         has_matedialog,
+         has_qarma,
+         has_kdialog,
++        has_tinyhat_files,
+         is_vista,
+ 
+         max_flag,
+@@ -487,6 +488,7 @@
+     flags(flag::has_matedialog) = check_program("matedialog");
+     flags(flag::has_qarma) = check_program("qarma");
+     flags(flag::has_kdialog) = check_program("kdialog");
++    flags(flag::has_tinyhat_files) = check_program("tinyhat-files");
+ 
+     // If multiple helpers are available, try to default to the best one
+     if (flags(flag::has_zenity) && flags(flag::has_kdialog))
+@@ -513,7 +515,8 @@
+     return tmp.flags(flag::has_zenity) ||
+            tmp.flags(flag::has_matedialog) ||
+            tmp.flags(flag::has_qarma) ||
+-           tmp.flags(flag::has_kdialog);
++           tmp.flags(flag::has_kdialog) ||
++           tmp.flags(flag::has_tinyhat_files);
+ #endif
+ }
+ 
+@@ -1162,8 +1165,10 @@
+         command.push_back("-e");
+         command.push_back(script);
+     }
+-    else if (is_zenity())
++    else if (is_zenity() || flags(flag::has_tinyhat_files))
+     {
++        if (!is_zenity())
++            command = { "tinyhat-files" };
+         command.push_back("--file-selection");
+         command.push_back("--filename=" + default_path);
+         command.push_back("--title");
+--- a/src/gui/fileDialog.h
++++ b/src/gui/fileDialog.h
+@@ -61,6 +61,7 @@
+ #endif
+ 
+   void convertFilterList(std::vector<String>& filter);
++  void checkSysDialog();
+   public:
+     bool mobileUI;
+     bool openLoad(String header, std::vector<String> filter, String path, double dpiScale, FileDialogSelectCallback clickCallback=NULL, bool allowMultiple=false, String hint="");
+@@ -71,6 +72,7 @@
+     bool render(const ImVec2& min, const ImVec2& max);
+     bool isOpen();
+     bool isError();
++    bool isSystem();
+     String getPath();
+     std::vector<String>& getFileName();
+     explicit FurnaceGUIFileDialog(bool system):
+--- a/src/gui/fileDialog.cpp
++++ b/src/gui/fileDialog.cpp
+@@ -115,8 +115,22 @@
+   strncpy(noSysFilter,result.c_str(),4095);
+ }
+ 
++void FurnaceGUIFileDialog::checkSysDialog() {
++#if !defined(USE_NFD) && !defined(ANDROID) && (!defined(SUPPORT_XP) || !defined(_WIN32))
++  if (sysDialog && !pfd::settings::available()) {
++    logW("no system file picker available! using the built-in one.");
++    sysDialog=false;
++  }
++#endif
++}
++
++bool FurnaceGUIFileDialog::isSystem() {
++  return sysDialog;
++}
++
+ bool FurnaceGUIFileDialog::openLoad(String header, std::vector<String> filter, String path, double dpiScale, FileDialogSelectCallback clickCallback, bool allowMultiple, String hint) {
+   if (opened) return false;
++  checkSysDialog();
+   dialogType=0;
+   curPath=path;
+ 
+@@ -213,6 +227,7 @@
+     }
+ #endif
+ 
++  checkSysDialog();
+   dialogType=1;
+   curPath=path;
+ 
+@@ -295,6 +310,7 @@
+ 
+ bool FurnaceGUIFileDialog::openSelectDir(String header, String path, double dpiScale, String hint) {
+   if (opened) return false;
++  checkSysDialog();
+   dialogType=2;
+   curPath=path;
+ 
+--- a/src/gui/gui.cpp
++++ b/src/gui/gui.cpp
+@@ -5079,7 +5079,7 @@
+ 
+ #ifndef NFD_NON_THREADED
+ #ifndef FLATPAK_WORKAROUNDS
+-    if (fileDialog->isOpen() && settings.sysFileDialog) {
++    if (fileDialog->isOpen() && fileDialog->isSystem()) {
+       ImGui::OpenPopup(_("System File Dialog Pending"));
+     }
+ 

@@ -7,7 +7,7 @@ cache=${XDG_CACHE_HOME:-$home/.cache}
 nsconfig=$config/tinysurf
 [ ! -d "$home/.tinysurf" ] || nsconfig=$home/.tinysurf
 downloads=$(sed -n 's/^downloads_directory://p' "$nsconfig/Choices" 2>/dev/null | tail -n 1)
-[ -n "$downloads" ] || downloads=$(xdg-user-dir DOWNLOAD 2>/dev/null) || downloads=
+[ -n "$downloads" ] || downloads=$(tinyhat-userdir DOWNLOAD 2>/dev/null || xdg-user-dir DOWNLOAD 2>/dev/null) || downloads=
 [ -n "$downloads" ] && [ "$downloads" != "$home" ] || downloads=$home/downloads
 mkdir -p "$nsconfig" "$cache/tinysurf" "$downloads"
 

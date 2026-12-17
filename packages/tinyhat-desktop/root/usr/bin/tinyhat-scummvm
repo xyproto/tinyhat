@@ -1,13 +1,14 @@
 #!/bin/sh
 tinyhat-scan-games --fixup
-ini=$HOME/.config/scummvm/scummvm.ini
-if [ -f "$ini" ] && [ ! -e "$HOME/.config/scummvm/.tinyhat-surfacesdl" ]; then
+conf=${XDG_CONFIG_HOME:-$HOME/.config}/scummvm
+ini=$conf/scummvm.ini
+if [ -f "$ini" ] && [ ! -e "$conf/.tinyhat-surfacesdl" ]; then
 	sed -i 's/^gfx_mode=opengl$/gfx_mode=surfacesdl/' "$ini"
-	: >"$HOME/.config/scummvm/.tinyhat-surfacesdl"
+	: >"$conf/.tinyhat-surfacesdl"
 fi
-if [ -f "$ini" ] && [ ! -e "$HOME/.config/scummvm/.tinyhat-windowed" ]; then
+if [ -f "$ini" ] && [ ! -e "$conf/.tinyhat-windowed" ]; then
 	sed -i 's/^fullscreen=true$/fullscreen=false/' "$ini"
-	: >"$HOME/.config/scummvm/.tinyhat-windowed"
+	: >"$conf/.tinyhat-windowed"
 fi
 bench=/run/tinyhat-bench/dosbox-x.conf
 rate=$(sed -n 's/^rate=//p' "$bench" 2>/dev/null)

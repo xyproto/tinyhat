@@ -1,5 +1,7 @@
 #!/bin/sh
-dir=$HOME/Pictures
+dir=$(tinyhat-userdir PICTURES)
 mkdir -p "$dir"
 f=$dir/screenshot-$(date +%Y-%m-%d-%H%M%S).png
-grim -l 3 "$f" && exec tinyhat-notice "Screenshot saved as ~/Pictures/${f##*/}" 4
+shown=$f
+case $f in "$HOME"/*) shown="~/${f#"$HOME"/}" ;; esac
+grim -l 3 "$f" && exec tinyhat-notice "Screenshot saved as $shown" 4

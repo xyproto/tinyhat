@@ -1,13 +1,11 @@
 #!/bin/sh
 if systemctl -q is-active dropbear.service; then
-	doas systemctl stop dropbear.service
+	tinyhat-root --why "Stopping the SSH server." sh -c 'systemctl stop dropbear.service; tinyhat-firewall close 22' || exec tinyhat-notice "The SSH server is still running" 6
 	tinyhat-status --refresh
-	tinyhat-firewall close 22
 	tinyhat-notice "SSH server stopped" 6
 	exit 0
 fi
-doas systemctl start dropbear.service
+tinyhat-root --why "Starting the SSH server." sh -c 'systemctl start dropbear.service && tinyhat-firewall open 22' || exec tinyhat-notice "The SSH server could not be started" 6
 tinyhat-status --refresh
-tinyhat-firewall open 22
 addr=$(tinyhat-addr)
-tinyhat-notice "SSH server running: ssh tinyhat@${addr:-this-computer}"
+tinyhat-notice "SSH server running: ssh $(id -un)@${addr:-this-computer}"

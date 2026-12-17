@@ -43,7 +43,7 @@ build_env = "x86_64"
 packages = "image-x86_64"
 boot = ["bios", "efi32", "efi64", "secureboot"]
 formats = ["img", "iso", "ova"]
-pacman_arch = ["x86_64_v3", "x86_64"]
+pacman_arch = ["x86_64", "x86_64_v3"]
 tests = ["kvm"]
 
 [platform.aarch64]
@@ -159,7 +159,7 @@ boot = [
 ]
 
 [image]
-max_mib = 825
+max_mib = 777
 layer_max_mib = 64
 packages = [
     "filesystem", "tinyhat-keyring", "glibc", "bash", "coreutils", "util-linux", "kmod", "procps-ng", "sed", "grep",
@@ -189,7 +189,7 @@ packages = [
     "beneath-a-steel-sky", "soltys", "beej-guides", "tinyhat-fennel-book", "tinyhat-sounds", "tinyhat-splash",
     "tinyhat-boot-animations", "fastfetch", "algernon", "brightnessctl", "grim", "tinyhat-cc", "patch", "fakeroot", "makep", "tinyshell",
     "wayland-protocols", "tllist", "ttf-jetbrains-mono", "iputils", "inetutils", "usbutils", "picocom", "iproute2",
-    "mtr", "ldns", "curl", "tipi", "tinyhat-upgrade", "tinyhat-install", "libdisplay-info0.3", "tinyhat-guru", "python", "python-pyxel", "python-turtle", "nomarch",
+    "mtr", "ldns", "curl", "tipi", "tinyhat-install", "libdisplay-info0.3", "tinyhat-guru", "python", "python-pyxel", "python-turtle", "nomarch",
     "strace", "joe", "tty-solitaire", "jomon", "libresprite", "voidsprite", "fennel", "bwbasic",
     "love", "tinyhat-view", "zathura", "zathura-pdf-poppler", "bonzomatic", "ccache",
     "arm-none-eabi-compiler-rt", "arm-none-eabi-newlib", "tinysurf", "nftables",
@@ -561,7 +561,7 @@ add = ["tinyhat-steam"]
 # The 64-bit ARM images: [image] packages with these changes, plus the uefi packages for the UEFI
 # image (tinyhat-aarch64.img) or the rpi packages for the Raspberry Pi images (tinyhat-rpi3/4/5.img).
 # Everything is built from our TINYBUILDs; only the build environment comes prebuilt from Arch Linux ARM
-add = ["archlinuxarm-keyring", "tinyhat-cgoban", "tinyhat-freedos-launcher"]
+add = ["archlinuxarm-keyring", "pacman", "tinyhat-cgoban", "tinyhat-freedos-launcher"]
 uefi = []
 rpi = ["raspberrypi-bootloader", "firmware-raspberrypi"]
 rpi_max_mib = 640
@@ -591,7 +591,7 @@ exclude = []
 # The 64-bit x86 image (tinyhat64.img): [image] packages with these changes. It boots the 64-bit kernel and the
 # initramfs of tinyhat64x32.img. Everything is built from our TINYBUILDs; only the build environment comes prebuilt
 # from Arch Linux
-add = ["archlinux-keyring", "tinyhat-cgoban", "dxvk"]
+add = ["archlinux-keyring", "pacman", "tinyhat-cgoban", "dxvk"]
 remove = ["archlinux32-keyring"]
 # Built for the boot partition, not installed in the root file system
 boot = ["linux-tinyhat"]
@@ -646,7 +646,7 @@ host_dirs = [
 packages = [
     "filesystem", "bash", "coreutils", "sed", "grep", "gawk", "findutils", "tar", "gzip", "xz", "zstd", "bzip2",
     "diffutils", "patch", "which", "util-linux", "file", "dosfstools", "mtools",
-    "erofs-utils", "xfsprogs", "libisoburn", "qemu-img", "elfkickers",
+    "squashfs-tools", "xfsprogs", "libisoburn", "qemu-img", "elfkickers",
     "gcc", "binutils", "make", "uthash", "gperf", "pkgconf", "autoconf", "automake", "libtool", "cmake", "meson",
     "docbook-xsl", "xmlto", "bc", "cpio",
     "ninja", "nasm", "ccache", "clang", "lld", "sccache", "python", "linux-api-headers", "bison", "m4",
@@ -1403,9 +1403,6 @@ source = "sources"
 source = "sources"
 
 [tipi]
-source = "sources"
-
-[tinyhat-upgrade]
 source = "sources"
 
 [tinyhat-install]

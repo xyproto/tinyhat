@@ -1,0 +1,30 @@
+#!/bin/sh
+asound=/proc/asound
+best=
+bestscore=0
+for c in "$asound"/card[0-9]*; do
+	[ -d "$c" ] || continue
+	id=
+	{ read -r id <"$c/id"; } 2>/dev/null
+	[ -n "$id" ] || continue
+	n=${c##*/card}
+	card=$(awk -v n="$n" '$1 == n { getline l; print $0 " " l; exit }' "$asound/cards" 2>/dev/null)
+	for f in "$c"/pcm[0-9]*p/info; do
+		[ -f "$f" ] || continue
+		dev=$(awk -F': ' '$1 == "device" { print $2; exit }' "$f")
+		desc="$id $card $(awk -F': ' '$1 == "id" || $1 == "name" { print $2 }' "$f")"
+		case $(printf '%s' "$desc" | tr 'A-Z' 'a-z') in
+		*hdmi* | *displayport*) continue ;;
+		*analog* | *headphone* | *speaker* | *line\ out* | *ac97*) score=3 ;;
+		*) score=2 ;;
+		esac
+		[ "$score" -gt "$bestscore" ] || continue
+		bestscore=$score
+		if [ "${dev:-0}" = 0 ]; then
+			best="sysdefault:CARD=$id"
+		else
+			best="plughw:CARD=$id,DEV=$dev"
+		fi
+	done
+done
+echo "${best:-sysdefault}"

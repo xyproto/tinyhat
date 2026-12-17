@@ -1,8 +1,6 @@
 #!/bin/sh
 settime() {
-	doas date -s "$1" >/dev/null || return
-	doas hwclock --systohc 2>/dev/null
-	return 0
+	doas /usr/lib/tinyhat/safe-admin clock "$1"
 }
 if [ "${1-}" = --set ]; then
 	settime "$2"

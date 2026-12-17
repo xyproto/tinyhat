@@ -70,6 +70,7 @@ build {
     # _FORTIFY_SOURCE=3 is built in with --enable-fortify-source
     flags CFLAGS remove -Wp,-D_FORTIFY_SOURCE=3
     flags CFLAGS CXXFLAGS remove -fno-plt
+    flags CFLAGS add "-fdebug-prefix-map=$srcdir=/usr/src/debug/$pkgbase"
     cd glibc-build
     printf '%s\n' slibdir=/usr/lib rtlddir=/usr/lib sbindir=/usr/bin rootsbindir=/usr/bin > configparms
     "$srcdir"/glibc/configure $flags

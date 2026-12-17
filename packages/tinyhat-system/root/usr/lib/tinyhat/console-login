@@ -3,6 +3,6 @@ if [ -e /etc/tinyhat/login-required ]; then
 	exec /usr/bin/login -p
 fi
 if [ -n "${TINYHAT_ORBITON-}" ]; then
-	exec setpriv --reuid=tinyhat --regid=tinyhat --init-groups /usr/lib/tinyhat/orbiton-session
+	exec setpriv --reuid=1000 --regid=1000 --init-groups /usr/lib/tinyhat/orbiton-session
 fi
-exec /usr/bin/login -p -f tinyhat
+exec /usr/bin/login -p -f "$(id -nu 1000)"

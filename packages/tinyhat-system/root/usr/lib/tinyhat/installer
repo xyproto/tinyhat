@@ -49,11 +49,42 @@ th_space() {
 	have=$(free_bytes /)
 	[ -n "$have" ] || return 0
 	if [ "$have" -lt "$need" ]; then
-		where="in memory"
-		mountpoint -q /persist && where="on the USB stick"
+		th_medium
 		fail "This needs about $(mib "$need") MiB of free space, but only $(mib "$have") MiB are free $where.
-Remove programs you do not use (doas tipi remove NAME), or use a larger USB stick."
+$(th_advice)"
 	fi
+}
+
+# th_medium sets where (for messages) and medium to the storage that holds the changes to the system
+th_medium() {
+	where="in memory"
+	medium=
+	mountpoint -q /persist || return 0
+	where="on this system"
+	dev=$(df --output=source /persist 2>/dev/null | tail -n 1)
+	dev=${dev#/dev/}
+	case $dev in
+	loop*) where="on the hard disk" medium=disk; return 0 ;;
+	"" | */*) return 0 ;;
+	esac
+	disk=$(readlink -f "/sys/class/block/$dev/..")
+	disk=${disk##*/}
+	[ -d "/sys/block/$disk" ] || disk=$dev
+	type=
+	{ read -r type <"/sys/block/$disk/device/type"; } 2>/dev/null
+	case $(readlink -f "/sys/block/$disk/device"):$type in
+	*/usb*) where="on the USB stick" medium=usb ;;
+	*:SD) where="on the SD card" medium=sd ;;
+	*) where="on the disk" medium=disk ;;
+	esac
+}
+
+th_advice() {
+	case $medium in
+	usb) echo "Remove programs you do not use (doas tipi remove NAME), or use a larger USB stick." ;;
+	sd) echo "Remove programs you do not use (doas tipi remove NAME), or use a larger SD card." ;;
+	*) echo "Remove programs you do not use (doas tipi remove NAME)." ;;
+	esac
 }
 
 # th_install PACKAGE... installs packages, explains a failure and removes the downloaded package files
@@ -68,6 +99,9 @@ th_install() {
 	rm -f "$log" "$log.rc"
 	doas find /var/cache/pacman/pkg -maxdepth 1 -type f -name '*.pkg.tar*' -delete 2>/dev/null
 	[ "$rc" = 0 ] && return 0
-	[ "$nospace" = 0 ] || fail "There was not enough free space. Remove programs you do not use (doas tipi remove NAME), or use a larger USB stick."
+	if [ "$nospace" != 0 ]; then
+		th_medium
+		fail "There was not enough free space $where. $(th_advice)"
+	fi
 	fail "Could not install $*. Try again later; the package mirrors may be updating."
 }

@@ -4,10 +4,10 @@ After=systemd-user-sessions.service tinyhat-persist.service systemd-udev-trigger
 Conflicts=tinyhat-console.service
 
 [Service]
-User=tinyhat
+User=1000
 PAMName=login
 WorkingDirectory=~
 Environment=XDG_SEAT=seat0 XDG_SESSION_TYPE=wayland XDG_SESSION_CLASS=user TINYHAT_DESKTOP=1
-ExecStart=/bin/sh -c 'exec "$(getent passwd tinyhat | cut -d: -f7)" -l -c "exec tinyhat-session"'
+ExecStart=/bin/sh -c 'exec "$(getent passwd 1000 | cut -d: -f7)" -l -c "exec tinyhat-session"'
 Restart=on-success
 RestartSec=1

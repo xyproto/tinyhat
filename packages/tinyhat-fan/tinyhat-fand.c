@@ -218,10 +218,29 @@ static void restore(void)
 	setepp(epp);
 }
 
+static bool systembattery(void)
+{
+	auto d = opendir("/sys/class/power_supply");
+	if (!d)
+		return false;
+	bool found = false;
+	for (struct dirent *e; !found && (e = readdir(d));) {
+		char path[320], text[32];
+		if (*e->d_name == '.')
+			continue;
+		snprintf(path, sizeof path, "/sys/class/power_supply/%s/type", e->d_name);
+		if (!readstr(path, text, sizeof text) || strcmp(text, "Battery"))
+			continue;
+		snprintf(path, sizeof path, "/sys/class/power_supply/%s/scope", e->d_name);
+		found = !readstr(path, text, sizeof text) || strcmp(text, "Device");
+	}
+	closedir(d);
+	return found;
+}
+
 static bool laptop(void)
 {
 	long type;
-	glob_t g;
 	if (readlong("/sys/class/dmi/id/chassis_type", &type))
 		switch (type) {
 		case 8:
@@ -233,10 +252,7 @@ static bool laptop(void)
 		case 32:
 			return true;
 		}
-	bool battery = !glob("/sys/class/power_supply/BAT*", 0, nullptr, &g);
-	if (battery)
-		globfree(&g);
-	return battery;
+	return systembattery();
 }
 
 static void writedefault(void)

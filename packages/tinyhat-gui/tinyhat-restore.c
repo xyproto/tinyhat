@@ -17,9 +17,10 @@ static void dialog(const char *title, const char *text)
 
 static int run_tar(const char *archive)
 {
+	const char *home = g_get_home_dir();
 	pid_t pid = fork();
 	if (pid == 0) {
-		execlp("tar", "tar", "-xzf", archive, "-C", "/home", (char *)NULL);
+		execlp("tar", "tar", "-xzf", archive, "-C", home, "--strip-components=1", (char *)NULL);
 		_exit(127);
 	}
 	int status;
@@ -50,10 +51,9 @@ static void on_opened(GObject *source, GAsyncResult *result, gpointer data)
 	g_object_unref(file);
 	if (!archive)
 		return;
-	char question[512];
-	snprintf(question, sizeof(question),
-		"This will replace files in /home/tinyhat with the contents of\n%s. Continue?", archive);
+	char *question = g_strdup_printf("This will replace files in %s with the contents of\n%s. Continue?", g_get_home_dir(), archive);
 	GtkAlertDialog *c = gtk_alert_dialog_new("%s", question);
+	g_free(question);
 	const char *buttons[] = { "_No", "_Yes", NULL };
 	gtk_alert_dialog_set_buttons(c, buttons);
 	gtk_alert_dialog_set_cancel_button(c, 0);

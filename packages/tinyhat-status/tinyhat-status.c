@@ -296,21 +296,59 @@ static bool readint(const char *path, int *out)
 	return ok;
 }
 
+enum { MAXBAT = 8, BATNAME = 64 };
+
+static bool supplyattr(const char *name, const char *attr, char *out, size_t size)
+{
+	char path[600];
+	snprintf(path, sizeof path, "/sys/class/power_supply/%s/%s", name, attr);
+	auto f = fopen(path, "r");
+	if (!f)
+		return false;
+	bool ok = fgets(out, size, f) != nullptr;
+	fclose(f);
+	if (ok)
+		out[strcspn(out, "\n")] = '\0';
+	return ok;
+}
+
+static int namecmp(const void *a, const void *b)
+{
+	return strcmp(a, b);
+}
+
+static int batteries(char names[MAXBAT][BATNAME])
+{
+	auto d = opendir("/sys/class/power_supply");
+	if (!d)
+		return 0;
+	int n = 0;
+	for (struct dirent *e; n < MAXBAT && (e = readdir(d));) {
+		char text[32];
+		if (*e->d_name == '.' || strlen(e->d_name) >= BATNAME)
+			continue;
+		if (!supplyattr(e->d_name, "type", text, sizeof text) || strcmp(text, "Battery"))
+			continue;
+		if (supplyattr(e->d_name, "scope", text, sizeof text) && !strcmp(text, "Device"))
+			continue;
+		strcpy(names[n++], e->d_name);
+	}
+	closedir(d);
+	qsort(names, n, BATNAME, namecmp);
+	return n;
+}
+
 // True when a battery is charging or full, or a charger is connected
 static bool charging(void)
 {
+	char names[MAXBAT][BATNAME];
 	glob_t g;
 	bool yes = false;
-	if (!glob("/sys/class/power_supply/BAT*/status", 0, nullptr, &g)) {
-		for (size_t i = 0; i < g.gl_pathc && !yes; i++) {
-			char text[32] = "";
-			auto f = fopen(g.gl_pathv[i], "r");
-			if (f && fgets(text, sizeof text, f))
-				yes = !strncmp(text, "Charging", 8) || !strncmp(text, "Full", 4);
-			if (f)
-				fclose(f);
-		}
-		globfree(&g);
+	auto n = batteries(names);
+	for (int i = 0; i < n && !yes; i++) {
+		char text[32];
+		if (supplyattr(names[i], "status", text, sizeof text))
+			yes = !strcmp(text, "Charging") || !strcmp(text, "Full");
 	}
 	if (!yes && !glob("/sys/class/power_supply/*/online", 0, nullptr, &g)) {
 		for (size_t i = 0; i < g.gl_pathc && !yes; i++) {
@@ -424,17 +462,19 @@ static void status(char *line, size_t size, const char *rundir, bool cachedvolum
 	} else if (wifi_hardware() && !online()) {
 		add(line, size, "W");
 	}
-	glob_t g;
-	if (!glob("/sys/class/power_supply/BAT*/capacity", 0, nullptr, &g)) {
+	char names[MAXBAT][BATNAME];
+	auto nbat = batteries(names);
+	if (nbat > 0) {
 		auto plugged = charging();
-		for (size_t i = 0; i < g.gl_pathc; i++) {
+		for (int i = 0; i < nbat; i++) {
+			char path[600];
 			int cap;
-			if (readint(g.gl_pathv[i], &cap)) {
+			snprintf(path, sizeof path, "/sys/class/power_supply/%s/capacity", names[i]);
+			if (readint(path, &cap)) {
 				snprintf(item, sizeof item, "%c %d%%", plugged ? 'C' : 'B', cap);
 				add(line, size, item);
 			}
 		}
-		globfree(&g);
 	}
 	if (running("tinyhat-fand") && hasfans()) {
 		auto f = fopen("/var/lib/tinyhat-fan/mode", "r");

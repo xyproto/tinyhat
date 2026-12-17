@@ -20,9 +20,20 @@ rm -f /var/tmp/tinyhat-steam-bootstrap.tar.zst
 printf 'Server = %s/$repo/os/$arch\n' "$mirror" | doas tee "$root/etc/pacman.d/mirrorlist" >/dev/null
 doas sed -i '/^#\[multilib\]$/,/^#Include/ s/^#//' "$root/etc/pacman.conf"
 doas sed -i 's/^#en_US.UTF-8 UTF-8/en_US.UTF-8 UTF-8/' "$root/etc/locale.gen"
+vulkan=
+for v in /sys/class/drm/card*/device/vendor; do
+	case $(cat "$v" 2>/dev/null) in
+	0x1002) d=radeon ;;
+	0x8086) d=intel ;;
+	0x10de) d=nouveau ;;
+	0x1af4) d=virtio ;;
+	*) continue ;;
+	esac
+	case " $vulkan " in *" vulkan-$d "*) ;; *) vulkan="$vulkan vulkan-$d lib32-vulkan-$d" ;; esac
+done
+[ -n "$vulkan" ] || vulkan="vulkan-swrast lib32-vulkan-swrast"
 doas systemd-nspawn -q --register=no -D "$root" --pipe sh -c '
 	pacman-key --init && pacman-key --populate archlinux && locale-gen &&
-	pacman -Syu --noconfirm --needed steam bubblewrap pipewire-pulse mesa lib32-mesa \
-		vulkan-radeon lib32-vulkan-radeon vulkan-intel lib32-vulkan-intel ttf-liberation' || fail "Could not install Steam."
+	pacman -Syu --noconfirm --needed steam bubblewrap pipewire-pulse mesa lib32-mesa ttf-liberation "$@"' sh $vulkan || fail "Could not install Steam."
 printf '\nSteam is installed and will start now.\n'
 sleep 2

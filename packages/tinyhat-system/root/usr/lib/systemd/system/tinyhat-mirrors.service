@@ -1,0 +1,13 @@
+[Unit]
+Description=Find the fastest package mirrors from here, once
+ConditionPathExists=!/var/lib/tinyhat/mirrors-ranked
+After=tinyhat-persist.service network.target
+
+[Service]
+Type=oneshot
+Nice=19
+IOSchedulingClass=idle
+ExecStart=/usr/lib/tinyhat/rank-mirrors
+
+[Install]
+WantedBy=multi-user.target

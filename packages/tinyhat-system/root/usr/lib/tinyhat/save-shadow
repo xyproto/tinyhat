@@ -1,0 +1,9 @@
+#!/bin/sh
+main() {
+	mountpoint -q /persist || exit 0
+	name=$(getent passwd 1000 | cut -d: -f1)
+	/usr/lib/tinyhat/apply-username --check "$name" || exit 1
+	umask 077
+	sed "s/^$name:/tinyhat:/" /etc/shadow >/persist/shadow.new && mv -f /persist/shadow.new /persist/shadow
+}
+main "$@"; exit

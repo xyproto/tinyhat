@@ -27,6 +27,15 @@ layout() {
 	esac
 }
 
+userconf() {
+	c=
+	for p in $(pgrep -u "$1" -x dwl); do
+		c=$(tr '\0' '\n' <"/proc/$p/environ" 2>/dev/null | sed -n 's/^XDG_CONFIG_HOME=\(\/.*\)/\1/p' | tail -n 1)
+		break
+	done
+	echo "${c:-${2%/}/.config}"
+}
+
 statedir() {
 	if mountpoint -q /persist; then
 		echo /persist
@@ -46,8 +55,10 @@ apply() {
 	used=
 	for h in /home/*/; do
 		u=$(stat -c %U "$h") || continue
-		[ "$u" != root ] && [ ! -e "$h.config/tinyhat/keyboard-chosen" ] || continue
-		runuser -u "$u" -- sh -c 'mkdir -p "$1/.config/tinyhat" && echo "$2" > "$1/.config/tinyhat/keyboard"' sh "${h%/}" "$kb" || continue
+		[ "$u" != root ] || continue
+		conf=$(userconf "$u" "$h")
+		[ ! -e "$conf/tinyhat/keyboard-chosen" ] || continue
+		runuser -u "$u" -- sh -c 'mkdir -p "$1/tinyhat" && echo "$2" > "$1/tinyhat/keyboard"' sh "$conf" "$kb" || continue
 		for p in $(pgrep -u "$u" -x dwl); do kill -USR1 "$p"; done
 		used=1
 	done

@@ -303,6 +303,10 @@ cd /
 [ -b "/dev/$disk" ] && [ -d "/sys/block/$disk" ] || exit 0
 fixed=0
 removable "$disk" || fixed=1
+if [ "$fixed" = 0 ]; then
+    echo 16777216 >/proc/sys/vm/dirty_background_bytes
+    echo 67108864 >/proc/sys/vm/dirty_bytes
+fi
 case $mode in
 stick) [ "$fixed" = 0 ] || [ "$(sfdisk --disk-id "/dev/$disk" 2>/dev/null)" = 0x7417a700 ] || exit 0 ;;
 machine) ;;
@@ -342,7 +346,7 @@ else
 fi
 swap=$(blkid -l -t LABEL=THSWAP -o device 2>/dev/null)
 if [ -b "$swap" ] && [ "$(readlink -f "/sys/class/block/${swap#/dev/}/..")" = "$(readlink -f "/sys/block/$disk")" ]; then
-    swapon "$swap" 2>/dev/null
+    swapon "$swap" 2>/dev/null && ! grep -q '^/dev/zram' /proc/swaps && echo 20 >/proc/sys/vm/swappiness
 fi
 mk=
 for d in $dirs; do
@@ -367,7 +371,11 @@ fi
 if [ -f /persist/shadow ]; then
     cp /persist/shadow /etc/shadow
 fi
+name=
+{ read -r name </persist/username; } 2>/dev/null
+/usr/lib/tinyhat/apply-username "$name"
 if [ -f /persist/login-required ]; then
     mkdir -p /etc/tinyhat
     : >/etc/tinyhat/login-required
 fi
+/usr/lib/tinyhat/doas-policy || msg "could not update /etc/doas.conf"

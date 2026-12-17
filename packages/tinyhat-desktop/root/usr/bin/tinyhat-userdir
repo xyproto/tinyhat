@@ -1,0 +1,88 @@
+#!/bin/sh
+usage() {
+	echo "usage: ${0##*/} NAME...   print the user directory for each NAME (DOWNLOAD, PICTURES, MUSIC, VIDEOS," >&2
+	echo "                            DOCUMENTS, DESKTOP, TEMPLATES or PUBLICSHARE), one per line" >&2
+	echo "       ${0##*/} --setup     add user-dirs.dirs if missing, move ~/Downloads and the like to the" >&2
+	echo "                            configured directories and make the download directory" >&2
+	exit 2
+}
+
+lookup() {
+	conf=${XDG_CONFIG_HOME:-$HOME/.config}/user-dirs.dirs
+	[ -r "$conf" ] || conf=/dev/null
+	awk -v home="${HOME%/}" -v conf="$conf" '
+		BEGIN {
+			fallback["DOWNLOAD"] = "downloads"
+			fallback["PICTURES"] = "pictures"
+			fallback["MUSIC"] = "music"
+			fallback["VIDEOS"] = "videos"
+			fallback["DOCUMENTS"] = "documents"
+			while ((getline line < conf) > 0) {
+				if (line !~ /^[ \t]*XDG_[A-Z]+_DIR="/)
+					continue
+				sub(/^[ \t]*XDG_/, "", line)
+				name = line
+				sub(/_DIR=.*/, "", name)
+				sub(/^[A-Z]+_DIR="/, "", line)
+				if (!sub(/"[ \t]*$/, "", line))
+					continue
+				value = ""
+				while ((i = index(line, "\\")) > 0) {
+					value = value substr(line, 1, i - 1) substr(line, i + 1, 1)
+					line = substr(line, i + 2)
+				}
+				value = value line
+				if (value == "$HOME" || substr(value, 1, 6) == "$HOME/")
+					value = home substr(value, 6)
+				else if (substr(value, 1, 1) != "/")
+					continue
+				while (length(value) > 1 && substr(value, length(value)) == "/")
+					value = substr(value, 1, length(value) - 1)
+				dir[name] = value == "" ? "/" : value
+			}
+			for (i = 1; i < ARGC; i++) {
+				name = toupper(ARGV[i])
+				if (name in dir)
+					print dir[name]
+				else if (name in fallback)
+					print home "/" fallback[name]
+				else
+					print home
+			}
+			exit
+		}' "$@"
+}
+
+setup() {
+	conf=${XDG_CONFIG_HOME:-$HOME/.config}
+	if [ ! -e "$conf/user-dirs.dirs" ] && [ -r /etc/skel/.config/user-dirs.dirs ]; then
+		mkdir -p "$conf" && cp /etc/skel/.config/user-dirs.dirs "$conf/"
+	fi
+	lookup DOWNLOAD PICTURES MUSIC VIDEOS DOCUMENTS | {
+		for old in Downloads Pictures Music Videos Documents; do
+			IFS= read -r new || break
+			old=$HOME/$old
+			[ "$new" != "$old" ] && [ -d "$old" ] && [ ! -L "$old" ] && [ ! "$old" -ef "$new" ] || continue
+			case ${new#"$HOME"/} in */* | "$new") continue ;; esac
+			[ ! -d "$new" ] || [ -L "$new" ] || rmdir -- "$new" 2>/dev/null
+			if [ -e "$new" ] || [ -L "$new" ]; then
+				rmdir -- "$old" 2>/dev/null
+			else
+				mv -T -- "$old" "$new"
+			fi
+		done
+	}
+	mkdir -p "$(lookup DOWNLOAD)"
+}
+
+main() {
+	[ $# -gt 0 ] || usage
+	[ -n "${HOME-}" ] || { echo "${0##*/}: HOME is not set" >&2; exit 1; }
+	case $1 in
+	--setup) [ $# -eq 1 ] || usage; setup ;;
+	-*) usage ;;
+	*) lookup "$@" ;;
+	esac
+}
+
+main "$@"; exit

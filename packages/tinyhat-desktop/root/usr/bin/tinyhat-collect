@@ -1,10 +1,12 @@
 #!/bin/sh
 cd "$HOME" || exit 1
 mkdir -p pub
+downloads=$(tinyhat-userdir DOWNLOAD)
+downloads=${downloads#"$HOME"/}
 set --
 for f in *; do
 	case $f in
-	pub | DOS | downloads | "*") ;;
+	pub | DOS | "$downloads" | "*") ;;
 	*) set -- "$@" "$f" ;;
 	esac
 done

@@ -1,6 +1,6 @@
 pkgname = furnace
 pkgver = 0.6.8.3
-pkgrel = 3
+pkgrel = 4
 pkgdesc = 'Chiptune tracker for many old sound chips'
 arch = i486 i686 x86_64 x86_64_v3 aarch64
 url = https://tildearrow.org/furnace/
@@ -13,6 +13,7 @@ source = (
     furnace-fmt-e57ca2e3.tar.gz::https://github.com/fmtlib/fmt/archive/e57ca2e3685b160617d3d95fcd9e789c4e06ca88.tar.gz
     furnace-adpcm-ef7a2171.tar.gz::https://github.com/superctr/adpcm/archive/ef7a217154badc3b99978ac481b268c8aab67bd8.tar.gz
     sdl3.patch
+    file-picker.patch
 )
 noextract = (
     furnace-fmt-e57ca2e3.tar.gz
@@ -23,11 +24,13 @@ sha256sums = (
     2d18d7b1c393791a180c8321cedd702093b5527625be955178bef8af2b1cf6db
     46da29342d2968ff222ba00e07c646e038b76af2e6c86de037c653059a056251
     60e64cc28eacefe3f03e56657e50dc2b699f3ba0bea72a6d2bc4af2fad25d646
+    6b6b844bd0b245169f0516d6f4346dbe0fa018f23c6909566edfc78b491418b9
 )
 
 prepare {
     cd furnace-$pkgver
     patch -Np1 -i ../sdl3.patch
+    patch -Np1 -i ../file-picker.patch
     for m in fmt-e57ca2e3 adpcm-ef7a2171 {
         local dir = extern/$(string replace -r -- '-[^-]*$' '' $m)
         rm -rf $dir
