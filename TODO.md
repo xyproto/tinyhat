@@ -14,6 +14,8 @@
       GTK4 apps like tinyhat-view and Tiny Hat Files, imlib2's jxl loader, SDL3_image, TinySurf/NetSurfy, LibreSprite,
       GrafX2, raylib), with `.jxl` file associations. libjxl (and highway) are packaged but denied in the image today
       (distro.toml `[deny] image` and the imlib2 `jxl.so` exclude); weigh the size and RAM cost on i486 first.
+- [ ] In the Game Explorer, only wine/package jobs needs to wait for each other, the rest can run
+      in parallel without a "Please wait, another installation is running" message.
 - [ ] If a file is edited after booting FreeDOS, make sure that can be persistent too.
       Also, it should show up in ~/freedos when booting Tiny Hat, if possible.
 - [ ] Add an installer program to the live image, for installing Tiny Hat to a harddrive.
