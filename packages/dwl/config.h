@@ -265,6 +265,10 @@ static const Key keys[] = {
 
 static const Button buttons[] = {
     { ClkLtSymbol, 0,      BTN_LEFT,   togglelayout,   {0} },
+    { ClkLtSymbol, 0,      BTN_RIGHT,  toggletabs,     {0} },
+    { ClkTab,      0,      BTN_LEFT,   tabpress,       {0} },
+    { ClkTab,      WLR_MODIFIER_SHIFT, BTN_LEFT, tabslide, {0} },
+    { ClkTab,      0,      BTN_MIDDLE, taskclose,      {0} },
     { ClkTitle,    0,      BTN_LEFT,   taskmaximize,   {0} },
     { ClkTitle,    0,      BTN_MIDDLE, taskclose,      {0} },
     { ClkTitle,    0,      BTN_RIGHT,  taskclick,      {0} },

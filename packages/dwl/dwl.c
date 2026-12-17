@@ -119,7 +119,7 @@ enum { XDGShell, LayerShell, X11 }; /* client types */
 enum { LyrBg, LyrBottom, LyrTile, LyrFloat, LyrTop, LyrFS, LyrUnmanaged, LyrOverlay,
 	LyrIMPopup, LyrBlock, NUM_LAYERS }; /* scene layers */
 enum { AxisUp, AxisRight, AxisDown, AxisLeft };
-enum { ClkTagBar, ClkLtSymbol, ClkStatus, ClkTitle, ClkClient, ClkRoot, ClkMenu, ClkNone }; /* clicks */
+enum { ClkTagBar, ClkLtSymbol, ClkStatus, ClkTitle, ClkClient, ClkRoot, ClkMenu, ClkTab, ClkNone }; /* clicks */
 
 typedef union {
 	int i;
@@ -200,6 +200,11 @@ typedef struct {
 	int flips, nogamemode, usermoved, placew, placeh, automax, selfsized;
 	float renderscale;
 	int boostable, boosted, savednice;
+	struct wlr_scene_buffer *tab;
+	char tabtitle[256];
+	int tabscheme, tabnat, tabbw, tabw, tabh, taboff;
+	float tabscale;
+	Fnt *tabfont;
 } Client;
 
 typedef struct {
@@ -474,6 +479,7 @@ static void motionnotify(uint32_t time, struct wlr_input_device *device, double 
 		double sy, double sx_unaccel, double sy_unaccel);
 static void motionrelative(struct wl_listener *listener, void *data);
 static void moveresize(const Arg *arg);
+static void movestart(Client *c, unsigned int mode);
 static void outputmgrapply(struct wl_listener *listener, void *data);
 static void outputmgrapplyortest(struct wlr_output_configuration_v1 *config, int test);
 static void outputmgrtest(struct wl_listener *listener, void *data);
@@ -498,6 +504,7 @@ static void setpsel(struct wl_listener *listener, void *data);
 static int snapbox(double x, double y, struct wlr_box *box);
 static void snappreview(void);
 static void setsel(struct wl_listener *listener, void *data);
+static void settabs(int on);
 static void setup(void);
 static void spawn(const Arg *arg);
 static int menunotice(void *data);
@@ -506,6 +513,15 @@ static void trayclick(int i, uint32_t button);
 static void trayclicklast(const Arg *arg);
 static void startdrag(struct wl_listener *listener, void *data);
 static int statusin(int fd, unsigned int mask, void *data);
+static bool tabacceptsinput(struct wlr_scene_buffer *buffer, double *sx, double *sy);
+static int tabbed(Client *c);
+static int tabheight(Monitor *m);
+static void tabplace(Client *c);
+static void tabpress(const Arg *arg);
+static void tabslide(const Arg *arg);
+static struct wlr_box tabslot(Client *c, struct wlr_box b);
+static void tabsupdate(void);
+static void tabupdate(Client *c, Client *sel);
 static void tag(const Arg *arg);
 static void tagmon(const Arg *arg);
 static void tile(Monitor *m);
@@ -517,6 +533,7 @@ static void togglefullscreen(const Arg *arg);
 static void toggletag(const Arg *arg);
 static void toggleview(const Arg *arg);
 static void toggletagstyle(const Arg *arg);
+static void toggletabs(const Arg *arg);
 static void viewstep(const Arg *arg);
 static void volumestep(const Arg *arg);
 static void unlocksession(struct wl_listener *listener, void *data);
@@ -601,6 +618,13 @@ static Client *grabc;
 static int grabcx, grabcy; /* client-relative */
 static int grableft, grabtop;
 static struct wlr_box grabgeom;
+static int wintabs;
+static struct {
+	Client *c, *last;
+	double x, y;
+	int slide, off;
+	long long lastms;
+} tabdrag;
 
 static struct wlr_output_layout *output_layout;
 static struct wlr_box sgeom;
@@ -727,7 +751,7 @@ typedef struct {
 	int nlaunch;
 	ConfRule *rules;
 	int nrules;
-	int layout, nmaster, border, gap, sloppy, showbar, topbar, rate, delay, winsize;
+	int layout, nmaster, border, gap, sloppy, showbar, topbar, rate, delay, winsize, tabs;
 	int maccel, mnatural, lefthanded, tap, tnatural, dwt, numlock;
 	double mfact, mspeed, tspeed, scale;
 	char *kblayout, *kbvariant, *kboptions;
@@ -774,6 +798,7 @@ static const struct {
 	{ "toggletag", toggletag, 't' },
 	{ "layout", setlayout, 'l' },
 	{ "togglelayout", togglelayout, 0 },
+	{ "tabs", toggletabs, 0 },
 	{ "focusmon", focusmon, 'd' },
 	{ "tagmon", tagmon, 'd' },
 	{ "next_background", nextbackground, 0 },
@@ -784,7 +809,7 @@ static void
 confunset(Conf *c)
 {
 	memset(c, 0, sizeof(*c));
-	c->layout = c->nmaster = c->border = c->gap = c->sloppy = c->showbar = c->topbar = c->winsize = -1;
+	c->layout = c->nmaster = c->border = c->gap = c->sloppy = c->showbar = c->topbar = c->winsize = c->tabs = -1;
 	c->rate = c->delay = c->maccel = c->mnatural = c->lefthanded = c->tap = c->tnatural = c->dwt = c->numlock = -1;
 	c->mfact = c->mspeed = c->tspeed = NAN;
 	c->scale = 0;
@@ -1135,6 +1160,7 @@ confparse(Conf *c, const char *path, char *err, size_t errlen)
 	confint(&c->gap, r.toptab, "windows.gap");
 	confint(&c->winsize, r.toptab, "windows.window_size");
 	confint(&c->sloppy, r.toptab, "windows.focus_follows_mouse");
+	confint(&c->tabs, r.toptab, "windows.tabs");
 	confint(&c->showbar, r.toptab, "bar.show");
 	confreplace(&c->kblayout, r.toptab, "keyboard.layout");
 	confreplace(&c->kbvariant, r.toptab, "keyboard.variant");
@@ -1577,8 +1603,12 @@ confsettings(const Conf *old)
 		|| repeat_delay != (conf.delay >= 0 ? conf.delay : confdef.delay);
 	repeat_rate = conf.rate >= 0 ? conf.rate : confdef.rate;
 	repeat_delay = conf.delay >= 0 ? conf.delay : confdef.delay;
-	if (!kb_group)
+	if (!kb_group) {
+		wintabs = conf.tabs > 0;
 		return;
+	}
+	if (old->tabs != conf.tabs)
+		settabs(conf.tabs > 0);
 	if (old->scale != conf.scale) {
 		wl_list_for_each(m, &mons, link)
 			monrescale(m);
@@ -2258,6 +2288,7 @@ buttonpress(struct wl_listener *listener, void *data)
 	struct wlr_keyboard *keyboard;
 	struct wlr_scene_node *node;
 	struct wlr_scene_buffer *buffer;
+	struct wlr_surface *surface = NULL;
 	uint32_t mods;
 	Arg arg = {0};
 	Client *c = NULL;
@@ -2267,8 +2298,11 @@ buttonpress(struct wl_listener *listener, void *data)
 	wlr_idle_notifier_v1_notify_activity(idle_notifier, seat);
 
 	click = ClkRoot;
-	xytonode(cursor->x, cursor->y, NULL, &c, NULL, NULL, NULL);
-	if (c)
+	xytonode(cursor->x, cursor->y, &surface, &c, NULL, NULL, NULL);
+	if (c && !surface) {
+		click = ClkTab;
+		arg.v = c;
+	} else if (c)
 		click = ClkClient;
 	else if (!ondesktop(cursor->x, cursor->y))
 		click = ClkNone; /* a border, a letterbox, a layer surface or the bar */
@@ -2416,7 +2450,7 @@ buttonpress(struct wl_listener *listener, void *data)
 		/* Change focus if the button was _pressed_ over a client
 		   or a layer surface with on-demand keyboard interactivity */
 		xytonode(cursor->x, cursor->y, NULL, &c, &l, NULL, NULL);
-		if (click == ClkClient && (!client_is_unmanaged(c) || client_wants_focus(c))) {
+		if ((click == ClkClient || click == ClkTab) && (!client_is_unmanaged(c) || client_wants_focus(c))) {
 			focusclient(c, 1);
 		} else if (l && l->layer_surface->current.keyboard_interactive) {
 			focusclient(NULL, 0);
@@ -2446,12 +2480,13 @@ buttonpress(struct wl_listener *listener, void *data)
 		}
 		for (b = buttons; b < END(buttons); b++) {
 			if (CLEANMASK(mods) == CLEANMASK(b->mod) && event->button == b->button && click == b->click && b->func) {
-				b->func((click == ClkTagBar && b->arg.i == 0) || click == ClkTitle ? &arg : &b->arg);
+				b->func((click == ClkTagBar && b->arg.i == 0) || click == ClkTitle || click == ClkTab ? &arg : &b->arg);
 				return;
 			}
 		}
 		break;
 	case WL_POINTER_BUTTON_STATE_RELEASED:
+		tabdrag.c = NULL;
 		if (hotkeyclicked) {
 			hotkeyclicked = 0;
 			return;
@@ -2476,7 +2511,9 @@ buttonpress(struct wl_listener *listener, void *data)
 			if (snapped) {
 				grabc->presnap = grabc->geom;
 				grabc->issnapped = 1;
-				resize(grabc, snapb, 0);
+				resize(grabc, tabslot(grabc, snapb), 0);
+			} else if (tabbed(grabc)) {
+				resize(grabc, grabc->geom, 0);
 			}
 			grabc = NULL;
 			return;
@@ -5758,6 +5795,13 @@ drawbar(Monitor *m)
 	}
 	w = m->b.height * 3 / 2;
 	drawlayout(m, x, w);
+	if (m == selmon && m->ntips < (int)LENGTH(m->tips)) {
+		snprintf(m->tips[m->ntips], sizeof(m->tips[0]), "%s windows (right click to %s window tabs)",
+				m->lt[m->sellt]->arrange ? "Float" : "Tile", wintabs ? "hide" : "show");
+		m->tipx[m->ntips][0] = x;
+		m->tipx[m->ntips][1] = x + w;
+		m->ntips++;
+	}
 	x += w;
 
 	if ((w = m->b.width - tw - x) > m->b.height) {
@@ -5970,6 +6014,191 @@ roundtop(Monitor *m, int x, int y, int w, int r)
 		}
 }
 
+bool
+tabacceptsinput(struct wlr_scene_buffer *buffer, double *sx, double *sy)
+{
+	return true;
+}
+
+int
+tabbed(Client *c)
+{
+	return wintabs && c->mon && !c->isfullscreen && !client_is_unmanaged(c);
+}
+
+int
+tabheight(Monitor *m)
+{
+	return (int)ceil((m->drw->font->height + barvpad + 2) / m->wlr_output->scale);
+}
+
+struct wlr_box
+tabslot(Client *c, struct wlr_box b)
+{
+	int th = tabbed(c) ? tabheight(c->mon) : 0;
+	b.y += th;
+	b.height -= th;
+	return b;
+}
+
+void
+tabplace(Client *c)
+{
+	wlr_scene_node_set_position(&c->tab->node, MAX(0, MIN(c->taboff, c->geom.width - c->tabw)), -c->tabh);
+}
+
+void
+tabupdate(Client *c, Client *sel)
+{
+	Monitor *m = c->mon;
+	char title[256], shown[256];
+	const char *text = title;
+	int scheme, maxw, tw, bw, bh, pad, ob;
+	double s;
+	WallBuffer *b;
+	Drwl d = { 0 };
+
+	if (!wintabs && c->tab) {
+		wlr_scene_node_destroy(&c->tab->node);
+		c->tab = NULL;
+		c->tabtitle[0] = '\0';
+	}
+	if (!tabbed(c)) {
+		if (c->tab)
+			wlr_scene_node_set_enabled(&c->tab->node, 0);
+		return;
+	}
+	s = m->wlr_output->scale;
+	scheme = c->isurgent ? SchemeUrg : c == sel ? SchemeSel : SchemeNorm;
+	maxw = MAX(1, (int)(c->geom.width * s));
+	snprintf(title, sizeof(title), "%s", client_get_title(c));
+	pad = m->lrpad / 2;
+	ob = MAX(1, (int)s);
+	if (!c->tab || scheme != c->tabscheme || (float)s != c->tabscale || m->drw->font != c->tabfont
+			|| tabheight(m) != c->tabh || strcmp(title, c->tabtitle) || MIN(maxw, c->tabnat) != c->tabbw) {
+		c->tabh = tabheight(m);
+		bh = MAX(1, (int)(c->tabh * s + 0.5));
+		tw = drwl_font_getwidth(m->drw, title);
+		c->tabnat = tw + 2 * pad + 2 * ob;
+		bw = MIN(maxw, c->tabnat);
+		if (tw > bw - 2 * pad - 2 * ob) {
+			fittext(m, title, bw - 2 * pad - 2 * ob, shown, sizeof(shown));
+			text = shown;
+		}
+		b = wallbuffer(bw, bh, 0);
+		d.font = m->drw->font;
+		drwl_setimage(&d, b->image);
+		drwl_setscheme(&d, (uint32_t[3]){ colors[scheme][ColBorder], colors[scheme][ColBorder], 0 });
+		drwl_rect(&d, 0, 0, bw, bh, 1, 0);
+		drwl_setscheme(&d, colors[scheme]);
+		drwl_text(&d, ob, ob, MAX(0, bw - 2 * ob), MAX(0, bh - ob), pad, text, 0);
+		if (!c->tab) {
+			c->tab = wlr_scene_buffer_create(c->scene, &b->base);
+			if (c->tab) {
+				c->tab->point_accepts_input = tabacceptsinput;
+				c->tab->node.data = c;
+				wlr_scene_node_lower_to_bottom(&c->tab->node);
+			}
+		} else {
+			wlr_scene_buffer_set_buffer(c->tab, &b->base);
+		}
+		wlr_buffer_drop(&b->base);
+		if (!c->tab)
+			return;
+		c->tabw = (int)(bw / s + 0.5);
+		wlr_scene_buffer_set_dest_size(c->tab, c->tabw, c->tabh);
+		c->tabscheme = scheme;
+		c->tabbw = bw;
+		c->tabscale = (float)s;
+		c->tabfont = m->drw->font;
+		snprintf(c->tabtitle, sizeof(c->tabtitle), "%s", title);
+	}
+	wlr_scene_node_set_enabled(&c->tab->node, 1);
+	tabplace(c);
+}
+
+void
+tabsupdate(void)
+{
+	Client *c, *sel = focustop(selmon);
+	wl_list_for_each(c, &clients, link)
+		tabupdate(c, sel);
+}
+
+void
+settabs(int on)
+{
+	Client *c;
+	Monitor *m;
+
+	if (!on == !wintabs)
+		return;
+	wintabs = on;
+	wl_list_for_each(c, &clients, link) {
+		struct wlr_box *g = c->isfullscreen ? &c->prev : &c->geom;
+		int th;
+		if (!c->mon || client_is_unmanaged(c))
+			continue;
+		th = on ? tabheight(c->mon) : -tabheight(c->mon);
+		if (c->ismaximized && !c->isfullscreen) {
+			resize(c, tabslot(c, c->mon->w), 0);
+			continue;
+		}
+		if (c->issnapped) {
+			g->y += th;
+			g->height -= th;
+		}
+		if (!c->isfullscreen && (c->isfloating || !c->mon->lt[c->mon->sellt]->arrange))
+			resize(c, c->geom, 0);
+	}
+	wl_list_for_each(m, &mons, link)
+		arrange(m);
+	drawbars();
+}
+
+void
+toggletabs(const Arg *arg)
+{
+	settabs(!wintabs);
+	tipupdate();
+}
+
+void
+tabpress(const Arg *arg)
+{
+	Client *c = (Client *)arg->v;
+	long long now = nowms();
+
+	if (!c)
+		return;
+	if (c == tabdrag.last && now - tabdrag.lastms < 400) {
+		tabdrag.last = NULL;
+		taskmaximize(arg);
+		return;
+	}
+	tabdrag.last = c;
+	tabdrag.lastms = now;
+	tabdrag.c = c;
+	tabdrag.x = cursor->x;
+	tabdrag.y = cursor->y;
+	tabdrag.slide = 0;
+}
+
+void
+tabslide(const Arg *arg)
+{
+	Client *c = (Client *)arg->v;
+
+	if (!c || !c->tab)
+		return;
+	tabdrag.last = NULL;
+	tabdrag.c = c;
+	tabdrag.x = cursor->x;
+	tabdrag.y = cursor->y;
+	tabdrag.slide = 1;
+	tabdrag.off = MAX(0, MIN(c->taboff, c->geom.width - c->tabw));
+}
+
 void
 drawbars(void)
 {
@@ -5977,6 +6206,7 @@ drawbars(void)
 
 	wl_list_for_each(m, &mons, link)
 		drawbar(m);
+	tabsupdate();
 }
 
 void
@@ -6269,7 +6499,7 @@ setmaximized(Client *c, int maximized)
 		c->maxfloating = c->isfloating;
 		c->issnapped = c->ismaximized = 1;
 		setfloating(c, 1);
-		resize(c, c->mon->w, 0);
+		resize(c, tabslot(c, c->mon->w), 0);
 		wlr_scene_node_raise_to_top(&c->scene->node);
 	} else {
 		struct wlr_box b = c->presnap;
@@ -6976,6 +7206,21 @@ motionnotify(uint32_t time, struct wlr_input_device *device, double dx, double d
 
 	taskhover();
 
+	if (cursor_mode == CurPressed && tabdrag.c) {
+		w = tabdrag.c;
+		if (tabdrag.slide) {
+			w->taboff = MAX(0, MIN(tabdrag.off + (int)round(cursor->x - tabdrag.x), w->geom.width - w->tabw));
+			if (w->tab)
+				tabplace(w);
+			return;
+		}
+		if (fabs(cursor->x - tabdrag.x) >= 4 || fabs(cursor->y - tabdrag.y) >= 4) {
+			tabdrag.c = NULL;
+			movestart(w, CurMove);
+		}
+		w = NULL;
+	}
+
 	/* If we are currently grabbing the mouse, handle and return */
 	if (cursor_mode == CurMove) {
 		/* Move the grabbed client to the new position. */
@@ -7079,16 +7324,25 @@ requestresize(struct wl_listener *listener, void *data)
 void
 moveresize(const Arg *arg)
 {
+	Client *c = NULL;
+
 	if (cursor_mode != CurNormal && cursor_mode != CurPressed)
 		return;
-	xytonode(cursor->x, cursor->y, NULL, &grabc, NULL, NULL, NULL);
+	xytonode(cursor->x, cursor->y, NULL, &c, NULL, NULL, NULL);
+	movestart(c, arg->ui);
+}
+
+void
+movestart(Client *c, unsigned int mode)
+{
+	grabc = c;
 	if (!grabc || client_is_unmanaged(grabc) || grabc->isfullscreen)
 		return;
 
 	/* Float the window and tell motionnotify to grab it */
 	setfloating(grabc, 1);
 	grabc->usermoved = 1;
-	switch (cursor_mode = arg->ui) {
+	switch (cursor_mode = mode) {
 	case CurMove:
 		if (grabc->ismaximized) {
 			grabc->ismaximized = 0;
@@ -7348,6 +7602,9 @@ resize(Client *c, struct wlr_box geo, int interact)
 	client_set_bounds(c, geo.width, geo.height);
 	c->geom = geo;
 	applybounds(c, bbox);
+	if (tabbed(c) && !(c == grabc && (cursor_mode == CurMove || cursor_mode == CurResize))
+			&& c->geom.y - tabheight(c->mon) < c->mon->w.y)
+		c->geom.y = c->mon->w.y + tabheight(c->mon);
 
 	/* Update scene-graph, including borders */
 	wlr_scene_node_set_position(&c->scene->node, c->geom.x, c->geom.y);
@@ -7371,6 +7628,7 @@ resize(Client *c, struct wlr_box geo, int interact)
 		client_set_size(c, c->geom.width - 2 * c->bw, c->geom.height - 2 * c->bw);
 	client_get_clip(c, &clip);
 	wlr_scene_subsurface_tree_set_clip(&c->scene_surface->node, &clip);
+	tabupdate(c, focustop(selmon));
 }
 
 void
@@ -8387,7 +8645,7 @@ void
 tile(Monitor *m)
 {
 	unsigned int mw, my, ty, g, r;
-	int i, n = 0;
+	int i, n = 0, th;
 	Client *c;
 
 	wl_list_for_each(c, &clients, link)
@@ -8407,16 +8665,17 @@ tile(Monitor *m)
 		if (!VISIBLEON(c, m) || c->isfloating || c->isfullscreen)
 			continue;
 		c->bw = soletiled(c) ? 0 : borderpx;
+		th = tabbed(c) ? tabheight(m) : 0;
 		if (i < m->nmaster) {
 			r = MIN(n, m->nmaster) - i;
-			resize(c, (struct wlr_box){.x = m->w.x + g, .y = m->w.y + my, .width = mw,
-				.height = (m->w.height - my - r * g) / r}, 0);
-			my += c->geom.height + g;
+			resize(c, (struct wlr_box){.x = m->w.x + g, .y = m->w.y + my + th, .width = mw,
+				.height = (m->w.height - my - r * g) / r - th}, 0);
+			my += c->geom.height + g + th;
 		} else {
 			r = n - i;
-			resize(c, (struct wlr_box){.x = m->w.x + mw + (mw ? 2 * g : g), .y = m->w.y + ty,
-				.width = m->w.width - mw - (mw ? 3 * g : 2 * g), .height = (m->w.height - ty - r * g) / r}, 0);
-			ty += c->geom.height + g;
+			resize(c, (struct wlr_box){.x = m->w.x + mw + (mw ? 2 * g : g), .y = m->w.y + ty + th,
+				.width = m->w.width - mw - (mw ? 3 * g : 2 * g), .height = (m->w.height - ty - r * g) / r - th}, 0);
+			ty += c->geom.height + g + th;
 		}
 		i++;
 	}
@@ -8531,6 +8790,10 @@ unmapnotify(struct wl_listener *listener, void *data)
 	}
 	if (c == focused_client)
 		focused_client = NULL;
+	if (c == tabdrag.c)
+		tabdrag.c = NULL;
+	if (c == tabdrag.last)
+		tabdrag.last = NULL;
 	if (c->mon && c->mon->gameclient == c) {
 		c->mon->gameclient = NULL;
 		gameschedule(c->mon, GameEnterMs);
@@ -8562,6 +8825,8 @@ unmapnotify(struct wl_listener *listener, void *data)
 	c->image_capture_scene = NULL;
 	c->image_capture_source = NULL;
 	wlr_scene_node_destroy(&c->scene->node);
+	c->tab = NULL;
+	c->tabtitle[0] = '\0';
 	client_surface(c)->data = NULL;
 	drawbars();
 	motionnotify(0, NULL, 0, 0, 0, 0);
@@ -8670,9 +8935,13 @@ updatemons(struct wl_listener *listener, void *data)
 	if (stext[0] == '\0')
 		strncpy(stext, "dwl-"VERSION, sizeof(stext));
 	wl_list_for_each(m, &mons, link) {
+		int th = wintabs ? tabheight(m) : 0;
 		updatebar(m);
 		drawbar(m);
+		if (wintabs && th != tabheight(m))
+			arrange(m);
 	}
+	tabsupdate();
 
 	/* FIXME: figure out why the cursor image is at 0,0 after turning all
 	 * the monitors on.
@@ -8729,6 +8998,8 @@ updatetitle(struct wl_listener *listener, void *data)
 	Client *c = wl_container_of(listener, c, set_title);
 	if (c == focustop(c->mon))
 		drawbars();
+	else if (c->mon)
+		tabupdate(c, focustop(selmon));
 
 	if (c->foreign_toplevel_handle) {
 		struct wlr_ext_foreign_toplevel_handle_v1_state foreign_toplevel_state = {
@@ -8832,16 +9103,22 @@ xytonode(double x, double y, struct wlr_surface **psurface,
 	struct wlr_scene_node *node;
 	struct wlr_surface *surface = NULL;
 	struct wlr_scene_surface *scene_surface = NULL;
+	struct wlr_scene_buffer *buffer;
+	Client *tab = NULL;
 	int layer;
 
-	for (layer = NUM_LAYERS - 1; !surface && layer >= 0; layer--) {
+	for (layer = NUM_LAYERS - 1; !surface && !tab && layer >= 0; layer--) {
 		if (layer == LyrIMPopup ||
 				!(node = wlr_scene_node_at(&layers[layer]->node, x, y, nx, ny)))
 			continue;
 
 		if (node->type == WLR_SCENE_NODE_BUFFER) {
-			scene_surface = wlr_scene_surface_try_from_buffer(
-					wlr_scene_buffer_from_node(node));
+			buffer = wlr_scene_buffer_from_node(node);
+			if (buffer->point_accepts_input == tabacceptsinput) {
+				tab = node->data;
+				continue;
+			}
+			scene_surface = wlr_scene_surface_try_from_buffer(buffer);
 			if (!scene_surface) continue;
 			surface = scene_surface->surface;
 			if ((layer == LyrTile || layer == LyrFloat) && inbar(x, y)) {
@@ -8855,7 +9132,12 @@ xytonode(double x, double y, struct wlr_surface **psurface,
 	}
 
 	if (psurface) *psurface = surface;
-	toplevel_from_wlr_surface(surface, pc, pl);
+	if (tab) {
+		if (pc)
+			*pc = tab;
+	} else {
+		toplevel_from_wlr_surface(surface, pc, pl);
+	}
 }
 
 int
