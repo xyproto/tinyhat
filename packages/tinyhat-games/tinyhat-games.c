@@ -674,19 +674,6 @@ static gboolean need_online(const char *what)
 	return FALSE;
 }
 
-static gboolean wants_sandbox(const char *exe)
-{
-	static const char *fast[] = { "doukutsu.exe", NULL };
-	if (!exe)
-		return TRUE;
-	char *base = g_path_get_basename(exe);
-	char *lower = g_utf8_strdown(base, -1);
-	gboolean hit = g_strv_contains(fast, lower);
-	g_free(lower);
-	g_free(base);
-	return !hit;
-}
-
 static gboolean wants_cnc(const char *exe)
 {
 	static const char *known[] = { "starcraft.exe", "diablo.exe", "warcraft ii bne.exe", "c&c95.exe", "ra95.exe", NULL };
@@ -1027,7 +1014,7 @@ static void set_exe(game *g, const char *exe)
 	g_clear_object(&g->icon);
 	g->icon_tried = FALSE;
 	g->cnc = wants_cnc(exe);
-	g->sandbox = wants_sandbox(exe);
+	g->sandbox = TRUE;
 	save_game(g);
 	refresh();
 }
@@ -1729,7 +1716,7 @@ static void do_install(pending *p)
 	if (p->existing) {
 		g->exe = g_strdup(p->file);
 		g->cnc = wants_cnc(p->file);
-		g->sandbox = wants_sandbox(p->file);
+		g->sandbox = TRUE;
 		save_game(g);
 	} else {
 		char *dir = g_path_get_dirname(p->file);
