@@ -1,6 +1,6 @@
 pkgname = wine-staging
 pkgver = 11.23
-pkgrel = 1
+pkgrel = 2
 pkgdesc = 'A compatibility layer for running Windows programs (with the Wine Staging patches)'
 arch = i486 i686 x86_64 x86_64_v3 aarch64
 url = https://wine-staging.com
@@ -28,6 +28,7 @@ source = (
     no-mono-download.patch
     winewayland-systray.patch
     wine-systray-select.patch
+    low-res-modes.patch
 )
 sha256sums = (
     b3eeee8837383b3eefb65e5b95851a2568d1dc54702cb100207dd0082b1a227f
@@ -38,6 +39,7 @@ sha256sums = (
     1dfd37eed355d357bde309cd170d65330a4f80b129fe464b85c7fd04229568e9
     27dc2376057d3182a353f2aa7ddd137d7fa9ffecb9a7e2c2986d36af453d2558
     cefd8d05e68f1fa23b695f5a3ab92fe56863076569193c5509ac63468914b9fb
+    943b9def69ad259a98c742f5b1a7b9ede20faeb01ef1add5435164c37be0ac11
 )
 flags = arch
 
@@ -47,6 +49,7 @@ prepare {
     patch -d wine-$pkgver -Np1 -i "$srcdir/no-mono-download.patch"
     patch -d wine-$pkgver -Np1 -i "$srcdir/winewayland-systray.patch"
     patch -d wine-$pkgver -Np1 -i "$srcdir/wine-systray-select.patch"
+    patch -d wine-$pkgver -Np1 -i "$srcdir/low-res-modes.patch"
     sed -i 's/ -static -Wl,-Ttext=0x7d400000"/ -static -Wl,--image-base=0x7d400000"/' wine-$pkgver/configure
 }
 
