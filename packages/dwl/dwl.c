@@ -2810,9 +2810,6 @@ commitnotify(struct wl_listener *listener, void *data)
 		if (c->decoration)
 			requestdecorationmode(&c->set_decoration_mode, c->decoration);
 		wlr_xdg_toplevel_set_size(c->surface.xdg->toplevel, 0, 0);
-		if (!c->isfloating)
-			client_set_tiled(c, WLR_EDGE_TOP | WLR_EDGE_BOTTOM | WLR_EDGE_LEFT |
-					WLR_EDGE_RIGHT);
 		return;
 	}
 
@@ -2854,7 +2851,8 @@ recenter(Client *c)
 	c->geom.x -= (c->geom.width - c->placew) / 2;
 	c->geom.y -= (c->geom.height - c->placeh) / 2;
 	c->geom.x = MAX(c->mon->w.x, MIN(c->geom.x, c->mon->w.x + c->mon->w.width - c->geom.width));
-	c->geom.y = MAX(c->mon->w.y, MIN(c->geom.y, c->mon->w.y + c->mon->w.height - c->geom.height));
+	c->geom.y = MAX(c->mon->w.y + (tabbed(c) ? tabheight(c->mon) : 0),
+			MIN(c->geom.y, c->mon->w.y + c->mon->w.height - c->geom.height));
 	c->placew = c->geom.width;
 	c->placeh = c->geom.height;
 	return 1;
@@ -5322,7 +5320,6 @@ doodleend(void)
 		doodle.count++;
 		switch (doodleclassify()) {
 		case ShapePentagram:
-			achieve("doodle-pentagram");
 			logoflip = !logoflip;
 			drawbars();
 			glitchstart(doodle.m ? doodle.m : selmon);
@@ -7558,9 +7555,11 @@ mapnotify(struct wl_listener *listener, void *data)
 		applyrules(c);
 	}
 	c->mapping = 0;
+	if (c->type == XDGShell && !c->isfloating)
+		client_set_tiled(c, WLR_EDGE_TOP | WLR_EDGE_BOTTOM | WLR_EDGE_LEFT | WLR_EDGE_RIGHT);
 	if (c->mon && !c->isfullscreen && (c->isfloating || !c->mon->lt[c->mon->sellt]->arrange)) {
 		Client *o;
-		int moved = 1, step = 32;
+		int moved = 1, step = 32, th;
 		if (c->rulesize && !client_is_float_type(c)) {
 			c->geom.width = c->mon->w.width * c->rulesize / 100;
 			c->geom.height = c->mon->w.height * c->rulesize / 100;
@@ -7574,7 +7573,8 @@ mapnotify(struct wl_listener *listener, void *data)
 			c->selfsized = 1;
 		}
 		c->geom.x = c->mon->w.x + MAX(0, (c->mon->w.width - c->geom.width) / 2);
-		c->geom.y = c->mon->w.y + MAX(0, (c->mon->w.height - c->geom.height) / 2);
+		th = tabbed(c) ? tabheight(c->mon) : 0;
+		c->geom.y = c->mon->w.y + th + MAX(0, (c->mon->w.height - th - c->geom.height) / 2);
 		while (moved) {
 			moved = 0;
 			wl_list_for_each(o, &clients, link) {
