@@ -23,7 +23,9 @@
 #include <string.h>
 #include <sys/ioctl.h>
 #include <sys/klog.h>
+#include <sys/mman.h>
 #include <sys/mount.h>
+#include <sys/prctl.h>
 #include <sys/stat.h>
 #include <sys/syscall.h>
 #include <sys/wait.h>
@@ -773,6 +775,36 @@ static void reboot_now(unsigned int cmd)
 {
 	sync();
 	syscall(SYS_reboot, LINUX_REBOOT_MAGIC1, LINUX_REBOOT_MAGIC2, cmd, NULL);
+}
+
+static void watch_boot_disk(const char *dev)
+{
+	char path[PATH_MAX], disk[PATH_MAX];
+	snprintf(path, sizeof path, "/sys/class/block/%s", base_name(dev));
+	if (!realpath(path, disk))
+		return;
+	snprintf(path, sizeof path, "%s/partition", disk);
+	if (exists(path))
+		*strrchr(disk, '/') = '\0';
+	int fd = open(disk, O_PATH | O_DIRECTORY | O_CLOEXEC);
+	if (fd < 0)
+		return;
+	if (fork() != 0) {
+		close(fd);
+		return;
+	}
+	setsid();
+	prctl(PR_SET_NAME, "tinyhat-stick");
+	mlockall(MCL_CURRENT | MCL_FUTURE);
+	for (int i = 0; i < 1024; i++)
+		if (i != fd)
+			close(i);
+	for (int gone = 0;; msleep(500)) {
+		struct stat st;
+		gone = fstatat(fd, "dev", &st, 0) != 0 ? gone + 1 : 0;
+		if (gone >= 2)
+			reboot_now(LINUX_REBOOT_CMD_POWER_OFF);
+	}
 }
 
 static int by_path_desc(const void *a, const void *b)
@@ -1653,6 +1685,8 @@ int main(int argc, char **argv)
 	}
 	snprintf(p, sizeof p, "%s\n", dev);
 	write_file("/run/tinyhat/bootdev", p);
+	if (!exists("/run/tinyhat/toram"))
+		watch_boot_disk(dev);
 	if (strcmp(init, SYSTEMD)) {
 		printf("\033[?25h");
 		fflush(stdout);
