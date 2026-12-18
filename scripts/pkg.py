@@ -18,7 +18,6 @@ import distro
 
 os.umask(0o022)
 
-RELEASE = os.environ.get("VENDOR_RELEASE", "https://github.com/xyproto/tinyhat/releases/download/vendor")
 TOP = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # Prebuilt packages for the build environments and the images of the 64-bit architectures. The 32-bit packages are all
 # built here
@@ -694,9 +693,12 @@ def fetch_pkg(p, pkgdir, arch):
     # Arch Linux mirrors only keep the newest version, the archive keeps them all
     if "archive" in ARCH_SOURCES[arch]:
         urls.append(f"{ARCH_SOURCES[arch]['archive']}/{p['name'][0]}/{p['name']}/{fn}")
-    else:
-        urls.append(f"{RELEASE}/{p['sha256']}")
-    download_any(urls, vendored)
+    try:
+        download_any(urls, vendored)
+    except OSError as e:
+        if "archive" in ARCH_SOURCES[arch]:
+            raise
+        die(f"{p['filename']} is gone from the {arch} mirrors ({e}); run make lock-{arch} REFRESH=1")
     if sha256(vendored) != p["sha256"]:
         os.unlink(vendored)
         die(f"checksum mismatch for {p['filename']}")
@@ -812,24 +814,6 @@ def prune(arch):
             os.rmdir(dirpath)
     print(f"pkg.py: prune {arch}: {removed} unpinned packages removed from {os.path.relpath(vendordir, TOP)}",
           file=sys.stderr)
-
-
-def cmd_release_files():
-    """Print SHA256 PATH for the local copy of each pinned package that no archive keeps (Arch Linux ARM), to upload
-    as a release asset named by its SHA256 (fetch_pkg falls back to it)."""
-    pinned = {(p["file"], p["sha256"]) for sect in distro.lock().values() if isinstance(sect, dict)
-              for p in sect.values() if isinstance(p, dict) and "sha256" in p and "file" in p}
-    pinned |= build_locks()
-    files = {}
-    for arch, src in ARCH_SOURCES.items():
-        if "archive" in src:
-            continue
-        for dirpath, _, filenames in os.walk(src["vendordir"]):
-            for fn in filenames:
-                files.setdefault(fn, os.path.join(dirpath, fn))
-    for fn, sha in sorted(pinned, key=lambda x: x[1]):
-        if fn in files:
-            print(sha, files[fn])
 
 
 def cmd_fetch(lockfile, pkgdir, arch):
@@ -972,7 +956,7 @@ def extract_lib32(path, root, libs_only, excludes):
 def main():
     if len(sys.argv) < 2:
         die("usage: pkg.py local SECTION LOCK REPODIR [ARCH] | repofiles REPODIR ARCH NAME... | keyfiles REPODIR ARCH NAME... | repofile REPODIR ARCH NAME | "
-            "fetch LOCK DIR ARCH | archrepo ARCH REPODIR LOCK [uefi|rpi] | addpkg LOCK REPODIR ARCH NAME | keep LOCK DIR ROOT SECTION | extract LOCK DIR ROOT [SECTION] | source DIR [NAME...] | prunable PKGDIR | release-files")
+            "fetch LOCK DIR ARCH | archrepo ARCH REPODIR LOCK [uefi|rpi] | addpkg LOCK REPODIR ARCH NAME | keep LOCK DIR ROOT SECTION | extract LOCK DIR ROOT [SECTION] | source DIR [NAME...] | prunable PKGDIR")
     cmd, args = sys.argv[1], sys.argv[2:]
     if cmd == "local":
         cmd_local(*args)
@@ -998,8 +982,6 @@ def main():
         cmd_source(*args)
     elif cmd == "prunable":
         cmd_prunable(*args)
-    elif cmd == "release-files":
-        cmd_release_files()
     elif cmd == "keep":
         cmd_keep(*args)
     elif cmd == "extract":

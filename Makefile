@@ -2,7 +2,7 @@ VERSION := 1.0.11
 
 UNAME := $(shell uname -s)
 
-.PHONY: help all img iso ova up sumcheck tinybuildcheck $(PLATFORMS) $(addsuffix _iso,$(PLATFORMS)) 486 686 64 64v3 arm64 dist dist_nosign dist86 dist86_nosign dist_full dist_full_nosign sign package check scriptcheck bump-patch bump-minor bump-major release verify packages cross orbiton aarch64packages x86_64packages fetch sources licenses lock lock-aarch64 lock-x86_64 lock-check vendor-release autoupdate latest import srcinfo icons alpine-pins abicheck test compilers patchcheck sourcecheck fuzzelcheck tinyshellcheck run boottest qemutest $(addprefix boottest-,$(PLATFORMS)) status cleantest cleanchroot clean distclean FORCE
+.PHONY: help all img iso ova up sumcheck tinybuildcheck $(PLATFORMS) $(addsuffix _iso,$(PLATFORMS)) 486 686 64 64v3 arm64 dist dist_nosign dist86 dist86_nosign dist_full dist_full_nosign sign package check scriptcheck bump-patch bump-minor bump-major release verify packages cross orbiton aarch64packages x86_64packages fetch sources licenses lock lock-aarch64 lock-x86_64 lock-check autoupdate latest import srcinfo icons alpine-pins abicheck test compilers patchcheck sourcecheck fuzzelcheck tinyshellcheck run boottest qemutest $(addprefix boottest-,$(PLATFORMS)) status cleantest cleanchroot clean distclean FORCE
 
 ifeq ($(UNAME),Darwin)
 include mac/mac.mk
@@ -225,9 +225,6 @@ lock-check:
 	@$(MAKE) -s lock || { cp $(B)/distro.lock.before distro.lock; exit 1; }
 	@if cmp -s distro.lock $(B)/distro.lock.before; then echo "distro.lock is up to date"; \
 	else cp $(B)/distro.lock.before distro.lock; echo "distro.lock is stale, run make lock" >&2; exit 1; fi
-
-vendor-release:
-	scripts/vendorrelease.sh
 
 import:
 	python3 scripts/importpkg.py all

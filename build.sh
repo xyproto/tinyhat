@@ -292,7 +292,20 @@ step "checking the TINYBUILDs and their checksums"
 scripts/checktinybuilds.sh || die "fix the TINYBUILD problems above first"
 scripts/sumcheck.sh > build/log/sumcheck.log 2>&1 || { tail -n 20 build/log/sumcheck.log; die "checksums do not match (see build/log/sumcheck.log)"; }
 
+relock_aarch64() {
+	[ ${#arm_variants[@]} -gt 0 ] || return 0
+	step "locking the aarch64 build environment to what the Arch Linux ARM mirrors have now"
+	local try
+	for try in 1 2; do
+		REFRESH=1 make -s lock-aarch64 &&
+			python3 scripts/distro.py lockfile buildroot-aarch64 build/buildroot-aarch64.lock &&
+			python3 scripts/pkg.py fetch build/buildroot-aarch64.lock vendor/pkg-aarch64 aarch64 && return 0
+	done
+	die "the aarch64 build environment could not be locked and fetched"
+}
+
 if [ "$where" = local ]; then
+	relock_aarch64
 	prune_cache
 	if [ "$distcc" = 1 ]; then
 		step "compile on the build server too"
@@ -319,6 +332,10 @@ else
 	prune_cache
 	push_cache
 	sync_tree
+	if [ ${#arm_variants[@]} -gt 0 ]; then
+		step "locking the aarch64 build environment on the build server"
+		ssh build 'cd ~/packagetest/tree && REFRESH=1 make -s lock-aarch64' || die "locking the aarch64 build environment failed"
+	fi
 	first=("${x86_targets[@]}" "${base_targets[@]}")
 	[ ${#first[@]} -gt 0 ] && remote_make "${first[@]}"
 	for v in "${arm_variants[@]}"; do
