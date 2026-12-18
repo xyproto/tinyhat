@@ -126,7 +126,7 @@ case $mode in
     fi
     ;;
   finalize)
-    osrel=$root/usr/lib/os-release
+    osrel=$root/etc/os-release
     sed -i -E '/^(VERSION|VERSION_ID|VARIANT|VARIANT_ID)=/d' "$osrel"
     if [ -n "${TINYHAT_VERSION-}" ]; then
       sed -i "/^ID_LIKE=/a VERSION=\"$TINYHAT_VERSION\"\nVERSION_ID=$TINYHAT_VERSION" "$osrel"
@@ -134,7 +134,6 @@ case $mode in
     if label=$(python3 "$top/scripts/distro.py" platform "$platform" label 2> /dev/null); then
       sed -i "/^ID_LIKE=/a VARIANT=\"$label\"\nVARIANT_ID=$platform" "$osrel"
     fi
-    [ "$(readlink "$root/etc/os-release")" = ../usr/lib/os-release ]
     rm -f "$root/usr/share/tinyhat/arch-incompatible"
     if [ -f "$top/build/arch-incompatible-$platform.txt" ]; then
       install -Dm644 "$top/build/arch-incompatible-$platform.txt" "$root/usr/share/tinyhat/arch-incompatible"
@@ -147,6 +146,7 @@ case $mode in
       exit 1
     fi
     touch -d "$epoch" "$root/usr/lib/clock-epoch"
+    [ ! -x "$root/usr/bin/fish" ] || grep -qx /usr/bin/fish "$root/etc/shells" || printf '/bin/fish\n/usr/bin/fish\n' >> "$root/etc/shells"
     term=$(sed -n 's/^term=//p' "$root/etc/xdg/foot/foot.ini")
     [ -f "$root/usr/share/terminfo/${term%"${term#?}"}/$term" ]
 
