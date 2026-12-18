@@ -1,6 +1,6 @@
 pkgname = tinyhat-system tinyhat-sudo
 pkgver = 1
-pkgrel = 54
+pkgrel = 55
 pkgdesc = 'Tiny Hat system services, boot and maintenance scripts, and their configuration'
 arch = any
 url = https://github.com/xyproto/tinyhat
@@ -25,7 +25,6 @@ package_tinyhat-system {
     for u in gcr-ssh-agent.socket gcr-ssh-agent.service p11-kit-server.socket p11-kit-server.service {
         ln -s /dev/null $pkgdir/etc/systemd/user/$u
     }
-    ln -s /usr/lib/systemd/system/multi-user.target $pkgdir/etc/systemd/system/default.target
     ln -s bluetooth.service $pkgdir/usr/lib/systemd/system/dbus-org.bluez.service
 }
 

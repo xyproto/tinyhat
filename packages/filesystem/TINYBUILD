@@ -1,6 +1,6 @@
 pkgname = filesystem
 pkgver = 2025.10.12
-pkgrel = 2
+pkgrel = 3
 pkgdesc = 'Base Arch Linux files'
 arch = i486 i686 x86_64 x86_64_v3 aarch64
 license = 0BSD
@@ -17,6 +17,7 @@ backup = (
     etc/nsswitch.conf
     etc/passwd
     etc/profile
+    etc/resolv.conf
     etc/securetty
     etc/shadow
     etc/shells
@@ -157,7 +158,6 @@ package {
         var/mail:spool/mail
         var/run:../run
         etc/os-release:../usr/lib/os-release
-        etc/resolv.conf:../run/systemd/resolve/stub-resolv.conf
     )
     if test $CARCH = x86_64 {
         symlinks += lib64:usr/lib usr/lib64:lib
@@ -176,6 +176,7 @@ package {
         etc/passwd:passwd:644
         etc/profile:profile:644
         etc/profile.d/locale.sh:locale.sh:644
+        etc/resolv.conf:resolv.conf:644
         etc/securetty:securetty:644
         etc/shells:shells:644
         etc/shadow:shadow:600

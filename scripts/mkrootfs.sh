@@ -195,6 +195,8 @@ else
 fi
 systemctl preset-all >/dev/null 2>&1
 systemctl --global preset-all >/dev/null 2>&1
+ln -sf ../run/systemd/resolve/stub-resolv.conf /etc/resolv.conf
+systemctl set-default multi-user.target
 '
 
     [ -x "$root$(awk -F: '$1 == "tinyhat" { print $7 }' "$root/etc/passwd")" ]
