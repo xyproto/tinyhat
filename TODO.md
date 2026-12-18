@@ -8,6 +8,7 @@
 - [ ] Add Tiled, or a similar application written in C+GTK4.
 - [ ] Check if `sasteroids` still have performance issues on the sempron test machine.
 - [ ] Check if `koules` still have timing/sound issues on the sempron test machine (I think it's solved, but double check).
+- [ ] Add an `ok` alias or symlink.
 
 ### For a future version
 
