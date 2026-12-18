@@ -789,21 +789,28 @@ static void watch_boot_disk(const char *dev)
 	int fd = open(disk, O_PATH | O_DIRECTORY | O_CLOEXEC);
 	if (fd < 0)
 		return;
-	if (fork() != 0) {
+	int run = open("/run", O_PATH | O_DIRECTORY | O_CLOEXEC);
+	if (run < 0 || fork() != 0) {
 		close(fd);
+		if (run >= 0)
+			close(run);
 		return;
 	}
 	setsid();
 	prctl(PR_SET_NAME, "tinyhat-stick");
 	mlockall(MCL_CURRENT | MCL_FUTURE);
 	for (int i = 0; i < 1024; i++)
-		if (i != fd)
+		if (i != fd && i != run)
 			close(i);
-	for (int gone = 0;; msleep(500)) {
-		struct stat st;
-		gone = fstatat(fd, "dev", &st, 0) != 0 ? gone + 1 : 0;
-		if (gone >= 2)
-			reboot_now(LINUX_REBOOT_CMD_POWER_OFF);
+	struct stat st;
+	while (!fstatat(fd, "dev", &st, 0))
+		msleep(500);
+	for (;; msleep(200)) {
+		unsigned int cmd = !fstatat(run, "tinyhat/stick/poweroff", &st, 0) ? LINUX_REBOOT_CMD_POWER_OFF
+				   : !fstatat(run, "tinyhat/stick/reboot", &st, 0) ? LINUX_REBOOT_CMD_RESTART
+				   : 0;
+		if (cmd)
+			syscall(SYS_reboot, LINUX_REBOOT_MAGIC1, LINUX_REBOOT_MAGIC2, cmd, NULL);
 	}
 }
 
