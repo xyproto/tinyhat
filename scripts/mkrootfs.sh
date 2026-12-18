@@ -126,8 +126,9 @@ case $mode in
     sed -i "s|^Architecture = auto$|Architecture = $pacarch|" "$root/etc/tipi.conf"
     grep -q "^Architecture = $pacarch$" "$root/etc/tipi.conf"
     if [ -x "$root/usr/bin/pacman" ]; then
-      sed 's|^CheckSpace$|&\nILoveCandy|' "$root/etc/tipi.conf" > "$root/etc/pacman.conf"
+      sed 's|^CheckSpace$|&\nILoveCandy|' "$root/etc/tipi.conf" | awk '/^\[.*\]$/ { skip = ($0 == "[main]") } !skip' > "$root/etc/pacman.conf"
       grep -qx ILoveCandy "$root/etc/pacman.conf"
+      ! grep -q '^Server = git+' "$root/etc/pacman.conf"
     fi
     ;;
   finalize)
