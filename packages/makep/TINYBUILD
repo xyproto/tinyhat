@@ -1,6 +1,6 @@
 pkgname = makep
 pkgver = 0.2.0
-pkgrel = 3
+pkgrel = 4
 pkgdesc = 'Builds pacman packages from TINYBUILD files, the tinyshell-based package format of Tiny Hat'
 arch = any
 url = https://github.com/xyproto/tinyhat
@@ -14,4 +14,5 @@ package {
     find "$pkgdir" -type d -exec chmod 755 '{}' +
     find "$pkgdir" -type f -perm -u+x -exec chmod 755 '{}' +
     find "$pkgdir" -type f '!' -perm -u+x -exec chmod 644 '{}' +
+    chmod 755 "$pkgdir/usr/bin/makep"
 }
