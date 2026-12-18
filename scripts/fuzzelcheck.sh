@@ -16,7 +16,7 @@ fi
 conf=$top/build/qmt/fuzzelcheck
 rm -rf "$conf"
 mkdir -p "$conf/fuzzel"
-cp "$top/config/etc/xdg/fuzzel/fuzzel.ini" "$conf/fuzzel/fuzzel.ini"
+cp "$top/packages/fuzzel/fuzzel.ini" "$conf/fuzzel/fuzzel.ini"
 personality=
 case $root in *-i?86) case $(uname -m) in x86_64 | i?86) personality=i686 ;; esac ;; esac
 out=$(${personality:+setarch "$personality"} bwrap --ro-bind "$root" / --tmpfs /tmp --ro-bind "$conf" /tmp/fuzzelcheck --dev /dev --proc /proc \

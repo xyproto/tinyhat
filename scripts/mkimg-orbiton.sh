@@ -27,16 +27,7 @@ for f in $files; do
 done
 echo "mkimg-orbiton.sh: $(echo "$files" | wc -l) packages"
 
-# Machine configuration, and the tinyhat user that Orbiton runs as
-cp -a config/etc/. "$root/etc/"
-# Modes from the checkout depend on the umask of whoever cloned it (cp -a copies config/etc's own mode to /etc too)
-(cd config/etc && find .) | while IFS= read -r p; do
-  if [ -d "config/etc/$p" ]; then
-    chmod 755 "$root/etc/$p"
-  else
-    chmod 644 "$root/etc/$p"
-  fi
-done
+# The tinyhat user that Orbiton runs as
 grep -q '^tinyhat:' "$root/etc/passwd" || echo 'tinyhat:x:1000:1000:Tiny Hat:/home/tinyhat:/usr/bin/bash' >> "$root/etc/passwd"
 grep -q '^tinyhat:' "$root/etc/group" || echo 'tinyhat:x:1000:' >> "$root/etc/group"
 grep -q '^tinyhat:' "$root/etc/shadow" || echo 'tinyhat::20000::::::' >> "$root/etc/shadow"

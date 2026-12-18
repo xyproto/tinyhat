@@ -616,8 +616,6 @@ def images_ninja(groups):
     build("build/compression.mode", "check", "", 'echo "fast=$$TINYHAT_FAST_COMPRESSION" > build/compression.mode.new && '
           '{ cmp -s build/compression.mode.new build/compression.mode && rm -f build/compression.mode.new || '
           'mv -f build/compression.mode.new build/compression.mode; }', "compression mode", "always")
-    build("build/etc.sum", "check", "", check_cmd("build/etc.sum", "find config/etc -type f -print0 | LC_ALL=C sort -z | "
-          "xargs -0 sha256sum"), "config/etc", "always")
     build("build/sources.list", "check", "", "python3 scripts/distro.py sources | awk '{ print $$1 }' > build/sources.list.want "
           "&& while read -r f; do [ -e vendor/src/$$f ] || python3 scripts/pkg.py source vendor/src $$f || exit 1; done "
           "< build/sources.list.want && mv -f build/sources.list.want build/sources.list.new && { cmp -s "
@@ -718,7 +716,7 @@ def images_ninja(groups):
             build(incompat[1:], "run", f"{lock} scripts/abicheck.sh scripts/pkg.py",
                   f"scripts/abicheck.sh {arch} --list {incompat[1:]} --lock {lock}", f"Arch compatibility ({name})")
         build(rootimg, "bytime" if fam == "arm" else "run", f"{base} build/compression.mode build/version build/theme.toml "
-              f"build/etc.sum {ROOT_CHECKS} {licstamp}{incompat}", f"$mkrootfs finalize {rootfs} {rootimg} {lock} {lic}")
+              f"{ROOT_CHECKS} {licstamp}{incompat}", f"$mkrootfs finalize {rootfs} {rootimg} {lock} {lic}")
         if fam == "x86":
             deps = (f"{kernel} build/initramfs.img {rootimg} build/theme.toml config/grub.cfg config/grub-early.cfg "
                     f"scripts/mkimg.sh scripts/mkbootfat.sh scripts/mkdisk.sh scripts/mkgrubtheme.py scripts/mbr.py "

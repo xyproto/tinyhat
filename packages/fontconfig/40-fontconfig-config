@@ -1,0 +1,10 @@
+#!/bin/sh
+while read -r f; do
+	f=/${f#/}
+	n=${f##*/}
+	if [ -e "$f" ]; then
+		ln -sf "$f" "$1/$n"
+	elif [ "$(readlink "$1/$n")" = "$f" ]; then
+		rm -f "$1/$n"
+	fi
+done

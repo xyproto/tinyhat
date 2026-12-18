@@ -1,0 +1,11 @@
+[Trigger]
+Type = Package
+Operation = Install
+Operation = Upgrade
+Target = tipi
+Target = pacman
+
+[Action]
+Description = Writing /etc/pacman.conf from /etc/tipi.conf...
+When = PostTransaction
+Exec = /usr/lib/tipi/pacman-conf

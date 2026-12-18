@@ -2,7 +2,7 @@ pkgbase = foot
 pkgdesc = 'Fast, lightweight, and minimalistic Wayland terminal emulator'
 pkgname = $pkgbase $pkgbase-terminfo
 pkgver = 1.28.0
-pkgrel = 4
+pkgrel = 5
 url = "https://codeberg.org/dnkl/$pkgbase"
 nvchecker = source=git git=https://codeberg.org/dnkl/foot.git
 arch = i486 i686 x86_64 x86_64_v3 aarch64
@@ -17,11 +17,13 @@ source = (
     "$pkgbase::git+$url.git#tag=$pkgver"
     spawn-after-configure.patch
     configure-bounds.patch
+    foot.ini
 )
 sha256sums = (
     05a057b1145507625d9f548ae546705d58ba60cbb26a8958ce72f0b9c1bdee46
     ce806f1918fce4fad430c9f5fdca95298504930d1d38692f47f48371f0ff61e8
     271f12850c455a8c5ff07c58c8ab0737aa2b055007a9b3b9ff0d07a1a6e82c2f
+    e0fcf0ef75ee2ef7aa1f58f0a805216efa6def9856d687b869e2310d8526a49a
 )
 
 prepare {
@@ -59,6 +61,7 @@ package_foot {
     cd "$pkgbase"
     DESTDIR="$pkgdir" ninja -C build install
     rm -r "$pkgdir/usr/share/terminfo/"
+    install -Dm0644 ../foot.ini "$pkgdir/etc/xdg/foot/foot.ini"
     install -Dm0644 -t "$pkgdir/usr/share/licenses/$pkgname/" LICENSE
 }
 

@@ -1,0 +1,30 @@
+#!/bin/sh
+main() {
+	set -eu
+	root=${1-}
+	[ -x "$root/usr/bin/pacman" ] && [ -f "$root/etc/tipi.conf" ] || exit 0
+	awk '
+		function trim(s) { gsub(/^[ \t]+|[ \t]+$/, "", s); return s }
+		function flush() { if (!drop) for (j = 1; j <= n; j++) out[++m] = sec[j]; n = 0; drop = 0 }
+		{ line[++k] = $0 }
+		END {
+			line[++k] = ""
+			for (i = 1; i <= k; i++) {
+				t = trim(line[i])
+				if (t ~ /^\[.*\]$/) flush()
+				if (t == "Disabled" || t ~ /^Server[ \t]*=[ \t]*git\+/) drop = 1
+				sec[++n] = line[i]
+			}
+			flush()
+			for (i = 1; i <= m; i++) if (trim(out[i]) == "ILoveCandy") candy = 1
+			sep = ""
+			for (i = 1; i <= m; i++) {
+				printf "%s%s", sep, out[i]
+				sep = "\n"
+				if (!candy && trim(out[i]) == "[options]") { printf "\nILoveCandy"; candy = 1 }
+			}
+		}
+	' "$root/etc/tipi.conf" > "$root/etc/pacman.conf.tipi"
+	mv -f "$root/etc/pacman.conf.tipi" "$root/etc/pacman.conf"
+}
+main "$@"; exit

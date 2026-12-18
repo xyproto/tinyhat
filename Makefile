@@ -117,7 +117,7 @@ help:
 	$(call target,cross,"build the i486 pkgs of [image-orbiton] from TINYBUILDs$(comma) w/ the i486-cross toolchain")
 	$(call target,orbiton,"$(B)/tinyhat-orbiton.img with only GRUB$(comma) Linux and Orbiton$(comma) from those packages")
 	$(call target,sumcheck,"check the checksums of the files in the package directories")
-	$(call target,icons,"draw the Tiny Hat icon theme of tinyhat-desktop (scripts/mkicons.py)")
+	$(call target,icons,"draw the Tiny Hat icon theme of tinyhat-desktop (packages/tinyhat-desktop/mkicons.py)")
 	$(call target,alpine-pins,"update the pinned Alpine packages of tinyhat-alpine")
 	$(call target,abicheck,"check that our libraries export what Arch's do (ARCH=x86_64 or aarch64)")
 	$(call target,lock,"update distro.lock")
@@ -253,7 +253,7 @@ tinybuildcheck:
 	scripts/checktinybuilds.sh
 
 icons:
-	python3 scripts/mkicons.py packages/tinyhat-desktop/root/usr/share/icons/tinyhat
+	python3 packages/tinyhat-desktop/mkicons.py packages/tinyhat-desktop/root/usr/share/icons/tinyhat
 
 alpine-pins:
 	scripts/alpine-pins.sh

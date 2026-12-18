@@ -1,13 +1,13 @@
 pkgname = tinyhat-system tinyhat-sudo
 pkgver = 1
-pkgrel = 53
+pkgrel = 54
 pkgdesc = 'Tiny Hat system services, boot and maintenance scripts, and their configuration'
 arch = any
 url = https://github.com/xyproto/tinyhat
 license = BSD-3-Clause
 # The scripts use awk (nawk in the image); tinyhat-reconcile.service runs tipi
 depends = awk tipi kmscon
-backup = etc/gnutls/config etc/iwd/main.conf etc/profile.d/pvsneslib.sh etc/profile.d/tinyhat-env.sh etc/security/limits.d/90-tinyhat-audio.conf etc/tinyhat-bootsplash/activate.d/50-tinyhat
+backup = etc/adjtime etc/hostname etc/locale.conf etc/vconsole.conf etc/gnutls/config etc/iwd/main.conf etc/profile.d/pvsneslib.sh etc/profile.d/tinyhat-env.sh etc/security/limits.d/90-tinyhat-audio.conf etc/tinyhat-bootsplash/activate.d/50-tinyhat
 
 package_tinyhat-system {
     cp -a $startdir/root/. $pkgdir/
@@ -18,6 +18,15 @@ package_tinyhat-system {
         local pair = $(string split : -- $l)
         ln -s $pair[2] $pkgdir/usr/bin/$pair[1]
     }
+    for u in systemd-vconsole-setup.service systemd-nsresourced.socket systemd-nsresourced.service systemd-boot-update.service systemd-pcrmachine.service systemd-pcrphase.service systemd-pcrphase-sysinit.service ldconfig.service {
+        ln -s /dev/null $pkgdir/etc/systemd/system/$u
+    }
+    install -d $pkgdir/etc/systemd/user
+    for u in gcr-ssh-agent.socket gcr-ssh-agent.service p11-kit-server.socket p11-kit-server.service {
+        ln -s /dev/null $pkgdir/etc/systemd/user/$u
+    }
+    ln -s /usr/lib/systemd/system/multi-user.target $pkgdir/etc/systemd/system/default.target
+    ln -s bluetooth.service $pkgdir/usr/lib/systemd/system/dbus-org.bluez.service
 }
 
 package_tinyhat-sudo {

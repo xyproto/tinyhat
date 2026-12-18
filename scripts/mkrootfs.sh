@@ -40,7 +40,6 @@ case $mode in
   base)
     [ ! -e "$root" ] || chmod -R u+w "$root"
     rm -rf "$root"
-    rm -f "$root.etc.list"
     mkdir -p "$root"
     python3 scripts/pkg.py extract "$lock" "$repo" "$root" "$section"
     python3 scripts/pkg.py keep "$lock" "$repo" "$root" "$section"
@@ -67,12 +66,6 @@ case $mode in
         [ ! -e "$f" ] || scripts/x86_64-tool.sh "$strip" --strip-unneeded "$f"
       done
     done
-
-    for f in "$root"/usr/share/fontconfig/conf.default/*.conf; do
-      case ${f##*/} in 10-sub-pixel-rgb.conf) continue ;; esac
-      ln -sf "/usr/share/fontconfig/conf.default/${f##*/}" "$root/etc/fonts/conf.d/${f##*/}"
-    done
-    rm -f "$root/etc/fonts/conf.d/70-no-bitmaps-except-emoji.conf"
 
     scripts/fwprune.sh "$root"
     find "$root/usr/lib" -name '*.opt-[12].pyc' -type f -delete
@@ -126,39 +119,26 @@ case $mode in
     sed -i "s|^Architecture = auto$|Architecture = $pacarch|" "$root/etc/tipi.conf"
     grep -q "^Architecture = $pacarch$" "$root/etc/tipi.conf"
     if [ -x "$root/usr/bin/pacman" ]; then
-      sed 's|^CheckSpace$|&\nILoveCandy|' "$root/etc/tipi.conf" | awk '/^\[.*\]$/ { skip = ($0 == "[main]") } !skip' > "$root/etc/pacman.conf"
+      sh "$root/usr/lib/tipi/pacman-conf" "$root"
       grep -qx ILoveCandy "$root/etc/pacman.conf"
+      ! grep -qx '\[main\]' "$root/etc/pacman.conf"
       ! grep -q '^Server = git+' "$root/etc/pacman.conf"
     fi
     ;;
   finalize)
-    manifest=$root.etc.list
-    (cd config/etc && find . -mindepth 1 ! -type d | LC_ALL=C sort) > "$manifest.new"
-    if [ -f "$manifest" ]; then
-      comm -23 "$manifest" "$manifest.new" | while IFS= read -r p; do
-        rm -rf "$root/etc/$p"
-      done
-    fi
-    mv "$manifest.new" "$manifest"
-    cp -a config/etc/. "$root/etc/"
+    osrel=$root/usr/lib/os-release
+    sed -i -E '/^(VERSION|VERSION_ID|VARIANT|VARIANT_ID)=/d' "$osrel"
     if [ -n "${TINYHAT_VERSION-}" ]; then
-      sed -i "/^ID_LIKE=/a VERSION=\"$TINYHAT_VERSION\"\nVERSION_ID=$TINYHAT_VERSION" "$root/etc/os-release"
+      sed -i "/^ID_LIKE=/a VERSION=\"$TINYHAT_VERSION\"\nVERSION_ID=$TINYHAT_VERSION" "$osrel"
     fi
     if label=$(python3 "$top/scripts/distro.py" platform "$platform" label 2> /dev/null); then
-      sed -i "/^ID_LIKE=/a VARIANT=\"$label\"\nVARIANT_ID=$platform" "$root/etc/os-release"
+      sed -i "/^ID_LIKE=/a VARIANT=\"$label\"\nVARIANT_ID=$platform" "$osrel"
     fi
+    [ "$(readlink "$root/etc/os-release")" = ../usr/lib/os-release ]
     rm -f "$root/usr/share/tinyhat/arch-incompatible"
     if [ -f "$top/build/arch-incompatible-$platform.txt" ]; then
       install -Dm644 "$top/build/arch-incompatible-$platform.txt" "$root/usr/share/tinyhat/arch-incompatible"
     fi
-    # Modes from the checkout depend on the umask of whoever cloned it (cp -a copies config/etc's own mode to /etc too)
-    (cd config/etc && find .) | while IFS= read -r p; do
-      if [ -d "config/etc/$p" ]; then
-        chmod 755 "$root/etc/$p"
-      else
-        chmod 644 "$root/etc/$p"
-      fi
-    done
     mkdir -p "$root/usr/share/licenses/tinyhat"
     cp -a "$licdir/." "$root/usr/share/licenses/tinyhat/"
 
@@ -167,7 +147,6 @@ case $mode in
       exit 1
     fi
     touch -d "$epoch" "$root/usr/lib/clock-epoch"
-    [ ! -x "$root/usr/bin/fish" ] || grep -qx /usr/bin/fish "$root/etc/shells" || printf '/bin/fish\n/usr/bin/fish\n' >> "$root/etc/shells"
     term=$(sed -n 's/^term=//p' "$root/etc/xdg/foot/foot.ini")
     [ -f "$root/usr/share/terminfo/${term%"${term#?}"}/$term" ]
 
@@ -185,6 +164,7 @@ systemd-hwdb update --usr
 for d in /usr/share/fonts /usr/local/share/fonts; do
   [ ! -d "$d" ] || find "$d" -type d -exec sh -c '"'"'for d; do touch -m -d "@$(stat -c %Y "$d")" "$d"; done'"'"' sh {} +
 done
+find /usr/share/fontconfig/conf.default -name "*.conf" | /usr/share/libalpm/scripts/40-fontconfig-config /etc/fonts/conf.d
 fc-cache -s -f
 update-ca-trust
 if command -v glib-compile-schemas >/dev/null; then glib-compile-schemas /usr/share/glib-2.0/schemas; fi
@@ -204,15 +184,8 @@ for t in /usr/share/icons/*/; do
   [ -f "$t/index.theme" ] && gtk-update-icon-cache -q -f "$t" 2>/dev/null || true
 done
 rm -rf /home/tinyhat
-if ! grep -q '^tinyhat:' /etc/passwd; then
-  shell=/usr/bin/bash
-  [ ! -x /usr/bin/fish ] || shell=/usr/bin/fish
-  useradd -m -u 1000 -U -G wheel,audio,video,input,games,lp,storage,optical,uucp -s "$shell" tinyhat
-fi
-mkdir -p /home/tinyhat/downloads
-cp -a /etc/skel/. /home/tinyhat/
-chown -R tinyhat:tinyhat /home/tinyhat
-chown tinyhat:tinyhat /home/tinyhat/downloads
+systemd-sysusers /usr/share/tinyhat/user.sysusers
+systemd-tmpfiles --create /usr/share/tinyhat/user.tmpfiles
 if [ -z "${TINYHAT_CROSS-}" ]; then
   echo tinyhat:tinyhat | chpasswd
   passwd -l root >/dev/null
@@ -222,13 +195,9 @@ else
 fi
 systemctl preset-all >/dev/null 2>&1
 systemctl --global preset-all >/dev/null 2>&1
-ln -sf /usr/lib/systemd/system/bluetooth.service /etc/systemd/system/dbus-org.bluez.service
-ln -sf ../run/systemd/resolve/stub-resolv.conf /etc/resolv.conf
-systemctl mask systemd-vconsole-setup.service systemd-nsresourced.socket systemd-nsresourced.service systemd-boot-update.service systemd-pcrmachine.service systemd-pcrphase.service systemd-pcrphase-sysinit.service ldconfig.service 2>/dev/null || true
-systemctl --global mask gcr-ssh-agent.socket gcr-ssh-agent.service p11-kit-server.socket p11-kit-server.service 2>/dev/null || true
-systemctl set-default multi-user.target
 '
 
+    [ -x "$root$(awk -F: '$1 == "tinyhat" { print $7 }' "$root/etc/passwd")" ]
     : > "$root/etc/machine-id"
     find "$root/var/cache" "$root/var/log" -mindepth 1 -maxdepth 1 ! -path "$root/var/cache/fontconfig" -exec rm -rf {} +
     mkdir -p "$root/media" "$root/persist" "$root/etc/dropbear" "$root/var/lib/tinyhat"

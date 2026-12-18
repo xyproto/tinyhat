@@ -225,7 +225,7 @@ push_cache() {
 finalize_here() {
 	local v=$1
 	step "$v: finalizing the root file system on this machine"
-	scripts/userns.sh sh -c 'chmod -R u+w "build/rootfs-$1" 2>/dev/null; rm -rf "build/rootfs-$1" "build/rootfs-$1.etc.list"' sh "$v"
+	scripts/userns.sh sh -c 'chmod -R u+w "build/rootfs-$1" 2>/dev/null; rm -rf "build/rootfs-$1"' sh "$v"
 	rsync -a --delete "build:packagetest/tree/build/rootfs-$v/" "build/rootfs-$v/" || die "$v: copying the root file system failed"
 	rsync -a --delete "build:packagetest/tree/build/licenses-$v/" "build/licenses-$v/" || die "$v: copying the licenses failed"
 	rsync -a "build:packagetest/tree/build/rootfs-$v.lock" build/ || die "$v: copying the lock failed"
