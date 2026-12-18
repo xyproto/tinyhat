@@ -2,7 +2,7 @@ pkgbase = foot
 pkgdesc = 'Fast, lightweight, and minimalistic Wayland terminal emulator'
 pkgname = $pkgbase $pkgbase-terminfo
 pkgver = 1.28.0
-pkgrel = 3
+pkgrel = 4
 url = "https://codeberg.org/dnkl/$pkgbase"
 nvchecker = source=git git=https://codeberg.org/dnkl/foot.git
 arch = i486 i686 x86_64 x86_64_v3 aarch64
@@ -13,8 +13,22 @@ makedepends = (
 )
 optdepends = 'libutempter: utmp logging'
 flags = arch
-source = "$pkgbase::git+$url.git#tag=$pkgver"
-sha256sums = 05a057b1145507625d9f548ae546705d58ba60cbb26a8958ce72f0b9c1bdee46
+source = (
+    "$pkgbase::git+$url.git#tag=$pkgver"
+    spawn-after-configure.patch
+    configure-bounds.patch
+)
+sha256sums = (
+    05a057b1145507625d9f548ae546705d58ba60cbb26a8958ce72f0b9c1bdee46
+    ce806f1918fce4fad430c9f5fdca95298504930d1d38692f47f48371f0ff61e8
+    271f12850c455a8c5ff07c58c8ab0737aa2b055007a9b3b9ff0d07a1a6e82c2f
+)
+
+prepare {
+    cd "$pkgbase"
+    patch -Np1 -i ../spawn-after-configure.patch
+    patch -Np1 -i ../configure-bounds.patch
+}
 
 build {
     cd "$pkgbase"

@@ -1,0 +1,71 @@
+diff --git a/render.c b/render.c
+index 2bc4414..dbded1c 100644
+--- a/render.c
++++ b/render.c
+@@ -4560,6 +4560,9 @@ render_resize(struct terminal *term, int width, int height, uint8_t opts)
+         set_size_from_grid(term, &width, &height, term->cols, term->rows);
+     }
+ 
++    const bool choose_width = width == 0;
++    const bool choose_height = height == 0;
++
+     if (width == 0) {
+         /* The compositor is letting us choose the width */
+         if (term->stashed_width != 0) {
+@@ -4614,6 +4617,27 @@ render_resize(struct terminal *term, int width, int height, uint8_t opts)
+         }
+     }
+ 
++    if (choose_width && term->window->bounds_width > 0) {
++        int max_width = term->window->bounds_width;
++
++        if (wayl_win_csd_borders_visible(term->window))
++            max_width -= 2 * term->conf->csd.border_width_visible;
++
++        width = min(width, (int)roundf(max_width * scale));
++    }
++
++    if (choose_height && term->window->bounds_height > 0) {
++        int max_height = term->window->bounds_height;
++
++        if (wayl_win_csd_titlebar_visible(term->window))
++            max_height -= term->conf->csd.title_height;
++
++        if (wayl_win_csd_borders_visible(term->window))
++            max_height -= 2 * term->conf->csd.border_width_visible;
++
++        height = min(height, (int)roundf(max_height * scale));
++    }
++
+     /* Don't shrink grid too much */
+     const int min_cols = 1;
+     const int min_rows = 1;
+diff --git a/wayland.c b/wayland.c
+index f15c168..3957929 100644
+--- a/wayland.c
++++ b/wayland.c
+@@ -982,7 +982,9 @@ xdg_toplevel_configure_bounds(void *data,
+                               struct xdg_toplevel *xdg_toplevel,
+                               int32_t width, int32_t height)
+ {
+-    /* TODO: ensure we don't pick a bigger size */
++    struct wl_window *win = data;
++    win->bounds_width = width;
++    win->bounds_height = height;
+ }
+ #endif
+ 
+diff --git a/wayland.h b/wayland.h
+index 11a3836..9de0445 100644
+--- a/wayland.h
++++ b/wayland.h
+@@ -445,6 +445,9 @@ struct wl_window {
+         enum csd_mode csd_mode;
+     } configure;
+ 
++    int bounds_width;
++    int bounds_height;
++
+     int resize_timeout_fd;
+ };
+ 

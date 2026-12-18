@@ -1,7 +1,6 @@
 pkgname = tipi
-_commit = 4470733a1ae1c859af6b7077bce69118751e6510
-pkgver = 0.4.0.r1.g4470733
-pkgrel = 2
+pkgver = 0.4.1
+pkgrel = 1
 pkgdesc = 'Package manager with ABI-level dependency checks, rollback and diff upgrades'
 arch = i486 i686 x86_64 x86_64_v3 aarch64
 url = https://github.com/xyproto/tipi
@@ -13,24 +12,16 @@ replaces = pkg
 backup = etc/tipi.conf
 options = '!buildflags'
 source = (
-    "tipi-$_commit.tar.gz::https://github.com/xyproto/tipi/archive/$_commit.tar.gz"
+    "tipi-$pkgver.tar.gz::https://github.com/xyproto/tipi/archive/refs/tags/v$pkgver.tar.gz"
     pacman.conf
-    unreleased.patch
 )
 sha256sums = (
-    1d480ad5a8bbf9c81d0d7ee65cf094355803f6fb9f6296829598e20e68f16971
-    297f5e2bc1071890e26465040c8f24ef0a710436c77739a74ad8299f1b90eb0b
-    f3d2949dfb3f750af83e25e08603f6fafb41090d297ad1fac0c02fd445dc7d23
+    33a2b35799eb2e02197a06ae451f54f0b89dcbbdad9a550911673e51a930d3e4
+    59d279b680cbc1317c296db366367b83105e5b4e1d1775f2ea6f72aa9cd686fa
 )
 
-
-prepare {
-    cd tipi-$_commit
-    patch -Np1 -i ../unreleased.patch
-}
-
 build {
-    cd tipi-$_commit
+    cd tipi-$pkgver
     local export GOROOT = /usr/lib/go-tinyhat
     test -d $GOROOT || GOROOT = /usr/lib/go
     local export GOPATH = "$srcdir/gopath"
@@ -65,5 +56,5 @@ package {
             printf '\n[aur]\nInclude = /etc/pacman.d/mirrorlist\n' >> "$pkgdir/etc/tipi.conf"
         }
     }
-    install -Dm644 tipi-$_commit/LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+    install -Dm644 tipi-$pkgver/LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
 }

@@ -1,0 +1,125 @@
+diff --git a/terminal.c b/terminal.c
+index beee1f9..e042676 100644
+--- a/terminal.c
++++ b/terminal.c
+@@ -1168,6 +1168,56 @@ static void fdm_client_terminated(
+ 
+ static const int PTY_OPEN_FLAGS = O_RDWR | O_NOCTTY;
+ 
++static char **
++strv_dup(const char *const *v)
++{
++    if (v == NULL)
++        return NULL;
++
++    size_t count = 0;
++    while (v[count] != NULL)
++        count++;
++
++    char **copy = xcalloc(count + 1, sizeof(copy[0]));
++    for (size_t i = 0; i < count; i++)
++        copy[i] = xstrdup(v[i]);
++    return copy;
++}
++
++static void
++strv_free(char **v)
++{
++    if (v == NULL)
++        return;
++    for (char **p = v; *p != NULL; p++)
++        free(*p);
++    free(v);
++}
++
++static void
++spawn_client(struct terminal *term)
++{
++    term->spawn.pending = false;
++    term->slave = slave_spawn(
++        term->ptmx, term->spawn.argc, term->cwd, term->spawn.argv,
++        (const char *const *)term->spawn.envp, &term->conf->env_vars,
++        term->conf->term, term->conf->shell, term->conf->login_shell,
++        &term->conf->notifications);
++
++    strv_free(term->spawn.argv);
++    strv_free(term->spawn.envp);
++    term->spawn.argv = NULL;
++    term->spawn.envp = NULL;
++
++    if (term->slave == -1) {
++        term->spawn.failed = true;
++        term_shutdown(term);
++        return;
++    }
++
++    reaper_add(term->reaper, term->slave, &fdm_client_terminated, term);
++}
++
+ struct terminal *
+ term_init(const struct config *conf, struct fdm *fdm, struct reaper *reaper,
+           struct wayland *wayl, const char *foot_exe, const char *cwd,
+@@ -1435,16 +1485,10 @@ term_init(const struct config *conf, struct fdm *fdm, struct reaper *reaper,
+     add_utmp_record(conf, reaper, ptmx);
+ 
+     if (!pty_path) {
+-        /* Start the slave/client */
+-        if ((term->slave = slave_spawn(
+-                 term->ptmx, argc, term->cwd, argv, envp, &conf->env_vars,
+-                 conf->term, conf->shell, conf->login_shell,
+-                 &conf->notifications)) == -1)
+-        {
+-            goto err;
+-        }
+-
+-        reaper_add(term->reaper, term->slave, &fdm_client_terminated, term);
++        term->spawn.pending = true;
++        term->spawn.argc = argc;
++        term->spawn.argv = strv_dup((const char *const *)argv);
++        term->spawn.envp = strv_dup(envp);
+     }
+ 
+     /* Guess scale; we're not mapped yet, so we don't know on which
+@@ -1514,6 +1558,9 @@ term_window_configured(struct terminal *term)
+ 
+         const bool gamma_correct = wayl_do_linear_blending(term->wl, term->conf);
+         LOG_INFO("gamma-correct blending: %s", gamma_correct ? "enabled" : "disabled");
++
++        if (term->spawn.pending)
++            spawn_client(term);
+     }
+ }
+ 
+@@ -1950,10 +1997,12 @@ term_destroy(struct terminal *term)
+ 
+     free(term->foot_exe);
+     free(term->cwd);
++    strv_free(term->spawn.argv);
++    strv_free(term->spawn.envp);
+     free(term->mouse_user_cursor);
+     free(term->color_stack.stack);
+ 
+-    int ret = EXIT_SUCCESS;
++    int ret = term->spawn.failed ? EXIT_FAILURE : EXIT_SUCCESS;
+ 
+     if (term->slave > 0) {
+         /* We'll deal with this explicitly */
+diff --git a/terminal.h b/terminal.h
+index 32145ca..066a837 100644
+--- a/terminal.h
++++ b/terminal.h
+@@ -834,6 +834,14 @@ struct terminal {
+     char *foot_exe;
+     char *cwd;
+ 
++    struct {
++        bool pending;
++        bool failed;
++        int argc;
++        char **argv;
++        char **envp;
++    } spawn;
++
+     bool grapheme_shaping;
+     bool size_notifications;
+ };

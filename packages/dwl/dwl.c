@@ -120,7 +120,7 @@ enum { XDGShell, LayerShell, X11 }; /* client types */
 enum { LyrBg, LyrBottom, LyrTile, LyrFloat, LyrTop, LyrFS, LyrUnmanaged, LyrOverlay,
 	LyrIMPopup, LyrBlock, NUM_LAYERS }; /* scene layers */
 enum { AxisUp, AxisRight, AxisDown, AxisLeft };
-enum { ClkTagBar, ClkLtSymbol, ClkStatus, ClkTitle, ClkClient, ClkRoot, ClkMenu, ClkTab, ClkNone }; /* clicks */
+enum { ClkTagBar, ClkLtSymbol, ClkStatus, ClkTitle, ClkClient, ClkRoot, ClkMenu, ClkTab, ClkBorder, ClkNone }; /* clicks */
 
 typedef union {
 	int i;
@@ -198,7 +198,7 @@ typedef struct {
 	struct wlr_box presnap;
 	int issnapped, ismaximized, maxfloating, isrulefloat, nofocus;
 	long long flipt0;
-	int flips, nogamemode, usermoved, placew, placeh, automax, selfsized;
+	int flips, nogamemode, usermoved, placew, placeh, automax, selfsized, mapping;
 	float renderscale;
 	int boostable, boosted, savednice, savedgroup;
 	struct wlr_scene_buffer *tab;
@@ -459,7 +459,6 @@ static void handlesig(int signo);
 static int reloadkeymap(int signo, void *data);
 static void destroymemberkb(struct wl_listener *listener, void *data);
 static void nextbackground(const Arg *arg);
-static void rootmiddle(const Arg *arg);
 static void rootright(const Arg *arg);
 static void setfilter(struct wlr_scene_buffer *buffer, int sx, int sy, void *data);
 static void unblocksignals(void);
@@ -544,6 +543,7 @@ static void toggletag(const Arg *arg);
 static void toggleview(const Arg *arg);
 static void toggletagstyle(const Arg *arg);
 static void toggletabs(const Arg *arg);
+static Client *borderat(double x, double y);
 static void viewstep(const Arg *arg);
 static void volumestep(const Arg *arg);
 static void unlocksession(struct wl_listener *listener, void *data);
@@ -1438,12 +1438,6 @@ doodlereset(void)
 }
 
 static void
-rootmiddle(const Arg *arg)
-{
-	doodlereset();
-}
-
-static void
 rootright(const Arg *arg)
 {
 	if (doodlereset())
@@ -2320,6 +2314,8 @@ buttonpress(struct wl_listener *listener, void *data)
 		arg.v = c;
 	} else if (c)
 		click = ClkClient;
+	else if ((c = borderat(cursor->x, cursor->y)))
+		click = ClkBorder;
 	else if (!ondesktop(cursor->x, cursor->y))
 		click = ClkNone; /* a border, a letterbox, a layer surface or the bar */
 
@@ -2804,6 +2800,8 @@ commitnotify(struct wl_listener *listener, void *data)
 		c->renderscale = clientrenderscale(c);
 		if (c->mon) {
 			client_set_scale(client_surface(c), c->renderscale > 0 ? c->renderscale : c->mon->wlr_output->scale);
+			client_set_bounds(c, c->mon->w.width * 19 / 20 - 2 * (int)borderpx,
+					c->mon->w.height * 19 / 20 - 2 * (int)borderpx);
 		}
 		setmon(c, NULL, 0); /* Make sure to reapply rules in mapnotify() */
 
@@ -6615,6 +6613,26 @@ settabs(int on)
 	drawbars();
 }
 
+Client *
+borderat(double x, double y)
+{
+	Client *c;
+	struct wlr_box g;
+	int slack = 3;
+	wl_list_for_each(c, &fstack, flink) {
+		if (!c->mon || !VISIBLEON(c, c->mon) || c->bw <= 0 || c->isfullscreen || client_is_unmanaged(c))
+			continue;
+		g = c->geom;
+		if (x < g.x - slack || x >= g.x + g.width + slack || y < g.y - slack || y >= g.y + g.height + slack)
+			continue;
+		if (x >= g.x + (int)c->bw && x < g.x + g.width - (int)c->bw
+				&& y >= g.y + (int)c->bw && y < g.y + g.height - (int)c->bw)
+			return NULL;
+		return c;
+	}
+	return NULL;
+}
+
 void
 toggletabs(const Arg *arg)
 {
@@ -7532,12 +7550,14 @@ mapnotify(struct wl_listener *listener, void *data)
 	 * we always consider floating, clients that have parent and thus
 	 * we set the same tags and monitor as its parent.
 	 * If there is no parent, apply rules */
+	c->mapping = 1;
 	if ((p = client_get_parent(c))) {
 		c->isfloating = 1;
 		setmon(c, p->mon, p->tags);
 	} else {
 		applyrules(c);
 	}
+	c->mapping = 0;
 	if (c->mon && !c->isfullscreen && (c->isfloating || !c->mon->lt[c->mon->sellt]->arrange)) {
 		Client *o;
 		int moved = 1, step = 32;
@@ -8080,6 +8100,7 @@ resize(Client *c, struct wlr_box geo, int interact)
 {
 	struct wlr_box *bbox;
 	struct wlr_box clip;
+	int placing;
 
 	if (!c->mon || !client_surface(c)->mapped)
 		return;
@@ -8087,7 +8108,9 @@ resize(Client *c, struct wlr_box geo, int interact)
 	bbox = interact ? &sgeom : &c->mon->w;
 	c->bw = c->isfullscreen || c->ismaximized || soletiled(c) ? 0 : borderpx;
 
-	client_set_bounds(c, geo.width, geo.height);
+	placing = c->mapping && !c->isfullscreen && (c->isfloating || !c->mon->lt[c->mon->sellt]->arrange);
+	if (!placing)
+		client_set_bounds(c, geo.width - 2 * (int)c->bw, geo.height - 2 * (int)c->bw);
 	c->geom = geo;
 	applybounds(c, bbox);
 	if (tabbed(c) && !(c == grabc && (cursor_mode == CurMove || cursor_mode == CurResize))
@@ -8109,10 +8132,10 @@ resize(Client *c, struct wlr_box geo, int interact)
 	wlr_scene_node_set_position(&c->border[2]->node, 0, c->bw);
 	wlr_scene_node_set_position(&c->border[3]->node, c->geom.width - c->bw, c->bw);
 
-	if (c->selfsized && !client_is_x11(c) && !c->isfullscreen && !c->ismaximized && !c->issnapped
+	if (!placing && c->selfsized && !client_is_x11(c) && !c->isfullscreen && !c->ismaximized && !c->issnapped
 			&& (c->isfloating || !c->mon->lt[c->mon->sellt]->arrange))
 		client_set_size(c, 0, 0);
-	else
+	else if (!placing)
 		client_set_size(c, c->geom.width - 2 * c->bw, c->geom.height - 2 * c->bw);
 	client_get_clip(c, &clip);
 	wlr_scene_subsurface_tree_set_clip(&c->scene_surface->node, &clip);

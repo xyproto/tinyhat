@@ -270,7 +270,7 @@ static const Key keys[] = {
 
 static const Button buttons[] = {
     { ClkLtSymbol, 0,      BTN_LEFT,   togglelayout,   {0} },
-    { ClkLtSymbol, 0,      BTN_RIGHT,  toggletabs,     {0} },
+    { ClkBorder,   0,      BTN_LEFT,   toggletabs,     {0} },
     { ClkTab,      0,      BTN_LEFT,   tabpress,       {0} },
     { ClkTab,      WLR_MODIFIER_SHIFT, BTN_LEFT, tabslide, {0} },
     { ClkTab,      0,      BTN_MIDDLE, taskclose,      {0} },
@@ -278,11 +278,10 @@ static const Button buttons[] = {
     { ClkTitle,    0,      BTN_MIDDLE, taskclose,      {0} },
     { ClkTitle,    0,      BTN_RIGHT,  taskclick,      {0} },
     { ClkRoot,     0,      BTN_RIGHT,  rootright,      {0} },
-    { ClkRoot,     0,      BTN_MIDDLE, rootmiddle,     {0} },
     { ClkMenu,     0,      BTN_LEFT,   spawn,          {.v = barmenucmd} },
     { ClkMenu,     0,      BTN_RIGHT,  spawn,          {.v = resolutioncmd} },
     { ClkClient,   MODKEY, BTN_LEFT,   moveresize,     {.ui = CurMove} },
-    { ClkClient,   MODKEY, BTN_MIDDLE, togglefloating, {0} },
+    { ClkClient,   MODKEY, BTN_MIDDLE, killclient,     {0} },
     { ClkClient,   MODKEY, BTN_RIGHT,  moveresize,     {.ui = CurResize} },
     { ClkClient,   WLR_MODIFIER_ALT, BTN_LEFT,  moveresize, {.ui = CurMove} },
     { ClkClient,   WLR_MODIFIER_ALT, BTN_RIGHT, moveresize, {.ui = CurResize} },
