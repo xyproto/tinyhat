@@ -1,6 +1,6 @@
 pkgname = tinyhat-achievement
 pkgver = 1
-pkgrel = 9
+pkgrel = 10
 pkgdesc = 'Tiny Hat achievements, and a toast for showing one with an image and text'
 arch = i486 i686 x86_64 x86_64_v3 aarch64
 url = https://github.com/xyproto/tinyhat
@@ -18,7 +18,6 @@ source = (
     go-black-ahead
     doodle-heart
     doodle-circle
-    doodle-pentagram
     doodle-flame
     doodle-square
     doodle-spiral
@@ -39,7 +38,6 @@ sha256sums = (
     b85718dfe3f88133f0631bd26cfa247c33f650e3d915724c0b66e8c70a86829c
     e42ec15691e5f6dd93aaf16aae850eb5be6e26e62c798c4d6d42370771465937
     2e5558f9dfc27ae346e89c1ef347b486d206e74d58d9fbba2af516c4f7677073
-    c1b756d39d4ff46f92ee0f53497d5a7932dac2683aedb7fa1e8b6f03c22727ed
     33bc19dc90fc0b1b6d948ca543a65773f301b5714808cafa91b11d06ed344875
     4b0b09ee1cc0bff7fb84e07de724871a413ac4929919a6a5e90b76cbfd3f9647
     e01ae672cf7830972037159267774c186b9f046a78c0379b684037f11b7b448b
@@ -61,5 +59,5 @@ package {
     install -Dm755 -t "$pkgdir/usr/bin" tinyhat-achieve tinyhat-achievements
     sed -i "s/@VERSION@/$pkgver-$pkgrel/" "$pkgdir/usr/bin/tinyhat-achieve"
     install -Dm644 -t "$pkgdir/usr/share/applications" tinyhat-achievements-on.desktop tinyhat-achievements-off.desktop
-    install -Dm644 -t "$pkgdir/usr/share/tinyhat/achievements" go-black-ahead go-win typewriter go-tutorial cavestory steelsky doodle-heart doodle-circle doodle-pentagram doodle-flame doodle-square doodle-spiral
+    install -Dm644 -t "$pkgdir/usr/share/tinyhat/achievements" go-black-ahead go-win typewriter go-tutorial cavestory steelsky doodle-heart doodle-circle doodle-flame doodle-square doodle-spiral
 }
