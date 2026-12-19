@@ -10,24 +10,13 @@
 - [ ] Support Windows games also on aarch64 and RISC-V by using `tinywine`.
 - [ ] Add a RISC-V (riscv64) release of Tiny Hat.
 - [ ] Split out all custom Tiny Hat programs into one or more separate repos.
-- [ ] In the Game Explorer, only wine/package jobs needs to wait for each other, the rest can run
-      in parallel without a "Please wait, another installation is running" message.
 - [ ] Add `tinyhat-tiles`, a C+GTK4 or C+SDL3 tile editor that reads and writes Tiled TMJ/TMX
       and exports C arrays for GBA and SNES.
-- [ ] Make DOSBox-X run `keyb` with the current keyboard layout at start, like `keyb no` for Norwegian.
-- [ ] Remove DXVK from existing Wine prefixes in the Game Library when there is no Vulkan driver.
-- [ ] Do not strip the RISC-V and C67 runtime libraries in the tcc package.
 - [ ] Use `lowres-launcher` for more slow SDL games, like for `sasteroids` and `koules`.
-- [ ] Add a fallback mirror for locking the aarch64 build environment, for when one ALARM mirror fails.
 - [ ] Add `hello` and `turtle` Brim projects, using SDL3 or raylib, to the default `~/brimprojects`.
 - [ ] Check that Alt+Shift+W quits the emulators started from Orbiton when booting into Orbiton directly.
 - [ ] Make the CHIP-8 example run when booting into Orbiton directly, where it now shows only a mouse pointer.
-- [ ] Add a one-program mode to dwl, so that Orbiton can start GTK programs like zathura when booting into Orbiton.
-- [ ] Stop low-RAM thrashing freezes (like Battle.net + Files on 463 MB) by setting `/sys/kernel/mm/lru_gen/min_ttl_ms` at boot.
-- [ ] Make earlyoom kill Wine programs first and avoid dwl, the session and systemd (`--prefer` and `--avoid`).
 - [ ] Kill the largest program on long memory pressure stalls (PSI), with systemd-oomd or a small C daemon, if a freeze remains.
-- [ ] Use a smaller zram swap (a quarter of RAM) on computers with less than 512 MB RAM.
-- [ ] Show clearly which program was killed or frozen, and why (low memory), when the OOM killer or a pressure kill acts.
 
 ### For 1.0.13
 
