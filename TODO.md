@@ -12,7 +12,6 @@
 ### For 1.0.12
 
 - [ ] Consider enabling 3D acceleration for the OVA files, together with checking if kitty, GLFW etc still work.
-- [ ] Add `hello` and `turtle` Brim projects, using SDL3 or raylib, to the default `~/brimprojects`.
 - [ ] Use tiny386 upstream master + tinywine v0.0.3.
 - [ ] Support Windows games also on aarch64 by using `tinywine`.
 - [ ] Use `lowres-launcher` for more slow SDL games, like for `sasteroids` and `koules`.
