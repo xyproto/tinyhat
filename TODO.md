@@ -8,6 +8,9 @@
 - [ ] Check if `sasteroids` still have performance issues on the sempron test machine.
 - [ ] Check if `koules` still have timing/sound issues on the sempron test machine (I think it's solved, but double check).
 - [ ] Add an `ok` alias or symlink for `true`.
+- [ ] Let the i486 QEMU test on an emulated 486 CPU pass on the serial login, instead of waiting for the desktop.
+- [ ] Find out why the aarch64 QEMU test reaches the desktop but gives no health report.
+- [ ] Make koules save `.koules-levels` and `.koules-sdl-controls` in `~/.config/koules` instead of in `$HOME`.
 
 ### For 1.0.12
 
@@ -20,6 +23,18 @@
       in parallel without a "Please wait, another installation is running" message.
 - [ ] Add Tiled, or a similar application written in C+GTK4.
 - [ ] Make DOSBox-X run `keyb` with the current keyboard layout at start, like `keyb no` for Norwegian.
+- [ ] Treat the "Experimental development packages" warning as first time help, hidden when first time help is off.
+- [ ] Remove DXVK from existing Wine prefixes in the Game Library when there is no Vulkan driver.
+- [ ] Do not strip the RISC-V and C67 runtime libraries in the tcc package.
+- [ ] Use `lowres-launcher` for more slow SDL games, like for `sasteroids` and `koules`.
+- [ ] Add a fallback mirror for locking the aarch64 build environment, for when one ALARM mirror fails.
+- [ ] Add `hello` and `turtle` Brim projects, using SDL3 or raylib, to the default `~/brimprojects`.
+- [ ] Create `/run/user/1000` and set `XDG_RUNTIME_DIR` at boot when booting straight into Orbiton (needed by ZSNES, VICE and others).
+- [ ] Make Alt+Shift+W quit every fullscreen emulator that Orbiton can start (VICE, octo, mGBA, Fuse, DOSBox-X, ZSNES, Nestopia), patched per emulator.
+- [ ] Make the CHIP-8 example run when booting into Orbiton directly, where it now shows only a mouse pointer.
+- [ ] Stop DOSBox-X from defaulting to `SDL_VIDEODRIVER=x11` on Linux, so that it runs on KMS when booting into Orbiton.
+- [ ] Add a one-program mode to dwl, so that Orbiton can start GTK programs like zathura when booting into Orbiton.
+- [ ] Fix the VICE errors when it is started from Orbiton: `tinyhat-usable`, `vice.log` and DriveROM.
 
 ### For a future version
 
