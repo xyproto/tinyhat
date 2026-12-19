@@ -1,5 +1,6 @@
 ## Plans
 
+- [ ] Use tiny386 with the wine patch + tinywine v0.0.1.
 - [ ] Not all windows can be maximized. Do nothing for the ones that would end up with the same
       window size.
 - [ ] Support Windows games also on aarch64 and RISC-V by using `tinywine`.
