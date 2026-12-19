@@ -1,0 +1,23 @@
+--- a/lib/armflush.c
++++ b/lib/armflush.c
+@@ -57,7 +57,20 @@
+ #elif defined __aarch64__
+ void __clear_cache(void *beg, void *end)
+ {
++#ifdef __TINYC__
+     __arm64_clear_cache(beg, end);
++#else
++    unsigned long ctr, d, i, p;
++    __asm__ volatile ("mrs %0, ctr_el0" : "=r"(ctr));
++    d = 4ul << ((ctr >> 16) & 15);
++    i = 4ul << (ctr & 15);
++    for (p = (unsigned long)beg & -d; p < (unsigned long)end; p += d)
++        __asm__ volatile ("dc cvau, %0" :: "r"(p) : "memory");
++    __asm__ volatile ("dsb ish" ::: "memory");
++    for (p = (unsigned long)beg & -i; p < (unsigned long)end; p += i)
++        __asm__ volatile ("ic ivau, %0" :: "r"(p) : "memory");
++    __asm__ volatile ("dsb ish\n\tisb" ::: "memory");
++#endif
+ }
+ 
+ /* ------------------------------------------------------------- */

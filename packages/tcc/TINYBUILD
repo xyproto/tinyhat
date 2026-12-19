@@ -1,6 +1,6 @@
 pkgname = tcc
 pkgver = 0.9.27.r1498.g3d75aa81
-pkgrel = 3
+pkgrel = 4
 pkgdesc = 'Tiny C Compiler (tinycc)'
 arch = i486 i686 x86_64 x86_64_v3 aarch64
 url = https://bellard.org/tcc/
@@ -12,16 +12,19 @@ options = docs staticlibs '!elfcheck'
 source = (
     'git+https://repo.or.cz/tinycc.git#commit=3d75aa81765c1231b00a54249e3febb3619f0fb0'
     stack-align.patch
+    armflush-gcc.patch
 )
 sha256sums = (
     4354b2df87034602cdc9c1e3c7e56f56c6c961fbd41c32f5585c448fea92109a
     a4d6e1f9a99446dc56cb1cffde991ec6f7ab0b3807f0a203a58c2f543305787a
+    6fea93b52e01af0ed90c1556fa07caa61f381a9f213ce074fb82d860566da51e
 )
 flags = arch
 _commit = 3d75aa81765c1231b00a54249e3febb3619f0fb0
 
 prepare {
     patch -d tinycc -Np1 -i "$srcdir/stack-align.patch"
+    patch -d tinycc -Np1 -i "$srcdir/armflush-gcc.patch"
 }
 
 build {
@@ -31,8 +34,6 @@ build {
             --cross-prefix=$(string replace -r -- 'gcc$' '' $CC) --cc=gcc --cpu=$CARCH
         sed -i /CONFIG_TRIPLET/d config.h
         ! grep -q CONFIG_TRIPLET config.h
-        sed -i 's/^#if !defined __riscv && !defined __APPLE__$/& \&\& defined __TINYC__/' lib/lib-arm64.c
-        grep -q '__APPLE__ && defined __TINYC__$' lib/lib-arm64.c
         make CC=$CC_FOR_BUILD c2str.exe
         make $CARCH-libtcc1-usegcc=yes arm64-libtcc1-usegcc=yes
         return
