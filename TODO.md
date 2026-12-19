@@ -1,40 +1,43 @@
 ## Plans
 
-### For 1.0.12
+### Testing
 
 - [ ] Test gamepad navigation on the Sempron.
 - [ ] Check that `sudo pacman -S kitty`, `firefox` and `lutris` work after boot.
 - [ ] Check if `sasteroids` still have performance issues on the sempron test machine.
 - [ ] Check if `koules` still have timing/sound issues on the sempron test machine (I think it's solved, but double check).
 - [ ] Check on the Sempron that Wine games like Eternal Daughter stay fullscreen and scaled, now that dwl keeps the display mode for Wine.
-- [ ] Use tiny386 upstream master + tinywine v0.0.3.
-- [ ] Support Windows games also on aarch64 and RISC-V by using `tinywine`.
-- [ ] Split out all custom Tiny Hat programs into one or more separate repos.
-- [ ] Add `tinyhat-tiles`, a C+GTK4 or C+SDL3 tile editor that reads and writes Tiled TMJ/TMX
-      and exports C arrays for GBA and SNES.
-- [ ] Use `lowres-launcher` for more slow SDL games, like for `sasteroids` and `koules`.
-- [ ] Add `hello` and `turtle` Brim projects, using SDL3 or raylib, to the default `~/brimprojects`.
 - [ ] Check that Alt+Shift+W quits the emulators started from Orbiton when booting into Orbiton directly.
+
+### For 1.0.12
+
+- [ ] Consider enabling 3D acceleration for the OVA files, together with checking if kitty, GLFW etc still work.
+- [ ] Add `hello` and `turtle` Brim projects, using SDL3 or raylib, to the default `~/brimprojects`.
+- [ ] Use tiny386 upstream master + tinywine v0.0.3.
+- [ ] Support Windows games also on aarch64 by using `tinywine`.
+- [ ] Use `lowres-launcher` for more slow SDL games, like for `sasteroids` and `koules`.
 - [ ] Make the CHIP-8 example run when booting into Orbiton directly, where it now shows only a mouse pointer.
 - [ ] Kill the largest program on long memory pressure stalls (PSI), with systemd-oomd or a small C daemon, if a freeze remains.
 
 ### For 1.0.13
 
-- [ ] Add a RISC-V (riscv64) release of Tiny Hat.
-
-### For a future version
-
-- [ ] Consider enabling 3D acceleration for the OVA files, together with checking if kitty, GLFW etc still work.
 - [ ] Support JPEG XL everywhere: viewing, thumbnails and saving in every image-capable program (gdk-pixbuf loader for
       GTK4 apps like tinyhat-view and Tiny Hat Files, imlib2's jxl loader, SDL3_image, TinySurf/NetSurfy, LibreSprite,
       GrafX2, raylib), with `.jxl` file associations. libjxl (and highway) are packaged but denied in the image today
       (distro.toml `[deny] image` and the imlib2 `jxl.so` exclude); weigh the size and RAM cost on i486 first.
+- [ ] Add `tinyhat-tiles`, a C+GTK4 or C+SDL3 tile editor that reads and writes Tiled TMJ/TMX
+      and exports C arrays for GBA and SNES.
+
+### For a future version
+
+- [ ] Add a RISC-V (riscv64) release of Tiny Hat.
+- [ ] Split out all custom Tiny Hat programs into one or more separate repos.
 - [ ] Add a creative hub web page, where users can browse, run, vote for and share
       programs for SNES, C64, TIC80 etc, with a C+GTK4 application for browsing,
       downloading and running them. Perhaps using an existing page like [itch.io](https://itch.io)?
 - [ ] Make a complete workflows + tutorial for each platform, including music and graphics.
 
-### Issues that should be fixed and/or reported upsteam.
+### Issues that should be fixed, packaged and/or reported upsteam
 
 - [ ] Report all issues found in Arch Linux packages, as part of creating Tiny Hat, upstream.
 - [ ] python-pyxel with thin LTO on i586 without SSE fails in LLVM (Rust 1.99.1) with "Do not know how to split this
@@ -42,7 +45,4 @@
       report it to Rust/LLVM.
 - [ ] Ask fish upstream to update chacha20 to 0.10.2 in Cargo.lock: 0.10.0 uses SSE4.1 in its SSE2 code, so fish
       crashed with SIGILL on CPUs with SSE2 but without SSE4.1. The TINYBUILD updates it for now.
-
-### Maybe
-
 - [ ] Make it possible to install a `tinyhat-desktop` package on Arch Linux and get a similar experience on Arch.
