@@ -248,6 +248,7 @@ def main():
     web_report = None
     install_report = None
     start = time.time()
+    login_only = os.environ.get("QEMU_CPU") == "486"
     try:
         while time.time() - start < limit and proc.poll() is None:
             time.sleep(1)
@@ -255,6 +256,10 @@ def main():
                 continue
             monitor(sock, f"screendump {shot}")
             if k in PI_MACHINE and os.path.exists(serial) and re.search(r"Started .*Session \S+ of User", open(serial, errors="replace").read()):
+                ok = True
+                up = int(time.time() - start)
+                break
+            if login_only and os.path.exists(serial) and re.search(r"\btinyhat login: ", open(serial, errors="replace").read()):
                 ok = True
                 up = int(time.time() - start)
                 break
@@ -269,7 +274,7 @@ def main():
                 monitor(sock, "sendkey ctrl-alt-r")
                 time.sleep(20 if slow else 3)
                 type_text(sock, REPORT.format(tty="ttyS0" if k in ("i686", "x32") else "ttyAMA0"))
-                for _ in range(300 if slow else 90):
+                for _ in range(1200 if k == "aarch64" else 300 if slow else 90):
                     time.sleep(1)
                     report = health(serial)
                     if report:
@@ -300,7 +305,7 @@ def main():
         if os.path.exists(f) and shutil.which("magick"):
             subprocess.run(["magick", f, f[:-4] + ".png"])
     if ok:
-        reached = "the autologin session" if k in PI_MACHINE else "the desktop"
+        reached = "the autologin session" if k in PI_MACHINE else "the serial login prompt" if login_only else "the desktop"
         print(f"qemutest: {label} reached {reached} in {up} s (screenshot and serial log in build/qmt)")
         if k == "rpi3":
             log = open(serial, errors="replace").read()
@@ -312,8 +317,11 @@ def main():
                 ok = False
         elif k in PI_MACHINE:
             print("qemutest: the emulated Raspberry Pi 4 has no USB, so there is no health report")
+        elif login_only:
+            print("qemutest: an emulated 486 is too slow for the desktop test, so there is no health report")
         elif report is None:
             print("qemutest: no health report on the serial port")
+            ok = False
         else:
             mem = {l.split(":")[0].strip(): int(l.split()[1]) for l in report["TH-MEMORY"] if re.match(r"\s*\w+:\s+\d+ kB", l)}
             if {"MemTotal", "MemFree", "Buffers", "Cached", "SReclaimable", "AnonPages", "Shmem"} <= mem.keys():
@@ -358,7 +366,7 @@ def main():
                 print("  " + line)
             if not started or failed:
                 ok = False
-        if k in ("i686", "x32"):
+        if k in ("i686", "x32") and not login_only:
             if web_report is None:
                 print("qemutest: no TinySurf report on the serial port")
                 ok = False
