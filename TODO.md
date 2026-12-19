@@ -2,6 +2,7 @@
 
 ### For 1.0.12
 
+- [ ] Test gamepad navigation on the Sempron.
 - [ ] Check that `sudo pacman -S kitty`, `firefox` and `lutris` work after boot.
 - [ ] Check if `sasteroids` still have performance issues on the sempron test machine.
 - [ ] Check if `koules` still have timing/sound issues on the sempron test machine (I think it's solved, but double check).
