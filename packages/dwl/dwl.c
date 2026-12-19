@@ -476,6 +476,7 @@ static float clientrenderscale(Client *c);
 static void setboost(Client *c, int on);
 static int gamelocked(Client *c);
 static pid_t clientpid(Client *c);
+static void notefocus(void);
 static int soletiled(Client *c);
 static int toobig(Client *c, int w, int h);
 static int lowdpi(Monitor *m);
@@ -567,6 +568,7 @@ static void zoom(const Arg *arg);
 
 /* variables */
 static pid_t child_pid = -1;
+static int oneprogram;
 static int locked;
 static void *exclusive_focus;
 static Client *focused_client;
@@ -1503,6 +1505,19 @@ confkeymap(struct xkb_rule_names *names, char *buf, size_t len)
 }
 
 static void
+exportkeymap(const struct xkb_rule_names *names)
+{
+	if (names->layout && *names->layout)
+		setenv("XKB_DEFAULT_LAYOUT", names->layout, 1);
+	else
+		unsetenv("XKB_DEFAULT_LAYOUT");
+	if (names->variant && *names->variant)
+		setenv("XKB_DEFAULT_VARIANT", names->variant, 1);
+	else
+		unsetenv("XKB_DEFAULT_VARIANT");
+}
+
+static void
 configpointer(struct libinput_device *device)
 {
 	int touchpad = libinput_device_config_tap_get_finger_count(device) > 0;
@@ -1603,7 +1618,7 @@ confsettings(const Conf *old)
 	gappx = conf.gap >= 0 ? (unsigned int)conf.gap : (unsigned int)confdef.gap;
 	barchanged = showbar != (conf.showbar >= 0 ? conf.showbar : confdef.showbar)
 		|| topbar != (conf.topbar >= 0 ? conf.topbar : confdef.topbar);
-	showbar = conf.showbar >= 0 ? conf.showbar : confdef.showbar;
+	showbar = !oneprogram && (conf.showbar >= 0 ? conf.showbar : confdef.showbar);
 	topbar = conf.topbar >= 0 ? conf.topbar : confdef.topbar;
 	kbchanged = repeat_rate != (conf.rate >= 0 ? conf.rate : confdef.rate)
 		|| repeat_delay != (conf.delay >= 0 ? conf.delay : confdef.delay);
@@ -2954,6 +2969,7 @@ createkeyboardgroup(void)
 
 	/* Prepare an XKB keymap and assign it to the keyboard group. */
 	confkeymap(&names, kbline, sizeof(kbline));
+	exportkeymap(&names);
 	context = xkb_context_new(XKB_CONTEXT_NO_FLAGS);
 	if (!(keymap = xkb_keymap_new_from_names(context, &names, XKB_KEYMAP_COMPILE_NO_FLAGS))
 			&& !(keymap = xkb_keymap_new_from_names(context, &xkb_rules, XKB_KEYMAP_COMPILE_NO_FLAGS)))
@@ -6777,6 +6793,7 @@ focusclient(Client *c, int lift)
 		/* With no client, all we have left is to clear focus */
 		input_method_relay_set_focus(input_method_relay, NULL);
 		wlr_seat_keyboard_notify_clear_focus(seat);
+		notefocus();
 		return;
 	}
 
@@ -6793,6 +6810,7 @@ focusclient(Client *c, int lift)
 
 	if (!client_is_unmanaged(c))
 		focused_client = c;
+	notefocus();
 }
 
 void
@@ -7190,6 +7208,7 @@ reloadkeymap(int signo, void *data)
 	confkeymap(&names, line, sizeof(line));
 	context = xkb_context_new(XKB_CONTEXT_NO_FLAGS);
 	if ((keymap = xkb_keymap_new_from_names(context, &names, XKB_KEYMAP_COMPILE_NO_FLAGS))) {
+		exportkeymap(&names);
 		MemberKb *m;
 		xkb_mod_mask_t locked = kb_group->wlr_group->keyboard.modifiers.locked;
 		wl_list_for_each(m, &memberkbs, link) {
@@ -7224,9 +7243,14 @@ unblocksignals(void)
 void
 handlesig(int signo)
 {
-	if (signo == SIGCHLD)
-		while (waitpid(-1, NULL, WNOHANG) > 0);
-	else if (signo == SIGINT || signo == SIGTERM)
+	if (signo == SIGCHLD) {
+		pid_t pid;
+		while ((pid = waitpid(-1, NULL, WNOHANG)) > 0)
+			if (oneprogram && pid == child_pid) {
+				child_pid = -1;
+				quit(NULL);
+			}
+	} else if (signo == SIGINT || signo == SIGTERM)
 		quit(NULL);
 }
 
@@ -7631,12 +7655,12 @@ mapnotify(struct wl_listener *listener, void *data)
 	}
 	notice[0] = '\0';
 	c->maptime = nowms();
-	if (!p)
+	if (!p && !oneprogram)
 		hotkeyshow(c);
 	if (c->mon == selmon && !c->isfullscreen && client_wants_focus(c) && c->isfloating)
 		wlr_scene_node_raise_to_top(&c->scene->node);
 	drawbars();
-	if (!p && !c->isfullscreen && !client_is_float_type(c) && isgame(c) == 2)
+	if (!p && !c->isfullscreen && !client_is_float_type(c) && (oneprogram || isgame(c) == 2))
 		setfullscreen(c, 1);
 
 unset_fullscreen:
@@ -8633,6 +8657,28 @@ setfullscreen(Client *c, int fullscreen)
 	drawbars();
 	if (!fullscreen)
 		gameschedule(c->mon, GameLeaveMs);
+	notefocus();
+}
+
+void
+notefocus(void)
+{
+	static char last[64];
+	char line[64], path[PATH_MAX], tmp[PATH_MAX];
+	const char *dir = getenv("XDG_RUNTIME_DIR");
+	Client *c = focused_client;
+	FILE *f;
+	snprintf(line, sizeof(line), "%d %d\n", c ? (int)clientpid(c) : 0, c && (c->isfullscreen || isgame(c)));
+	if (!dir || !strcmp(line, last))
+		return;
+	snprintf(path, sizeof(path), "%s/tinyhat-focus", dir);
+	snprintf(tmp, sizeof(tmp), "%s.tmp", path);
+	if (!(f = fopen(tmp, "w")))
+		return;
+	fputs(line, f);
+	if (fclose(f) || rename(tmp, path))
+		return;
+	snprintf(last, sizeof(last), "%s", line);
 }
 
 void
@@ -9906,7 +9952,7 @@ main(int argc, char *argv[])
 
 	setpriority(PRIO_PROCESS, 0, -15);
 
-	while ((c = getopt(argc, argv, "s:hdvp")) != -1) {
+	while ((c = getopt(argc, argv, "s:hdvp1")) != -1) {
 		if (c == 'p') {
 			confunset(&conf);
 			confdef.sloppy = sloppyfocus;
@@ -9922,6 +9968,8 @@ main(int argc, char *argv[])
 			return helptextbuf ? EXIT_SUCCESS : EXIT_FAILURE;
 		} else if (c == 's')
 			startup_cmd = optarg;
+		else if (c == '1')
+			oneprogram = 1;
 		else if (c == 'd')
 			log_level = WLR_DEBUG;
 		else if (c == 'v')
@@ -9929,8 +9977,10 @@ main(int argc, char *argv[])
 		else
 			goto usage;
 	}
-	if (optind < argc)
+	if (optind < argc || (oneprogram && !startup_cmd))
 		goto usage;
+	if (oneprogram)
+		showbar = 0;
 
 	/* Wayland requires XDG_RUNTIME_DIR for creating its communications socket */
 	if (!getenv("XDG_RUNTIME_DIR"))
@@ -9941,5 +9991,5 @@ main(int argc, char *argv[])
 	return EXIT_SUCCESS;
 
 usage:
-	die("Usage: %s [-v] [-d] [-p] [-s startup command]", argv[0]);
+	die("Usage: %s [-v] [-d] [-p] [-1] [-s startup command]", argv[0]);
 }
