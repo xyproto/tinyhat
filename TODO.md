@@ -34,6 +34,11 @@
 - [ ] Make the CHIP-8 example run when booting into Orbiton directly, where it now shows only a mouse pointer.
 - [ ] Stop DOSBox-X from defaulting to `SDL_VIDEODRIVER=x11` on Linux, so that it runs on KMS when booting into Orbiton.
 - [ ] Add a one-program mode to dwl, so that Orbiton can start GTK programs like zathura when booting into Orbiton.
+- [ ] Stop low-RAM thrashing freezes (like Battle.net + Files on 463 MB) by setting `/sys/kernel/mm/lru_gen/min_ttl_ms` at boot.
+- [ ] Make earlyoom kill Wine programs first and avoid dwl, the session and systemd (`--prefer` and `--avoid`).
+- [ ] Kill the largest program on long memory pressure stalls (PSI), with systemd-oomd or a small C daemon, if a freeze remains.
+- [ ] Use a smaller zram swap (a quarter of RAM) on computers with less than 512 MB RAM.
+- [ ] Show clearly which program was killed or frozen, and why (low memory), when the OOM killer or a pressure kill acts.
 - [ ] Fix the VICE errors when it is started from Orbiton: `tinyhat-usable`, `vice.log` and DriveROM.
 
 ### For a future version
