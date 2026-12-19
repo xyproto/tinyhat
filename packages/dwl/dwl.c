@@ -4103,8 +4103,13 @@ static int
 statusitems(Monitor *m, int x, char *s, int draw)
 {
 	int gap = icongap(m), space = drwl_font_getwidth(m->drw, " ");
+	static int hadpad;
 	int launched = !nlaunchers(m), sep = 0, pad = havepad();
 	char *item = s, *next;
+
+	if (pad && !hadpad)
+		spawn(&(Arg){.v = (const char *[]){ "tinyhat-onscreen", NULL }});
+	hadpad = pad;
 
 	for (int first = 1; item && *item; item = next, first = 0) {
 		const char *text;
