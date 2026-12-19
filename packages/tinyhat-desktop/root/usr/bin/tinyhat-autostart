@@ -4,7 +4,7 @@ systemctl --user import-environment $vars
 dbus-update-activation-environment --systemd $vars 2>/dev/null
 command -v tinyhat-notify >/dev/null && tinyhat-notify &
 [ -p /run/tinyhat-splash ] && timeout 1 sh -c 'echo handoff >/run/tinyhat-splash' 2>/dev/null
-for kind in cprojects asmprojects; do
+for kind in cprojects asmprojects brimprojects; do
 	mkdir -p "$HOME/$kind"
 	for d in "/etc/skel/$kind"/*/; do
 		d=${d%/}
