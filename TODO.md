@@ -9,7 +9,6 @@
 - [ ] Check on the Sempron that Wine games like Eternal Daughter stay fullscreen and scaled, now that dwl keeps the display mode for Wine.
 - [ ] Use tiny386 upstream master + tinywine v0.0.3.
 - [ ] Support Windows games also on aarch64 and RISC-V by using `tinywine`.
-- [ ] Add a RISC-V (riscv64) release of Tiny Hat.
 - [ ] Split out all custom Tiny Hat programs into one or more separate repos.
 - [ ] Add `tinyhat-tiles`, a C+GTK4 or C+SDL3 tile editor that reads and writes Tiled TMJ/TMX
       and exports C arrays for GBA and SNES.
@@ -20,6 +19,8 @@
 - [ ] Kill the largest program on long memory pressure stalls (PSI), with systemd-oomd or a small C daemon, if a freeze remains.
 
 ### For 1.0.13
+
+- [ ] Add a RISC-V (riscv64) release of Tiny Hat.
 
 ### For a future version
 
