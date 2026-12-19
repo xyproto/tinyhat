@@ -1,0 +1,15 @@
+--- a/src/events/SDL_keyboard.c
++++ b/src/events/SDL_keyboard.c
+@@ -651,6 +651,12 @@
+         posted = SDL_PushEvent(&event);
+     }
+ 
++    if (scancode == SDL_SCANCODE_W && down && !repeat &&
++        (keyboard->modstate & SDL_KMOD_ALT) && (keyboard->modstate & SDL_KMOD_SHIFT) &&
++        SDL_GetHintBoolean("SDL_QUIT_ON_ALT_SHIFT_W", false)) {
++        SDL_SendQuit();
++    }
++
+     /* If the keyboard is grabbed and the grabbed window is in full-screen,
+        minimize the window when we receive Alt+Tab, unless the application
+        has explicitly opted out of this behavior. */

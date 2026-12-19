@@ -992,6 +992,27 @@ static gboolean close_request(GtkWindow *w, gpointer data)
 	return FALSE;
 }
 
+static char *warn_seen_path(void)
+{
+	return g_build_filename(g_get_user_state_dir(), "tinyhat", "upgrade-main-warned", NULL);
+}
+
+static gboolean warn_wanted(void)
+{
+	g_autofree char *off = g_build_filename(g_get_user_config_dir(), "tinyhat", "no-first-help", NULL);
+	g_autofree char *seen = warn_seen_path();
+	return !g_file_test(off, G_FILE_TEST_EXISTS) && !g_file_test(seen, G_FILE_TEST_EXISTS);
+}
+
+static void warn_continue(void)
+{
+	g_autofree char *seen = warn_seen_path();
+	g_autofree char *dir = g_path_get_dirname(seen);
+	if (!g_mkdir_with_parents(dir, 0755))
+		g_file_set_contents(seen, "", 0, NULL);
+	fetch_start();
+}
+
 static GtkWidget *warn_page(void)
 {
 	auto box = page_box();
@@ -1014,7 +1035,7 @@ static GtkWidget *warn_page(void)
 	auto go = gtk_button_new_with_mnemonic("C_ontinue");
 	gtk_widget_add_css_class(go, "destructive-action");
 	g_signal_connect_swapped(cancel, "clicked", G_CALLBACK(close_window), NULL);
-	g_signal_connect_swapped(go, "clicked", G_CALLBACK(fetch_start), NULL);
+	g_signal_connect_swapped(go, "clicked", G_CALLBACK(warn_continue), NULL);
 	gtk_box_append(GTK_BOX(row), cancel);
 	gtk_box_append(GTK_BOX(row), go);
 	gtk_box_append(GTK_BOX(box), row);
@@ -1175,6 +1196,8 @@ static void activate(GtkApplication *a, gpointer data)
 	gtk_stack_add_named(GTK_STACK(stack), build_page(), "build");
 	gtk_stack_set_visible_child_name(GTK_STACK(stack), "warn");
 	gtk_window_present(GTK_WINDOW(win));
+	if (geteuid() != 0 && !warn_wanted())
+		fetch_start();
 	if (geteuid() == 0) {
 		auto d = gtk_alert_dialog_new("Run this as your own user, not as root");
 		gtk_alert_dialog_set_detail(d, "The packages are built as your user. The password is asked for when they are installed.");

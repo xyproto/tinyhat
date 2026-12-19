@@ -15,6 +15,11 @@ udevadm settle -t 10
 USER=$(getent passwd 1000 | cut -d: -f1)
 HOME=$(getent passwd 1000 | cut -d: -f6)
 export USER=${USER:-tinyhat} HOME=${HOME:-/home/tinyhat}
+export XDG_RUNTIME_DIR=/run/user/1000
+mkdir -p /run/user "$XDG_RUNTIME_DIR"
+chown "1000:$(getent passwd 1000 | cut -d: -f4)" "$XDG_RUNTIME_DIR"
+chmod 0700 "$XDG_RUNTIME_DIR"
+export SDL_QUIT_ON_ALT_SHIFT_W=1 DOSBOX_CONF=/etc/tinyhat/dosbox-x.conf:/usr/lib/tinyhat/dosbox-x-orbiton.conf
 export SDL_AUDIO_DRIVER=alsa SDL_AUDIO_ALSA_DEFAULT_DEVICE="$(/usr/lib/tinyhat/alsa-card)"
 ls /dev/snd/pcmC*p >/dev/null 2>&1 || SDL_AUDIO_DRIVER=dummy
 cd "$HOME"

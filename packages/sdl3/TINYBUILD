@@ -1,6 +1,6 @@
 pkgname = sdl3
 pkgver = 3.4.22
-pkgrel = 1
+pkgrel = 2
 pkgdesc = 'Simple DirectMedia Layer 3 with the Tiny Hat Wayland framebuffer patch'
 arch = i486 i686 x86_64 x86_64_v3 aarch64
 url = https://libsdl.org/
@@ -17,17 +17,20 @@ source = (
     "https://github.com/libsdl-org/SDL/releases/download/release-$pkgver/SDL3-$pkgver.tar.gz"
     wayland-framebuffer.patch
     dos-modes.patch
+    quit-hotkey.patch
 )
 sha256sums = (
     60311d7eb782ba4db8dcf29c01c25e04071973a464a31dd96016dcdbe3ec9427
     d6f2235848907955c57745cd59848b40ffb40563966de497f586604606712876
     a61ac3d2888a06e707ca7b95d04957e06606a360923aade06fcdfefc94ed8136
+    b5a1260613ac04653a616d153f3bf04d5870093ff41e484ee92f0908ecda9290
 )
 
 prepare {
     cd SDL3-$pkgver
     patch -Np1 -i ../wayland-framebuffer.patch
     patch -Np1 -i ../dos-modes.patch
+    patch -Np1 -i ../quit-hotkey.patch
 }
 
 build {

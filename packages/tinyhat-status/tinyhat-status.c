@@ -444,17 +444,23 @@ static void add(char *line, size_t size, const char *item)
 static void status(char *line, size_t size, const char *rundir, bool cachedvolume)
 {
 	char item[512], text[256], path[512];
+	char addr[64] = "";
 	*line = '\0';
 	snprintf(path, sizeof path, "%s/tinyhat-share.pid", rundir);
-	if (!access(path, F_OK)) {
+	bool share = !access(path, F_OK), ssh = running("dropbear");
+	if (share || ssh) {
 		char *argv[] = { "tinyhat-addr", nullptr };
-		run(text, sizeof text, argv);
-		trim(text);
-		snprintf(item, sizeof item, "S http://%s", *text ? text : "this-computer");
+		run(addr, sizeof addr, argv);
+		trim(addr);
+	}
+	if (share) {
+		snprintf(item, sizeof item, "S http://%s", *addr ? addr : "this-computer");
 		add(line, size, item);
 	}
-	if (running("dropbear"))
-		add(line, size, "K");
+	if (ssh) {
+		snprintf(item, sizeof item, "K %s", addr);
+		add(line, size, *addr ? item : "K");
+	}
 	wifi(text, sizeof text);
 	if (*text) {
 		snprintf(item, sizeof item, "W %s", text);

@@ -1005,15 +1005,18 @@ diff -ruN a/solitude/src/main.rs b/solitude/src/main.rs
  use utils::framerate::FPSManager;
  use std::io::Cursor;
  use rand::{thread_rng};
-@@ -874,10 +874,13 @@
+@@ -874,10 +874,16 @@
  fn main_loop<RULES:Rules>(mut window:Window, sdl_context: &Sdl) -> (Option<Variant>,Window) {
  
      
 -    window.set_size(RULES::table_size().0,RULES::table_size().1).unwrap();
 -    let mut canvas = window.into_canvas().build().unwrap();
 +    let (tw, th) = RULES::table_size();
-+    let scale = window.get_display().ok().and_then(|d| d.get_usable_bounds().ok())
++    let mut scale = window.get_display().ok().and_then(|d| d.get_usable_bounds().ok())
 +        .map(|r| (r.width() * 9 / 10 / tw).min(r.height() * 9 / 10 / th).max(1)).unwrap_or(2);
++    if std::env::var("SDL_RENDER_DRIVER").map_or(false, |d| d.starts_with("software")) {
++        while scale > 1 && tw * scale * th * scale > 1024 * 768 { scale -= 1; }
++    }
 +    window.set_size(tw * scale, th * scale).unwrap();
 +    let mut canvas = window.into_canvas();
      

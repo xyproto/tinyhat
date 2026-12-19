@@ -1,6 +1,6 @@
 pkgname = vice
 pkgver = 3.10
-pkgrel = 9
+pkgrel = 10
 pkgdesc = 'Commodore 64, C128 and VIC-20 emulators (x64sc, x128 and xvic) with the SDL UI, ported to SDL3'
 arch = i486 i686 x86_64 x86_64_v3 aarch64
 url = https://vice-emu.sourceforge.io/
@@ -12,15 +12,18 @@ options = lto
 source = (
     "vice-$pkgver.tar.gz::https://sourceforge.net/projects/vice-emu/files/releases/vice-$pkgver.tar.gz/download"
     sdl3.patch
+    driverom.patch
 )
 sha256sums = (
     8e5bac18cbcb9f192380ad3ef881f8790f5b75c41d7b3da65d831985d864d6d1
     99915bc7dceea62935e54c731443ed7d81df2d17a8e5fd325eea36297141f64a
+    d9a441e3f3929cebcb70d3b57fdfee5f7348a158d7a09766b8f6b82a9fc328c4
 )
 
 prepare {
     cd vice-$pkgver
     patch -p1 -i "$srcdir/sdl3.patch"
+    patch -p1 -i "$srcdir/driverom.patch"
     autoreconf -fi
     sed -i 's/^    fullscreen-toggle               <Alt>d$/    fullscreen-toggle               <Alt>Return/' data/hotkeys/hotkeys.vhk
     grep -q '^    fullscreen-toggle               <Alt>Return$' data/hotkeys/hotkeys.vhk
@@ -55,11 +58,12 @@ _wrap {
     printf '%s\n' '#!/bin/sh' \
         ': "${SDL_RENDER_DRIVER:=opengles2,opengl,software}"' \
         'export SDL_RENDER_DRIVER' \
+        'mkdir -p "${XDG_STATE_HOME:-$HOME/.local/state}/vice" 2>/dev/null' \
         "set -- -autostartprgmode 1 -autostart-warp $opts \"\$@\"" \
         'if tinyhat-slow; then' \
         \t"set -- $slow \"\$@\"" \
         fi \
-        "if read -r uw uh < \"\${XDG_RUNTIME_DIR:-/nonexistent}/tinyhat-usable\" 2>/dev/null && [ \"\$uw\" -lt \$((2 * $w)) -o \"\$uh\" -lt \$((2 * $h)) ]; then" \
+        "if read -r uw uh 2>/dev/null < \"\${XDG_RUNTIME_DIR:-/nonexistent}/tinyhat-usable\" && [ \"\$uw\" -lt \$((2 * $w)) -o \"\$uh\" -lt \$((2 * $h)) ]; then" \
         \t"w=\$((uh * $w / $h)) h=\$uh" \
         \t"[ \"\$w\" -le \"\$uw\" ] || w=\$uw h=\$((uw * $h / $w))" \
         \t'set -- -windowwidth "$w" -windowheight "$h" "$@"' \

@@ -1,5 +1,6 @@
 pkgname = wallutils
-pkgver = 5.14.6
+_commit = 3aa1716cc483790e3e2658ed3fac35034090522a
+pkgver = 5.14.6+3aa1716
 pkgrel = 1
 pkgdesc = 'Utilities for handling monitors, resolutions and (timed) wallpapers'
 arch = i486 i686 x86_64 x86_64_v3 aarch64
@@ -9,11 +10,11 @@ depends = glibc wayland
 makedepends = wayland
 makedepends_build = go-tinyhat
 options = '!buildflags'
-source = "wallutils-$pkgver.tar.gz::https://github.com/xyproto/wallutils/archive/refs/tags/v$pkgver.tar.gz"
-sha256sums = d4b5bb451d38f3cf40958785e53253de55c863d0e761695d12a6b76fc233518d
+source = "wallutils-$_commit.tar.gz::https://github.com/xyproto/wallutils/archive/$_commit.tar.gz"
+sha256sums = 0c0dfab918d4ea303f2412f75bf3408c0c6ae6b054f6d0229bb7592abcd5ac5d
 
 build {
-    cd wallutils-$pkgver
+    cd wallutils-$_commit
     local export GOROOT = /usr/lib/go-tinyhat
     # A cross build on x86_64 has no go-tinyhat: the build environment's Go builds the same 386 binaries
     test -d $GOROOT || GOROOT = /usr/lib/go
@@ -45,7 +46,7 @@ build {
 }
 
 package {
-    cd wallutils-$pkgver
+    cd wallutils-$_commit
     for cmd in lswallpaper setwallpaper vram getdpi {
         install -Dm755 cmd/$cmd/$cmd "$pkgdir/usr/bin/$cmd"
         install -Dm644 cmd/$cmd/$cmd.1 "$pkgdir/usr/share/man/man1/$cmd.1"

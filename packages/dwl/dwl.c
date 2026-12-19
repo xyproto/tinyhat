@@ -4141,7 +4141,12 @@ statusitems(Monitor *m, int x, char *s, int draw)
 				case 'B': snprintf(t, sizeof(m->tips[0]), "Battery %s", text); break;
 				case 'C': snprintf(t, sizeof(m->tips[0]), "Battery %s, charging", text); break;
 				case 'H': snprintf(t, sizeof(m->tips[0]), "The computer is too hot"); break;
-				case 'K': snprintf(t, sizeof(m->tips[0]), "The SSH server is running"); break;
+				case 'K':
+					if (*text)
+						snprintf(t, sizeof(m->tips[0]), "The SSH server is running (%s)", text);
+					else
+						snprintf(t, sizeof(m->tips[0]), "The SSH server is running");
+					break;
 				case 'F': snprintf(t, sizeof(m->tips[0]), "Fan: %s (click to change)", text); break;
 				case 'T':
 					if (atoi(text) <= 0)

@@ -1,0 +1,11 @@
+--- a/src/gui/sdlmain.cpp
++++ b/src/gui/sdlmain.cpp
+@@ -9585,7 +9585,7 @@ int main(int argc, char* argv[]) SDL_MAIN_NOEXCEPT {
+         else {
+             const char* env_driver = getenv("SDL_VIDEODRIVER");
+             if(!env_driver || !*env_driver) {
+-#if defined(LINUX)
++#if defined(LINUX) && !defined(C_SDL3)
+                 putenv("SDL_VIDEODRIVER=x11"); // default to x11 (xwayland) on Linux
+ #elif defined(WIN32)
+                 /* hack: Encourage SDL to use windib if not otherwise specified */

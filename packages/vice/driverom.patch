@@ -1,0 +1,14 @@
+--- a/src/drive/driverom.c
++++ b/src/drive/driverom.c
+@@ -104,10 +104,8 @@
+     filesize = sysfile_locate(rom_name, "DRIVES", NULL);
+ 
+     if (filesize < 0) {
+-#if 1
+-        log_error(driverom_log, "%s ROM image not found. "
++        log_verbose(driverom_log, "%s ROM image not found. "
+                   "Hardware-level %s emulation is not available.", name, name);
+-#endif
+         goto exiterror;
+     }
+ 
