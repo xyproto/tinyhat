@@ -1,19 +1,11 @@
 ## Plans
 
-### For 1.0.11
+### For 1.0.12
 
-- [ ] Not all windows can be maximized. Do nothing for the ones that would end up with the same
-      window size.
 - [ ] Check that `sudo pacman -S kitty`, `firefox` and `lutris` work after boot.
 - [ ] Check if `sasteroids` still have performance issues on the sempron test machine.
 - [ ] Check if `koules` still have timing/sound issues on the sempron test machine (I think it's solved, but double check).
-- [ ] Add an `ok` alias or symlink for `true`.
-- [ ] Let the i486 QEMU test on an emulated 486 CPU pass on the serial login, instead of waiting for the desktop.
-- [ ] Find out why the aarch64 QEMU test reaches the desktop but gives no health report.
-- [ ] Make koules save `.koules-levels` and `.koules-sdl-controls` in `~/.config/koules` instead of in `$HOME`.
-
-### For 1.0.12
-
+- [ ] Check on the Sempron that Wine games like Eternal Daughter stay fullscreen and scaled, now that dwl keeps the display mode for Wine.
 - [ ] Use tiny386 upstream master + tinywine v0.0.3.
 - [ ] Support Windows games also on aarch64 and RISC-V by using `tinywine`.
 - [ ] Add a RISC-V (riscv64) release of Tiny Hat.
@@ -41,6 +33,8 @@
 - [ ] Use a smaller zram swap (a quarter of RAM) on computers with less than 512 MB RAM.
 - [ ] Show clearly which program was killed or frozen, and why (low memory), when the OOM killer or a pressure kill acts.
 - [ ] Fix the VICE errors when it is started from Orbiton: `tinyhat-usable`, `vice.log` and DriveROM.
+
+### For 1.0.13
 
 ### For a future version
 
