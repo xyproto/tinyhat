@@ -1271,6 +1271,24 @@ static gboolean have(const char *program)
 	return ok;
 }
 
+static gboolean have_vulkan(void)
+{
+	char *user = g_build_filename(g_get_user_data_dir(), "vulkan", "icd.d", NULL);
+	const char *dirs[] = { user, "/etc/vulkan/icd.d", "/usr/local/share/vulkan/icd.d", "/usr/share/vulkan/icd.d" };
+	gboolean found = FALSE;
+	for (gsize i = 0; i < G_N_ELEMENTS(dirs) && !found; i++) {
+		GDir *d = g_dir_open(dirs[i], 0, NULL);
+		if (!d)
+			continue;
+		const char *name;
+		while (!found && (name = g_dir_read_name(d)))
+			found = g_str_has_suffix(name, ".json");
+		g_dir_close(d);
+	}
+	g_free(user);
+	return found;
+}
+
 static int wine_state = -1;
 
 static gboolean have_wine(void)
@@ -1668,7 +1686,7 @@ static void install_battlenet(void)
 	queue_prefix_setup(g);
 	queue_run("Configuring Battle.net", FALSE, NULL, NULL, "wine", "reg", "add", "HKCU\\Software\\Wine\\DllOverrides", "/v", "locationapi", "/d", "", "/f", NULL);
 	queue_run("Installing fonts and the Visual C++ runtime", FALSE, NULL, NULL, "winetricks", "-q", "corefonts", "tahoma", "vcrun2022", NULL);
-	if (have("setup_dxvk"))
+	if (have("setup_dxvk") && have_vulkan())
 		queue_run("Setting up DXVK, so Battle.net draws with Vulkan", FALSE, NULL, NULL, "setup_dxvk", "install", NULL);
 	queue_fn("Configuring Battle.net", bnet_config, NULL);
 	queue_run("Downloading Battle.net", TRUE, NULL, NULL, "curl", "-fL", "--max-time", "600", "-o", setup, BNET_URL, NULL);
