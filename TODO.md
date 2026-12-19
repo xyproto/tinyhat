@@ -14,14 +14,14 @@
 
 ### For 1.0.12
 
-- [ ] Use tiny386 with the wine patch + tinywine v0.0.1.
+- [ ] Use tiny386 with the wine patch + tinywine v0.0.2.
 - [ ] Support Windows games also on aarch64 and RISC-V by using `tinywine`.
 - [ ] Add a RISC-V (riscv64) release of Tiny Hat.
 - [ ] On the SSH server mouseover, add the IP address, like "The SSH server is running (x.x.x.x)".
 - [ ] Split out all custom Tiny Hat programs into one or more separate repos.
 - [ ] In the Game Explorer, only wine/package jobs needs to wait for each other, the rest can run
       in parallel without a "Please wait, another installation is running" message.
-- [ ] Add Tiled, or a similar application written in C+GTK4.
+- [ ] Add `tinyhat-tiles`, a C+GTK4 tile map editor that reads and writes Tiled TMJ/TMX and exports C arrays for GBA and SNES.
 - [ ] Make DOSBox-X run `keyb` with the current keyboard layout at start, like `keyb no` for Norwegian.
 - [ ] Treat the "Experimental development packages" warning as first time help, hidden when first time help is off.
 - [ ] Remove DXVK from existing Wine prefixes in the Game Library when there is no Vulkan driver.
