@@ -694,7 +694,7 @@ def images_ninja(groups):
                   f"build/repo {arch} {kpkg}")
         else:
             variant = {"efi-aa64": " uefi", "rpi": " rpi"}.get(p["boot"][0], "")
-            deps = f"build/pkg/group/{arch}" + (" build/pkg/group/x86_64" if fam == "arm" else "") + " distro.lock"
+            deps = f"build/pkg/group/{arch} distro.lock"
             build(lock, "check", deps, f"python3 scripts/pkg.py archrepo {arch} build/repo-{arch} {lock}{variant} && "
                   f"python3 scripts/pkg.py addpkg {lock} build/repo-{arch} {arch} {kpkg}")
         build(kernel, "run", f"{kbuild} scripts/kernelpkg.sh", f"scripts/kernelpkg.sh {arch} {kernel} {kpkg}")
@@ -1323,7 +1323,7 @@ def cross_rules(by_base, roots, arch="i486"):
             stamps.append(stamp(*target))
         rule(stamp(*target), tool_info, host_pre + [stamp(*p) for p in pre],
              args + host_args + [f"{arch}/{n}" for n in names], f"{kind}-{b}", "buildroot-x86_64")
-    return stamps
+    return stamps + sorted(stamp(k, b) for b, k in shared.items())
 
 
 def provided_bases():

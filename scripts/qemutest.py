@@ -116,7 +116,7 @@ def qemu_command(img, disk, uefi, serial, sock):
                     "-drive", f"if=pflash,format=raw,file={vars_copy}"]
     cpu = os.environ.get("QEMU_CPU")
     accel = ["-accel", "tcg,thread=multi", "-cpu", cpu] if cpu else ["-enable-kvm", "-cpu", "host"]
-    return [qemu] + accel + ["-smp", "2", "-m", os.environ.get("QEMU_MEM", "1024")] + firmware + [
+    return [qemu] + accel + ["-smp", "1" if cpu == "486" else "2", "-m", os.environ.get("QEMU_MEM", "1024")] + firmware + [
         "-drive", f"if=none,id=stick,file={disk},format=raw",
         "-device", "qemu-xhci", "-device", "usb-storage,drive=stick,bootindex=0",
         "-device", "usb-tablet", "-vga", "std",
