@@ -1,6 +1,6 @@
 pkgname = koules
 pkgver = 1.4
-pkgrel = 2
+pkgrel = 3
 pkgdesc = 'Koules action game from 1995, ported to SDL3'
 arch = i486 i686 x86_64 x86_64_v3 aarch64
 url = https://www.ucw.cz/~hubicka/koules/English/
@@ -10,17 +10,20 @@ nvchecker = source=regex 'url=https://www.ucw.cz/~hubicka/koules/packages/' 'reg
 source = (
     "https://www.ucw.cz/~hubicka/koules/packages/koules$pkgver-src.tar.gz"
     sdl3.patch
+    xdg.patch
     koules.desktop
 )
 sha256sums = (
     c36f93feafeebd59983bf44100240e67a84a8bacabd7ee528c93046defe4a21b
     3bc9c6758388ca11854f4ec0fa6d052fc5142c2428f449ff91aea33301c8ba73
+    74f56de92f18e46dc4284787403dc53cd69abab4f8c815608a59223a216608d8
     6336d95ab3448ff22dd37d5c606c858177a49f5260c741f573e8a210a441f21b
 )
 
 prepare {
     cd koules$pkgver
     patch -Np1 -i ../sdl3.patch
+    patch -Np1 -i ../xdg.patch
 }
 
 build {

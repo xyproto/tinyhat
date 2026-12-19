@@ -1,0 +1,94 @@
+--- a/rcfiles.c
++++ b/rcfiles.c
+@@ -51,6 +51,45 @@
+   return name1;
+ }
+ 
++#ifndef OS2DIVE
++#include <sys/stat.h>
++static void
++rcpath (char *buf, size_t n, CONST char *file, int legacy, int create)
++{
++  char *xdg = getenv ("XDG_CONFIG_HOME");
++  char base[220];
++  if (legacy)
++    {
++      snprintf (buf, n, "%s/%s", mygetenv ("HOME"), file);
++      return;
++    }
++  if (xdg != NULL && xdg[0] == '/')
++    snprintf (base, sizeof (base), "%s", xdg);
++  else
++    snprintf (base, sizeof (base), "%s/.config", mygetenv ("HOME"));
++  if (create)
++    mkdir (base, 0755);
++  snprintf (buf, n, "%s/koules", base);
++  if (create)
++    mkdir (buf, 0755);
++  snprintf (buf, n, "%s/koules/%s", base, file + (file[0] == '.'));
++}
++
++static FILE *
++openrc (char *fullname, size_t n, CONST char *file)
++{
++  FILE *f;
++  rcpath (fullname, n, file, 0, 0);
++  if ((f = fopen (fullname, "r")) != NULL)
++    return f;
++  rcpath (fullname, n, file, 1, 0);
++  if ((f = fopen (fullname, "r")) != NULL)
++    return f;
++  rcpath (fullname, n, file, 0, 0);
++  return NULL;
++}
++#endif
++
+ static int
+ readrc (void *data, size_t size, FILE * f)
+ {
+@@ -71,7 +110,7 @@
+ #ifdef OS2DIVE
+   sprintf (fullname, "%s", name);
+ #else
+-  sprintf (fullname, "%s/%s", mygetenv ("HOME"), name);
++  rcpath (fullname, sizeof (fullname), name, 0, 1);
+ #endif
+   if ((controls = fopen (fullname, "w")) == NULL)
+     {
+@@ -101,7 +140,7 @@
+ #ifdef OS2DIVE
+   sprintf (fullname, "%s", levelsname);
+ #else
+-  sprintf (fullname, "%s/%s", mygetenv ("HOME"), levelsname);
++  rcpath (fullname, sizeof (fullname), levelsname, 0, 1);
+ #endif
+   if ((levels = fopen (fullname, "w")) == NULL)
+     {
+@@ -131,10 +170,11 @@
+ #endif
+ #ifdef OS2DIVE
+   sprintf (fullname, "%s", name);
++  controls = fopen (fullname, "r");
+ #else
+-  sprintf (fullname, "%s/%s", mygetenv ("HOME"), name);
++  controls = openrc (fullname, sizeof (fullname), name);
+ #endif
+-  if ((controls = fopen (fullname, "r")) == NULL)
++  if (controls == NULL)
+     {
+       printf ("could not open save file:%s\n"
+ 	      "using default values\n", fullname);
+@@ -162,10 +202,11 @@
+ skip:;
+ #ifdef OS2DIVE
+   sprintf (fullname, "%s", levelsname);
++  levels = fopen (fullname, "r");
+ #else
+-  sprintf (fullname, "%s/%s", mygetenv ("HOME"), levelsname);
++  levels = openrc (fullname, sizeof (fullname), levelsname);
+ #endif
+-  if ((levels = fopen (fullname, "r")) == NULL)
++  if (levels == NULL)
+     {
+       printf ("could not open save file:%s\n"
+ 	      "using default values\n", fullname);
