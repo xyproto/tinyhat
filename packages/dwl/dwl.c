@@ -264,6 +264,8 @@ struct Monitor {
 	struct wlr_scene_output *scene_output;
 	struct wlr_scene_buffer *scene_buffer; /* bar buffer */
 	struct wlr_scene_rect *fullscreen_bg; /* See createmon() for info */
+	struct wlr_scene_rect *sides[2];
+	int boxed;
 	struct wlr_output_mode *gamesaved;
 	Client *gameclient;
 	struct wl_event_source *gametimer;
@@ -569,6 +571,7 @@ static void zoom(const Arg *arg);
 /* variables */
 static pid_t child_pid = -1;
 static int oneprogram;
+static int gameswitching;
 static int locked;
 static void *exclusive_focus;
 static Client *focused_client;
@@ -1736,7 +1739,7 @@ confin(int fd, unsigned int mask, void *data)
 {
 	char buf[4096] __attribute__((aligned(__alignof__(struct inotify_event))));
 	ssize_t n;
-	int reload = 0;
+	int reload = 0, relayout = 0;
 
 	while ((n = read(fd, buf, sizeof(buf))) > 0) {
 		for (char *p = buf; p < buf + n; p += sizeof(struct inotify_event) + ((struct inotify_event *)p)->len) {
@@ -1745,6 +1748,8 @@ confin(int fd, unsigned int mask, void *data)
 				reload = 1;
 			if (e->len && !strcmp(e->name, "no-first-help"))
 				drawbars();
+			if (e->len && !strcmp(e->name, "letterbox"))
+				relayout = 1;
 		}
 	}
 	if (reload) {
@@ -1753,6 +1758,8 @@ confin(int fd, unsigned int mask, void *data)
 		wallupdate();
 		drawbars();
 	}
+	if (relayout)
+		updatemons(NULL, NULL);
 	return 0;
 }
 
@@ -2660,6 +2667,8 @@ cleanupmon(struct wl_listener *listener, void *data)
 
 	closemon(m);
 	wlr_scene_node_destroy(&m->fullscreen_bg->node);
+	for (i = 0; i < LENGTH(m->sides); i++)
+		wlr_scene_node_destroy(&m->sides[i]->node);
 	wlr_scene_node_destroy(&m->scene_buffer->node);
 	free(m);
 }
@@ -3138,6 +3147,10 @@ createmon(struct wl_listener *listener, void *data)
 	/* updatemons() will resize and set correct position */
 	m->fullscreen_bg = wlr_scene_rect_create(layers[LyrFS], 0, 0, fullscreen_bg);
 	wlr_scene_node_set_enabled(&m->fullscreen_bg->node, 0);
+	for (i = 0; i < LENGTH(m->sides); i++) {
+		m->sides[i] = wlr_scene_rect_create(layers[LyrBlock], 0, 0, (float[4]){ 0, 0, 0, 1 });
+		wlr_scene_node_set_enabled(&m->sides[i]->node, 0);
+	}
 
 	/* Adds this to the output layout in the order it was configured.
 	 *
@@ -8521,6 +8534,62 @@ gamemodefor(Monitor *m, struct wlr_output_mode *cur, int low)
 enum { GameEnterMs = 1, GameLeaveMs = 3000, GameGapMs = 2000, GameLockMs = 1000, GameFlipMs = 6000, GameFlipMax = 6 };
 
 static int
+wantsletterbox(Monitor *m)
+{
+	char path[PATH_MAX], line[128];
+	FILE *f;
+	int found = 0;
+	confpath(path, sizeof(path), "/tinyhat/letterbox");
+	if (!(f = fopen(path, "r")))
+		return 0;
+	while (!found && fgets(line, sizeof(line), f)) {
+		line[strcspn(line, " \t\r\n")] = '\0';
+		found = !strcmp(line, m->wlr_output->name);
+	}
+	fclose(f);
+	return found;
+}
+
+static void
+letterbox(Monitor *m)
+{
+	struct wlr_box full = m->m;
+	int w = full.height * 4 / 3;
+	m->boxed = wantsletterbox(m) && full.width > w;
+	if (m->boxed) {
+		m->m.x = full.x + (full.width - w) / 2;
+		m->m.width = w;
+	}
+	wlr_scene_node_set_enabled(&m->sides[0]->node, m->boxed);
+	wlr_scene_node_set_enabled(&m->sides[1]->node, m->boxed);
+	if (!m->boxed)
+		return;
+	wlr_scene_node_set_position(&m->sides[0]->node, full.x, full.y);
+	wlr_scene_rect_set_size(m->sides[0], m->m.x - full.x, full.height);
+	wlr_scene_node_set_position(&m->sides[1]->node, m->m.x + m->m.width, full.y);
+	wlr_scene_rect_set_size(m->sides[1], full.x + full.width - m->m.x - m->m.width, full.height);
+}
+
+static void
+fitclients(Monitor *m)
+{
+	Client *c;
+	wl_list_for_each(c, &clients, link) {
+		struct wlr_box g;
+		if (c->mon != m || !c->isfloating || c->isfullscreen || client_is_unmanaged(c)
+				|| !client_surface(c)->mapped)
+			continue;
+		g = c->geom;
+		g.width = MIN(g.width, m->w.width);
+		g.height = MIN(g.height, m->w.height);
+		g.x = MAX(m->w.x, MIN(g.x, m->w.x + m->w.width - g.width));
+		g.y = MAX(m->w.y, MIN(g.y, m->w.y + m->w.height - g.height));
+		if (g.x != c->geom.x || g.y != c->geom.y || g.width != c->geom.width || g.height != c->geom.height)
+			resize(c, g, 0);
+	}
+}
+
+static int
 gamemodeset(Monitor *m, struct wlr_output_mode *mode)
 {
 	struct wlr_output_state state;
@@ -8528,7 +8597,9 @@ gamemodeset(Monitor *m, struct wlr_output_mode *mode)
 	wlr_output_state_init(&state);
 	wlr_output_state_set_mode(&state, mode);
 	wlr_output_state_set_scale(&state, monscale(m, mode->width, mode->height));
+	gameswitching = 1;
 	ok = wlr_output_test_state(m->wlr_output, &state) && wlr_output_commit_state(m->wlr_output, &state);
+	gameswitching = 0;
 	if (!ok)
 		fprintf(stderr, "dwl: could not switch %s to %dx%d\n", m->wlr_output->name, mode->width, mode->height);
 	else
@@ -9480,6 +9551,7 @@ updatemons(struct wl_listener *listener, void *data)
 			= wlr_output_configuration_v1_create();
 	Client *c;
 	struct wlr_output_configuration_head_v1 *config_head;
+	struct wlr_box old;
 	Monitor *m;
 
 	/* First remove from the layout the disabled monitors */
@@ -9518,10 +9590,12 @@ updatemons(struct wl_listener *listener, void *data)
 			continue;
 		config_head = wlr_output_configuration_head_v1_create(config, m->wlr_output);
 
+		old = m->m;
 		/* Get the effective monitor geometry to use for surfaces */
 		wlr_output_layout_get_box(output_layout, m->wlr_output, &m->m);
-		m->w = m->m;
 		wlr_scene_output_set_position(m->scene_output, m->m.x, m->m.y);
+		letterbox(m);
+		m->w = m->m;
 
 		wlr_scene_node_set_position(&m->fullscreen_bg->node, m->m.x, m->m.y);
 		wlr_scene_rect_set_size(m->fullscreen_bg, m->m.width, m->m.height);
@@ -9536,6 +9610,9 @@ updatemons(struct wl_listener *listener, void *data)
 		arrangelayers(m);
 		/* Don't move clients to the left output when plugging monitors */
 		arrange(m);
+		if (!gameswitching && !m->gamesaved && old.width > 0
+				&& (m->m.width < old.width || m->m.height < old.height))
+			fitclients(m);
 		/* make sure fullscreen clients have the right size */
 		if ((c = focustop(m)) && c->isfullscreen)
 			resize(c, m->m, 0);
@@ -9595,6 +9672,8 @@ updatebar(Monitor *m)
 	char fontattrs[16];
 
 	wlr_output_transformed_resolution(m->wlr_output, &rw, &rh);
+	if (m->boxed)
+		rw = (int)lroundf((float)m->m.width * m->wlr_output->scale);
 	m->b.width = rw;
 	m->b.real_width = (int)((float)m->b.width / m->wlr_output->scale);
 

@@ -27,7 +27,10 @@ else
 	out=$(printf '%s\n' "$outs" | cut -f1)
 fi
 [ -n "$out" ] || exit 0
-list=$(printf '%s\n' "$info" | awk -v o="$out" '
+lbfile=${XDG_CONFIG_HOME:-$HOME/.config}/tinyhat/letterbox
+boxed=0
+[ -r "$lbfile" ] && grep -qxF "$out" "$lbfile" && boxed=1
+list=$(printf '%s\n' "$info" | awk -v o="$out" -v boxed="$boxed" '
 	/^[^ ]/ { cur = ($1 == o) }
 	cur && /^  Modes:/ { m = 1; next }
 	cur && m && /^    [0-9]+x[0-9]+ px/ {
@@ -43,11 +46,29 @@ list=$(printf '%s\n' "$info" | awk -v o="$out" '
 	END {
 		for (i = 1; i <= n; i++) {
 			r = order[i]
-			printf "%s, %d Hz%s\t%s@%sHz\n", r, best[r] + 0.5, (r == now ? " (current)" : ""), r, raw[r]
+			split(r, wh, "x")
+			wide = wh[1] * 3 > wh[2] * 4
+			printf "%s, %d Hz%s\t%s@%sHz\t0\n", r, best[r] + 0.5, (r == now && !(wide && boxed) ? " (current)" : ""), r, raw[r]
+			if (wide)
+				printf "%s, %d Hz, letterboxed 4:3%s\t%s@%sHz\t1\n", r, best[r] + 0.5, (r == now && boxed ? " (current)" : ""), r, raw[r]
 		}
 	}')
 [ -n "$list" ] || exit 1
 choice=$(printf '%s\n' "$list" | cut -f1 | fuzzel --dmenu --minimal-lines $place --prompt "Resolution ❯ ") || exit 0
-mode=$(printf '%s\n' "$list" | awk -F'\t' -v c="$choice" '$1 == c { print $2; exit }')
+line=$(printf '%s\n' "$list" | awk -F'\t' -v c="$choice" '$1 == c { print $2 "\t" $3; exit }')
+mode=${line%%"$(printf '\t')"*}
+box=${line##*"$(printf '\t')"}
 [ -n "$mode" ] || exit 0
-exec wlr-randr --output "$out" --mode "$mode"
+mkdir -p "${lbfile%/*}"
+others=$( [ -r "$lbfile" ] && grep -vxF "$out" "$lbfile")
+if [ "$box" = 1 ]; then
+	printf '%s\n' $others "$out" > "$lbfile.tmp"
+elif [ -n "$others" ]; then
+	printf '%s\n' $others > "$lbfile.tmp"
+fi
+wlr-randr --output "$out" --mode "$mode" || { rm -f "$lbfile.tmp"; exit 1; }
+if [ -e "$lbfile.tmp" ]; then
+	mv -f "$lbfile.tmp" "$lbfile"
+else
+	rm -f "$lbfile"
+fi
