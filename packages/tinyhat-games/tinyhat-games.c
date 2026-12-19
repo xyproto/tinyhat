@@ -1,3 +1,4 @@
+#include <dlfcn.h>
 #include <glib/gstdio.h>
 #include <unistd.h>
 #include <gtk/gtk.h>
@@ -5,6 +6,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/utsname.h>
+#include <sys/wait.h>
 
 #define VERSION "1"
 #define CNC_URL "https://github.com/FunkyFr3sh/cnc-ddraw/releases/download/v7.1.0.0/cnc-ddraw.zip"
@@ -16,7 +18,7 @@
 
 typedef struct {
 	char *id, *dir, *name, *exe, *args, *desktop, *catalog, *platform;
-	gboolean fresh, favorite, cnc, net, sandbox, unsandboxed_once, sandboxed_once, ran_sandboxed, stopping, running, icon_tried;
+	gboolean downloading, fresh, favorite, cnc, net, sandbox, unsandboxed_once, sandboxed_once, ran_sandboxed, stopping, running, icon_tried;
 	GSubprocess *proc;
 	gint64 played, started, last;
 	GdkTexture *icon;
@@ -48,6 +50,8 @@ static void fill_explore(void);
 static void update_play(game *g);
 static void run_next(void);
 static void play_now(game *g);
+static void discard_game(game *g);
+static gboolean have_vulkan(void);
 static gboolean slow_gpu(void);
 static gboolean has_shortcut(game *g);
 static void write_shortcut(game *g);
@@ -720,7 +724,9 @@ static void set_env(GSubprocessLauncher *l, game *g, const char *overrides)
 	char *result = g_build_filename(g->dir, "last-run.txt", NULL);
 	g_subprocess_launcher_setenv(l, "TINYHAT_GAMES_RESULT", result, TRUE);
 	g_free(result);
-	g_subprocess_launcher_setenv(l, "WINEDLLOVERRIDES", overrides ? overrides : "winemenubuilder.exe=d;winedbg.exe=d", TRUE);
+	const char *base = overrides ? overrides : "winemenubuilder.exe=d;winedbg.exe=d";
+	g_autofree char *all = have_vulkan() ? g_strdup(base) : g_strconcat(base, ";d3d8,d3d9,d3d10core,d3d11,dxgi=b", NULL);
+	g_subprocess_launcher_setenv(l, "WINEDLLOVERRIDES", all, TRUE);
 	g_free(prefix);
 }
 
@@ -852,12 +858,31 @@ static void queue_fn(const char *label, step_fn fn, const char *data)
 	g_queue_push_tail(&steps, s);
 }
 
+static char *step_label;
+static guint downloads;
+
+static void show_busy(void)
+{
+	gboolean on = step_label || downloads;
+	gtk_widget_set_visible(busybar, on);
+	gtk_spinner_set_spinning(GTK_SPINNER(spinner), on);
+	if (!on)
+		return;
+	g_autofree char *dl = downloads == 1 ? g_strdup("Downloading a game") : g_strdup_printf("Downloading %u games", downloads);
+	g_autofree char *both = step_label && downloads ? g_strdup_printf("%s · %s", step_label, dl) : NULL;
+	gtk_label_set_text(GTK_LABEL(busylabel), both ? both : step_label ? step_label : dl);
+}
+
 static void set_busy(const char *label)
 {
-	gtk_widget_set_visible(busybar, label != NULL);
-	gtk_spinner_set_spinning(GTK_SPINNER(spinner), label != NULL);
-	if (label)
-		gtk_label_set_text(GTK_LABEL(busylabel), label);
+	g_free(step_label);
+	step_label = g_strdup(label);
+	show_busy();
+}
+
+static gboolean installing(const game *g)
+{
+	return busy_game == g || g->downloading;
 }
 
 static void stop_steps(void)
@@ -867,15 +892,8 @@ static void stop_steps(void)
 		step_free(s);
 	game *g = busy_game;
 	busy_game = NULL;
-	if (g && g->fresh && g->dir && strlen(g->dir) > 1) {
-		char *argv[] = { "rm", "-rf", "--", g->dir, NULL };
-		GSubprocess *p = g_subprocess_newv((const char *const *)argv, G_SUBPROCESS_FLAGS_NONE, NULL);
-		if (p) {
-			g_subprocess_wait(p, NULL, NULL);
-			g_object_unref(p);
-		}
-		g_ptr_array_remove(games, g);
-	}
+	if (g && g->fresh)
+		discard_game(g);
 	set_busy(NULL);
 	refresh();
 }
@@ -1271,22 +1289,64 @@ static gboolean have(const char *program)
 	return ok;
 }
 
+typedef struct {
+	int type;
+	const void *next;
+	unsigned flags;
+	const void *app;
+	unsigned layers;
+	const char *const *layer_names;
+	unsigned extensions;
+	const char *const *extension_names;
+} vk_instance_info;
+
+static int vulkan_gpus(void)
+{
+	void *lib = dlopen("libvulkan.so.1", RTLD_NOW | RTLD_LOCAL);
+	if (!lib)
+		return 0;
+	int (*create)(const vk_instance_info *, const void *, void **) = (int (*)(const vk_instance_info *, const void *, void **))dlsym(lib, "vkCreateInstance");
+	int (*enumerate)(void *, unsigned *, void **) = (int (*)(void *, unsigned *, void **))dlsym(lib, "vkEnumeratePhysicalDevices");
+	void (*properties)(void *, void *) = (void (*)(void *, void *))dlsym(lib, "vkGetPhysicalDeviceProperties");
+	void (*destroy)(void *, const void *) = (void (*)(void *, const void *))dlsym(lib, "vkDestroyInstance");
+	if (!create || !enumerate || !properties || !destroy)
+		return 0;
+	vk_instance_info info = { .type = 1 };
+	void *instance = NULL;
+	if (create(&info, NULL, &instance) || !instance)
+		return 0;
+	void *devices[16];
+	unsigned n = G_N_ELEMENTS(devices);
+	int gpus = 0;
+	if (enumerate(instance, &n, devices) >= 0) {
+		for (unsigned i = 0; i < n; i++) {
+			alignas(16) unsigned char props[4096] = { 0 };
+			unsigned type;
+			properties(devices[i], props);
+			memcpy(&type, props + 16, sizeof type);
+			if (type >= 1 && type <= 3)
+				gpus++;
+		}
+	}
+	destroy(instance, NULL);
+	return gpus;
+}
+
 static gboolean have_vulkan(void)
 {
-	char *user = g_build_filename(g_get_user_data_dir(), "vulkan", "icd.d", NULL);
-	const char *dirs[] = { user, "/etc/vulkan/icd.d", "/usr/local/share/vulkan/icd.d", "/usr/share/vulkan/icd.d" };
-	gboolean found = FALSE;
-	for (gsize i = 0; i < G_N_ELEMENTS(dirs) && !found; i++) {
-		GDir *d = g_dir_open(dirs[i], 0, NULL);
-		if (!d)
-			continue;
-		const char *name;
-		while (!found && (name = g_dir_read_name(d)))
-			found = g_str_has_suffix(name, ".json");
-		g_dir_close(d);
+	static int cached = -1;
+	if (cached >= 0)
+		return cached;
+	cached = 0;
+	pid_t pid = fork();
+	if (pid == 0) {
+		setenv("VK_LOADER_DRIVERS_DISABLE", "*lvp*", 1);
+		_exit(vulkan_gpus() > 0 ? 0 : 1);
 	}
-	g_free(user);
-	return found;
+	int status;
+	if (pid > 0 && waitpid(pid, &status, 0) == pid)
+		cached = WIFEXITED(status) && WEXITSTATUS(status) == 0;
+	return cached;
 }
 
 static int wine_state = -1;
@@ -1455,9 +1515,73 @@ static void install_windows_offer(game *g, const offer *o)
 	g_free(cache);
 }
 
+static gboolean offer_exclusive(const offer *o)
+{
+	return is_windows_plat(o->plat) || strcmp(o->plat, "linux") == 0;
+}
+
+static void discard_game(game *g)
+{
+	if (g->dir && strlen(g->dir) > 1) {
+		char *argv[] = { "rm", "-rf", "--", g->dir, NULL };
+		GSubprocess *p = g_subprocess_newv((const char *const *)argv, G_SUBPROCESS_FLAGS_NONE, NULL);
+		if (p) {
+			g_subprocess_wait(p, NULL, NULL);
+			g_object_unref(p);
+		}
+	}
+	g_ptr_array_remove(games, g);
+}
+
+static void download_done(GObject *src, GAsyncResult *res, gpointer user)
+{
+	GError *err = NULL;
+	gboolean ok = g_subprocess_wait_check_finish(G_SUBPROCESS(src), res, &err);
+	g_object_unref(src);
+	game *g = find_game(user);
+	downloads--;
+	show_busy();
+	if (g) {
+		g->downloading = FALSE;
+		if (ok) {
+			g->fresh = FALSE;
+		} else {
+			g_autofree char *detail = g_strdup_printf("%s could not be downloaded.\n\n%s", g->name, err ? err->message : "");
+			alert("Download failed", detail);
+			if (g->fresh)
+				discard_game(g);
+		}
+	}
+	g_clear_error(&err);
+	g_free(user);
+	refresh();
+}
+
+static void download_offer(game *g, const offer *o)
+{
+	char *argv[] = { "tinyhat-getgame", "--install", o->title, NULL };
+	GError *err = NULL;
+	GSubprocess *p = spawn(g, argv, NULL, NULL, TRUE, &err);
+	if (!p) {
+		alert("Could not download the game", err->message);
+		g_error_free(err);
+		discard_game(g);
+		refresh();
+		return;
+	}
+	g->downloading = TRUE;
+	g->fresh = g->played == 0 && g->last == 0;
+	downloads++;
+	show_busy();
+	if (views)
+		gtk_stack_set_visible_child_name(GTK_STACK(views), "library");
+	g_subprocess_wait_check_async(p, NULL, download_done, g_strdup(g->id));
+	refresh();
+}
+
 static void install_offer(const offer *o)
 {
-	if (busy_game) {
+	if (busy_game && offer_exclusive(o)) {
 		alert("Please wait", "Another installation is running.");
 		return;
 	}
@@ -1485,11 +1609,14 @@ static void install_offer(const offer *o)
 	} else {
 		g->catalog = g_strdup(o->title);
 		g->platform = g_strdup(o->plat);
+		if (strcmp(o->plat, "linux") != 0) {
+			save_game(g);
+			g_ptr_array_insert(games, 0, g);
+			download_offer(g, o);
+			return;
+		}
 		char *label = g_strdup_printf("Installing %s", o->title);
-		if (strcmp(o->plat, "linux") == 0)
-			queue_run(label, TRUE, NULL, NULL, "foot", "-T", label, "tinyhat-getgame", "--install", o->title, NULL);
-		else
-			queue_run(label, TRUE, NULL, NULL, "tinyhat-getgame", "--install", o->title, NULL);
+		queue_run(label, TRUE, NULL, NULL, "foot", "-T", label, "tinyhat-getgame", "--install", o->title, NULL);
 		g_free(label);
 	}
 	save_game(g);
@@ -1563,7 +1690,7 @@ static void fill_explore(void)
 			gboolean in = has_game(o->title);
 			GtkWidget *b = gtk_button_new_with_label(in ? "In your games" : "Install");
 			gtk_widget_set_valign(b, GTK_ALIGN_CENTER);
-			gtk_widget_set_sensitive(b, !in && !busy_game);
+			gtk_widget_set_sensitive(b, !in && !(busy_game && offer_exclusive(o)));
 			if (!in)
 				gtk_widget_add_css_class(b, "suggested-action");
 			g_signal_connect(b, "clicked", G_CALLBACK(offer_clicked), GUINT_TO_POINTER(i));
@@ -2567,14 +2694,19 @@ static void remove_answer(GObject *src, GAsyncResult *res, gpointer user)
 	g_free(user);
 	if (choice != 1 || !g)
 		return;
-	if (busy_game) {
-		alert("Please wait", busy_game == g ? "The game is being installed." : "Another installation is running.");
+	if (installing(g)) {
+		alert("Please wait", "The game is being installed.");
 		return;
 	}
 	if (g->running)
 		stop(g);
 	if (g->catalog) {
 		char *pkgs = game_packages(g);
+		if (*pkgs && busy_game) {
+			alert("Please wait", "Another installation is running.");
+			g_free(pkgs);
+			return;
+		}
 		if (*pkgs) {
 			char *label = g_strdup_printf("Uninstalling %s", g->name);
 			queue_run(label, TRUE, NULL, NULL, "foot", "-T", label, "tinyhat-getgame", "--uninstall", g->catalog, NULL);
@@ -2908,7 +3040,7 @@ static GtkWidget *make_card(game *g)
 	GtkWidget *row = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 4);
 	gtk_widget_set_halign(row, GTK_ALIGN_CENTER);
 	gtk_widget_set_margin_bottom(row, 10);
-	gboolean installing = busy_game == g;
+	gboolean busy = installing(g);
 	GtkWidget *play = gtk_button_new();
 	g->play = play;
 	update_play(g);
@@ -2930,7 +3062,7 @@ static GtkWidget *make_card(game *g)
 	GtkWidget *more = gtk_menu_button_new();
 	gtk_menu_button_set_icon_name(GTK_MENU_BUTTON(more), "open-menu-symbolic");
 	gtk_menu_button_set_menu_model(GTK_MENU_BUTTON(more), G_MENU_MODEL(m));
-	gtk_widget_set_sensitive(more, !installing);
+	gtk_widget_set_sensitive(more, !busy);
 	g_object_unref(m);
 	gtk_box_append(GTK_BOX(row), more);
 	gtk_box_append(GTK_BOX(box), row);
@@ -2942,9 +3074,9 @@ static void update_play(game *g)
 {
 	if (!g->play)
 		return;
-	gboolean installing = busy_game == g;
-	gtk_button_set_label(GTK_BUTTON(g->play), installing ? "Installing…" : g->running ? "Stop" : "Play");
-	gtk_widget_set_sensitive(g->play, !installing);
+	gboolean busy = installing(g);
+	gtk_button_set_label(GTK_BUTTON(g->play), busy ? "Installing…" : g->running ? "Stop" : "Play");
+	gtk_widget_set_sensitive(g->play, !busy);
 	if (g->timelabel) {
 		char *when = play_time(g);
 		gtk_label_set_text(GTK_LABEL(g->timelabel), when);
@@ -3005,7 +3137,7 @@ static void search_activate(GtkSearchEntry *e, gpointer user)
 		GtkFlowBoxChild *c = gtk_flow_box_get_child_at_index(GTK_FLOW_BOX(flow), (int)i);
 		if (c && card_visible(c, NULL)) {
 			game *g = g_ptr_array_index(games, i);
-			if (!g->running && busy_game != g)
+			if (!g->running && !installing(g))
 				play(g);
 			return;
 		}
@@ -3019,7 +3151,7 @@ static void child_activated(GtkFlowBox *box, GtkFlowBoxChild *child, gpointer us
 	int i = gtk_flow_box_child_get_index(child);
 	if (i >= 0 && (guint)i < games->len) {
 		game *g = g_ptr_array_index(games, i);
-		if (!g->running && busy_game != g)
+		if (!g->running && !installing(g))
 			play(g);
 	}
 }
