@@ -21,7 +21,8 @@
 - [ ] Split out all custom Tiny Hat programs into one or more separate repos.
 - [ ] In the Game Explorer, only wine/package jobs needs to wait for each other, the rest can run
       in parallel without a "Please wait, another installation is running" message.
-- [ ] Add `tinyhat-tiles`, a C+GTK4 tile map editor that reads and writes Tiled TMJ/TMX and exports C arrays for GBA and SNES.
+- [ ] Add `tinyhat-tiles`, a C+GTK4 or C+SDL3 tile editor that reads and writes Tiled TMJ/TMX
+      and exports C arrays for GBA and SNES.
 - [ ] Make DOSBox-X run `keyb` with the current keyboard layout at start, like `keyb no` for Norwegian.
 - [ ] Treat the "Experimental development packages" warning as first time help, hidden when first time help is off.
 - [ ] Remove DXVK from existing Wine prefixes in the Game Library when there is no Vulkan driver.
@@ -50,7 +51,8 @@
       (distro.toml `[deny] image` and the imlib2 `jxl.so` exclude); weigh the size and RAM cost on i486 first.
 - [ ] Add a creative hub web page, where users can browse, run, vote for and share
       programs for SNES, C64, TIC80 etc, with a C+GTK4 application for browsing,
-      downloading and running them. Perhaps using an existing page like itch.io?
+      downloading and running them. Perhaps using an existing page like [itch.io](https://itch.io)?
+- [ ] Make a complete workflows + tutorial for each platform, including music and graphics.
 
 ### Issues that should be fixed and/or reported upsteam.
 
