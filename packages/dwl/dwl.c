@@ -6987,11 +6987,36 @@ taskmaximize(const Arg *arg)
 	drawbars();
 }
 
-void
+static int
+samemaxsize(Client *c)
+{
+	struct wlr_box b = tabslot(c, c->mon->w);
+	struct wlr_box min = {0}, max = {0};
+	int bw = 2 * (int)c->bw;
+	client_get_size_hints(c, &max, &min);
+	b.width = MAX(min.width + bw, b.width);
+	b.height = MAX(min.height + bw, b.height);
+	if (max.width > 0 && bw <= INT_MAX - max.width)
+		b.width = MIN(max.width + bw, b.width);
+	if (max.height > 0 && bw <= INT_MAX - max.height)
+		b.height = MIN(max.height + bw, b.height);
+	return b.width == c->geom.width && b.height == c->geom.height;
+}
+
+static void
 setmaximized(Client *c, int maximized)
 {
 	if (!c->mon || c->isfullscreen || client_is_unmanaged(c) || !maximized == !c->ismaximized)
 		return;
+	if (maximized && samemaxsize(c)) {
+#ifdef XWAYLAND
+		if (client_is_x11(c))
+			return;
+#endif
+		if (c->surface.xdg->initialized)
+			wlr_xdg_surface_schedule_configure(c->surface.xdg);
+		return;
+	}
 	if (maximized) {
 		if (!c->issnapped)
 			c->presnap = c->geom;
