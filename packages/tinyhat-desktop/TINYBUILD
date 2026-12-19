@@ -1,6 +1,6 @@
 pkgname = tinyhat-desktop
 pkgver = 1
-pkgrel = 70
+pkgrel = 71
 pkgdesc = 'Tiny Hat desktop: menu entries, icons, launchers and the dwl configuration'
 arch = any
 url = https://github.com/xyproto/tinyhat
@@ -13,4 +13,5 @@ package {
     find $pkgdir -type d -exec chmod 755 '{}' +
     find $pkgdir -type f -perm -u+x -exec chmod 755 '{}' +
     find $pkgdir -type f ! -perm -u+x -exec chmod 644 '{}' +
+    ln -s true $pkgdir/usr/bin/ok
 }
