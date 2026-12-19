@@ -143,6 +143,17 @@ For `make autoupdate`, these packages are needed along with `git` and `python`:
 
 This `README.md` file, design choices and package selection is human made. AI tooling has been used for creating the `Makefile`, adding test scripts, debugging why some program fails to start etc. Time consuming testing on real hardware has been done by a human (me).
 
+### Upgrading
+
+* Currently, the best way to upgrade Tiny Hat is to backup files and then place the latest version on a memory stick or SD card.
+* Upgrading with `pacman` on x86_64, aarch64, rpi3, rpi4 and rpi5 should work.
+* i486, i686 and x86_64_v3 may rely more on building packages from source, since there are no up to date Arch Linux package repositories for these (archlinux32 requires SSE and some of the packages are out of date).
+* It should also be possible to select "Upgrade Tiny Hat to main" from the menu, but this feature is experimental.
+
+### Installing Firefox
+
+Select "Install Firefox" from the application menu.
+
 ### Licenses
 
 The licenses are generated during the build (`make licenses` writes them to `build/licenses`). In Tiny Hat they are in `/usr/share/licenses/tinyhat`, and each release includes them as `tinyhat-licenses-<version>.tar.gz`.
