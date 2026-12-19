@@ -8503,6 +8503,23 @@ gamemodeset(Monitor *m, struct wlr_output_mode *mode)
 	return ok;
 }
 
+static int
+iswine(Client *c)
+{
+	char path[64], exe[PATH_MAX];
+	const char *base;
+	pid_t pid = clientpid(c);
+	ssize_t n;
+	if (pid <= 0)
+		return 0;
+	snprintf(path, sizeof(path), "/proc/%d/exe", (int)pid);
+	if ((n = readlink(path, exe, sizeof(exe) - 1)) <= 0)
+		return 0;
+	exe[n] = '\0';
+	base = strrchr(exe, '/');
+	return !strncmp(base ? base + 1 : exe, "wine", 4);
+}
+
 static Client *
 gamewanted(Monitor *m)
 {
@@ -8512,7 +8529,7 @@ gamewanted(Monitor *m)
 		return NULL;
 	wl_list_for_each(c, &clients, link)
 		if (c->mon == m && c->isfullscreen && !c->nogamemode && VISIBLEON(c, m)
-				&& client_surface(c)->mapped && isgame(c))
+				&& client_surface(c)->mapped && isgame(c) && !iswine(c))
 			return strcmp(want, "auto") || slowgpu(m) || isgame(c) == 2 ? c : NULL;
 	return NULL;
 }
