@@ -1,5 +1,10 @@
 ## Plans
 
+- [ ] Not all windows can be maximized. Do nothing for the ones that would end up with the same
+      window size.
+- [ ] Support Windows games also on aarch64 and RISC-V by using `tinywine`.
+- [ ] Add a RISC-V (riscv64) release of Tiny Hat.
+- [ ] On the SSH server mouseover, add the IP address, like "The SSH server is running (x.x.x.x)".
 - [ ] Split out all custom Tiny Hat programs into one or more separate repos.
 - [ ] Report all issues found in Arch Linux packages, as part of creating Tiny Hat, upstream.
 - [ ] Check that `sudo pacman -S kitty`, `firefox` and `lutris` work after boot.
@@ -9,7 +14,6 @@
 - [ ] Check if `sasteroids` still have performance issues on the sempron test machine.
 - [ ] Check if `koules` still have timing/sound issues on the sempron test machine (I think it's solved, but double check).
 - [ ] Add an `ok` alias or symlink.
-
 ### For a future version
 
 - [ ] Consider enabling 3D acceleration for the OVA files, together with checking if kitty, GLFW etc still work.
