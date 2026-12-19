@@ -19,6 +19,10 @@ export XDG_RUNTIME_DIR=/run/user/1000
 mkdir -p /run/user "$XDG_RUNTIME_DIR"
 chown "1000:$(getent passwd 1000 | cut -d: -f4)" "$XDG_RUNTIME_DIR"
 chmod 0700 "$XDG_RUNTIME_DIR"
+kb=$(head -n 1 "$HOME/.config/tinyhat/keyboard" 2>/dev/null)
+[ -n "$kb" ] || kb=$(sed -n 's/^XKBLAYOUT=//p' /etc/vconsole.conf 2>/dev/null | tr -d '"')
+[ -z "$kb" ] || export XKB_DEFAULT_LAYOUT="${kb%% *}"
+[ "$kb" = "${kb%% *}" ] || export XKB_DEFAULT_VARIANT="${kb#* }"
 export SDL_QUIT_ON_ALT_SHIFT_W=1 DOSBOX_CONF=/etc/tinyhat/dosbox-x.conf:/usr/lib/tinyhat/dosbox-x-orbiton.conf
 export SDL_AUDIO_DRIVER=alsa SDL_AUDIO_ALSA_DEFAULT_DEVICE="$(/usr/lib/tinyhat/alsa-card)"
 ls /dev/snd/pcmC*p >/dev/null 2>&1 || SDL_AUDIO_DRIVER=dummy

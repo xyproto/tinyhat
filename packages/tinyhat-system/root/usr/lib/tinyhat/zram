@@ -1,5 +1,5 @@
 #!/bin/sh
-kib=$(awk '/^MemTotal:/ { print int($2 / 2) }' /proc/meminfo)
+kib=$(awk '/^MemTotal:/ { print int($2 / ($2 < 524288 ? 4 : 2)) }' /proc/meminfo)
 udevadm wait --timeout=60 /dev/zram0 2>/dev/null
 for try in 1 2 3 4 5; do
 	if dev=$(zramctl --find --algorithm lz4 --size "${kib}KiB") && mkswap -q "$dev" && swapon --priority 100 "$dev"; then

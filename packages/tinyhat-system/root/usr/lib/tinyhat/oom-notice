@@ -20,5 +20,5 @@ appname() {
 app=$(appname)
 for b in /run/user/*/tinyhat-bar; do
 	[ -p "$b" ] || continue
-	runuser -u "$(stat -c %U "$b")" -- env XDG_RUNTIME_DIR="${b%/*}" tinyhat-notice "${app:-$name} ran out of memory" 8
+	runuser -u "$(stat -c %U "$b")" -- env XDG_RUNTIME_DIR="${b%/*}" tinyhat-notice "${app:-$name} was closed because the computer ran out of memory" 8
 done
