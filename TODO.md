@@ -1,20 +1,26 @@
 ## Plans
 
-- [ ] Use tiny386 with the wine patch + tinywine v0.0.1.
+### For 1.0.11
+
 - [ ] Not all windows can be maximized. Do nothing for the ones that would end up with the same
       window size.
+- [ ] Check that `sudo pacman -S kitty`, `firefox` and `lutris` work after boot.
+- [ ] Check if `sasteroids` still have performance issues on the sempron test machine.
+- [ ] Check if `koules` still have timing/sound issues on the sempron test machine (I think it's solved, but double check).
+- [ ] Add an `ok` alias or symlink for `true`.
+
+### For 1.0.12
+
+- [ ] Use tiny386 with the wine patch + tinywine v0.0.1.
 - [ ] Support Windows games also on aarch64 and RISC-V by using `tinywine`.
 - [ ] Add a RISC-V (riscv64) release of Tiny Hat.
 - [ ] On the SSH server mouseover, add the IP address, like "The SSH server is running (x.x.x.x)".
 - [ ] Split out all custom Tiny Hat programs into one or more separate repos.
-- [ ] Report all issues found in Arch Linux packages, as part of creating Tiny Hat, upstream.
-- [ ] Check that `sudo pacman -S kitty`, `firefox` and `lutris` work after boot.
 - [ ] In the Game Explorer, only wine/package jobs needs to wait for each other, the rest can run
       in parallel without a "Please wait, another installation is running" message.
 - [ ] Add Tiled, or a similar application written in C+GTK4.
-- [ ] Check if `sasteroids` still have performance issues on the sempron test machine.
-- [ ] Check if `koules` still have timing/sound issues on the sempron test machine (I think it's solved, but double check).
-- [ ] Add an `ok` alias or symlink.
+- [ ] Make DOSBox-X run `keyb` with the current keyboard layout at start, like `keyb no` for Norwegian.
+
 ### For a future version
 
 - [ ] Consider enabling 3D acceleration for the OVA files, together with checking if kitty, GLFW etc still work.
@@ -28,6 +34,7 @@
 
 ### Issues that should be fixed and/or reported upsteam.
 
+- [ ] Report all issues found in Arch Linux packages, as part of creating Tiny Hat, upstream.
 - [ ] python-pyxel with thin LTO on i586 without SSE fails in LLVM (Rust 1.99.1) with "Do not know how to split this
       operator's operand!"; the TINYBUILD sets CARGO_PROFILE_RELEASE_LTO=false. Reduce it to a small test case and
       report it to Rust/LLVM.
