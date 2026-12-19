@@ -1,0 +1,8 @@
+#!/bin/sh
+if [ $# -eq 0 ] || [ "$1" = -h ] || [ "$1" = --help ]; then
+	echo "usage: ${0##*/} COMMAND [ARG]..." >&2
+	echo "Run COMMAND fullscreen, at the lowest display mode of at least 320x200." >&2
+	exit 2
+fi
+export TINYHAT_GAME=low
+exec tinyhat-run -g "$@"
