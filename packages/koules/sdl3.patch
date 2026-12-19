@@ -1708,10 +1708,10 @@ diff -ruN a/sdl/sound.c b/sdl/sound.c
 +static const char *names[NSAMPLES] =
 +{
 +  "start.raw",
-+  "end.raw",
++  NULL,
 +  "colize.raw",
 +  "destroy1.raw",
-+  "destroy2.raw",
++  NULL,
 +  "creator1.raw",
 +  "creator2.raw"
 +};
@@ -1778,7 +1778,7 @@ diff -ruN a/sdl/sound.c b/sdl/sound.c
 +      return;
 +    }
 +  for (i = 0; i < NSAMPLES; i++)
-+    samples[i] = loadsample (names[i], &sizes[i]);
++    samples[i] = names[i] ? loadsample (names[i], &sizes[i]) : NULL;
 +}
 +
 +int
