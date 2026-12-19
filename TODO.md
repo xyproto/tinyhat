@@ -14,7 +14,7 @@
 
 ### For 1.0.12
 
-- [ ] Use tiny386 with the wine patch + tinywine v0.0.2.
+- [ ] Use tiny386 upstream master + tinywine v0.0.3.
 - [ ] Support Windows games also on aarch64 and RISC-V by using `tinywine`.
 - [ ] Add a RISC-V (riscv64) release of Tiny Hat.
 - [ ] On the SSH server mouseover, add the IP address, like "The SSH server is running (x.x.x.x)".
