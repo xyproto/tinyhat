@@ -7606,6 +7606,8 @@ mapnotify(struct wl_listener *listener, void *data)
 	if (c->mon == selmon && !c->isfullscreen && client_wants_focus(c) && c->isfloating)
 		wlr_scene_node_raise_to_top(&c->scene->node);
 	drawbars();
+	if (!p && !c->isfullscreen && !client_is_float_type(c) && isgame(c) == 2)
+		setfullscreen(c, 1);
 
 unset_fullscreen:
 	m = c->mon ? c->mon : xytomon(c->geom.x, c->geom.y);
@@ -8290,9 +8292,10 @@ isgame(Client *c)
 	while ((n = fread(buf, 1, sizeof(buf) - 1, f)) > 0) {
 		buf[n] = '\0';
 		for (size_t i = 0; i < n; i += strlen(buf + i) + 1)
-			if (!strcmp(buf + i, "TINYHAT_GAME=1")) {
+			if (!strcmp(buf + i, "TINYHAT_GAME=1") || !strcmp(buf + i, "TINYHAT_GAME=low")) {
+				int low = buf[i + 13] == 'l';
 				fclose(f);
-				return 1;
+				return low ? 2 : 1;
 			}
 		if (n < sizeof(buf) - 1)
 			break;
@@ -8423,7 +8426,7 @@ gpuprobe(void)
 }
 
 static struct wlr_output_mode *
-gamemodefor(Monitor *m, struct wlr_output_mode *cur)
+gamemodefor(Monitor *m, struct wlr_output_mode *cur, int low)
 {
 	struct wlr_output_mode *mode, *best = NULL;
 	const char *want = conf.gameres ? conf.gameres : "auto";
@@ -8434,17 +8437,20 @@ gamemodefor(Monitor *m, struct wlr_output_mode *cur)
 		return NULL;
 	if (sscanf(want, "%dx%d", &ww, &wh) != 2)
 		ww = wh = 0;
-	if (!ww && (long)cur->width * cur->height <= budget * 5 / 4)
+	if (ww)
+		low = 0;
+	if (!ww && !low && (long)cur->width * cur->height <= budget * 5 / 4)
 		return NULL;
 	aspect = (double)cur->width / cur->height;
 	wl_list_for_each(mode, &m->wlr_output->modes, link) {
 		int score;
 		if (ww ? mode->width != ww || mode->height != wh : (long)mode->width * mode->height > budget)
 			continue;
-		if (mode->width < 640 || mode->height < 480 || mode->refresh < 50000)
+		if (mode->width < (low ? 320 : 640) || mode->height < (low ? 200 : 480) || mode->refresh < 50000)
 			continue;
 		score = (fabs((double)mode->width / mode->height - aspect) < 0.02 ? 1 << 24 : 0)
-			+ (mode->width * mode->height >> 4) - abs(mode->refresh - 60000) / 100;
+			+ (low ? -(mode->width * mode->height >> 4) : mode->width * mode->height >> 4)
+			- abs(mode->refresh - 60000) / 100;
 		if (score > bestscore) {
 			bestscore = score;
 			best = mode;
@@ -8482,7 +8488,7 @@ gamewanted(Monitor *m)
 	wl_list_for_each(c, &clients, link)
 		if (c->mon == m && c->isfullscreen && !c->nogamemode && VISIBLEON(c, m)
 				&& client_surface(c)->mapped && isgame(c))
-			return strcmp(want, "auto") || slowgpu(m) ? c : NULL;
+			return strcmp(want, "auto") || slowgpu(m) || isgame(c) == 2 ? c : NULL;
 	return NULL;
 }
 
@@ -8499,7 +8505,7 @@ gametick(void *data)
 	}
 	if ((c = gamewanted(m))) {
 		struct wlr_output_mode *base = m->gamesaved ? m->gamesaved : m->wlr_output->current_mode;
-		if (!base || !(mode = gamemodefor(m, base)))
+		if (!base || !(mode = gamemodefor(m, base, isgame(c) == 2)))
 			return 0;
 		if (mode == m->wlr_output->current_mode) {
 			m->gameclient = c;
