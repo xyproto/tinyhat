@@ -19,7 +19,7 @@ jobs:
     container: archlinux:base-devel
     steps:
       - name: Install tools
-        run: pacman -Syu --noconfirm --needed git make python rust clang grub libarchive
+        run: pacman -Syu --noconfirm --needed git make python rust clang grub libarchive bubblewrap ninja cpio
 
       - uses: actions/checkout@v7
 
@@ -31,3 +31,6 @@ jobs:
 
       - name: make check
         run: sudo -u builder make check
+
+      - name: make lock-check
+        run: sudo -u builder make lock-check

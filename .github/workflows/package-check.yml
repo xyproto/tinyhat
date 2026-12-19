@@ -1,6 +1,10 @@
 name: Package check
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - "packages/**"
   pull_request:
     paths:
       - "packages/**"
@@ -22,7 +26,7 @@ jobs:
       options: --privileged
     steps:
       - name: Install tools
-        run: pacman -Syu --noconfirm --needed git make python rust ninja libarchive util-linux
+        run: pacman -Syu --noconfirm --needed git make python rust ninja libarchive util-linux bubblewrap cpio
 
       - uses: actions/checkout@v7
         with:
@@ -31,13 +35,14 @@ jobs:
       - name: Find the changed packages
         id: changed
         env:
-          BASE: ${{ github.event.pull_request.base.sha }}
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
           PACKAGES: ${{ inputs.packages }}
         run: |
           git config --system --add safe.directory "$GITHUB_WORKSPACE"
           if [ -n "$PACKAGES" ]; then
             list=$PACKAGES
           else
+            git cat-file -e "$BASE^{commit}" 2>/dev/null || BASE=HEAD~1
             list=$(git diff --name-only "$BASE" HEAD -- packages | cut -d/ -f2 | sort -u |
               while read -r p; do [ ! -f "packages/$p/TINYBUILD" ] || echo "$p"; done | tr '\n' ' ')
           fi
