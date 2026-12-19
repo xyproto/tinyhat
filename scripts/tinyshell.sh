@@ -17,6 +17,7 @@ main() {
         flock 7
         if stale; then
             fetch || return 1
+            (cd "$src" && "${cargo[@]}" fetch --locked --quiet --target x86_64-unknown-linux-gnu) >&2 || true
             (cd "$src" && RUSTFLAGS='-C target-feature=+crt-static' CARGO_TARGET_DIR=$top/build/tinyshell "${cargo[@]}" build --release --offline --locked --quiet --target x86_64-unknown-linux-gnu) >&2 || {
                 echo "tinyshell.sh: could not build tinyshell $ver" >&2
                 return 1
