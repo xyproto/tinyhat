@@ -2,11 +2,12 @@
 
 ### Testing
 
-- [ ] Check that `sudo pacman -S kitty`, `firefox` and `lutris` work after boot.
-- [ ] Check on the Sempron that Wine games like Eternal Daughter stay fullscreen and scaled, now that dwl keeps the display mode for Wine.
+- [ ] Check that Alt+Space in a fullscreen Wine game opens the Application Menu and no Wine window menu.
+- [ ] Check that X and Start advance the dialogue in Eternal Daughter (TINYHAT_PAD_KEYS sends Ctrl).
+- [ ] Check that Super Neat Boy downloads in a Game Library opened from the gamepad menu.
+- [ ] Check that an empty Game Library shows Explore, also when clicking Games.
+- [ ] Check that Libbet and the Magic Floor opens in a 40-70% window with whole-pixel scaling, and Alt+Enter fills the screen.
 - [ ] Check that Alt+Shift+W quits the emulators started from Orbiton when booting into Orbiton directly.
-- [ ] Check that Robot Fight runs smoothly in its new low resolution fullscreen mode on the Sempron.
-- [ ] Check that koules is no longer shifted down at 640x480 on the Sempron after the monitor's auto-adjust.
 - [ ] Check the gamepad: A+B middle click, the radial menu order, and Y again for the Window menu (all actions).
 - [ ] Check that the gamepad Window menu toggles title bars both ways and that Maximize applies to the active window.
 - [ ] Check that shifted letters typed with the gamepad on-screen keyboard come out as capitals.
@@ -24,12 +25,10 @@
 - [ ] Check in QEMU with 512 MB that `tinyhat-memstall` ends a thrashing program after about 10 s, with a notice.
 - [ ] Check the new per-platform cover images in the Game Library, and the SkiFree icon on "SkiFree (Win16)".
 - [ ] Check that Settings for a DOS game lists its SETUP/INSTALL programs (or none) and no Wine options.
-- [ ] Check on the Sempron that holding L or R slows the gamepad pointer, and that "Close game" after Start+Select closes ScummVM.
+- [ ] Check on the Sempron that "Close game" after Start+Select closes ScummVM.
 - [ ] Check Homebrew Search: the window title, the Win16 platform, and that "prince of persia" for DOS picks a floppy-sized download.
-- [ ] Check that Eternal Daughter starts on the Sempron again with the larger zram swap.
 - [ ] Check that Super Neat Boy, Glitch Ghost and Danm8ku run at full speed with their own colours.
 - [ ] Check that Robot Fight has clean black bars at the top and bottom in fullscreen on the Sempron.
-- [ ] Check that sasteroids can be played with a gamepad: stick or d-pad to steer, A fire, B hyperspace, X brake, Y new ship, Start pause.
 - [ ] Check Raptor's DOS setup with a gamepad: d-pad/stick are arrows, B Enter, A Esc, Y Space, X F10.
 - [ ] Check that Raptor starts after setup, and that a DOS game that quits at once falls back to the next program, then a DOS prompt.
 
