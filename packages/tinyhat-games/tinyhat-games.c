@@ -18,7 +18,7 @@
 
 typedef struct {
 	char *id, *dir, *name, *exe, *args, *desktop, *catalog, *platform;
-	gboolean downloading, fresh, favorite, cnc, net, sandbox, unsandboxed_once, sandboxed_once, ran_sandboxed, stopping, running, icon_tried;
+	gboolean rom, downloading, fresh, favorite, cnc, net, sandbox, unsandboxed_once, sandboxed_once, ran_sandboxed, stopping, running, icon_tried;
 	GSubprocess *proc;
 	gint64 played, started, last;
 	GdkTexture *icon;
@@ -46,6 +46,8 @@ static game *busy_game;
 static char *setup_file;
 
 static void refresh(void);
+static void load_games(void);
+static GPtrArray *rom_files(game *g);
 static void fill_explore(void);
 static void update_play(game *g);
 static void run_next(void);
@@ -164,11 +166,11 @@ static gboolean save_game(game *g)
 	g_key_file_set_string(k, "Game", "Args", g->args ? g->args : "");
 	g_key_file_set_string(k, "Game", "Desktop", g->desktop ? g->desktop : "");
 	g_key_file_set_boolean(k, "Game", "CncDdraw", g->cnc);
-	g_key_file_set_string(k, "Game", "Runner", g->catalog ? "catalog" : "wine");
-	if (g->catalog) {
+	g_key_file_set_string(k, "Game", "Runner", g->catalog ? "catalog" : g->rom ? "rom" : "wine");
+	if (g->catalog)
 		g_key_file_set_string(k, "Game", "Catalog", g->catalog);
+	if (g->catalog || g->platform)
 		g_key_file_set_string(k, "Game", "Platform", g->platform ? g->platform : "");
-	}
 	g_key_file_set_boolean(k, "Game", "Network", g->net);
 	g_key_file_set_boolean(k, "Game", "Sandbox", g->sandbox);
 	g_key_file_set_int64(k, "Game", "LastPlayed", g->last);
@@ -203,10 +205,12 @@ static game *load_game(const char *dir, const char *id)
 		g->desktop = g_key_file_get_string(k, "Game", "Desktop", NULL);
 		g->cnc = g_key_file_get_boolean(k, "Game", "CncDdraw", NULL);
 		char *runner = g_key_file_get_string(k, "Game", "Runner", NULL);
-		if (g_strcmp0(runner, "catalog") == 0) {
+		if (g_strcmp0(runner, "catalog") == 0)
 			g->catalog = g_key_file_get_string(k, "Game", "Catalog", NULL);
-			g->platform = g_key_file_get_string(k, "Game", "Platform", NULL);
-		}
+		g->rom = g_strcmp0(runner, "rom") == 0;
+		g->platform = g_key_file_get_string(k, "Game", "Platform", NULL);
+		if (g->platform && !*g->platform)
+			g_clear_pointer(&g->platform, g_free);
 		g_free(runner);
 		g->net = !g_key_file_has_key(k, "Game", "Network", NULL) || g_key_file_get_boolean(k, "Game", "Network", NULL);
 		g->sandbox = !g_key_file_has_key(k, "Game", "Sandbox", NULL) || g_key_file_get_boolean(k, "Game", "Sandbox", NULL);
@@ -217,6 +221,11 @@ static game *load_game(const char *dir, const char *id)
 	g_key_file_unref(k);
 	g_free(path);
 	return g;
+}
+
+static gboolean is_wine_game(const game *g)
+{
+	return !g->catalog && !g->rom;
 }
 
 static gboolean is_windows_game(const game *g)
@@ -268,37 +277,6 @@ static gboolean files_gone(const game *g, GHashTable *gone_catalog)
 	if (g->catalog)
 		return g_hash_table_contains(gone_catalog, g->catalog);
 	return g->exe && *g->exe && !g_file_test(g->exe, G_FILE_TEST_EXISTS);
-}
-
-static void load_games(void)
-{
-	if (games)
-		g_ptr_array_free(games, TRUE);
-	if (gone_games)
-		g_ptr_array_free(gone_games, TRUE);
-	games = g_ptr_array_new_with_free_func((GDestroyNotify)game_free);
-	gone_games = g_ptr_array_new_with_free_func((GDestroyNotify)game_free);
-	GPtrArray *all = g_ptr_array_new();
-	char *dir = data_dir();
-	GDir *d = g_dir_open(dir, 0, NULL);
-	if (d) {
-		const char *e;
-		while ((e = g_dir_read_name(d))) {
-			game *g = load_game(dir, e);
-			if (g)
-				g_ptr_array_add(all, g);
-		}
-		g_dir_close(d);
-	}
-	g_free(dir);
-	GHashTable *gone_catalog = missing_catalog_games(all);
-	for (guint i = 0; i < all->len; i++) {
-		game *g = g_ptr_array_index(all, i);
-		g_ptr_array_add(files_gone(g, gone_catalog) ? gone_games : games, g);
-	}
-	g_hash_table_unref(gone_catalog);
-	g_ptr_array_free(all, TRUE);
-	g_ptr_array_sort(games, by_name);
 }
 
 static game *take_gone_game(const char *name)
@@ -719,7 +697,7 @@ static void set_env(GSubprocessLauncher *l, game *g, const char *overrides)
 	char *prefix = prefix_of(g);
 	g_subprocess_launcher_setenv(l, "WINEPREFIX", prefix, TRUE);
 	g_subprocess_launcher_setenv(l, "WINEDEBUG", "-all", TRUE);
-	if (!(g->cnc && !g->catalog && slow_gpu()))
+	if (!(g->cnc && is_wine_game(g) && slow_gpu()))
 		g_subprocess_launcher_setenv(l, "TINYHAT_GAME", "1", TRUE);
 	char *result = g_build_filename(g->dir, "last-run.txt", NULL);
 	g_subprocess_launcher_setenv(l, "TINYHAT_GAMES_RESULT", result, TRUE);
@@ -1274,7 +1252,8 @@ static const char *platform_label(const char *plat)
 {
 	static const char *names[][2] = { { "windows", "Windows" }, { "win64", "Windows" }, { "win32", "Windows" }, { "dos", "DOS" },
 		{ "scummvm", "ScummVM" }, { "nes", "NES" }, { "genesis", "Genesis" }, { "gba", "Game Boy" }, { "c64", "C64" },
-		{ "chip8", "CHIP-8" }, { "linux", "Linux" }, { "snes", "SNES" } };
+		{ "chip8", "CHIP-8" }, { "linux", "Linux" }, { "snes", "SNES" }, { "tic80", "TIC-80" }, { "sms", "Master System" },
+		{ "zx", "ZX Spectrum" } };
 	for (guint i = 0; plat && i < G_N_ELEMENTS(names); i++)
 		if (strcmp(plat, names[i][0]) == 0)
 			return names[i][1];
@@ -1424,6 +1403,276 @@ static GPtrArray *load_offers(void)
 }
 
 static GPtrArray *offers;
+
+typedef struct {
+	const char *plat, *romdir, *exts;
+} rom_platform;
+
+static const rom_platform rom_platforms[] = {
+	{ "snes", "SNES", " sfc smc fig swc " },
+	{ "gba", "gba", " gba " },
+	{ "genesis", "genesis", " md gen smd bin " },
+	{ "c64", "c64", " d64 d71 d81 g64 prg t64 tap crt p00 " },
+	{ "dos", "DOS", NULL },
+	{ "tic80", "tic80", " tic tic80 " },
+	{ "nes", "NES", " nes fds unf unif " },
+	{ "sms", "sms", " sms gg " },
+	{ "chip8", "chip8", " ch8 c8 sc8 xo8 " },
+	{ "zx", "zx", " tap tzx z80 sna szx dsk trd scl " },
+	{ "win32", "win32", NULL },
+	{ "win64", "win64", NULL },
+};
+
+static const rom_platform *rom_platform_of(const char *plat)
+{
+	for (guint i = 0; plat && i < G_N_ELEMENTS(rom_platforms); i++)
+		if (strcmp(plat, rom_platforms[i].plat) == 0)
+			return &rom_platforms[i];
+	return NULL;
+}
+
+static char *rom_dir_of(const rom_platform *p)
+{
+	return g_build_filename(g_get_home_dir(), "roms", p->romdir, NULL);
+}
+
+static gboolean has_ext(const char *name, const char *exts)
+{
+	const char *dot = strrchr(name, '.');
+	if (!exts || !dot || !dot[1] || strlen(dot) > 8)
+		return FALSE;
+	char *lower = g_ascii_strdown(dot + 1, -1);
+	char *word = g_strdup_printf(" %s ", lower);
+	gboolean found = strstr(exts, word) != NULL;
+	g_free(word);
+	g_free(lower);
+	return found;
+}
+
+static char *rom_box(const rom_platform *p, const char *path)
+{
+	char *dir = rom_dir_of(p);
+	char *box = NULL;
+	if (inside(path, dir) && strlen(path) > strlen(dir) + 1) {
+		const char *rel = path + strlen(dir) + 1;
+		const char *slash = strchr(rel, '/');
+		box = slash ? g_strndup(path, (gsize)(slash - path)) : g_strdup(path);
+	}
+	g_free(dir);
+	return box;
+}
+
+static char *rom_title(const rom_platform *p, const char *path)
+{
+	char *box = rom_box(p, path);
+	char *base = g_path_get_basename(box && g_file_test(box, G_FILE_TEST_IS_DIR) ? box : path);
+	g_free(box);
+	char *dot = strrchr(base, '.');
+	if (dot && dot != base && !g_file_test(path, G_FILE_TEST_IS_DIR))
+		*dot = '\0';
+	GString *s = g_string_new(NULL);
+	int depth = 0;
+	for (const char *c = base; *c; c++) {
+		if (*c == '(' || *c == '[')
+			depth++;
+		else if ((*c == ')' || *c == ']') && depth)
+			depth--;
+		else if (!depth)
+			g_string_append_c(s, *c == '_' || *c == '.' ? ' ' : *c);
+	}
+	g_free(base);
+	char *t = g_strstrip(g_string_free(s, FALSE));
+	gboolean shout = TRUE;
+	for (const char *c = t; *c; c++)
+		if (g_ascii_islower(*c))
+			shout = FALSE;
+	if (shout && strlen(t) > 3)
+		for (char *c = t + 1; *c; c++)
+			if (g_ascii_isalpha(c[-1]))
+				*c = g_ascii_tolower(*c);
+	if (!*t) {
+		g_free(t);
+		t = g_path_get_basename(path);
+	}
+	return t;
+}
+
+static void catalog_paths(GHashTable *known)
+{
+	GPtrArray *all = load_offers();
+	for (guint i = 0; i < all->len; i++) {
+		offer *o = g_ptr_array_index(all, i);
+		const rom_platform *p = rom_platform_of(o->plat);
+		if (!p)
+			continue;
+		char *dir = rom_dir_of(p);
+		if (strcmp(p->plat, "dos") == 0) {
+			GString *b = g_string_new(NULL);
+			for (const char *c = o->title; *c && b->len < 8; c++)
+				if (g_ascii_isalnum(*c))
+					g_string_append_c(b, g_ascii_toupper(*c));
+			g_hash_table_add(known, g_build_filename(dir, b->str, NULL));
+			g_string_free(b, TRUE);
+		} else {
+			g_hash_table_add(known, g_build_filename(dir, o->run, NULL));
+		}
+		g_free(dir);
+	}
+	g_ptr_array_free(all, TRUE);
+}
+
+static void add_found(GPtrArray *found, const char *plat, const char *path, const char *name)
+{
+	g_ptr_array_add(found, g_strdup(plat));
+	g_ptr_array_add(found, g_strdup(path));
+	g_ptr_array_add(found, g_strdup(name));
+}
+
+static char *title_case(const char *s)
+{
+	char *t = g_strstrip(g_strdup(s));
+	for (char *c = t; *c; c++)
+		if (c == t || c[-1] == ' ')
+			*c = g_ascii_toupper(*c);
+	return t;
+}
+
+static void found_in_index(GPtrArray *found)
+{
+	char *path = g_build_filename(g_get_user_cache_dir(), "tinyhat-play", "index", NULL);
+	char *text = NULL;
+	if (g_file_get_contents(path, &text, NULL, NULL)) {
+		char **lines = g_strsplit(text, "\n", -1);
+		for (char **l = lines; *l; l++) {
+			char *tab = strchr(*l, '\t'), *slash = strchr(*l, '/');
+			if (!tab || !slash || slash > tab)
+				continue;
+			char *plat = g_strndup(*l, (gsize)(slash - *l));
+			if (rom_platform_of(plat) && g_file_test(tab + 1, G_FILE_TEST_IS_REGULAR)) {
+				*tab = '\0';
+				char *name = rom_platform_of(plat)->exts ? NULL : title_case(slash + 1);
+				add_found(found, plat, tab + 1, name && *name ? name : NULL);
+				g_free(name);
+			}
+			g_free(plat);
+		}
+		g_strfreev(lines);
+	}
+	g_free(text);
+	g_free(path);
+}
+
+static void found_in_roms(GPtrArray *found)
+{
+	for (guint i = 0; i < G_N_ELEMENTS(rom_platforms); i++) {
+		const rom_platform *p = &rom_platforms[i];
+		if (!p->exts)
+			continue;
+		char *dir = rom_dir_of(p);
+		GDir *d = g_dir_open(dir, 0, NULL);
+		const char *n;
+		while (d && (n = g_dir_read_name(d))) {
+			char *f = g_build_filename(dir, n, NULL);
+			if (n[0] != '.' && has_ext(n, p->exts) && g_file_test(f, G_FILE_TEST_IS_REGULAR))
+				add_found(found, p->plat, f, NULL);
+			g_free(f);
+		}
+		if (d)
+			g_dir_close(d);
+		g_free(dir);
+	}
+}
+
+static void import_roms(GPtrArray *all)
+{
+	GHashTable *known = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, NULL);
+	for (guint i = 0; i < all->len; i++) {
+		game *g = g_ptr_array_index(all, i);
+		const rom_platform *p = rom_platform_of(g->platform);
+		if (g->exe && *g->exe) {
+			g_hash_table_add(known, g_strdup(g->exe));
+			char *box = p && g->rom ? rom_box(p, g->exe) : NULL;
+			if (box && g_file_test(box, G_FILE_TEST_IS_DIR))
+				g_hash_table_add(known, box);
+			else
+				g_free(box);
+		}
+	}
+	catalog_paths(known);
+	GPtrArray *found = g_ptr_array_new_with_free_func(g_free);
+	found_in_index(found);
+	found_in_roms(found);
+	for (guint i = 0; i + 2 < found->len; i += 3) {
+		const char *plat = g_ptr_array_index(found, i), *path = g_ptr_array_index(found, i + 1), *name = g_ptr_array_index(found, i + 2);
+		const rom_platform *p = rom_platform_of(plat);
+		char *box = rom_box(p, path);
+		gboolean skip = g_hash_table_contains(known, path) || (box && g_hash_table_contains(known, box));
+		if (!skip && box && g_file_test(box, G_FILE_TEST_IS_DIR))
+			g_hash_table_add(known, g_strdup(box));
+		g_free(box);
+		if (skip)
+			continue;
+		g_hash_table_add(known, g_strdup(path));
+		char *title = name ? g_strdup(name) : rom_title(p, path);
+		game *g = new_game(title);
+		g_free(title);
+		if (!g)
+			continue;
+		g->exe = g_strdup(path);
+		g->platform = g_strdup(plat);
+		g->rom = !g_str_has_prefix(plat, "win");
+		if (save_game(g))
+			g_ptr_array_add(all, g);
+		else
+			game_free(g);
+	}
+	g_ptr_array_free(found, TRUE);
+	g_hash_table_unref(known);
+}
+
+static void load_games(void)
+{
+	if (games)
+		g_ptr_array_free(games, TRUE);
+	if (gone_games)
+		g_ptr_array_free(gone_games, TRUE);
+	games = g_ptr_array_new_with_free_func((GDestroyNotify)game_free);
+	gone_games = g_ptr_array_new_with_free_func((GDestroyNotify)game_free);
+	GPtrArray *all = g_ptr_array_new();
+	char *dir = data_dir();
+	GDir *d = g_dir_open(dir, 0, NULL);
+	if (d) {
+		const char *e;
+		while ((e = g_dir_read_name(d))) {
+			game *g = load_game(dir, e);
+			if (g)
+				g_ptr_array_add(all, g);
+		}
+		g_dir_close(d);
+	}
+	g_free(dir);
+	import_roms(all);
+	GHashTable *gone_catalog = missing_catalog_games(all);
+	for (guint i = 0; i < all->len; i++) {
+		game *g = g_ptr_array_index(all, i);
+		gboolean gone = files_gone(g, gone_catalog);
+		if (gone && g->rom && g->dir && strlen(g->dir) > 1) {
+			char *argv[] = { "rm", "-rf", "--", g->dir, NULL };
+			GSubprocess *p = g_subprocess_newv((const char *const *)argv, G_SUBPROCESS_FLAGS_NONE, NULL);
+			if (p) {
+				g_subprocess_wait(p, NULL, NULL);
+				g_object_unref(p);
+			}
+			game_free(g);
+			continue;
+		}
+		g_ptr_array_add(gone ? gone_games : games, g);
+	}
+	g_hash_table_unref(gone_catalog);
+	g_ptr_array_free(all, TRUE);
+	g_ptr_array_sort(games, by_name);
+}
+
 
 static gboolean set_exe_step(game *g, step *s)
 {
@@ -2277,28 +2526,46 @@ static void achieve_launch(game *g)
 	g_free(name);
 }
 
-static void play_now(game *g)
+static GPtrArray *play_argv(game *g)
 {
 	GPtrArray *a = g_ptr_array_new_with_free_func(g_free);
 	if (g->catalog) {
 		g_ptr_array_add(a, g_strdup("tinyhat-getgame"));
 		g_ptr_array_add(a, g_strdup("--run"));
 		g_ptr_array_add(a, g_strdup(g->catalog));
+	} else if (g->rom) {
+		const char *plat = g->platform ? g->platform : "";
+		if (strcmp(plat, "dos") == 0)
+			g_ptr_array_add(a, g_strdup("tinyhat-dosbox"));
+		else if (strcmp(plat, "chip8") == 0)
+			g_ptr_array_add(a, g_strdup("octo-run"));
+		else if (strcmp(plat, "tic80") == 0)
+			g_ptr_array_add(a, g_strdup("tic80"));
+		else {
+			g_ptr_array_add(a, g_strdup("tinyhat-emulate"));
+			g_ptr_array_add(a, g_strdup(plat));
+		}
+		g_ptr_array_add(a, g_strdup(g->exe));
 	} else {
 		g_ptr_array_add(a, g_strdup("wine"));
-	}
-	if (!g->catalog && g->desktop && *g->desktop) {
-		g_ptr_array_add(a, g_strdup("explorer"));
-		g_ptr_array_add(a, g_strdup_printf("/desktop=%s,%s", g->id, g->desktop));
-	}
-	if (!g->catalog)
+		if (g->desktop && *g->desktop) {
+			g_ptr_array_add(a, g_strdup("explorer"));
+			g_ptr_array_add(a, g_strdup_printf("/desktop=%s,%s", g->id, g->desktop));
+		}
 		g_ptr_array_add(a, g_strdup(g->exe));
+	}
 	char **extra = NULL;
 	if (g->args && *g->args && g_shell_parse_argv(g->args, NULL, &extra, NULL))
 		for (int i = 0; extra[i]; i++)
 			g_ptr_array_add(a, g_strdup(extra[i]));
 	g_strfreev(extra);
 	g_ptr_array_add(a, NULL);
+	return a;
+}
+
+static void play_now(game *g)
+{
+	GPtrArray *a = play_argv(g);
 	char *dir = exe_dir(g);
 	GError *err = NULL;
 	g->ran_sandboxed = (g->sandbox && !g->unsandboxed_once) || g->sandboxed_once;
@@ -2330,6 +2597,13 @@ static void play(game *g)
 {
 	if (g->catalog) {
 		play_now(g);
+		return;
+	}
+	if (g->rom) {
+		if (g_file_test(g->exe, G_FILE_TEST_EXISTS))
+			play_now(g);
+		else
+			alert("The game's file is gone", g->exe);
 		return;
 	}
 	if (!g->exe || !*g->exe || !g_file_test(g->exe, G_FILE_TEST_EXISTS)) {
@@ -2700,6 +2974,13 @@ static void remove_answer(GObject *src, GAsyncResult *res, gpointer user)
 	}
 	if (g->running)
 		stop(g);
+	if (!g->catalog) {
+		GPtrArray *files = rom_files(g);
+		gboolean ok = delete_paths(files);
+		g_ptr_array_free(files, TRUE);
+		if (!ok)
+			return;
+	}
 	if (g->catalog) {
 		char *pkgs = game_packages(g);
 		if (*pkgs && busy_game) {
@@ -2733,10 +3014,44 @@ static void remove_answer(GObject *src, GAsyncResult *res, gpointer user)
 	refresh();
 }
 
+static GPtrArray *rom_files(game *g)
+{
+	GPtrArray *files = g_ptr_array_new_with_free_func(g_free);
+	const rom_platform *p = rom_platform_of(g->platform);
+	char *box = p && g->exe ? rom_box(p, g->exe) : NULL;
+	if (box && owned_path(box) && g_file_test(box, G_FILE_TEST_EXISTS))
+		g_ptr_array_add(files, box);
+	else
+		g_free(box);
+	if (g->rom && g->exe) {
+		char *base = g_path_get_basename(g->exe);
+		const char *ext[] = { ".srm", ".state" };
+		for (guint i = 0; i < G_N_ELEMENTS(ext); i++) {
+			char *f = g_strconcat(g_get_home_dir(), "/.local/share/tinyhat/retro/", base, ext[i], NULL);
+			if (g_file_test(f, G_FILE_TEST_IS_REGULAR))
+				g_ptr_array_add(files, f);
+			else
+				g_free(f);
+		}
+		g_free(base);
+	}
+	return files;
+}
+
 static char *remove_detail(game *g)
 {
 	if (!g->catalog) {
-		char *size = g_format_size(disk_usage(g->dir));
+		GPtrArray *files = rom_files(g);
+		guint64 total = g->rom ? 0 : disk_usage(g->dir);
+		for (guint i = 0; i < files->len; i++)
+			total += disk_usage(g_ptr_array_index(files, i));
+		char *size = g_format_size(total);
+		g_ptr_array_free(files, TRUE);
+		if (g->rom) {
+			char *detail = g_strdup_printf("This deletes the game's files from the roms folder, with its saved games. That frees %s.", size);
+			g_free(size);
+			return detail;
+		}
 		char *detail = g_strdup_printf("This deletes the game's Wine folder, with everything installed in it and its saved games. "
 			"That frees %s.", size);
 		g_free(size);
@@ -3047,15 +3362,15 @@ static GtkWidget *make_card(game *g)
 	g_signal_connect_data(play, "clicked", G_CALLBACK(play_clicked), g_strdup(g->id), free_id, 0);
 	gtk_box_append(GTK_BOX(row), play);
 	GMenu *m = g_menu_new();
-	if (!g->catalog)
+	if (is_wine_game(g))
 		menu_item(m, g->sandbox ? "Play without sandbox" : "Play in sandbox", "win.playalt", g->id);
 	menu_item(m, g->favorite ? "Remove from favorites" : "Add to favorites", "win.favorite", g->id);
 	menu_item(m, "Settings", "win.settings", g->id);
 	menu_item(m, has_shortcut(g) ? "Remove from the app menu" : "Add to the app menu", "win.shortcut", g->id);
 	menu_item(m, "Open folder", "win.folder", g->id);
-	if (!g->catalog)
+	if (is_wine_game(g))
 		menu_item(m, "Wine settings", "win.winecfg", g->id);
-	if (!g->catalog)
+	if (is_wine_game(g))
 		menu_item(m, "Game controllers", "win.controllers", g->id);
 	menu_item(m, "Stop all its programs", "win.stop", g->id);
 	menu_item(m, "Remove", "win.remove", g->id);
@@ -3082,7 +3397,7 @@ static void update_play(game *g)
 		gtk_label_set_text(GTK_LABEL(g->timelabel), when);
 		g_free(when);
 	}
-	if (g->shield && g->catalog) {
+	if (g->shield && !is_wine_game(g)) {
 		char *tip = g_strdup_printf("%s game, played with the emulator or program that Tiny Hat uses for it", platform_label(g->platform));
 		gtk_image_set_from_icon_name(GTK_IMAGE(g->shield), "media-floppy-symbolic");
 		gtk_widget_set_tooltip_text(g->shield, tip);
@@ -3401,28 +3716,9 @@ static int play_game(const char *id)
 		g_printerr("tinyhat-games: no game with the id %s (see tinyhat-games --list)\n", id);
 		return 1;
 	}
-	if (!g->catalog && g->cnc)
+	if (is_wine_game(g) && g->cnc)
 		cnc_gpu_settings(g);
-	GPtrArray *a = g_ptr_array_new_with_free_func(g_free);
-	if (g->catalog) {
-		g_ptr_array_add(a, g_strdup("tinyhat-getgame"));
-		g_ptr_array_add(a, g_strdup("--run"));
-		g_ptr_array_add(a, g_strdup(g->catalog));
-	} else {
-		g_ptr_array_add(a, g_strdup("wine"));
-	}
-	if (!g->catalog && g->desktop && *g->desktop) {
-		g_ptr_array_add(a, g_strdup("explorer"));
-		g_ptr_array_add(a, g_strdup_printf("/desktop=%s,%s", g->id, g->desktop));
-	}
-	if (!g->catalog)
-		g_ptr_array_add(a, g_strdup(g->exe));
-	char **extra = NULL;
-	if (g->args && *g->args && g_shell_parse_argv(g->args, NULL, &extra, NULL))
-		for (int i = 0; extra[i]; i++)
-			g_ptr_array_add(a, g_strdup(extra[i]));
-	g_strfreev(extra);
-	g_ptr_array_add(a, NULL);
+	GPtrArray *a = play_argv(g);
 	char *dir = exe_dir(g);
 	GError *err = NULL;
 	GSubprocess *p = spawn(g, (char **)a->pdata, dir, g->cnc ? "winemenubuilder.exe=d;winedbg.exe=d;ddraw=n,b" : NULL, FALSE, &err);
