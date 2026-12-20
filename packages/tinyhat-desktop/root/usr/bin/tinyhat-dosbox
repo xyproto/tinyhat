@@ -102,11 +102,36 @@ ae "cls" "c:" "echo Tiny Hat DOS" "echo." "echo C:  $drivec"
 		"echo K lists the programs here. Type a program name to run it." \
 		"echo Alt+Enter: fullscreen   Ctrl+F10: grab or release the mouse   EXIT: quit"
 ae "echo." "@echo on"
+export TINYHAT_GAME=1 LD_BIND_NOW=1 SDL_VIDEO_WAYLAND_MODE_SCALING=aspect43
+setup_name() {
+	case $(printf '%s' "$1" | tr 'A-Z' 'a-z') in
+	setup*.exe | setup*.com | setup*.bat | install*.exe | install*.com | install*.bat | config*.exe | setsound*.exe | sndsetup*.exe | soundset*.exe | setmain*.exe | setblast*.exe) return 0 ;;
+	esac
+	return 1
+}
+dos_cmd() {
+	case $1 in
+	*.bat | *.BAT | *.Bat) printf 'call %s\n' "$1" ;;
+	*) printf '%s\n' "$1" ;;
+	esac
+}
+base=$conf.base
+cp -f "$conf" "$base"
+done_dir=${XDG_RUNTIME_DIR:-/tmp}/tinyhat-dosbox-done
+session() {
+	cp -f "$base" "$conf"
+	printf '%s\n' "$@" >>"$conf"
+}
 if [ -n "$prog" ]; then
 	gdir=${prog%/*}
 	[ "$gdir" != "$prog" ] || gdir=
-	ae "$home:"
-	[ -z "$gdir" ] || ae "cd \\$(printf '%s' "$gdir" | tr / '\\')"
+	cdline=
+	[ -z "$gdir" ] || cdline="cd \\$(printf '%s' "$gdir" | tr / '\\')"
+	name=${prog##*/}
+	if setup_name "$name"; then
+		session "$home:" "$cdline" "$(dos_cmd "$name")" "exit"
+		TINYHAT_PAD=keys exec nice -n -5 dosbox-x "$@"
+	fi
 	mark=${XDG_CACHE_HOME:-$HOME/.cache}/tinyhat/dos-setup/$(printf '%s' "$gdir" | tr / _)
 	if [ -n "$gdir" ] && [ ! -e "$mark" ]; then
 		setup=
@@ -116,20 +141,48 @@ if [ -n "$prog" ]; then
 			esac
 		done
 		mkdir -p "${mark%/*}" && : >"$mark"
-		case $setup in
-		'') ;;
-		*.bat | *.BAT | *.Bat) ae "call $setup" ;;
-		*) ae "$setup" ;;
-		esac
+		if [ -n "$setup" ]; then
+			session "$home:" "$cdline" "$(dos_cmd "$setup")" "exit"
+			TINYHAT_PAD=keys nice -n -5 dosbox-x "$@"
+		fi
 	fi
-	case $prog in
-	*.bat | *.BAT | *.Bat) ae "call ${prog##*/}" ;;
-	*) ae "${prog##*/}" ;;
-	esac
-	ae "exit"
+	cands=$name
+	if [ -n "$gdir" ]; then
+		stemname=$(printf '%s' "${gdir##*/}" | tr 'A-Z' 'a-z' | cut -c1-4)
+		others=$(for f in "$dos/$gdir"/*; do
+			[ -f "$f" ] || continue
+			n=${f##*/}
+			[ "$n" != "$name" ] || continue
+			setup_name "$n" && continue
+			l=$(printf '%s' "$n" | tr 'A-Z' 'a-z')
+			case $l in
+			apogee* | vendor* | order* | readme* | info* | help* | catalog* | register* | uninst* | dos4gw* | cwsdpmi* | pkunz* | unzip* | deice* | loadpats* | mouse* | sound*) continue ;;
+			*.exe) r=2 ;;
+			*.com) r=3 ;;
+			*.bat) r=4 ;;
+			*) continue ;;
+			esac
+			case $l in "$stemname"*) r=$((r - 2)) ;; esac
+			printf '%s %s\n' "$r" "$n"
+		done | sort -n | cut -d' ' -f2- | head -n 2)
+		[ -z "$others" ] || cands=$(printf '%s\n%s' "$name" "$others")
+	fi
+	mkdir -p "$done_dir"
+	printf '%s\n' "$cands" | while IFS= read -r c; do
+		rm -f "$done_dir/DONE"
+		session "mount x \"$done_dir\"" "$home:" "$cdline" "$(dos_cmd "$c")" "echo.>X:\\DONE" "exit"
+		t=$(date +%s)
+		nice -n -5 dosbox-x "$@"
+		[ -e "$done_dir/DONE" ] && [ $(($(date +%s) - t)) -lt 8 ] || { rm -f "$done_dir/DONE"; exit 1; }
+	done && {
+		rm -f "$done_dir/DONE"
+		session "$home:" "$cdline" "echo." "echo The game did not keep running. Type DIR to see its files, and a program name to start one." "echo."
+		exec nice -n -5 dosbox-x "$@"
+	}
+	exit 0
 elif [ -n "$disc" ]; then
 	ae "d:" "dir /w"
 	installer=$(bsdtar -tf "$disc" 2>/dev/null | sed 's|^\./||' | grep -i -m1 -x '\(install\|setup\)\.\(exe\|bat\|com\)')
 	[ -z "$installer" ] || ae "echo Type $(printf '%s' "${installer%.*}" | tr a-z A-Z) to install the game from this disc."
 fi
-TINYHAT_GAME=1 LD_BIND_NOW=1 SDL_VIDEO_WAYLAND_MODE_SCALING=aspect43 exec nice -n -5 dosbox-x "$@"
+exec nice -n -5 dosbox-x "$@"
