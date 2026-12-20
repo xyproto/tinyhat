@@ -2,9 +2,7 @@
 
 ### Testing
 
-- [ ] Test gamepad navigation on the Sempron.
 - [ ] Check that `sudo pacman -S kitty`, `firefox` and `lutris` work after boot.
-- [ ] Check if `sasteroids` still have performance issues on the sempron test machine.
 - [ ] Check if `koules` still have timing/sound issues on the sempron test machine (I think it's solved, but double check).
 - [ ] Check on the Sempron that Wine games like Eternal Daughter stay fullscreen and scaled, now that dwl keeps the display mode for Wine.
 - [ ] Check that Alt+Shift+W quits the emulators started from Orbiton when booting into Orbiton directly.
@@ -31,6 +29,13 @@
       on for every single Tiny Hat application, for the entire system.
 - [ ] Let dwl decorate Wine windows. Patch winewayland to hide the Wine-drawn caption and border (keeping menu bars),
       like winex11's `Decorated` mode, with a registry switch to get the Wine caption back.
+- [ ] When only a gamepad is connected (no mouse, no keyboard), the hotkey help on the wallpaper lists only gamepad
+      controls: B left click, A right click, A+B middle click, D-pad/stick moves the pointer, Y radial menu
+      (Y again for window operations), X keyboard overlay, Start+Select takes back control from a game.
+      Show it the first time the hat menu is clicked or a doodle is drawn on the wallpaper, and switch between
+      the gamepad and keyboard overviews live as gamepads and keyboards are connected or disconnected.
+- [ ] Skip the first-time hotkey overview for ie. ScummVM when no keyboard is connected.
+- [ ] Make "Close game" in the Start+Select gamepad overlay send Alt+Shift+W instead of Alt+F4, so it quits ScummVM too.
 
 ### For a future version
 
