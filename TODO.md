@@ -8,12 +8,13 @@
 - [ ] Check if `koules` still have timing/sound issues on the sempron test machine (I think it's solved, but double check).
 - [ ] Check on the Sempron that Wine games like Eternal Daughter stay fullscreen and scaled, now that dwl keeps the display mode for Wine.
 - [ ] Check that Alt+Shift+W quits the emulators started from Orbiton when booting into Orbiton directly.
+- [ ] Check that Robot Fight runs smoothly in its new low resolution fullscreen mode on the Sempron.
 
 ### For 1.0.12
 
-- [ ] Consider enabling 3D acceleration for the OVA files, together with checking if kitty, GLFW etc still work.
 - [ ] Support Windows games also on aarch64 by using `tinywine`.
-- [ ] Use `lowres-launcher` for more slow SDL games, like for `sasteroids` and `koules`.
+- [ ] Run 16-bit Windows (Win16) programs on aarch64 by adding LDT and 16-bit segment support to `tinywine`.
+- [ ] Run native ARM64 Windows programs with Wine on aarch64.
 - [ ] Make the CHIP-8 example run when booting into Orbiton directly, where it now shows only a mouse pointer.
 - [ ] Kill the largest program on long memory pressure stalls (PSI), with systemd-oomd or a small C daemon, if a freeze remains.
 
