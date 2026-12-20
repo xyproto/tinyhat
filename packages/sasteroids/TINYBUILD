@@ -1,6 +1,6 @@
 pkgname = sasteroids
 pkgver = 3.0.1
-pkgrel = 2
+pkgrel = 3
 pkgdesc = 'Sasteroids game from 1994, ported to SDL3'
 arch = i486 i686 x86_64 x86_64_v3 aarch64
 url = https://sdlsas.sourceforge.net/
@@ -10,17 +10,20 @@ nvchecker = source=sourceforge sourceforge=sdlsas
 source = (
     "sasteroids-$pkgver.tar.gz::https://sourceforge.net/projects/sdlsas/files/SDL%20Sasteroids%20Source%20Releases/$pkgver/SDLSasteroids-$pkgver.tar.gz"
     sdl3.patch
+    gamepad.patch
     sasteroids.desktop
 )
 sha256sums = (
     f447a85d75913ee9d1be0bba68813e0627a4c163ab5d12c7fd5a8ea5f455502c
     6d0169e829954cd73d15c5a55713d4cc01c166eca17842e0575e0bf0346fb120
+    cdd498f6d821b98c88957ea9ad68e2d5583e780ad1aa4163bf5fa26875a914cb
     7819b7c90ec23143146236b39ae96b3d427693a7ad4e815414214f3997fba168
 )
 
 prepare {
     cd SDLSasteroids-$pkgver
     patch -Np1 -i ../sdl3.patch
+    patch -Np1 -i ../gamepad.patch
 }
 
 build {

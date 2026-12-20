@@ -1,0 +1,161 @@
+diff --git a/src/menu.cpp b/src/menu.cpp
+index 480984d..e821c79 100644
+--- a/src/menu.cpp
++++ b/src/menu.cpp
+@@ -106,6 +106,7 @@ void GraphicsMenu::RunMenu()
+   while(!done) {
+     execute = 0;
+     while(SDL_PollEvent(&event)) {
++      PadTranslate(&event, 1, 0, 0);
+       SDL_ConvertEventToRenderCoordinates(Ui::renderer, &event);
+       switch(event.type) 
+ 	{
+diff --git a/src/sasteroids.cpp b/src/sasteroids.cpp
+index b195804..66e3291 100644
+--- a/src/sasteroids.cpp
++++ b/src/sasteroids.cpp
+@@ -43,6 +43,82 @@ SDL_Joystick *js;
+ 
+ int G_use_backdrop = 0;
+ 
++static SDL_Gamepad *pad;
++static bool padheld[SDL_SCANCODE_COUNT];
++
++static bool held(SDL_Scancode sc)
++{
++  return SDL_GetKeyboardState(NULL)[sc] || padheld[sc];
++}
++
++static void padkey(SDL_Event *event, SDL_Scancode sc, bool down)
++{
++  SDL_Event k;
++  SDL_zero(k);
++  k.type = down ? SDL_EVENT_KEY_DOWN : SDL_EVENT_KEY_UP;
++  k.key.timestamp = event->common.timestamp;
++  k.key.scancode = sc;
++  k.key.key = SDL_GetKeyFromScancode(sc, SDL_KMOD_NONE, false);
++  k.key.down = down;
++  *event = k;
++}
++
++static void padaxis(SDL_Event *event, SDL_Scancode neg, SDL_Scancode pos, float v)
++{
++  bool n = v < -0.45f, p = v > 0.45f;
++  SDL_Scancode changed = SDL_SCANCODE_UNKNOWN;
++  bool down = false;
++  if (n != padheld[neg])
++    changed = neg, down = n;
++  else if (p != padheld[pos])
++    changed = pos, down = p;
++  padheld[neg] = n;
++  padheld[pos] = p;
++  if (changed != SDL_SCANCODE_UNKNOWN)
++    padkey(event, changed, down);
++}
++
++void PadTranslate(SDL_Event *event, int menu, int dead, int confirm)
++{
++  if (event->type == SDL_EVENT_GAMEPAD_ADDED && !pad) {
++    pad = SDL_OpenGamepad(event->gdevice.which);
++  } else if (event->type == SDL_EVENT_GAMEPAD_REMOVED && pad && SDL_GetGamepadID(pad) == event->gdevice.which) {
++    SDL_CloseGamepad(pad);
++    pad = NULL;
++    SDL_zeroa(padheld);
++  } else if (event->type == SDL_EVENT_GAMEPAD_AXIS_MOTION && pad && SDL_GetGamepadID(pad) == event->gaxis.which) {
++    float v = event->gaxis.value / 32767.0f;
++    if (event->gaxis.axis == SDL_GAMEPAD_AXIS_LEFTX)
++      padaxis(event, SDL_SCANCODE_LEFT, SDL_SCANCODE_RIGHT, v);
++    else if (event->gaxis.axis == SDL_GAMEPAD_AXIS_LEFTY)
++      padaxis(event, SDL_SCANCODE_UP, SDL_SCANCODE_DOWN, v);
++  } else if ((event->type == SDL_EVENT_GAMEPAD_BUTTON_DOWN || event->type == SDL_EVENT_GAMEPAD_BUTTON_UP) && pad
++             && SDL_GetGamepadID(pad) == event->gbutton.which) {
++    bool down = event->gbutton.down;
++    SDL_Scancode sc = SDL_SCANCODE_UNKNOWN;
++    switch (event->gbutton.button) {
++    case SDL_GAMEPAD_BUTTON_DPAD_UP: sc = SDL_SCANCODE_UP; break;
++    case SDL_GAMEPAD_BUTTON_DPAD_DOWN: sc = SDL_SCANCODE_DOWN; break;
++    case SDL_GAMEPAD_BUTTON_DPAD_LEFT: sc = SDL_SCANCODE_LEFT; break;
++    case SDL_GAMEPAD_BUTTON_DPAD_RIGHT: sc = SDL_SCANCODE_RIGHT; break;
++    case SDL_GAMEPAD_BUTTON_SOUTH: sc = menu ? SDL_SCANCODE_RETURN : confirm ? SDL_SCANCODE_Y : dead ? SDL_SCANCODE_S : SDL_SCANCODE_SPACE; break;
++    case SDL_GAMEPAD_BUTTON_EAST: sc = menu ? SDL_SCANCODE_RETURN : SDL_SCANCODE_LALT; break;
++    case SDL_GAMEPAD_BUTTON_WEST: sc = SDL_SCANCODE_B; break;
++    case SDL_GAMEPAD_BUTTON_NORTH: sc = SDL_SCANCODE_S; break;
++    case SDL_GAMEPAD_BUTTON_LEFT_SHOULDER: sc = SDL_SCANCODE_DOWN; break;
++    case SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER: sc = SDL_SCANCODE_UP; break;
++    case SDL_GAMEPAD_BUTTON_START: sc = menu ? SDL_SCANCODE_RETURN : SDL_SCANCODE_P; break;
++    case SDL_GAMEPAD_BUTTON_BACK: sc = SDL_SCANCODE_Q; break;
++    default: break;
++    }
++    if (sc == SDL_SCANCODE_UNKNOWN)
++      return;
++    padheld[sc] = down;
++    padkey(event, sc, down);
++  }
++}
++
++
+ // Global Game Play Variables.
+ Player PlayerShip;	                  // Info about player's ship.
+ int score, Glevel, numasts, oldscore;     // scoring and level info
+@@ -320,6 +396,7 @@ void PlayGame()
+ 
+   while (!GameOver) {
+     while (SDL_PollEvent(&event)) {
++      PadTranslate(&event, 0, dead, cReq);
+       switch (event.type) {
+       case SDL_EVENT_KEY_DOWN:
+ 	if (event.key.repeat)
+@@ -466,13 +543,13 @@ void PlayGame()
+ 	if(deathTimer < -128) deathTimer = -1;
+ 	if(finalDead && finalDead > 2) finalDead--;
+ 
+-	if (keystatebuffer[SDL_SCANCODE_RIGHT])
++	if (held(SDL_SCANCODE_RIGHT))
+ 	  PlayerShip.rotateRight();
+ 	
+-	if (keystatebuffer[SDL_SCANCODE_LEFT])
++	if (held(SDL_SCANCODE_LEFT))
+ 	  PlayerShip.rotateLeft();
+ 	
+-	if (keystatebuffer[SDL_SCANCODE_UP] && !dead) {
++	if (held(SDL_SCANCODE_UP) && !dead) {
+ 	  PlayerShip.Thrust(0.15f);
+ #ifdef HAVE_SOUND
+ 	  if(!chOn) {
+@@ -487,12 +564,12 @@ void PlayGame()
+ #endif
+ 	}
+ 
+-	if (keystatebuffer[SDL_SCANCODE_DOWN])
++	if (held(SDL_SCANCODE_DOWN))
+ 	  PlayerShip.shieldOn();
+ 	else
+ 	  PlayerShip.shieldOff();
+ 	
+-	if (keystatebuffer[SDL_SCANCODE_B])
++	if (held(SDL_SCANCODE_B))
+ 	  PlayerShip.Brake();
+ 
+ 	
+@@ -681,7 +758,7 @@ void InitializeSDL()
+ #ifdef HAVE_JOYSTICK
+     use_joystick = 1; 
+     
+-    if (!SDL_Init(SDL_INIT_JOYSTICK)) {
++    if (!SDL_Init(SDL_INIT_GAMEPAD)) {
+       cerr << "Couldn't initialize joystick." << endl;
+       
+       use_joystick = 0;
+diff --git a/src/sasteroids.h b/src/sasteroids.h
+index 06aaf57..286bdfa 100644
+--- a/src/sasteroids.h
++++ b/src/sasteroids.h
+@@ -70,6 +70,8 @@ using namespace std;
+ 
+ 
+ 
++void PadTranslate(SDL_Event *event, int menu, int dead, int confirm);
++
+ #ifdef HAVE_JOYSTICK
+ #define JOY_A 0
+ #define JOY_B 1
