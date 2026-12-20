@@ -25,6 +25,10 @@ check() {
     *" i486 "*) arch=i486 ;;
   esac
   log=$top/build/log/patchcheck-$base.log
+  if [ "$arch" = aarch64 ] && [ "$(uname -m)" != aarch64 ] && ! grep -qx enabled /proc/sys/fs/binfmt_misc/qemu-aarch64 2> /dev/null; then
+    echo "$base: skipped (aarch64 only, and aarch64 programs can not run here)"
+    return 0
+  fi
   if "$top/scripts/buildpackage.sh" --nobuild --arch "$arch" "$dir" > "$log" 2>&1; then
     echo "$base: ok ($arch)"
   else
@@ -54,7 +58,7 @@ done < "$top/build/log/patchcheck.list"
 wait
 while IFS= read -r base; do
   cat "$top/build/log/patchcheck-$base.result"
-  grep -q ": ok (" "$top/build/log/patchcheck-$base.result" || rc=1
+  grep -q -e ": ok (" -e ": skipped (" "$top/build/log/patchcheck-$base.result" || rc=1
   rm -f "$top/build/log/patchcheck-$base.result"
 done < "$top/build/log/patchcheck.list"
 exit $rc
