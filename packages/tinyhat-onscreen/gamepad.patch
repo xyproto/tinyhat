@@ -1,5 +1,5 @@
 diff --git a/tinyhat-onscreen.c b/tinyhat-onscreen.c
-index 09459be..e7b93b8 100644
+index 09459be..614b54b 100644
 --- a/tinyhat-onscreen.c
 +++ b/tinyhat-onscreen.c
 @@ -8,7 +8,7 @@
@@ -48,7 +48,23 @@ index 09459be..e7b93b8 100644
  static int dpad[4];
  static float lx, ly, rx, ry;
  static int start_down, back_down, combo, shoulder_down[2], close_pid;
-@@ -663,10 +671,20 @@ static void pointer_button(int button, int down) {
+@@ -150,6 +158,7 @@ static int timer_fd = -1, notify_fd = -1, runtime_wd = -1;
+ static char focus_path[512];
+ static int focus_pid, focus_game, focus_padkeys;
+ static int padkey_sent[SDL_GAMEPAD_BUTTON_COUNT], stick_key;
++static int extra_key[SDL_GAMEPAD_BUTTON_COUNT];
+ static uint64_t pad_use_checked;
+ static int pad_use_cached;
+ 
+@@ -647,6 +656,7 @@ static void launch(const char *exec) {
+   snprintf(cmd, sizeof cmd, "exec tinyhat-run -l %s", exec);
+   pid_t pid = fork();
+   if (pid == 0) {
++    signal(SIGCHLD, SIG_DFL);
+     setsid();
+     execl("/bin/sh", "sh", "-c", cmd, (char *)NULL);
+     _exit(127);
+@@ -663,10 +673,20 @@ static void pointer_button(int button, int down) {
  }
  
  static void send_key(int code, int down) {
@@ -73,7 +89,7 @@ index 09459be..e7b93b8 100644
  }
  
  static void tap_key(int code, int shifted) {
-@@ -693,7 +711,7 @@ static void hotkey(int m1, int m2, int m3, int code) {
+@@ -693,7 +713,7 @@ static void hotkey(int m1, int m2, int m3, int code) {
  static void window_action(int act) {
    switch (act) {
    case WIN_MAXIMIZE:
@@ -82,7 +98,7 @@ index 09459be..e7b93b8 100644
      break;
    case WIN_FULLSCREEN:
      hotkey(KEY_LEFTALT, KEY_LEFTSHIFT, 0, KEY_F);
-@@ -839,9 +857,30 @@ static int fds_use_pad(int pid) {
+@@ -839,9 +859,30 @@ static int fds_use_pad(int pid) {
    return found;
  }
  
@@ -115,7 +131,7 @@ index 09459be..e7b93b8 100644
    uint64_t t = now_ms();
    if (pad_use_checked && t - pad_use_checked < 2000)
      return pad_use_cached;
-@@ -886,7 +925,7 @@ static int game_uses_pad(void) {
+@@ -886,7 +927,7 @@ static int game_uses_pad(void) {
    pad_use_cached = 0;
    for (int i = 0; i < n && !pad_use_cached; i++)
      if (mark[i])
@@ -124,7 +140,98 @@ index 09459be..e7b93b8 100644
    pad_use_checked = t;
    return pad_use_cached;
  }
-@@ -921,7 +960,7 @@ static void padkeys_release(void) {
+@@ -907,6 +948,90 @@ static int env_padkeys(int pid) {
+   return 0;
+ }
+ 
++static int key_named(const char *n, size_t len) {
++  static const struct {
++    const char *name;
++    int code;
++  } names[] = {
++      {"ctrl", KEY_LEFTCTRL}, {"alt", KEY_LEFTALT},   {"shift", KEY_LEFTSHIFT},
++      {"enter", KEY_ENTER},   {"esc", KEY_ESC},       {"space", KEY_SPACE},
++      {"tab", KEY_TAB},       {"backspace", KEY_BACKSPACE},
++      {"up", KEY_UP},         {"down", KEY_DOWN},     {"left", KEY_LEFT},
++      {"right", KEY_RIGHT},   {"f1", KEY_F1},         {"f2", KEY_F2},
++      {"f3", KEY_F3},         {"f4", KEY_F4},         {"f5", KEY_F5},
++      {"f6", KEY_F6},         {"f7", KEY_F7},         {"f8", KEY_F8},
++      {"f9", KEY_F9},         {"f10", KEY_F10},       {"f11", KEY_F11},
++      {"f12", KEY_F12},
++  };
++  static const int letters[26] = {
++      KEY_A, KEY_B, KEY_C, KEY_D, KEY_E, KEY_F, KEY_G, KEY_H, KEY_I,
++      KEY_J, KEY_K, KEY_L, KEY_M, KEY_N, KEY_O, KEY_P, KEY_Q, KEY_R,
++      KEY_S, KEY_T, KEY_U, KEY_V, KEY_W, KEY_X, KEY_Y, KEY_Z};
++  static const int digits[10] = {KEY_0, KEY_1, KEY_2, KEY_3, KEY_4,
++                                 KEY_5, KEY_6, KEY_7, KEY_8, KEY_9};
++  for (size_t i = 0; i < sizeof names / sizeof names[0]; i++)
++    if (strlen(names[i].name) == len && !strncasecmp(n, names[i].name, len))
++      return names[i].code;
++  if (len == 1 && ((*n | 32) >= 'a' && (*n | 32) <= 'z'))
++    return letters[(*n | 32) - 'a'];
++  if (len == 1 && *n >= '0' && *n <= '9')
++    return digits[*n - '0'];
++  return 0;
++}
++
++static int button_named(const char *n, size_t len) {
++  static const struct {
++    const char *name;
++    int b;
++  } names[] = {
++      {"south", SDL_GAMEPAD_BUTTON_SOUTH},
++      {"east", SDL_GAMEPAD_BUTTON_EAST},
++      {"west", SDL_GAMEPAD_BUTTON_WEST},
++      {"north", SDL_GAMEPAD_BUTTON_NORTH},
++      {"start", SDL_GAMEPAD_BUTTON_START},
++      {"back", SDL_GAMEPAD_BUTTON_BACK},
++      {"l", SDL_GAMEPAD_BUTTON_LEFT_SHOULDER},
++      {"r", SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER},
++      {"lstick", SDL_GAMEPAD_BUTTON_LEFT_STICK},
++      {"rstick", SDL_GAMEPAD_BUTTON_RIGHT_STICK},
++  };
++  for (size_t i = 0; i < sizeof names / sizeof names[0]; i++)
++    if (strlen(names[i].name) == len && !strncasecmp(n, names[i].name, len))
++      return names[i].b;
++  return -1;
++}
++
++static void env_extra_keys(int pid) {
++  char path[64];
++  memset(extra_key, 0, sizeof extra_key);
++  if (pid <= 0)
++    return;
++  snprintf(path, sizeof path, "/proc/%d/environ", pid);
++  FILE *f = fopen(path, "r");
++  if (!f)
++    return;
++  static char buf[65536];
++  size_t n = fread(buf, 1, sizeof buf - 1, f);
++  fclose(f);
++  buf[n] = '\0';
++  for (size_t i = 0; i < n; i += strlen(buf + i) + 1) {
++    if (strncmp(buf + i, "TINYHAT_PAD_KEYS=", 17))
++      continue;
++    for (const char *s = buf + i + 17; *s;) {
++      size_t len = strcspn(s, " ,;");
++      const char *eq = memchr(s, '=', len);
++      if (eq) {
++        int b = button_named(s, (size_t)(eq - s));
++        int code = key_named(eq + 1, len - (size_t)(eq + 1 - s));
++        if (b >= 0 && code)
++          extra_key[b] = code;
++      }
++      s += len;
++      s += strspn(s, " ,;");
++    }
++  }
++}
++
+ static void padkeys_release(void) {
+   for (int i = 0; i < SDL_GAMEPAD_BUTTON_COUNT; i++)
+     if (padkey_sent[i]) {
+@@ -921,7 +1046,7 @@ static void padkeys_release(void) {
  static int padkeys_active(void) { return mode == IDLE && focus_padkeys; }
  
  static int pointer_allowed(void) {
@@ -133,7 +240,15 @@ index 09459be..e7b93b8 100644
  }
  
  static void read_focus(void) {
-@@ -1131,7 +1170,7 @@ static void pad_removed(SDL_JoystickID id) {
+@@ -936,6 +1061,7 @@ static void read_focus(void) {
+     pad_use_checked = 0;
+     padkeys_release();
+     focus_padkeys = pid > 0 && env_padkeys(pid);
++    env_extra_keys(pid);
+   }
+   focus_pid = pid;
+   focus_game = game;
+@@ -1131,7 +1257,7 @@ static void pad_removed(SDL_JoystickID id) {
      close(p->fd);
    SDL_CloseGamepad(p->gp);
    *p = pads[--npads];
@@ -142,7 +257,7 @@ index 09459be..e7b93b8 100644
      memset(dpad, 0, sizeof dpad);
      lx = ly = rx = ry = 0;
      start_down = back_down = combo = 0;
-@@ -1155,6 +1194,136 @@ static int role_of(pad *p, SDL_GamepadButton b) {
+@@ -1155,6 +1281,136 @@ static int role_of(pad *p, SDL_GamepadButton b) {
    return -1;
  }
  
@@ -279,16 +394,21 @@ index 09459be..e7b93b8 100644
  static void button(pad *p, SDL_GamepadButton b, int down) {
    switch (b) {
    case SDL_GAMEPAD_BUTTON_DPAD_UP:
-@@ -1203,6 +1372,8 @@ static void button(pad *p, SDL_GamepadButton b, int down) {
+@@ -1203,6 +1459,13 @@ static void button(pad *p, SDL_GamepadButton b, int down) {
      padkey_sent[b] = 0;
      return;
    }
++  if (down && mode == IDLE && b >= 0 && b < SDL_GAMEPAD_BUTTON_COUNT && extra_key[b]) {
++    send_key(extra_key[b], 1);
++    padkey_sent[b] = extra_key[b];
++    return;
++  }
 +  if (!p->gp && padkeys_active())
 +    return;
    if (down && padkeys_active()) {
      int code = b == SDL_GAMEPAD_BUTTON_DPAD_UP      ? KEY_UP
                 : b == SDL_GAMEPAD_BUTTON_DPAD_DOWN  ? KEY_DOWN
-@@ -1238,9 +1409,11 @@ static void button(pad *p, SDL_GamepadButton b, int down) {
+@@ -1238,9 +1501,11 @@ static void button(pad *p, SDL_GamepadButton b, int down) {
      else if ((role == RB || b == SDL_GAMEPAD_BUTTON_START) && menu_sel >= 0) {
        item it = items[menu_sel];
        close_overlay();
@@ -302,7 +422,7 @@ index 09459be..e7b93b8 100644
          launch(it.exec);
      } else if ((role == RA || role == RY) && window_menu) {
        load_items();
-@@ -1283,7 +1456,7 @@ static void button(pad *p, SDL_GamepadButton b, int down) {
+@@ -1283,7 +1548,7 @@ static void button(pad *p, SDL_GamepadButton b, int down) {
      }
      return;
    }
@@ -311,7 +431,7 @@ index 09459be..e7b93b8 100644
      return;
    if (role == RY) {
      load_items();
-@@ -1405,6 +1578,7 @@ static void setup_keyboard(void) {
+@@ -1405,6 +1670,7 @@ static void setup_keyboard(void) {
          keyboard_mgr, seat);
      zwp_virtual_keyboard_v1_keymap(vkeyboard, WL_KEYBOARD_KEYMAP_FORMAT_XKB_V1,
                                     fd, (uint32_t)size);
@@ -319,7 +439,7 @@ index 09459be..e7b93b8 100644
    }
    if (fd >= 0)
      close(fd);
-@@ -1483,9 +1657,10 @@ int main(int argc, char *argv[]) {
+@@ -1483,9 +1749,10 @@ int main(int argc, char *argv[]) {
    runtime_wd = inotify_add_watch(notify_fd, rt, IN_MOVED_TO | IN_CLOSE_WRITE);
    hotplug_pumps = 10;
    pump();
@@ -331,7 +451,7 @@ index 09459be..e7b93b8 100644
      int nfds = 0;
      fds[nfds++] =
          (struct pollfd){.fd = wl_display_get_fd(dpy), .events = POLLIN};
-@@ -1494,6 +1669,9 @@ int main(int argc, char *argv[]) {
+@@ -1494,6 +1761,9 @@ int main(int argc, char *argv[]) {
      for (int i = 0; i < npads; i++)
        if (pads[i].fd >= 0)
          fds[nfds++] = (struct pollfd){.fd = pads[i].fd, .events = POLLIN};
@@ -341,7 +461,7 @@ index 09459be..e7b93b8 100644
      while (wl_display_prepare_read(dpy) != 0)
        wl_display_dispatch_pending(dpy);
      if (wl_display_flush(dpy) < 0 && errno != EAGAIN) {
-@@ -1527,9 +1705,10 @@ int main(int argc, char *argv[]) {
+@@ -1527,9 +1797,10 @@ int main(int argc, char *argv[]) {
        if (hotplug_pumps > 0)
          hotplug_pumps--;
        activity = 1;
@@ -354,7 +474,7 @@ index 09459be..e7b93b8 100644
            break;
        }
      }
-@@ -1537,7 +1716,12 @@ int main(int argc, char *argv[]) {
+@@ -1537,7 +1808,12 @@ int main(int argc, char *argv[]) {
        watch_inotify();
        activity = 1;
      }
@@ -368,7 +488,7 @@ index 09459be..e7b93b8 100644
        if (fds[i].revents & (POLLIN | POLLERR | POLLHUP)) {
          char drain[1024];
          while (read(fds[i].fd, drain, sizeof drain) > 0)
-@@ -1546,11 +1730,14 @@ int main(int argc, char *argv[]) {
+@@ -1546,11 +1822,14 @@ int main(int argc, char *argv[]) {
        }
      if (activity) {
        pump();

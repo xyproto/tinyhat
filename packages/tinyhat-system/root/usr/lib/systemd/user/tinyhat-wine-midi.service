@@ -1,0 +1,8 @@
+[Unit]
+Description=MIDI synthesizer for Wine games
+After=pipewire.service
+
+[Service]
+ExecStart=/usr/lib/tinyhat/wine-midi
+ExecStartPost=/bin/sh -c 'i=0; while [ $i -lt 150 ] && ! grep -q "Tiny Hat MIDI" /proc/asound/seq/clients; do sleep 0.1; i=$((i + 1)); done'
+TimeoutStartSec=30

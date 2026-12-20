@@ -1,0 +1,19 @@
+#!/bin/sh
+main() {
+	conf=/run/tinyhat-bench/bench.conf
+	rate=$(sed -n 's/^rate=//p' "$conf" 2>/dev/null)
+	poly=$(sed -n 's/^polyphony=//p' "$conf" 2>/dev/null)
+	uid=$(id -u)
+	fluidsynth -si -a pipewire -m alsa_seq -p "Tiny Hat MIDI" -r "${rate:-48000}" -g 0.6 \
+		-o synth.polyphony="${poly:-128}" -o synth.reverb.active=0 -o synth.chorus.active=0 \
+		/usr/share/soundfonts/default.sf2 &
+	synth=$!
+	sleep 15
+	while pgrep -u "$uid" -x wineserver >/dev/null; do
+		pidwait -u "$uid" -x wineserver
+		sleep 5
+	done
+	kill "$synth"
+	wait "$synth"
+}
+main "$@"; exit
