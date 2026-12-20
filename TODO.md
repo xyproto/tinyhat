@@ -12,6 +12,8 @@
 - [ ] Check that shifted letters typed with the gamepad on-screen keyboard come out as capitals.
 - [ ] Check the handheld state on the Sempron: with only a gamepad pressed, the wallpaper help lists gamepad buttons, a key press switches it to keyboard hotkeys, and a gamepad press switches it back.
 - [ ] Check in the handheld state that ScummVM starts without the hotkey overview, and that hiding the wallpaper help and then clicking the hat shows the gamepad help once.
+- [ ] Check Win+Left/Up/Right/Down (quarters), Win+M (maximize), Win+T/Win+F (tiled/floating), Win+E (File Manager) and Win+C (fan/CPU mode).
+- [ ] Check that the text in the Fennel and LÖVE example (Ctrl+Alt+F) is sharp on the Sempron.
 - [ ] Check "DOSBox-X Prompt" in the Game Library menu of a DOS game: the prompt should open in the game folder.
 - [ ] Check that the fuzzel scrollbar can be clicked with the mouse and with the gamepad pointer.
 - [ ] Check that Homebrew Search downloads and ROMs in `~/roms` appear in the Game Library and start the right emulator.
