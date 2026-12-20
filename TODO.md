@@ -20,10 +20,10 @@
 - [ ] Support Windows games also on aarch64 by using `tinywine`.
 - [ ] Run 16-bit Windows (Win16) programs on aarch64 by adding LDT and 16-bit segment support to `tinywine`.
 - [ ] Run native ARM64 Windows programs with Wine on aarch64.
-- [ ] Make the CHIP-8 example run when booting into Orbiton directly, where it now shows only a mouse pointer.
 
 ### For 1.0.13
 
+- [ ] Make the CHIP-8 example run when booting into Orbiton directly, where it now shows only a mouse pointer.
 - [ ] Support JPEG XL everywhere: viewing, thumbnails and saving in every image-capable program (gdk-pixbuf loader for
       GTK4 apps like tinyhat-view and Tiny Hat Files, imlib2's jxl loader, SDL3_image, TinySurf/NetSurfy, LibreSprite,
       GrafX2, raylib), with `.jxl` file associations. libjxl (and highway) are packaged but denied in the image today
