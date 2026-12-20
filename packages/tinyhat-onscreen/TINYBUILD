@@ -1,34 +1,23 @@
 pkgname = tinyhat-onscreen
-pkgver = 0.0.2.r1
-_commit = 532c9eda06edeca89eff2c65823b370c19716683
-pkgrel = 2
+pkgver = 0.0.3
+pkgrel = 1
 pkgdesc = 'Gamepad pointer, radial launcher and on-screen keyboard for Tiny Hat'
 arch = i486 i686 x86_64 x86_64_v3 aarch64
 url = https://github.com/xyproto/tinyhat-onscreen
 license = BSD-3-Clause
+nvchecker = source=github github=xyproto/tinyhat-onscreen prefix=v use_max_tag=true
 depends = glibc sdl3 wayland cairo libxkbcommon
 makedepends = wayland-protocols
-source = (
-    "tinyhat-onscreen-$_commit.tar.gz::https://github.com/xyproto/tinyhat-onscreen/archive/$_commit.tar.gz"
-    gamepad-window-menu.patch
-)
-sha256sums = (
-    921d3fb0c8aab242117b187bf523a92ae0b0680744b93404053df9a7c34485bf
-    53598517938d1fc5f905e13f731165ec1b386329349c362ac3bd786f6f1ed985
-)
-
-prepare {
-    cd tinyhat-onscreen-$_commit
-    patch -Np1 -i ../gamepad-window-menu.patch
-}
+source = "tinyhat-onscreen-v$pkgver.tar.gz::https://github.com/xyproto/tinyhat-onscreen/archive/v$pkgver.tar.gz"
+sha256sums = b709d53fb8831e42c1a8b65eead185b78bf1d8f495c2d8b63379503aecb80816
 
 build {
-    cd tinyhat-onscreen-$_commit
+    cd tinyhat-onscreen-$pkgver
     make CC="$CC" CFLAGS="$CFLAGS" LDFLAGS="$LDFLAGS"
 }
 
 package {
-    cd tinyhat-onscreen-$_commit
+    cd tinyhat-onscreen-$pkgver
     make PREFIX=/usr DESTDIR="$pkgdir" install
     install -Dm644 LICENSE "$pkgdir"/usr/share/licenses/$pkgname/LICENSE
 }
