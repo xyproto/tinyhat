@@ -38,6 +38,7 @@
 
 ### For 1.0.13
 
+- [ ] Right click to stop the ssh server + mouseover text for this.
 - [ ] When the boot SD card or USB stick is pulled out while Tiny Hat runs, draw a skull (like the skull emoji) on the dwl background.
 - [ ] Find out why the card game Solitude performs horribly (at least on the Sempron) and fix it.
 - [ ] Make the CHIP-8 example run when booting into Orbiton directly, where it now shows only a mouse pointer.
