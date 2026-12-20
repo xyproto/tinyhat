@@ -561,7 +561,7 @@ add = ["tinyhat-steam"]
 # The 64-bit ARM images: [image] packages with these changes, plus the uefi packages for the UEFI
 # image (tinyhat-aarch64.img) or the rpi packages for the Raspberry Pi images (tinyhat-rpi3/4/5.img).
 # Everything is built from our TINYBUILDs; only the build environment comes prebuilt from Arch Linux ARM
-add = ["archlinuxarm-keyring", "pacman", "tinyhat-cgoban", "tinyhat-freedos-launcher"]
+add = ["archlinuxarm-keyring", "pacman", "tinyhat-cgoban", "tinyhat-freedos-launcher", "tinywine"]
 uefi = []
 rpi = ["raspberrypi-bootloader", "firmware-raspberrypi"]
 rpi_max_mib = 640
@@ -572,7 +572,7 @@ buildroot = ["go", "distcc"]
 # The firmware, kernel and device trees go on the FAT boot partition instead
 exclude = ["boot"]
 remove = [
-    "tinyhat-wine", "wine-staging", "winetricks", "archlinux32-keyring", "virtualbox-guest-utils-nox",
+    "archlinux32-keyring", "virtualbox-guest-utils-nox",
     "libresprite",
     "robotfight",
     # PC hardware
@@ -1347,6 +1347,9 @@ source = "sources"
 source = "sources"
 
 [tiny386-bios]
+source = "sources"
+
+[tinywine]
 source = "sources"
 
 [tinyxxd]
