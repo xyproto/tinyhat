@@ -1,0 +1,233 @@
+diff --git a/tinyhat-onscreen.c b/tinyhat-onscreen.c
+index a264c4b..aef7f37 100644
+--- a/tinyhat-onscreen.c
++++ b/tinyhat-onscreen.c
+@@ -53,8 +53,30 @@ typedef struct {
+ typedef struct {
+   char name[128];
+   char exec[512];
++  int act;
+ } item;
+ 
++enum {
++  WIN_MAXIMIZE = 1,
++  WIN_FULLSCREEN,
++  WIN_TILE_RIGHT,
++  WIN_NEXT,
++  WIN_CLOSE,
++  WIN_PREV,
++  WIN_TILE_LEFT,
++  WIN_TITLEBARS
++};
++
++static const item window_items[] = {
++    {"Maximize", "", WIN_MAXIMIZE},
++    {"Fullscreen", "", WIN_FULLSCREEN},
++    {"Tile right", "", WIN_TILE_RIGHT},
++    {"To next desktop", "", WIN_NEXT},
++    {"Close", "", WIN_CLOSE},
++    {"To previous desktop", "", WIN_PREV},
++    {"Tile left", "", WIN_TILE_LEFT},
++    {"Title bars", "", WIN_TITLEBARS}};
++
+ static const keydef row_game[] = {{ACT_BACK, 4}, {ACT_CLOSE, 4}};
+ static const keydef row0[] = {
+     {KEY_ESC, 1},   {KEY_1, 1},          {KEY_2, 1}, {KEY_3, 1},
+@@ -89,8 +111,8 @@ static const struct {
+ };
+ 
+ static const char *default_items[] = {
+-    "tinyhat-games", "tinyhat-play", "tinyhat-terminal", "tinyhat-editor",
+-    "tinyhat-files", "tinysurf",     "tinyhat-dosbox",   "tinyhat-mgba"};
++    "tinysurf",         "tinyhat-dosbox", "tinyhat-play",  "tinyhat-mgba",
++    "tinyhat-terminal", "tinyhat-files",  "tinyhat-games", "tinyhat-editor"};
+ 
+ static struct wl_display *dpy;
+ static struct wl_compositor *compositor;
+@@ -110,7 +132,7 @@ static int surf_w, surf_h, surf_scale = 1, configured;
+ static int mode = IDLE, game_keys, shift_latched;
+ static int key_row, key_col;
+ static item items[MAXITEMS];
+-static int nitems, menu_sel = -1;
++static int nitems, menu_sel = -1, window_menu;
+ 
+ static struct xkb_context *xkb;
+ static struct xkb_keymap *keymap;
+@@ -120,7 +142,8 @@ static int npads;
+ static int dpad[4];
+ static float lx, ly, rx, ry;
+ static int start_down, back_down, combo;
+-static int left_down, right_down;
++static int left_down, right_down, middle_down, chord_role = -1, chord_used;
++static uint64_t chord_at;
+ static double speed_ramp, scroll_acc;
+ static uint64_t repeat_at;
+ static int repeat_dir = -1;
+@@ -328,9 +351,11 @@ static void draw_menu(cairo_t *cr) {
+   cairo_set_source_rgba(cr, 0.08, 0.08, 0.10, 0.88);
+   cairo_fill(cr);
+   cairo_set_source_rgba(cr, 1, 1, 1, 0.9);
+-  text_centered(cr, "B Open", c, c - 18, 13, 0);
+-  text_centered(cr, "A Back", c, c, 13, 0);
+-  text_centered(cr, "X Keys", c, c + 18, 13, 0);
++  text_centered(cr, window_menu ? "B Do" : "B Open", c, c - 27, 13, 0);
++  text_centered(cr, "A Back", c, c - 9, 13, 0);
++  text_centered(cr, window_menu ? "Y Apps" : "Y Window", c, c + 9, 13, 0);
++  if (!window_menu)
++    text_centered(cr, "X Keys", c, c + 27, 13, 0);
+ }
+ 
+ static double key_unit(void) {
+@@ -591,6 +616,7 @@ static void load_item(const char *id) {
+ static void load_items(void) {
+   char path[512], line[256];
+   const char *cfg = getenv("XDG_CONFIG_HOME"), *home = getenv("HOME");
++  window_menu = 0;
+   nitems = 0;
+   if (cfg && *cfg)
+     snprintf(path, sizeof path, "%s/tinyhat/onscreen-menu", cfg);
+@@ -654,6 +680,55 @@ static void tap_key(int code, int shifted) {
+     send_key(KEY_LEFTSHIFT, 0);
+ }
+ 
++static void hotkey(int m1, int m2, int m3, int code) {
++  int mods[] = {m1, m2, m3};
++  for (int i = 0; i < 3; i++)
++    if (mods[i])
++      send_key(mods[i], 1);
++  send_key(code, 1);
++  send_key(code, 0);
++  for (int i = 2; i >= 0; i--)
++    if (mods[i])
++      send_key(mods[i], 0);
++}
++
++static void window_action(int act) {
++  switch (act) {
++  case WIN_MAXIMIZE:
++    hotkey(KEY_LEFTMETA, 0, 0, KEY_F);
++    break;
++  case WIN_FULLSCREEN:
++    hotkey(KEY_LEFTALT, KEY_LEFTSHIFT, 0, KEY_F);
++    break;
++  case WIN_TILE_RIGHT:
++    hotkey(KEY_LEFTMETA, 0, 0, KEY_RIGHT);
++    break;
++  case WIN_TILE_LEFT:
++    hotkey(KEY_LEFTMETA, 0, 0, KEY_LEFT);
++    break;
++  case WIN_NEXT:
++    hotkey(KEY_LEFTCTRL, KEY_LEFTALT, KEY_LEFTSHIFT, KEY_RIGHT);
++    break;
++  case WIN_PREV:
++    hotkey(KEY_LEFTCTRL, KEY_LEFTALT, KEY_LEFTSHIFT, KEY_LEFT);
++    break;
++  case WIN_CLOSE:
++    hotkey(KEY_LEFTALT, KEY_LEFTSHIFT, 0, KEY_W);
++    break;
++  case WIN_TITLEBARS:
++    hotkey(KEY_LEFTMETA, KEY_LEFTSHIFT, 0, KEY_T);
++    break;
++  }
++}
++
++static void open_window_menu(void) {
++  window_menu = 1;
++  nitems = (int)SDL_arraysize(window_items);
++  memcpy(items, window_items, sizeof window_items);
++  menu_sel = -1;
++  draw();
++}
++
+ static void close_game(void) {
+   close_overlay();
+   send_key(KEY_LEFTALT, 1);
+@@ -838,6 +913,8 @@ static void read_focus(void) {
+ }
+ 
+ static int motion_wanted(void) {
++  if (chord_role >= 0)
++    return 1;
+   int sticks =
+       fabsf(lx) > DEADZONE || fabsf(ly) > DEADZONE || fabsf(ry) > DEADZONE;
+   int held = dpad[0] || dpad[1] || dpad[2] || dpad[3];
+@@ -887,7 +964,19 @@ static float shape(float v) {
+   return copysignf(a * a, v);
+ }
+ 
++static void chord_flush(void) {
++  if (chord_role < 0)
++    return;
++  if (chord_role == RB)
++    pointer_button(BTN_LEFT, left_down = 1);
++  else
++    pointer_button(BTN_RIGHT, right_down = 1);
++  chord_role = -1;
++}
++
+ static void tick(void) {
++  if (chord_role >= 0 && now_ms() >= chord_at)
++    chord_flush();
+   if (mode == KEYS) {
+     int dir = held_dir();
+     uint64_t t = now_ms();
+@@ -1061,6 +1150,12 @@ static void button(pad *p, SDL_GamepadButton b, int down) {
+   }
+   int role = role_of(p, b);
+   if (!down) {
++    if ((role == RB || role == RA) && chord_role == role)
++      chord_flush();
++    if ((role == RB || role == RA) && middle_down)
++      pointer_button(BTN_MIDDLE, middle_down = 0);
++    else if ((role == RB || role == RA) && chord_used)
++      chord_used = 0;
+     if (role == RB && left_down)
+       pointer_button(BTN_LEFT, left_down = 0);
+     if (role == RA && right_down)
+@@ -1071,13 +1166,21 @@ static void button(pad *p, SDL_GamepadButton b, int down) {
+     if (b >= SDL_GAMEPAD_BUTTON_DPAD_UP && b <= SDL_GAMEPAD_BUTTON_DPAD_RIGHT)
+       menu_aim((float)(dpad[3] - dpad[2]), (float)(dpad[1] - dpad[0]));
+     else if ((role == RB || b == SDL_GAMEPAD_BUTTON_START) && menu_sel >= 0) {
+-      char exec[512];
+-      snprintf(exec, sizeof exec, "%s", items[menu_sel].exec);
++      item it = items[menu_sel];
+       close_overlay();
+-      launch(exec);
+-    } else if (role == RA || role == RY)
++      if (it.act)
++        window_action(it.act);
++      else
++        launch(it.exec);
++    } else if ((role == RA || role == RY) && window_menu) {
++      load_items();
++      menu_sel = -1;
++      draw();
++    } else if (role == RY)
++      open_window_menu();
++    else if (role == RA)
+       close_overlay();
+-    else if (role == RX)
++    else if (role == RX && !window_menu)
+       open_keys(0);
+     return;
+   }
+@@ -1099,10 +1202,15 @@ static void button(pad *p, SDL_GamepadButton b, int down) {
+     return;
+   }
+   if ((role == RB || role == RA) && pointer_allowed()) {
+-    if (role == RB)
+-      pointer_button(BTN_LEFT, left_down = 1);
+-    else
+-      pointer_button(BTN_RIGHT, right_down = 1);
++    if (chord_role >= 0 && chord_role != role) {
++      chord_role = -1;
++      chord_used = 1;
++      pointer_button(BTN_MIDDLE, middle_down = 1);
++    } else if (!middle_down) {
++      chord_flush();
++      chord_role = role;
++      chord_at = now_ms() + 60;
++    }
+     return;
+   }
+   if (focus_game)
