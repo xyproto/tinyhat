@@ -81,6 +81,7 @@
 #include <wlr/types/wlr_xcursor_manager.h>
 #include <wlr/types/wlr_xdg_activation_v1.h>
 #include <wlr/types/wlr_xdg_decoration_v1.h>
+#include <wlr/types/wlr_xdg_toplevel_icon_v1.h>
 #include <wlr/types/wlr_xdg_output_v1.h>
 #include <wlr/types/wlr_xdg_shell.h>
 #include <wlr/interfaces/wlr_buffer.h>
@@ -548,6 +549,8 @@ static void toggletagstyle(const Arg *arg);
 static void toggletabs(const Arg *arg);
 static Client *borderat(double x, double y);
 static void viewstep(const Arg *arg);
+static void tagstep(const Arg *arg);
+static void snapside(const Arg *arg);
 static void volumestep(const Arg *arg);
 static void unlocksession(struct wl_listener *listener, void *data);
 static void unmaplayersurfacenotify(struct wl_listener *listener, void *data);
@@ -808,6 +811,8 @@ static const struct {
 	{ "toggleview", toggleview, 't' },
 	{ "toggletagstyle", toggletagstyle, 0 },
 	{ "viewstep", viewstep, 'i' },
+	{ "tagstep", tagstep, 'i' },
+	{ "snap", snapside, 'd' },
 	{ "volumestep", volumestep, 'i' },
 	{ "tag", tag, 't' },
 	{ "toggletag", toggletag, 't' },
@@ -2115,19 +2120,64 @@ volumehint(int pct, int muted)
 	}
 }
 
-void
-viewstep(const Arg *arg)
+static uint32_t
+steptag(int d)
 {
 	int n = LENGTH(tags), i = 0;
-	uint32_t cur;
-	if (!selmon)
-		return;
-	cur = selmon->tagset[selmon->seltags] & TAGMASK;
+	uint32_t cur = selmon->tagset[selmon->seltags] & TAGMASK;
 	if (cur && cur != TAGMASK)
 		while (!(cur & 1u << i))
 			i++;
-	i = ((i + arg->i) % n + n) % n;
-	view(&(Arg){ .ui = 1u << i });
+	return 1u << ((i + d) % n + n) % n;
+}
+
+void
+viewstep(const Arg *arg)
+{
+	if (selmon)
+		view(&(Arg){ .ui = steptag(arg->i) });
+}
+
+void
+tagstep(const Arg *arg)
+{
+	Client *c;
+	uint32_t t;
+	if (!selmon || !(c = focustop(selmon)))
+		return;
+	t = steptag(arg->i);
+	c->tags = t;
+	view(&(Arg){ .ui = t });
+	focusclient(c, 1);
+}
+
+void
+snapside(const Arg *arg)
+{
+	Client *c;
+	Monitor *m;
+	struct wlr_box b;
+	if (!selmon || !(c = focustop(selmon)) || !(m = c->mon) || c->isfullscreen || client_is_unmanaged(c))
+		return;
+	if (!snapbox(arg->i == WLR_DIRECTION_LEFT ? m->m.x : m->m.x + m->m.width - 1, m->m.y + m->m.height / 2.0, &b))
+		return;
+	b = tabslot(c, b);
+	if (c->ismaximized) {
+		c->ismaximized = 0;
+		client_set_maximized(c, 0);
+	} else if (c->issnapped && c->presnap.width > 0 && c->presnap.height > 0
+			&& c->geom.x == b.x && c->geom.y == b.y && c->geom.width == b.width && c->geom.height == b.height) {
+		c->issnapped = 0;
+		resize(c, c->presnap, 0);
+		return;
+	}
+	if (!c->issnapped)
+		c->presnap = c->geom;
+	c->issnapped = 1;
+	setfloating(c, 1);
+	resize(c, b, 0);
+	wlr_scene_node_raise_to_top(&c->scene->node);
+	drawbars();
 }
 
 void
@@ -4218,7 +4268,7 @@ statusitems(Monitor *m, int x, char *s, int draw)
 				x += iconw(m, 'J');
 				pad = 0;
 			}
-			if (strchr("VMBCWFT", kind))
+			if (strchr("VMBCWFTK", kind))
 				text = "";
 			else if (*text)
 				x += space;
@@ -9076,6 +9126,7 @@ setup(void)
 			WLR_SERVER_DECORATION_MANAGER_MODE_SERVER);
 	xdg_decoration_mgr = wlr_xdg_decoration_manager_v1_create(dpy);
 	wl_signal_add(&xdg_decoration_mgr->events.new_toplevel_decoration, &new_xdg_decoration);
+	wlr_xdg_toplevel_icon_manager_v1_create(dpy, 1);
 
 	pointer_constraints = wlr_pointer_constraints_v1_create(dpy);
 	wl_signal_add(&pointer_constraints->events.new_constraint, &new_pointer_constraint);
