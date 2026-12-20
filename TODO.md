@@ -31,7 +31,8 @@
 - [ ] Support Windows games also on aarch64 by using `tinywine`.
 - [ ] Run 16-bit Windows (Win16) programs on aarch64 by adding LDT and 16-bit segment support to `tinywine`.
 - [ ] Run native ARM64 Windows programs with Wine on aarch64.
-- [ ] Replace the default icon with something nicer, possibly something CC0 licensed from OpenGameArt.
+- [ ] Make "Title bars" in the gamepad radial window menu toggle title bars, not only turn them on.
+- [ ] Make "Maximize" and the other radial window menu actions apply to the active window, not the overlay.
 
 ### For 1.0.13
 
@@ -53,7 +54,6 @@
       Show it the first time the hat menu is clicked or a doodle is drawn on the wallpaper, and switch between
       the gamepad and keyboard overviews live as gamepads and keyboards are connected or disconnected.
 - [ ] Skip the first-time hotkey overview for ie. ScummVM when no keyboard is connected.
-- [ ] Make "Close game" in the Start+Select gamepad overlay send Alt+Shift+W instead of Alt+F4, so it quits ScummVM too.
 
 ### For a future version
 
