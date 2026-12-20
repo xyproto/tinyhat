@@ -10,12 +10,15 @@ appname() {
 	done
 	for d in $dirs; do
 		for f in "$d"/*.desktop; do
-			[ -f "$f" ] || continue
-			grep -q '^NoDisplay=true' "$f" && continue
-			exe=$(sed -n 's/^Exec=//p' "$f" | head -n 1 | awk '{print $1}')
-			[ "${exe##*/}" = "$name" ] && sed -n 's/^Name=//p' "$f" | head -n 1 && return
+			[ -f "$f" ] && printf '%s\n' "$f"
 		done
-	done
+	done | xargs -r -d '\n' awk -v n="$name" '
+		function check() { if (seen && !nd && ex == n && nm != "") { print nm; found = 1; exit } }
+		FNR == 1 { check(); seen = 1; nd = 0; nm = ""; ex = "" }
+		/^NoDisplay=true/ { nd = 1 }
+		/^Name=/ && nm == "" { nm = substr($0, 6) }
+		/^Exec=/ && ex == "" { split(substr($0, 6), a, " "); ex = a[1]; sub(/.*\//, "", ex) }
+		END { if (!found) check() }'
 }
 app=$(appname)
 for b in /run/user/*/tinyhat-bar; do
