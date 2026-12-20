@@ -1,13 +1,13 @@
 pkgname = tinyhat-watcom
 pkgver = 1
-pkgrel = 3
-pkgdesc = 'Open Watcom C/C++ for DOS, with its Tiny Hat menu entry and environment'
+pkgrel = 4
+pkgdesc = 'Open Watcom C/C++ for DOS and Windows 3.x, with its Tiny Hat menu entries and environment'
 arch = i486 i686 x86_64 x86_64_v3 aarch64
 url = https://github.com/xyproto/tinyhat
 license = BSD-3-Clause Watcom-1.0
 _ow = 2026-10-01
 depends = tinyhat-desktop
-backup = etc/profile.d/watcom.sh
+backup = etc/profile.d/watcom.sh etc/skel/cprojects/win16/Makefile etc/skel/cprojects/win16/main.c
 options = '!strip' '!elfcheck'
 source = "open-watcom-$_ow.tar.xz::https://github.com/open-watcom/open-watcom-v2/releases/download/$_ow-Build/ow-snapshot.tar.xz"
 sha256sums = e6aa1b1e40ac8bbf97658d2c70fff8a4242d6ca4a1c60806f2baa5317083d4fe
@@ -23,8 +23,9 @@ package {
     install -d $pkgdir/usr/lib/watcom
     bsdtar -xf $srcdir/open-watcom-$_ow.tar.xz -C $pkgdir/usr/lib/watcom \
         --exclude "./$b/*.sym" --exclude "./$b/vi" --exclude "./$b/w??axp" --exclude "./$b/w??ppc" --exclude "./$b/w??mps" \
-        --exclude "./$b/wfc*" --exclude "./$b/wipfc" --exclude './h/nt' --exclude './h/os2' --exclude './h/os21x' --exclude './h/win' \
-        --exclude './lib286/os2' --exclude './lib286/win' --exclude './lib386/nt' --exclude './lib386/os2' --exclude './lib386/win' \
+        --exclude "./$b/wfc*" --exclude "./$b/wipfc" --exclude './h/nt' --exclude './h/os2' --exclude './h/os21x' \
+        --exclude './lib286/os2' --exclude './lib286/win/plib*' --exclude './lib286/win/plbx*' --exclude './lib286/win/flib*' \
+        --exclude './lib286/win/cplx*' --exclude './lib286/win/pc98*' --exclude './lib386/nt' --exclude './lib386/os2' --exclude './lib386/win' \
         --exclude './lib386/linux' --exclude './lib386/netware' --exclude './lib386/rdos*' \
         ./$b ./h ./lib286 ./lib386 ./binw/dos4gw.exe ./binw/dos32a.exe \
         ./binw/pmodew.exe ./binw/wstub.exe ./binw/wstubq.exe ./binw/stub32a.exe ./binw/stub32c.exe ./license.txt
