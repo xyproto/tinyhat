@@ -1,6 +1,6 @@
 pkgname = wine-staging
 pkgver = 11.23
-pkgrel = 2
+pkgrel = 3
 pkgdesc = 'A compatibility layer for running Windows programs (with the Wine Staging patches)'
 arch = i486 i686 x86_64 x86_64_v3 aarch64
 url = https://wine-staging.com
@@ -29,6 +29,8 @@ source = (
     winewayland-systray.patch
     wine-systray-select.patch
     low-res-modes.patch
+    tinywine-default.patch
+    tinywine-ldt.patch
 )
 sha256sums = (
     b3eeee8837383b3eefb65e5b95851a2568d1dc54702cb100207dd0082b1a227f
@@ -40,6 +42,8 @@ sha256sums = (
     27dc2376057d3182a353f2aa7ddd137d7fa9ffecb9a7e2c2986d36af453d2558
     cefd8d05e68f1fa23b695f5a3ab92fe56863076569193c5509ac63468914b9fb
     943b9def69ad259a98c742f5b1a7b9ede20faeb01ef1add5435164c37be0ac11
+    22bf5f6fd709211e2ba8d8001de6214d4d4dcf12dc04ac19c440ae00ee9e9603
+    c5ef4bd408ed8b84bf6929c83bf39ce5e4151b3672bf9e30d56e6d63e380c327
 )
 flags = arch
 
@@ -50,6 +54,8 @@ prepare {
     patch -d wine-$pkgver -Np1 -i "$srcdir/winewayland-systray.patch"
     patch -d wine-$pkgver -Np1 -i "$srcdir/wine-systray-select.patch"
     patch -d wine-$pkgver -Np1 -i "$srcdir/low-res-modes.patch"
+    patch -d wine-$pkgver -Np1 -i "$srcdir/tinywine-default.patch"
+    patch -d wine-$pkgver -Np1 -i "$srcdir/tinywine-ldt.patch"
     sed -i 's/ -static -Wl,-Ttext=0x7d400000"/ -static -Wl,--image-base=0x7d400000"/' wine-$pkgver/configure
 }
 
@@ -65,16 +71,19 @@ build {
         --enable-build-id
     )
     local _cross = -O2 -pipe
+    local _crossld = -Wl,-O1
     match $CARCH {
         aarch64 {
             in tools {
                 env -u CONFIG_SITE -u PKG_CONFIG_LIBDIR -u PKG_CONFIG_SYSROOT_DIR CC=$CC_FOR_BUILD CXX=$CXX_FOR_BUILD \
                     CFLAGS=-O2 CXXFLAGS=-O2 LDFLAGS='' \
-                    ../wine-$pkgver/configure --without-x --without-freetype --without-gstreamer --without-pcsclite --without-pulse \
+                    ../wine-$pkgver/configure --enable-win64 --without-x --without-gstreamer --without-pcsclite --without-pulse \
                     --without-wayland --without-alsa --without-gnutls --without-pcap --without-unwind --disable-tests
                 make __tooldeps__
+                make nls/locale.nls
             }
-            _conf += --host=$CHOST --with-wine-tools=../tools --enable-archs=aarch64
+            _conf += --host=$CHOST --with-wine-tools=../tools --enable-archs=aarch64,i386 --enable-tools PKG_CONFIG=pkg-config
+            _crossld = ''
         }
         i486 {
             _cross += -march=i586 -mtune=generic
@@ -90,7 +99,7 @@ build {
         }
     }
     in build {
-        env CROSSCFLAGS="$_cross" CROSSLDFLAGS=-Wl,-O1 ../wine-$pkgver/configure $_conf
+        env CROSSCFLAGS="$_cross" CROSSLDFLAGS="$_crossld" ../wine-$pkgver/configure $_conf
         make
     }
 }

@@ -1,0 +1,124 @@
+--- a/dlls/ntdll/unix/unix_private.h
++++ b/dlls/ntdll/unix/unix_private.h
+@@ -645,7 +645,7 @@
+ 
+ /* LDT definitions */
+ 
+-#if defined(__i386__) || defined(__x86_64__)
++#if defined(__i386__) || defined(__x86_64__) || defined(__aarch64__)
+ 
+ struct ldt_bits
+ {
+--- a/dlls/ntdll/unix/virtual.c
++++ b/dlls/ntdll/unix/virtual.c
+@@ -4171,7 +4171,7 @@
+ 
+ /* LDT support */
+ 
+-#if defined(__i386__) || defined(__x86_64__)
++#if defined(__i386__) || defined(__x86_64__) || defined(__aarch64__)
+ 
+ static struct ldt_bits *ldt_copy;
+ 
+@@ -4188,7 +4188,7 @@
+     {
+         struct file_view *view;
+ 
+-        if (map_view( &view, NULL, sizeof(ldt_copy[0]) * LDT_SIZE, MEM_TOP_DOWN,
++        if (map_view( &view, NULL, 2 * sizeof(ldt_copy[0]) * LDT_SIZE, MEM_TOP_DOWN,
+                       VPROT_COMMITTED | VPROT_READ | VPROT_WRITE,
+                       is_win64 ? limit_2g : 0, limit_4g, 0 )) return 0;
+         ldt_copy = view->base;
+@@ -4196,7 +4196,11 @@
+         else peb->SpareUlongs[0] = PtrToUlong( ldt_copy );
+     }
+ 
++#ifdef __aarch64__
++    ((LDT_ENTRY *)(ldt_copy + LDT_SIZE))[index] = entry;
++#else
+     ldt_set_entry( sel, entry );
++#endif
+     ldt_copy[index].base        = ldt_get_base( entry );
+     ldt_copy[index].limit       = entry.LimitLow | (entry.HighWord.Bits.LimitHi << 16);
+     ldt_copy[index].type        = entry.HighWord.Bits.Type;
+--- a/dlls/ntdll/unix/signal_arm64.c
++++ b/dlls/ntdll/unix/signal_arm64.c
+@@ -1653,7 +1653,19 @@
+  */
+ NTSTATUS get_thread_ldt_entry( HANDLE handle, THREAD_DESCRIPTOR_INFORMATION *info, ULONG len )
+ {
+-    return STATUS_NOT_IMPLEMENTED;
++    THREAD_BASIC_INFORMATION tbi;
++    NTSTATUS status;
++
++    if (len != sizeof(*info)) return STATUS_INFO_LENGTH_MISMATCH;
++    if (info->Selector >> 16 || !(info->Selector & 4)) return STATUS_UNSUCCESSFUL;
++
++    if (handle != GetCurrentThread())
++    {
++        status = NtQueryInformationThread( handle, ThreadBasicInformation, &tbi, sizeof(tbi), NULL );
++        if (status) return status;
++    }
++    else tbi.ClientId = NtCurrentTeb()->ClientId;
++    return ldt_get_entry( info->Selector, tbi.ClientId, &info->Entry );
+ }
+ 
+ 
+--- a/dlls/wow64/syscall.c
++++ b/dlls/wow64/syscall.c
+@@ -91,7 +91,7 @@
+ SYSTEM_DLL_INIT_BLOCK *pLdrSystemDllInitBlock = NULL;
+ 
+ static WOW64INFO *wow64info;
+-static WORD ss32_sel;
++static WORD cs32_sel, ss32_sel, ds32_sel, fs32_sel;
+ 
+ /* cpu backend dll functions */
+ /* the function prototypes most likely differ from Windows */
+@@ -212,6 +212,7 @@
+             I386_CONTEXT ctx = { CONTEXT_I386_ALL };
+             CONTEXT_EX *context_ex, *src_ex = NULL;
+             ULONG esp, flags, context_length;
++            BOOL is_16bit;
+             WOW64_CPU_AREA_INFO cpu_area;
+ 
+             C_ASSERT( offsetof(struct exc_stack_layout32, context) == 0x58 );
+@@ -247,7 +248,8 @@
+ 
+             RtlGetExtendedContextLength( flags, &context_length );
+ 
+-            esp = LOWORD(ctx.SegSs) != ss32_sel ? NtCurrentTeb32()->SystemReserved1[0] : ctx.Esp;
++            is_16bit = LOWORD(ctx.SegSs) != ss32_sel;
++            esp = is_16bit ? NtCurrentTeb32()->SystemReserved1[0] : ctx.Esp;
+             stack = (struct exc_stack_layout32 *)ULongToPtr( (esp - offsetof(struct exc_stack_layout32, context) - context_length) & ~3 );
+             stack->rec_ptr     = PtrToUlong( &stack->rec );
+             stack->context_ptr = PtrToUlong( &stack->context );
+@@ -264,6 +266,14 @@
+             ctx.Eip = pLdrSystemDllInitBlock->pKiUserExceptionDispatcher;
+             ctx.EFlags &= ~(0x100|0x400|0x40000);
+             ctx.ContextFlags = CONTEXT_I386_CONTROL;
++            if (is_16bit)
++            {
++                ctx.SegCs = cs32_sel;
++                ctx.SegSs = ss32_sel;
++                ctx.SegDs = ctx.SegEs = ctx.SegGs = ds32_sel;
++                ctx.SegFs = fs32_sel;
++                ctx.ContextFlags |= CONTEXT_I386_SEGMENTS;
++            }
+             pBTCpuSetContext( GetCurrentThread(), GetCurrentProcess(), NULL, &ctx );
+ 
+             TRACE( "exception %08lx dispatcher %08lx stack %08lx eip %08lx\n",
+@@ -1059,9 +1069,12 @@
+ 
+     if (current_machine == IMAGE_FILE_MACHINE_I386)
+     {
+-        I386_CONTEXT ctx = { CONTEXT_I386_CONTROL };
++        I386_CONTEXT ctx = { CONTEXT_I386_CONTROL | CONTEXT_I386_SEGMENTS };
+         RtlWow64GetThreadContext( GetCurrentThread(), &ctx );
++        cs32_sel = ctx.SegCs;
+         ss32_sel = ctx.SegSs;
++        ds32_sel = ctx.SegDs;
++        fs32_sel = ctx.SegFs;
+     }
+ 
+     init_file_redirects();

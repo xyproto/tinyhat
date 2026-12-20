@@ -1,0 +1,41 @@
+pkgname = tinywine
+pkgver = 0.0.4
+pkgrel = 1
+_tiny386 = 202c57adf1388cbf7ee279c460f9e4af3f4c86ff
+pkgdesc = 'Wine CPU backend that runs 32-bit x86 Windows programs on ARM64 with the tiny386 interpreter'
+arch = aarch64
+url = https://github.com/xyproto/tinywine
+nvchecker = source=github github=xyproto/tinywine prefix=v use_max_tag=true
+license = BSD-3-Clause
+depends = wine-staging
+makedepends = wine-staging
+makedepends_build = clang lld llvm
+source = (
+    "$pkgname-$pkgver.tar.gz::https://github.com/xyproto/tinywine/archive/refs/tags/v$pkgver.tar.gz"
+    "tiny386-$_tiny386.tar.gz::https://github.com/xyproto/tiny386/archive/$_tiny386.tar.gz"
+)
+sha256sums = (
+    b559676063201b645d4df17d59deaa75b88dcc77a66107276a9d0f719fdd8b27
+    d5461158350dbd77cca11501f3e254754f720a2cfab17e9fd10757cc0c4bda6a
+)
+noextract = tiny386-$_tiny386.tar.gz
+
+prepare {
+    mkdir -p $pkgname-$pkgver/build
+    cp tiny386-$_tiny386.tar.gz $pkgname-$pkgver/build/
+}
+
+build {
+    cd $pkgname-$pkgver
+    local wine_include = /usr/include/wine
+    if defined SYSROOT {
+        wine_include = $SYSROOT/usr/include/wine
+    }
+    make ARCH=aarch64 WINE_INCLUDE=$wine_include CFLAGS=-O2
+}
+
+package {
+    cd $pkgname-$pkgver
+    install -Dm644 build/aarch64/wowtiny386.dll "$pkgdir"/usr/lib/wine/aarch64-windows/wowtiny386.dll
+    install -Dm644 LICENSE "$pkgdir"/usr/share/licenses/$pkgname/LICENSE
+}
