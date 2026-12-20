@@ -6,6 +6,14 @@
 - [ ] Check on the Sempron that Wine games like Eternal Daughter stay fullscreen and scaled, now that dwl keeps the display mode for Wine.
 - [ ] Check that Alt+Shift+W quits the emulators started from Orbiton when booting into Orbiton directly.
 - [ ] Check that Robot Fight runs smoothly in its new low resolution fullscreen mode on the Sempron.
+- [ ] Check that koules is no longer shifted down at 640x480 on the Sempron after the monitor's auto-adjust.
+- [ ] Check the gamepad: A+B middle click, the radial menu order, and Y again for the Window menu (all actions).
+- [ ] Check that the fuzzel scrollbar can be clicked with the mouse and with the gamepad pointer.
+- [ ] Check that Homebrew Search downloads and ROMs in `~/roms` appear in the Game Library and start the right emulator.
+- [ ] Check that 16-bit SkiFree runs from the Game Library on the x86 editions.
+- [ ] Check hello.exe, 32-bit SkiFree and 16-bit SKI.EXE on the aarch64 image in QEMU, then on the rpi4.
+- [ ] Check that a gamepad still works in Wine games on the Sempron, now that Wine only opens gamepads (no keyboards).
+- [ ] Check in QEMU with 512 MB that `tinyhat-memstall` ends a thrashing program after about 10 s, with a notice.
 
 ### For 1.0.12
 
@@ -13,8 +21,6 @@
 - [ ] Run 16-bit Windows (Win16) programs on aarch64 by adding LDT and 16-bit segment support to `tinywine`.
 - [ ] Run native ARM64 Windows programs with Wine on aarch64.
 - [ ] Make the CHIP-8 example run when booting into Orbiton directly, where it now shows only a mouse pointer.
-- [ ] Kill the largest program on long memory pressure stalls (PSI), with systemd-oomd or a small C daemon, if a freeze remains.
-- [ ] Drop the user's `input` group: start Orbiton mode and the console as seat0 logind sessions, then test gamepads.
 
 ### For 1.0.13
 
