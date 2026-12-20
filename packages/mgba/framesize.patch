@@ -1,0 +1,98 @@
+--- a/src/platform/sdl/sw-sdl2.c	2026-12-20 21:52:18.541217022 +0100
++++ b/src/platform/sdl/sw-sdl2.c	2026-12-20 21:57:42.880629751 +0100
+@@ -13,6 +13,47 @@
+ static void mSDLSWRunloop(struct mSDLRenderer* renderer, void* user);
+ static void mSDLSWDeinit(struct mSDLRenderer* renderer);
+ 
++#if SDL_VERSION_ATLEAST(3, 0, 0)
++static unsigned shownWidth, shownHeight;
++
++static void mSDLSWFitWindow(struct mSDLRenderer* renderer, unsigned width, unsigned height) {
++	SDL_Rect bounds;
++	if (renderer->player.fullscreen || !width || !height || !SDL_GetDisplayUsableBounds(SDL_GetDisplayForWindow(renderer->window), &bounds)) {
++		return;
++	}
++	int scale = 1;
++	while ((scale + 1) * width * 10 <= (unsigned) bounds.w * 7 && (scale + 1) * height * 10 <= (unsigned) bounds.h * 7) {
++		++scale;
++	}
++	SDL_SetWindowSize(renderer->window, width * scale, height * scale);
++}
++
++static void mSDLSWPresent(struct mSDLRenderer* renderer) {
++	unsigned width, height;
++	int outWidth, outHeight;
++	renderer->core->desiredVideoDimensions(renderer->core, &width, &height);
++	SDL_GetRenderOutputSize(renderer->sdlRenderer, &outWidth, &outHeight);
++	if (!width || !height || outWidth <= 0 || outHeight <= 0) {
++		return;
++	}
++	if (width != shownWidth || height != shownHeight) {
++		shownWidth = width;
++		shownHeight = height;
++		mSDLSWFitWindow(renderer, width, height);
++	}
++	float scale = SDL_min((float) outWidth / width, (float) outHeight / height);
++	if (!(SDL_GetWindowFlags(renderer->window) & SDL_WINDOW_FULLSCREEN) && scale >= 1) {
++		scale = SDL_floorf(scale);
++	}
++	SDL_FRect src = { 0, 0, (float) width, (float) height };
++	SDL_FRect dst = { SDL_floorf((outWidth - width * scale) / 2), SDL_floorf((outHeight - height * scale) / 2), width * scale, height * scale };
++	SDL_SetRenderDrawColor(renderer->sdlRenderer, 0, 0, 0, 255);
++	SDL_RenderClear(renderer->sdlRenderer);
++	SDL_RenderTexture(renderer->sdlRenderer, renderer->sdlTex, &src, &dst);
++	SDL_RenderPresent(renderer->sdlRenderer);
++}
++#endif
++
+ void mSDLSWCreate(struct mSDLRenderer* renderer) {
+ 	renderer->init = mSDLSWInit;
+ 	renderer->deinit = mSDLSWDeinit;
+@@ -23,7 +64,7 @@
+ 	unsigned width, height;
+ 	renderer->core->desiredVideoDimensions(renderer->core, &width, &height);
+ #if SDL_VERSION_ATLEAST(3, 0, 0)
+-	renderer->window = SDL_CreateWindow(projectName, renderer->viewportWidth, renderer->viewportHeight, renderer->player.fullscreen ? SDL_WINDOW_FULLSCREEN : 0);
++	renderer->window = SDL_CreateWindow(projectName, renderer->viewportWidth, renderer->viewportHeight, SDL_WINDOW_RESIZABLE | (renderer->player.fullscreen ? SDL_WINDOW_FULLSCREEN : 0));
+ 	SDL_HideCursor();
+ 	SDL_GetWindowSize(renderer->window, &renderer->viewportWidth, &renderer->viewportHeight);
+ 	renderer->player.window = renderer->window;
+@@ -45,6 +86,16 @@
+ 	renderer->sdlTex = SDL_CreateTexture(renderer->sdlRenderer, SDL_PIXELFORMAT_ABGR8888, SDL_TEXTUREACCESS_STREAMING, width, height);
+ #endif
+ #if SDL_VERSION_ATLEAST(3, 0, 0)
++	if (width < 256 || height < 224) {
++		SDL_DestroyTexture(renderer->sdlTex);
++		renderer->sdlTex = SDL_CreateTexture(renderer->sdlRenderer, SDL_PIXELFORMAT_ABGR8888, SDL_TEXTUREACCESS_STREAMING, SDL_max(width, 256u), SDL_max(height, 224u));
++		SDL_SetTextureScaleMode(renderer->sdlTex, renderer->filter ? SDL_SCALEMODE_LINEAR : SDL_SCALEMODE_NEAREST);
++		SDL_SetTextureBlendMode(renderer->sdlTex, SDL_BLENDMODE_NONE);
++	}
++	shownWidth = 0;
++	shownHeight = 0;
++#endif
++#if SDL_VERSION_ATLEAST(3, 0, 0)
+ 	SDL_SetTextureScaleMode(renderer->sdlTex, renderer->filter ? SDL_SCALEMODE_LINEAR : SDL_SCALEMODE_NEAREST);
+ 	SDL_SetTextureBlendMode(renderer->sdlTex, SDL_BLENDMODE_NONE);
+ #endif
+@@ -67,8 +118,12 @@
+ 
+ 		if (mCoreSyncWaitFrameStart(&context->impl->sync)) {
+ 			SDL_UnlockTexture(renderer->sdlTex);
++#if SDL_VERSION_ATLEAST(3, 0, 0)
++			mSDLSWPresent(renderer);
++#else
+ 			SDL_RenderCopy(renderer->sdlRenderer, renderer->sdlTex, 0, 0);
+ 			SDL_RenderPresent(renderer->sdlRenderer);
++#endif
+ 			int stride;
+ 			SDL_LockTexture(renderer->sdlTex, 0, (void**) &renderer->outputBuffer, &stride);
+ 			renderer->core->setVideoBuffer(renderer->core, renderer->outputBuffer, stride / BYTES_PER_PIXEL);
+@@ -78,7 +133,5 @@
+ }
+ 
+ void mSDLSWDeinit(struct mSDLRenderer* renderer) {
+-	if (renderer->ratio > 1) {
+-		free(renderer->outputBuffer);
+-	}
++	UNUSED(renderer);
+ }

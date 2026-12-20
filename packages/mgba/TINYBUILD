@@ -1,6 +1,6 @@
 pkgname = mgba
 pkgver = 0.10.5
-pkgrel = 7
+pkgrel = 8
 pkgdesc = 'Game Boy Advance emulator, SDL3 frontend'
 arch = i486 i686 x86_64 x86_64_v3 aarch64
 url = https://mgba.io/
@@ -16,6 +16,7 @@ source = (
     hidecursor.patch
     scale3.patch
     keys.patch
+    framesize.patch
     mgba
 )
 sha256sums = (
@@ -26,6 +27,7 @@ sha256sums = (
     1e129af45282f6ad484439ba27a27fd45c4deb21b25dc44a100302b3e0ec34af
     3528e776afd14acf284ba09114961532e52e1f49232af524d181f0fa581362fa
     1338a964e942c34a1357db2a0e50b1bb8c674d3843c1bbc8aba7db22fbe1e6af
+    82d328af7b593cb7532f064221ade23257275d33d67757f1de26d35ea2accfba
     c1cc5ade84125df7490ba3c4c5d41047288e6269f12fabdd5c5882658f55e930
 )
 
@@ -37,6 +39,7 @@ prepare {
     patch -Np1 -i ../hidecursor.patch
     patch -Np1 -i ../scale3.patch
     patch -Np1 -i ../keys.patch
+    patch -Np1 -i ../framesize.patch
 }
 
 build {
