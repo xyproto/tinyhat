@@ -1,0 +1,24 @@
+pkgname = libgme
+pkgver = 0.6.6
+pkgrel = 1
+pkgdesc = 'Library for playing NES, SNES, Game Boy, Genesis, PC Engine, MSX, Atari and ZX Spectrum music files'
+arch = i486 i686 x86_64 x86_64_v3 aarch64
+url = https://github.com/libgme/game-music-emu
+nvchecker = source=github github=libgme/game-music-emu use_max_tag=true
+license = LGPL-2.1-or-later
+depends = glibc libgcc libstdc++ zlib
+makedepends = cmake
+source = "game-music-emu-$pkgver.tar.gz::https://github.com/libgme/game-music-emu/archive/refs/tags/$pkgver.tar.gz"
+sha256sums = 26cc300d0259b694fa228502a51e5cda9c9897d6a82389fb93ce7a261511708d
+
+build {
+    env CXXFLAGS="$CXXFLAGS -DNDEBUG" cmake -B build -S game-music-emu-$pkgver -W no-dev -D CMAKE_BUILD_TYPE=None -D CMAKE_INSTALL_PREFIX=/usr \
+        -D GME_BUILD_SHARED=ON -D GME_BUILD_STATIC=OFF -D GME_BUILD_EXAMPLES=OFF -D GME_BUILD_TESTING=OFF \
+        -D GME_ZLIB=ON
+    cmake --build build
+}
+
+package {
+    DESTDIR=$pkgdir cmake --install build
+    install -Dm644 game-music-emu-$pkgver/license.txt -t $pkgdir/usr/share/licenses/libgme/
+}
