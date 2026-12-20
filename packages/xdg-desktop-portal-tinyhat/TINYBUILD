@@ -1,0 +1,30 @@
+pkgname = xdg-desktop-portal-tinyhat
+pkgver = 1
+pkgrel = 1
+pkgdesc = 'A small desktop portal for Tiny Hat: file dialogs, dark mode, opening links and screenshots'
+arch = i486 i686 x86_64 x86_64_v3 aarch64
+url = https://github.com/xyproto/tinyhat
+license = BSD-3-Clause
+depends = systemd-libs tinyhat-files grim
+provides = xdg-desktop-portal xdg-desktop-portal-impl
+conflicts = xdg-desktop-portal
+source = (
+    xdg-desktop-portal-tinyhat.c
+    org.freedesktop.portal.Desktop.service
+    xdg-desktop-portal-tinyhat.service
+)
+sha256sums = (
+    27b24acb60b66ea259d0a015febfd64b26450b9e5c9545df350262c1825776f0
+    d1086fe452127ffc7b83acfab2c4f037e898f87f4d6c0d1689cf9c5d97391e62
+    8afe578b9b269312550459342b2f1de9eea45ecea09a69795a434b7dc59a4b5b
+)
+
+build {
+    $CC -std=c23 $CFLAGS $(pkg-config --cflags libsystemd | string split -n ' ') -o xdg-desktop-portal-tinyhat xdg-desktop-portal-tinyhat.c $LDFLAGS $(pkg-config --libs libsystemd | string split -n ' ')
+}
+
+package {
+    install -Dm755 xdg-desktop-portal-tinyhat "$pkgdir/usr/lib/xdg-desktop-portal-tinyhat"
+    install -Dm644 org.freedesktop.portal.Desktop.service "$pkgdir/usr/share/dbus-1/services/org.freedesktop.portal.Desktop.service"
+    install -Dm644 xdg-desktop-portal-tinyhat.service "$pkgdir/usr/lib/systemd/user/xdg-desktop-portal-tinyhat.service"
+}
