@@ -16,6 +16,7 @@
 #include <glob.h>
 #include <limits.h>
 #include <linux/input-event-codes.h>
+#include <linux/joystick.h>
 #include <math.h>
 #include <libdrm/drm_fourcc.h>
 #include <signal.h>
@@ -461,6 +462,7 @@ static void gpureset(struct wl_listener *listener, void *data);
 static void handlesig(int signo);
 static int reloadkeymap(int signo, void *data);
 static void destroymemberkb(struct wl_listener *listener, void *data);
+static void memberkey(struct wl_listener *listener, void *data);
 static void nextbackground(const Arg *arg);
 static void rootright(const Arg *arg);
 static void setfilter(struct wlr_scene_buffer *buffer, int sx, int sy, void *data);
@@ -759,7 +761,9 @@ typedef struct {
 typedef struct {
 	struct wlr_keyboard *keyboard;
 	struct wl_listener destroy;
+	struct wl_listener key;
 	struct wl_list link;
+	int letters, arrows;
 } MemberKb;
 
 typedef struct {
@@ -774,6 +778,8 @@ typedef struct {
 	double mfact, mspeed, tspeed, scale;
 	char *kblayout, *kbvariant, *kboptions;
 	char *title, *footer, *gameres;
+	char **padhelp;
+	int npadhelp;
 	Background *bgs;
 	int nbgs;
 } Conf;
@@ -788,8 +794,37 @@ static struct wl_list pointerdevs;
 static struct wl_list memberkbs = { &memberkbs, &memberkbs };
 static pixman_image_t *wallload(const char *path);
 static int confloaded;
-static char *helptextbuf;
+static char *helptextbuf, *padhelpbuf;
 static int conffd = -1;
+static int handheld = -1, lastinput, padwatchfd = -1, npads;
+static struct {
+	int fd, num;
+	struct wl_event_source *src;
+} pads[8];
+static void handheldupdate(void);
+static int padbuttons(const char *namepath);
+static void padinit(void);
+static void inputseen(int kind);
+
+static int
+kbletters(void)
+{
+	MemberKb *m;
+	wl_list_for_each(m, &memberkbs, link)
+		if (m->letters)
+			return 1;
+	return 0;
+}
+
+static int
+havekeypad(void)
+{
+	MemberKb *m;
+	wl_list_for_each(m, &memberkbs, link)
+		if (m->arrows && !m->letters)
+			return 1;
+	return 0;
+}
 
 static const struct {
 	const char *name;
@@ -865,6 +900,9 @@ conffree(Conf *c)
 	free(c->title);
 	free(c->footer);
 	free(c->gameres);
+	for (int i = 0; i < c->npadhelp; i++)
+		free(c->padhelp[i]);
+	free(c->padhelp);
 	for (int i = 0; i < c->nbgs; i++) {
 		free(c->bgs[i].wallpaper);
 		free(c->bgs[i].mode);
@@ -1090,7 +1128,8 @@ confentry(ConfKey *k, toml_datum_t t, char *err, size_t errlen)
 				a.v = !strcmp(arg.u.s, "float") ? &layouts[0] : &layouts[LENGTH(layouts) - 1];
 			break;
 		case 'd':
-			a.i = arg.type == TOML_STRING && !strcmp(arg.u.s, "left") ? WLR_DIRECTION_LEFT : WLR_DIRECTION_RIGHT;
+			a.i = arg.type != TOML_STRING ? WLR_DIRECTION_RIGHT : !strcmp(arg.u.s, "left") ? WLR_DIRECTION_LEFT
+				: !strcmp(arg.u.s, "up") ? WLR_DIRECTION_UP : !strcmp(arg.u.s, "down") ? WLR_DIRECTION_DOWN : WLR_DIRECTION_RIGHT;
 			break;
 		}
 	} else if (k->cmd && *k->cmd) {
@@ -1246,6 +1285,33 @@ confparse(Conf *c, const char *path, char *err, size_t errlen)
 			c->launch[c->nlaunch++].icon = tomlstr(t, "icon");
 		}
 	}
+	list = toml_get(r.toptab, "pad");
+	if (list.type == TOML_ARRAY) {
+		for (int i = 0; i < c->npadhelp; i++)
+			free(c->padhelp[i]);
+		free(c->padhelp);
+		c->padhelp = NULL;
+		c->npadhelp = 0;
+		for (int i = 0; i < list.u.arr.size; i++) {
+			toml_datum_t t = list.u.arr.elem[i], sep;
+			char *button, *desc, *line = NULL;
+			if (t.type != TOML_TABLE)
+				continue;
+			sep = toml_get(t, "separator");
+			button = tomlstr(t, "button");
+			desc = tomlstr(t, "description");
+			if (sep.type == TOML_BOOLEAN && sep.u.boolean)
+				line = strdup("");
+			else if (button && desc && asprintf(&line, "%s\t%s", button, desc) < 0)
+				line = NULL;
+			free(button);
+			free(desc);
+			if (!line)
+				continue;
+			c->padhelp = realloc(c->padhelp, (c->npadhelp + 1) * sizeof(*c->padhelp));
+			c->padhelp[c->npadhelp++] = line;
+		}
+	}
 	list = toml_get(r.toptab, "key");
 	for (int i = 0; list.type == TOML_ARRAY && i < list.u.arr.size; i++) {
 		ConfKey k;
@@ -1283,8 +1349,12 @@ confhelp(void)
 	int described = 0;
 	char *b = malloc(cap);
 
+	size_t titlelen = 0;
+
 	free(helptextbuf);
 	helptextbuf = NULL;
+	free(padhelpbuf);
+	padhelpbuf = NULL;
 	if (!b)
 		return;
 	b[0] = '\0';
@@ -1311,6 +1381,18 @@ confhelp(void)
 			APPEND("%.*s%s%s\n", pre, conf.title, ver[0] ? ver : "", v + 2);
 		} else {
 			APPEND("%s\n", conf.title);
+		}
+	}
+	titlelen = len;
+	if (conf.npadhelp) {
+		size_t need = titlelen + 1;
+		for (int i = 0; i < conf.npadhelp; i++)
+			need += strlen(conf.padhelp[i]) + 1;
+		if ((padhelpbuf = malloc(need))) {
+			char *p = padhelpbuf + titlelen;
+			memcpy(padhelpbuf, b, titlelen);
+			for (int i = 0; i < conf.npadhelp; i++)
+				p += sprintf(p, "%s\n", conf.padhelp[i]);
 		}
 	}
 	for (int i = 0; i < conf.n; i++) {
@@ -1429,6 +1511,15 @@ togglehotkeys(void)
 	bgapply();
 	wallupdate();
 	drawbars();
+}
+
+static void
+padhelpoffer(void)
+{
+	if (handheld <= 0 || helpshown || !padhelpbuf || stateread("pad-help-offered", 0))
+		return;
+	statewrite("pad-help-offered", 1);
+	togglehotkeys();
 }
 
 static int
@@ -1673,6 +1764,7 @@ destroypointerdev(struct wl_listener *listener, void *data)
 	wl_list_remove(&p->link);
 	wl_list_remove(&p->destroy.link);
 	free(p);
+	handheldupdate();
 }
 
 static void
@@ -1795,6 +1887,112 @@ confinit(void)
 		wl_event_loop_add_fd(event_loop, conffd, WL_EVENT_READABLE, confin, NULL);
 	}
 	confload(1);
+	padinit();
+}
+
+static void
+inputseen(int kind)
+{
+	if (lastinput == kind)
+		return;
+	lastinput = kind;
+	handheldupdate();
+}
+
+static void
+handheldupdate(void)
+{
+	char path[PATH_MAX];
+	const char *dir = getenv("XDG_RUNTIME_DIR");
+	int h = (npads > 0 || havekeypad() || (!kbletters() && wl_list_empty(&pointerdevs))) && lastinput != 1;
+	FILE *f;
+
+	if (h == handheld)
+		return;
+	handheld = h;
+	if (dir) {
+		snprintf(path, sizeof(path), "%s/tinyhat-handheld", dir);
+		if ((f = fopen(path, "w"))) {
+			fputs(h ? "1\n" : "0\n", f);
+			fclose(f);
+		}
+	}
+	if (helppath[0] && padhelpbuf)
+		wallupdate();
+}
+
+static void
+padclose(int i)
+{
+	wl_event_source_remove(pads[i].src);
+	close(pads[i].fd);
+	pads[i] = pads[--npads];
+}
+
+static int
+padread(int fd, unsigned int mask, void *data)
+{
+	struct js_event e[16];
+	ssize_t n;
+	int i, pressed = 0;
+
+	for (i = 0; i < npads && pads[i].fd != fd; i++);
+	while ((n = read(fd, e, sizeof(e))) > 0)
+		for (size_t j = 0; j < (size_t)n / sizeof(e[0]); j++)
+			if (!(e[j].type & JS_EVENT_INIT) && ((e[j].type & JS_EVENT_BUTTON && e[j].value)
+					|| (e[j].type & JS_EVENT_AXIS && abs(e[j].value) > 24000)))
+				pressed = 1;
+	if (i < npads && ((n < 0 && errno != EAGAIN) || n == 0 || mask & (WL_EVENT_HANGUP | WL_EVENT_ERROR))) {
+		padclose(i);
+		handheldupdate();
+		return 0;
+	}
+	if (pressed)
+		inputseen(2);
+	return 0;
+}
+
+static void
+padscan(void)
+{
+	glob_t g;
+	if (glob("/dev/input/js*", 0, NULL, &g))
+		return;
+	for (size_t k = 0; k < g.gl_pathc && npads < (int)LENGTH(pads); k++) {
+		char sys[PATH_MAX];
+		int num = atoi(g.gl_pathv[k] + strlen("/dev/input/js")), fd, i;
+		for (i = 0; i < npads && pads[i].num != num; i++);
+		snprintf(sys, sizeof(sys), "/sys/class/input/js%d/device/name", num);
+		if (i < npads || !padbuttons(sys))
+			continue;
+		if ((fd = open(g.gl_pathv[k], O_RDONLY | O_NONBLOCK | O_CLOEXEC)) < 0)
+			continue;
+		pads[npads].fd = fd;
+		pads[npads].num = num;
+		pads[npads++].src = wl_event_loop_add_fd(event_loop, fd, WL_EVENT_READABLE, padread, NULL);
+	}
+	globfree(&g);
+}
+
+static int
+padwatch(int fd, unsigned int mask, void *data)
+{
+	char buf[4096] __attribute__((aligned(__alignof__(struct inotify_event))));
+	while (read(fd, buf, sizeof(buf)) > 0);
+	padscan();
+	handheldupdate();
+	return 0;
+}
+
+static void
+padinit(void)
+{
+	if ((padwatchfd = inotify_init1(IN_NONBLOCK | IN_CLOEXEC)) >= 0) {
+		inotify_add_watch(padwatchfd, "/dev/input", IN_CREATE | IN_ATTRIB);
+		wl_event_loop_add_fd(event_loop, padwatchfd, WL_EVENT_READABLE, padwatch, NULL);
+	}
+	padscan();
+	handheldupdate();
 }
 
 /* attempt to encapsulate suck into one file */
@@ -2159,7 +2357,9 @@ snapside(const Arg *arg)
 	struct wlr_box b;
 	if (!selmon || !(c = focustop(selmon)) || !(m = c->mon) || c->isfullscreen || client_is_unmanaged(c))
 		return;
-	if (!snapbox(arg->i == WLR_DIRECTION_LEFT ? m->m.x : m->m.x + m->m.width - 1, m->m.y + m->m.height / 2.0, &b))
+	int right = arg->i == WLR_DIRECTION_UP || arg->i == WLR_DIRECTION_RIGHT;
+	int bottom = arg->i == WLR_DIRECTION_RIGHT || arg->i == WLR_DIRECTION_DOWN;
+	if (!snapbox(right ? m->m.x + m->m.width - 1 : m->m.x, bottom ? m->m.y + m->m.height - 1 : m->m.y, &b))
 		return;
 	b = tabslot(c, b);
 	if (c->ismaximized) {
@@ -2861,7 +3061,7 @@ commitnotify(struct wl_listener *listener, void *data)
 	if (c->isfullscreen && client_surface(c)->mapped)
 		fsoffset(c);
 	if (c->renderscale > 0)
-		client_set_scale(client_surface(c), c->renderscale);
+		client_set_scale(client_surface(c), c->isfullscreen ? c->renderscale : c->mon ? c->mon->wlr_output->scale : 1);
 
 	if (c->surface.xdg->initial_commit) {
 		/*
@@ -2873,7 +3073,7 @@ commitnotify(struct wl_listener *listener, void *data)
 		applyrules(c);
 		c->renderscale = clientrenderscale(c);
 		if (c->mon) {
-			client_set_scale(client_surface(c), c->renderscale > 0 ? c->renderscale : c->mon->wlr_output->scale);
+			client_set_scale(client_surface(c), c->renderscale > 0 && c->isfullscreen ? c->renderscale : c->mon->wlr_output->scale);
 			client_set_bounds(c, c->mon->w.width * 19 / 20 - 2 * (int)borderpx,
 					c->mon->w.height * 19 / 20 - 2 * (int)borderpx);
 		}
@@ -3002,9 +3202,25 @@ createkeyboard(struct wlr_keyboard *keyboard)
 {
 	MemberKb *m = ecalloc(1, sizeof(*m));
 
+	struct libinput_device *dev;
+
 	m->keyboard = keyboard;
+	if (wlr_input_device_is_libinput(&keyboard->base) && (dev = wlr_libinput_get_device_handle(&keyboard->base))) {
+		m->letters = libinput_device_keyboard_has_key(dev, KEY_A) > 0 && libinput_device_keyboard_has_key(dev, KEY_Z) > 0;
+		m->arrows = libinput_device_keyboard_has_key(dev, KEY_UP) > 0 && libinput_device_keyboard_has_key(dev, KEY_DOWN) > 0
+			&& libinput_device_keyboard_has_key(dev, KEY_LEFT) > 0 && libinput_device_keyboard_has_key(dev, KEY_RIGHT) > 0;
+		if (m->arrows && !m->letters) {
+			int keys = 0;
+			for (int code = 1; code <= KEY_MAX && keys <= 64; code++)
+				keys += libinput_device_keyboard_has_key(dev, code) > 0;
+			m->arrows = keys <= 64;
+		}
+	}
 	wl_list_insert(&memberkbs, &m->link);
 	LISTEN(&keyboard->base.events.destroy, &m->destroy, destroymemberkb);
+	LISTEN(&keyboard->events.key, &m->key, memberkey);
+	if (event_loop)
+		handheldupdate();
 
 	/* Set the keymap to match the group keymap */
 	wlr_keyboard_set_keymap(keyboard, kb_group->wlr_group->keyboard.keymap);
@@ -3278,6 +3494,8 @@ createpointer(struct wlr_pointer *pointer)
 		wl_list_insert(&pointerdevs, &p->link);
 		LISTEN(&pointer->base.events.destroy, &p->destroy, destroypointerdev);
 		configpointer(device);
+		if (event_loop)
+			handheldupdate();
 	}
 
 	wlr_cursor_attach_input_device(cursor, &pointer->base);
@@ -4170,9 +4388,9 @@ statusitems(Monitor *m, int x, char *s, int draw)
 	int launched = !nlaunchers(m), sep = 0, pad = havepad();
 	char *item = s, *next;
 
-	if (pad && !hadpad)
+	if ((pad || havekeypad()) && !hadpad)
 		spawn(&(Arg){.v = (const char *[]){ "tinyhat-onscreen", NULL }});
-	hadpad = pad;
+	hadpad = pad || havekeypad();
 
 	for (int first = 1; item && *item; item = next, first = 0) {
 		const char *text;
@@ -5400,6 +5618,7 @@ doodleend(void)
 	if (!doodle.active)
 		return;
 	doodle.active = 0;
+	padhelpoffer();
 	if (doodle.shape == 3) {
 		static int flamed;
 		if (!flamed) {
@@ -5616,7 +5835,7 @@ hotkeyshow(Client *c)
 	WallBuffer *b;
 	Drwl d = { 0 };
 
-	if (pid <= 0 || !c->mon)
+	if (pid <= 0 || !c->mon || handheld > 0)
 		return;
 	snprintf(path, sizeof(path), "/proc/%d/exe", (int)pid);
 	if ((len = readlink(path, exe, sizeof(exe) - 1)) <= 0)
@@ -5969,7 +6188,8 @@ wallhelp(Monitor *m)
 	FILE *f;
 	int bw, bh, lineh;
 
-	if (!strcmp(helppath, "on") ? !helptextbuf || !(f = fmemopen(helptextbuf, strlen(helptextbuf), "r"))
+	const char *ht = handheld > 0 && padhelpbuf ? padhelpbuf : helptextbuf;
+	if (!strcmp(helppath, "on") ? !ht || !(f = fmemopen((char *)ht, strlen(ht), "r"))
 			: !(f = fopen(helppath, "r")))
 		return;
 	while (ntext < 48 && fgets(text[ntext], sizeof(text[ntext]), f)) {
@@ -7297,7 +7517,21 @@ destroymemberkb(struct wl_listener *listener, void *data)
 	MemberKb *m = wl_container_of(listener, m, destroy);
 	wl_list_remove(&m->link);
 	wl_list_remove(&m->destroy.link);
+	wl_list_remove(&m->key.link);
 	free(m);
+	if (lastinput == 1 && !kbletters())
+		inputseen(0);
+	else
+		handheldupdate();
+}
+
+static void
+memberkey(struct wl_listener *listener, void *data)
+{
+	MemberKb *m = wl_container_of(listener, m, key);
+	struct wlr_keyboard_key_event *event = data;
+	if (event->state == WL_KEYBOARD_KEY_STATE_PRESSED && event->keycode < KEY_MUTE)
+		inputseen(m->letters ? 1 : 2);
 }
 
 void
@@ -9274,6 +9508,7 @@ spawn(const Arg *arg)
 			|| (argv[1] && !strcmp(argv[1], "-c") && argv[2] && !strncmp(argv[2], "tinyhat-menu ", 13))) {
 		if (plain && !menupending && !launcheropen())
 			arg = &direct;
+		padhelpoffer();
 		menupending = 1;
 		if (!menutimer)
 			menutimer = wl_event_loop_add_timer(event_loop, menunotice, NULL);

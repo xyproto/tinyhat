@@ -5,6 +5,39 @@ which is C: in DOSBox-X. A hard disk in this PC with DOS on it becomes C: and ~/
 SNES, NES and GBA keys: Y X B A = K . , L   L R = I O   Start = Enter   Select = Right Shift
 Genesis keys: A B C = , L -   X Y Z = K . I   Master System keys: 1 2 = , L"""
 
+[[pad]]
+button = "D-pad / stick"
+description = "Move the pointer"
+
+[[pad]]
+button = "B"
+description = "Left click"
+
+[[pad]]
+button = "A"
+description = "Right click"
+
+[[pad]]
+button = "A+B"
+description = "Middle click"
+
+[[pad]]
+button = "Y"
+description = "Application menu (Y again for window actions)"
+
+[[pad]]
+button = "X"
+description = "On-screen keyboard"
+
+[[pad]]
+button = "Start+Select"
+description = "Take back control from a game, or show the keyboard"
+
+[[pad]]
+button = "L / R"
+description = "Hold to move the pointer slowly"
+
+
 [windows]
 layout = "float"
 master_size = 0.55
@@ -216,7 +249,7 @@ shown = "Ctrl+Alt+Up / Down"
 description = "Audio volume"
 
 [[key]]
-hotkey = "Win+M"
+hotkey = "Win+C"
 run = "tinyhat-fan next"
 description = "Fan/CPU mode"
 
@@ -417,7 +450,12 @@ shown = "Ctrl+Alt+Shift+Left / Right"
 description = "Move window to previous / next desktop"
 
 [[key]]
-hotkey = "Win+F"
+hotkey = "Win+E"
+run = "tinyhat-files"
+description = "File Manager"
+
+[[key]]
+hotkey = "Win+M"
 action = "maximize"
 description = "Maximize window toggle"
 
@@ -425,8 +463,8 @@ description = "Maximize window toggle"
 hotkey = "Win+Left"
 action = "snap"
 arg = "left"
-shown = "Win+Left / Right"
-description = "Tile window to the left / right half"
+shown = "Win+Left / Up / Right / Down"
+description = "Move window to the upper left / upper right / lower right / lower left quarter"
 
 [[key]]
 hotkey = "Win+Shift+T"
@@ -468,6 +506,16 @@ arg = -1
 hotkey = "Win+Right"
 action = "snap"
 arg = "right"
+
+[[key]]
+hotkey = "Win+Up"
+action = "snap"
+arg = "up"
+
+[[key]]
+hotkey = "Win+Down"
+action = "snap"
+arg = "down"
 
 [[key]]
 hotkey = "Alt+F4"
@@ -577,6 +625,16 @@ action = "close"
 [[key]]
 hotkey = "Win+Ctrl+Space"
 action = "layout"
+
+[[key]]
+hotkey = "Win+T"
+action = "layout"
+arg = "tile"
+
+[[key]]
+hotkey = "Win+F"
+action = "layout"
+arg = "float"
 
 [[key]]
 hotkey = "Win+Shift+Space"

@@ -147,6 +147,7 @@ static const enum libinput_config_tap_button_map button_map = LIBINPUT_CONFIG_TA
 
 /* commands */
 static const char *termcmd[] = { "tinyhat-term", NULL };
+static const char *filescmd[] = { "tinyhat-files", NULL };
 static const char *codecmd[] = { "tinyhat-code", NULL };
 static const char *fennelcmd[] = { "tinyhat-fennel", NULL };
 static const char *gbacmd[] = { "tinyhat-gba", NULL };
@@ -242,8 +243,9 @@ static const Key keys[] = {
     { MODKEY,                    XKB_KEY_Tab,         view,             {0} },
     { MODKEY|WLR_MODIFIER_SHIFT, XKB_KEY_c,           killclient,       {0} },
     { MODKEY,                    XKB_KEY_t,           setlayout,        {.v = &layouts[1]} },
-    { MODKEY,                    XKB_KEY_e,           setlayout,        {.v = &layouts[0]} },
-    { MODKEY,                    XKB_KEY_m,           minimize,         {0} },
+    { MODKEY,                    XKB_KEY_f,           setlayout,        {.v = &layouts[0]} },
+    { MODKEY,                    XKB_KEY_e,           spawn,            {.v = filescmd} },
+    { MODKEY,                    XKB_KEY_m,           togglemaximize,   {0} },
     { MODKEY,                    XKB_KEY_space,       spawn,            {.v = menucmd} },
     { 0,                         XKB_KEY_Menu,        spawn,            {.v = menucmd} },
     { 0,                         XKB_KEY_Print,       spawn,            {.v = screenshotcmd} },
@@ -251,9 +253,10 @@ static const Key keys[] = {
     { WLR_MODIFIER_CTRL|WLR_MODIFIER_ALT, XKB_KEY_Delete, spawn,        {.v = rebootcmd} },
     { MODKEY|WLR_MODIFIER_CTRL,  XKB_KEY_space,       setlayout,        {0} },
     { MODKEY|WLR_MODIFIER_SHIFT, XKB_KEY_space,       togglefloating,   {0} },
-    { MODKEY,                    XKB_KEY_f,           togglemaximize,   {0} },
     { MODKEY,                    XKB_KEY_Left,        snapside,           {.i = WLR_DIRECTION_LEFT} },
     { MODKEY,                    XKB_KEY_Right,       snapside,           {.i = WLR_DIRECTION_RIGHT} },
+    { MODKEY,                    XKB_KEY_Up,          snapside,           {.i = WLR_DIRECTION_UP} },
+    { MODKEY,                    XKB_KEY_Down,        snapside,           {.i = WLR_DIRECTION_DOWN} },
     { MODKEY|WLR_MODIFIER_SHIFT, XKB_KEY_T,           toggletabs,       {0} },
     { WLR_MODIFIER_CTRL|WLR_MODIFIER_ALT|WLR_MODIFIER_SHIFT, XKB_KEY_Left, tagstep, {.i = -1} },
     { WLR_MODIFIER_CTRL|WLR_MODIFIER_ALT|WLR_MODIFIER_SHIFT, XKB_KEY_Right, tagstep, {.i = +1} },
