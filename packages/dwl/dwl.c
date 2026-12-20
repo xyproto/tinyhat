@@ -200,7 +200,7 @@ typedef struct {
 	struct wlr_box presnap;
 	int issnapped, ismaximized, maxfloating, isrulefloat, nofocus;
 	long long flipt0;
-	int flips, nogamemode, usermoved, placew, placeh, automax, selfsized, mapping;
+	int flips, nogamemode, usermoved, placew, placeh, automax, selfsized, mapping, recenter;
 	float renderscale;
 	int boostable, boosted, savednice, savedgroup;
 	struct wlr_scene_buffer *tab;
@@ -470,6 +470,7 @@ static void unblocksignals(void);
 static void incnmaster(const Arg *arg);
 static void inputdevice(struct wl_listener *listener, void *data);
 static const Key *keybinding(uint32_t mods, xkb_keysym_t sym);
+static int iswine(Client *c);
 static void keypress(struct wl_listener *listener, void *data);
 static void keypressmod(struct wl_listener *listener, void *data);
 static int keyrepeat(void *data);
@@ -5620,11 +5621,6 @@ doodleend(void)
 	doodle.active = 0;
 	padhelpoffer();
 	if (doodle.shape == 3) {
-		static int flamed;
-		if (!flamed) {
-			flamed = 1;
-			achieve("doodle-flame");
-		}
 		doodle.count++;
 		switch (doodleclassify()) {
 		case ShapePentagram:
@@ -7675,6 +7671,11 @@ keypress(struct wl_listener *listener, void *data)
 			const Key *key = keybinding(group->mods, group->keysyms[i]);
 			if (key) {
 				consumed[event->keycode] = 1;
+				if ((group->mods & WLR_MODIFIER_ALT) && focused_client && iswine(focused_client)) {
+					wlr_seat_set_keyboard(seat, &group->wlr_group->keyboard);
+					wlr_seat_keyboard_notify_key(seat, event->time_msec, KEY_F24, WL_KEYBOARD_KEY_STATE_PRESSED);
+					wlr_seat_keyboard_notify_key(seat, event->time_msec, KEY_F24, WL_KEYBOARD_KEY_STATE_RELEASED);
+				}
 				key->func(&key->arg);
 				handled = 1;
 				break;
@@ -9004,6 +9005,7 @@ setfullscreen(Client *c, int fullscreen)
 
 	gameflip(c);
 	if (fullscreen) {
+		c->recenter = 0;
 		c->prev = c->geom;
 		gameschedule(c->mon, GameEnterMs);
 		gametick(c->mon);
@@ -9012,6 +9014,7 @@ setfullscreen(Client *c, int fullscreen)
 		/* restore previous size instead of arrange for floating windows since
 		 * client positions are set by the user and cannot be recalculated */
 		resize(c, c->prev, 0);
+		c->recenter = c->mon->gamesaved != NULL;
 	}
 	arrange(c->mon);
 	drawbars();
@@ -9899,6 +9902,20 @@ updatemons(struct wl_listener *listener, void *data)
 		if (!gameswitching && !m->gamesaved && old.width > 0
 				&& (m->m.width < old.width || m->m.height < old.height))
 			fitclients(m);
+		if (old.width > 0 && (m->m.width != old.width || m->m.height != old.height)) {
+			wl_list_for_each(c, &clients, link) {
+				struct wlr_box g;
+				if (!c->recenter || c->mon != m)
+					continue;
+				c->recenter = 0;
+				if (c->isfullscreen || !c->isfloating)
+					continue;
+				g = c->geom;
+				g.x = m->w.x + MAX(0, (m->w.width - g.width) / 2);
+				g.y = m->w.y + MAX(0, (m->w.height - g.height) / 2);
+				resize(c, g, 0);
+			}
+		}
 		/* make sure fullscreen clients have the right size */
 		if ((c = focustop(m)) && c->isfullscreen)
 			resize(c, m->m, 0);
