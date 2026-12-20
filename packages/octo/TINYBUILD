@@ -1,7 +1,7 @@
 pkgname = octo
 _commit = 102994e6166236045a067efa930a88532510e03e
 pkgver = 20260914.181012.g102994e6166
-pkgrel = 4
+pkgrel = 5
 pkgdesc = 'Octo CHIP-8 assembler, player and IDE (c-octo), with SDL3'
 arch = i486 i686 x86_64 x86_64_v3 aarch64
 url = https://github.com/JohnEarnest/c-octo
@@ -12,12 +12,16 @@ source = (
     sdl3.patch
     buzzer.patch
     sharp.patch
+    archive-options.patch
+    chip8-archive.txt
 )
 sha256sums = (
     e160d02a05071bbd5a0d9b180ca9e5680be817f458a95e3af055749163f068ed
     946ded8b83ea8d225b527263ce6f50d13d41cd24c683592835e9c1b91f791c43
     8ee701aa0e0b688a7ca2196a8472afcfc98ffe1bc69efed770e5b97430bf47f6
     4e80cdedc1113bd1a38f4b660f5d08cf0a6ff2fe5285c15dc988eee662c05a62
+    b4ef68cfc74ca3368950dd5427af1e4fbd162b1984dee2d342c60c41026916e1
+    a58bd3e8df95fd6938fc7c1a7d9b7c0e471f7bf8aaf3f9acea070ea2e2902646
 )
 
 prepare {
@@ -25,6 +29,7 @@ prepare {
     patch -Np1 -i ../sdl3.patch
     patch -Np1 -i ../buzzer.patch
     patch -Np1 -i ../sharp.patch
+    patch -Np1 -i ../archive-options.patch
 }
 
 build {
@@ -39,5 +44,6 @@ build {
 package {
     cd c-octo-$_commit
     install -Dm755 -t "$pkgdir/usr/bin" octo-cli octo-run octo-de
+    install -Dm644 ../chip8-archive.txt "$pkgdir/usr/share/octo/chip8-archive.txt"
     install -Dm644 LICENSE.txt "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
 }

@@ -1,0 +1,60 @@
+--- a/src/octo_run.c	2026-12-20 18:20:17.029380695 +0100
++++ b/src/octo_run.c	2026-12-20 18:20:17.030380647 +0100
+@@ -18,6 +18,9 @@
+ *
+ **/
+ 
++#define _DEFAULT_SOURCE
++#include <stdint.h>
++#include <stdio.h>
+ #include "octo_emulator.h"
+ #include "octo_compiler.h"
+ #include "octo_cartridge.h"
+@@ -27,6 +30,32 @@
+ octo_program* prog=NULL;
+ octo_emulator emu;
+ 
++static FILE* archive_options(const char* path){
++  size_t n=strlen(path);
++  if(n<4||strcmp(path+n-4,".ch8")!=0)return NULL;
++  FILE*f=fopen(path,"rb");
++  if(f==NULL)return NULL;
++  uint64_t h=0xcbf29ce484222325ULL;
++  int c;
++  while((c=fgetc(f))!=EOF){h^=(unsigned char)c;h*=0x100000001b3ULL;}
++  fclose(f);
++  char key[17],line[2048];
++  snprintf(key,sizeof(key),"%016llx",(unsigned long long)h);
++  FILE*t=fopen("/usr/share/octo/chip8-archive.txt","r");
++  if(t==NULL)return NULL;
++  FILE*out=NULL;
++  while(fgets(line,sizeof(line),t)){
++    if(strncmp(line,key,16)!=0||line[16]!=' ')continue;
++    out=tmpfile();
++    if(out==NULL)break;
++    for(char*p=line+17;*p;p++)fputc(*p==' '?'\n':*p,out);
++    fflush(out);
++    break;
++  }
++  fclose(t);
++  return out;
++}
++
+ int main(int argc, char* argv[]){
+   char*source_path=NULL,*options_path=NULL;
+   for(int z=1;z<argc;z++){
+@@ -41,7 +70,14 @@
+     printf("usage: %s <source> [-c <path>]\nwhere <source> is a .ch8 or .8o\n-c : specify a path to an override config file.\n",argv[0]);
+     return 0;
+   }
++  char archive_path[64];
++  FILE*archive=options_path==NULL?archive_options(source_path):NULL;
++  if(archive!=NULL){
++    snprintf(archive_path,sizeof(archive_path),"/proc/self/fd/%d",fileno(archive));
++    options_path=archive_path;
++  }
+   octo_load_program(&ui,&emu,&prog,source_path,options_path);
++  if(archive!=NULL)fclose(archive);
+ 
+   SDL_Init(SDL_INIT_VIDEO | SDL_INIT_JOYSTICK | SDL_INIT_AUDIO);
+   SDL_Window  *win=SDL_CreateWindow("Octo-Run",ui.win_width*ui.win_scale,ui.win_height*ui.win_scale,0);
