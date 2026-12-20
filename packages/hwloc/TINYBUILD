@@ -1,6 +1,6 @@
 pkgname = hwloc
 pkgver = 2.15.0
-pkgrel = 1
+pkgrel = 2
 pkgdesc = 'Portable Hardware Locality is a portable abstraction of hierarchical architectures'
 arch = i486 i686 x86_64 x86_64_v3 aarch64
 url = https://www.open-mpi.org/projects/hwloc/
@@ -17,7 +17,7 @@ match $CARCH {
 }
 optdepends = 'cairo: PDF, Postscript, and PNG export support' 'libxml2: full XML import/export support'
 options = '!docs'
-source = "https://www.open-mpi.org/software/hwloc/v2.15/downloads/hwloc-$pkgver.tar.bz2"
+source = "https://www.open-mpi.org/software/hwloc/v"$(string replace -r '\.[0-9]+$' '' -- $pkgver)"/downloads/hwloc-$pkgver.tar.bz2"
 sha256sums = 0084b926fff9a960ddbf175654db39054ed60afbb830d2039d8a60686ca06a7f
 flags = arch
 
