@@ -1,24 +1,23 @@
 pkgname = robotfight
-pkgver = 1.1.1
-pkgrel = 2
-pkgdesc = 'Robot Fight, a small fighting game written in Brim, also installed as the Brim example project'
+pkgver = 1.2.0
+pkgrel = 1
+pkgdesc = 'Robot Fight, a small 2D game where you fight a robot by tossing tiny hats at it'
 arch = i486 i686 x86_64 x86_64_v3
-url = https://github.com/xyproto/robotfight
-nvchecker = source=github github=xyproto/robotfight prefix=v use_max_tag=true
+url = https://github.com/vmaxer/robotfight
+nvchecker = source=github github=vmaxer/robotfight prefix=v use_max_tag=true
 license = BSD-3-Clause
-depends = glibc sdl3 fluidsynth
-optdepends = 'soundfont-generaluser-gs: music and sound effects'
-makedepends = orbiton brim sdl3 fluidsynth pkgconf
+depends = glibc sdl3 fluidsynth libgme
+optdepends = 'soundfont-generaluser-gs: sound effects'
+makedepends = orbiton brim sdl3 fluidsynth libgme pkgconf
 provides = tiny-fight
 conflicts = tiny-fight
 replaces = tiny-fight
-backup = etc/skel/brimprojects/robotfight/main.b etc/skel/brimprojects/robotfight/Makefile
 source = (
-    "$pkgname-$pkgver.tar.gz::https://github.com/xyproto/robotfight/archive/refs/tags/v$pkgver.tar.gz"
+    "$pkgname-$pkgver.tar.gz::https://github.com/vmaxer/robotfight/archive/refs/tags/v$pkgver.tar.gz"
     robotfight.desktop
 )
 sha256sums = (
-    9eb5250357c29b309d39709bfb089e9dc437d65f5ece9819cb58f2c4d931cf5b
+    f0786c4432a263f06cd352f98d0b936bab2bb2faa6488a07393111089aeca6be
     c43050c7db24630085759b18c85ae3514a44d87acb75fd20eff64df70f036474
 )
 
@@ -31,6 +30,6 @@ package {
     cd $pkgname-$pkgver
     install -Dm755 $pkgname-$pkgver "$pkgdir/usr/bin/robotfight"
     install -Dm644 ../robotfight.desktop "$pkgdir/usr/share/applications/robotfight.desktop"
-    install -Dm644 main.b Makefile -t "$pkgdir/etc/skel/brimprojects/robotfight/"
+    install -Dm644 music/*.nsf music/LICENSE -t "$pkgdir/usr/share/robotfight/music/"
     install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
 }
