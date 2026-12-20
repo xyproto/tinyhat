@@ -15,6 +15,16 @@
 - [ ] Check hello.exe, 32-bit SkiFree and 16-bit SKI.EXE on the aarch64 image in QEMU, then on the rpi4.
 - [ ] Check that a gamepad still works in Wine games on the Sempron, now that Wine only opens gamepads (no keyboards).
 - [ ] Check in QEMU with 512 MB that `tinyhat-memstall` ends a thrashing program after about 10 s, with a notice.
+- [ ] Check the new per-platform cover images in the Game Library, and the SkiFree icon on "SkiFree (Win16)".
+- [ ] Check that Settings for a DOS game lists its SETUP/INSTALL programs (or none) and no Wine options.
+- [ ] Check on the Sempron that holding L or R slows the gamepad pointer, and that "Close game" after Start+Select closes ScummVM.
+- [ ] Check Homebrew Search: the window title, the Win16 platform, and that "prince of persia" for DOS picks a floppy-sized download.
+- [ ] Check that Eternal Daughter starts on the Sempron again with the larger zram swap.
+- [ ] Check that Super Neat Boy, Glitch Ghost and Danm8ku run at full speed with their own colours.
+- [ ] Check that Robot Fight has clean black bars at the top and bottom in fullscreen on the Sempron.
+- [ ] Check that sasteroids can be played with a gamepad: stick or d-pad to steer, A fire, B hyperspace, X brake, Y new ship, Start pause.
+- [ ] Check Raptor's DOS setup with a gamepad: d-pad/stick are arrows, B Enter, A Esc, Y Space, X F10.
+- [ ] Check that Raptor starts after setup, and that a DOS game that quits at once falls back to the next program, then a DOS prompt.
 
 ### For 1.0.12
 
