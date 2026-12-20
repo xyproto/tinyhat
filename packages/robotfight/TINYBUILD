@@ -1,6 +1,6 @@
 pkgname = robotfight
-pkgver = 1.2.0
-pkgrel = 2
+pkgver = 1.2.2
+pkgrel = 1
 pkgdesc = 'Robot Fight, a small 2D game where you fight a robot by tossing tiny hats at it'
 arch = i486 i686 x86_64 x86_64_v3
 url = https://github.com/vmaxer/robotfight
@@ -15,18 +15,11 @@ replaces = tiny-fight
 source = (
     "$pkgname-$pkgver.tar.gz::https://github.com/vmaxer/robotfight/archive/refs/tags/v$pkgver.tar.gz"
     robotfight.desktop
-    clear-letterbox.patch
 )
 sha256sums = (
-    f0786c4432a263f06cd352f98d0b936bab2bb2faa6488a07393111089aeca6be
+    a1da63f2a9a09abc6af7a2e5b82cf1d4ac6af9a67f6a594d6d16c6e4831f27e6
     c43050c7db24630085759b18c85ae3514a44d87acb75fd20eff64df70f036474
-    dd4e9969eb637095d78d4cc5849d42a0a56845a5f8ec5d4eb7a23b66f2f3fb1c
 )
-
-prepare {
-    cd $pkgname-$pkgver
-    patch -Np1 -i ../clear-letterbox.patch
-}
 
 build {
     cd $pkgname-$pkgver
