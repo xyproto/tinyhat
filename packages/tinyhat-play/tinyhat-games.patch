@@ -1,0 +1,117 @@
+diff --git a/tinyhat-games.c b/tinyhat-games.c
+index 12c7fba..e1a7400 100644
+--- a/tinyhat-games.c
++++ b/tinyhat-games.c
+@@ -2,6 +2,7 @@
+ #include <glib/gstdio.h>
+ #include <unistd.h>
+ #include <gtk/gtk.h>
++#include <signal.h>
+ #include <stdio.h>
+ #include <stdlib.h>
+ #include <string.h>
+@@ -2587,19 +2588,6 @@ static void play_done(GObject *src, GAsyncResult *res, gpointer user)
+ 	}
+ }
+ 
+-static void achieve_launch(game *g)
+-{
+-	char *name = g_utf8_strdown(g->name ? g->name : "", -1);
+-	if (strstr(name, "cave story")) {
+-		char *argv[] = { "tinyhat-achieve", "cavestory", NULL };
+-		g_spawn_async(NULL, argv, NULL, G_SPAWN_SEARCH_PATH | G_SPAWN_STDOUT_TO_DEV_NULL | G_SPAWN_STDERR_TO_DEV_NULL, NULL, NULL, NULL, NULL);
+-	} else if (strstr(name, "beneath a steel sky")) {
+-		char *argv[] = { "tinyhat-achieve", "steelsky", NULL };
+-		g_spawn_async(NULL, argv, NULL, G_SPAWN_SEARCH_PATH | G_SPAWN_STDOUT_TO_DEV_NULL | G_SPAWN_STDERR_TO_DEV_NULL, NULL, NULL, NULL, NULL);
+-	}
+-	g_free(name);
+-}
+-
+ static GPtrArray *play_argv(game *g)
+ {
+ 	GPtrArray *a = g_ptr_array_new_with_free_func(g_free);
+@@ -2657,7 +2645,6 @@ static void play_start(game *g)
+ 		save_game(g);
+ 		g->proc = g_object_ref(p);
+ 		g_subprocess_wait_async(p, NULL, play_done, g_strdup(g->id));
+-		achieve_launch(g);
+ 	} else {
+ 		alert("Could not start the game", err->message);
+ 		g_error_free(err);
+@@ -3639,8 +3626,9 @@ static void refresh(void)
+ 		gtk_flow_box_remove(GTK_FLOW_BOX(flow), c);
+ 	for (guint i = 0; i < games->len; i++)
+ 		gtk_flow_box_append(GTK_FLOW_BOX(flow), make_card(g_ptr_array_index(games, i)));
+-	gtk_stack_set_visible_child_name(GTK_STACK(stack), games->len ? "games" : "empty");
+ 	fill_explore();
++	if (!games->len && views && !g_strcmp0(gtk_stack_get_visible_child_name(GTK_STACK(views)), "library"))
++		gtk_stack_set_visible_child_name(GTK_STACK(views), "explore");
+ }
+ 
+ static GtkWidget *search;
+@@ -3732,27 +3720,12 @@ static GtkWidget *big_button(const char *icon, const char *title, const char *de
+ 	return b;
+ }
+ 
+-static GtkWidget *welcome_page(void)
+-{
+-	GtkWidget *box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 12);
+-	gtk_widget_set_halign(box, GTK_ALIGN_CENTER);
+-	gtk_widget_set_valign(box, GTK_ALIGN_CENTER);
+-	gtk_widget_set_margin_start(box, 24);
+-	gtk_widget_set_margin_end(box, 24);
+-	GtkWidget *title = gtk_label_new("Welcome to your Game Library");
+-	gtk_widget_add_css_class(title, "title-1");
+-	gtk_box_append(GTK_BOX(box), title);
+-	GtkWidget *sub = gtk_label_new("Your games will be here. Explore games for Windows, DOS, retro consoles, ScummVM and Linux, "
+-		"or drop a game or its setup program on this window. Windows games run in a sandbox that can only see their own folder.");
+-	gtk_label_set_wrap(GTK_LABEL(sub), TRUE);
+-	gtk_label_set_max_width_chars(GTK_LABEL(sub), 52);
+-	gtk_label_set_justify(GTK_LABEL(sub), GTK_JUSTIFY_CENTER);
+-	gtk_widget_add_css_class(sub, "dim-label");
+-	gtk_widget_set_margin_bottom(sub, 8);
+-	gtk_box_append(GTK_BOX(box), sub);
+-	gtk_box_append(GTK_BOX(box), big_button("system-search-symbolic", "Explore games",
+-		"Classics, homebrew and open source games, set up for you", "app.explore"));
+-	return box;
++static void view_changed(GObject *obj, GParamSpec *pspec, gpointer user)
++{
++	(void)pspec;
++	(void)user;
++	if (!games->len && !g_strcmp0(gtk_stack_get_visible_child_name(GTK_STACK(obj)), "library"))
++		gtk_stack_set_visible_child_name(GTK_STACK(obj), "explore");
+ }
+ 
+ static void open_program(const char *path, gboolean existing)
+@@ -3843,7 +3816,6 @@ static void activate(GtkApplication *a, gpointer user)
+ 	GtkWidget *outer = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
+ 	stack = gtk_stack_new();
+ 	gtk_widget_set_vexpand(stack, TRUE);
+-	gtk_stack_add_named(GTK_STACK(stack), welcome_page(), "empty");
+ 	flow = gtk_flow_box_new();
+ 	gtk_flow_box_set_selection_mode(GTK_FLOW_BOX(flow), GTK_SELECTION_NONE);
+ 	gtk_flow_box_set_homogeneous(GTK_FLOW_BOX(flow), TRUE);
+@@ -3904,6 +3876,7 @@ static void activate(GtkApplication *a, gpointer user)
+ 	gtk_widget_add_controller(win, GTK_EVENT_CONTROLLER(drop));
+ 	refresh();
+ 	gtk_stack_set_visible_child_name(GTK_STACK(views), games->len ? "library" : "explore");
++	g_signal_connect(views, "notify::visible-child-name", G_CALLBACK(view_changed), NULL);
+ 	gtk_window_present(GTK_WINDOW(win));
+ }
+ 
+@@ -3949,7 +3922,6 @@ static int play_game(const char *id)
+ 		g_error_free(err);
+ 		return 1;
+ 	}
+-	achieve_launch(g);
+ 	GMainLoop *loop = g_main_loop_new(NULL, FALSE);
+ 	g_subprocess_wait_async(p, NULL, cli_play_done, loop);
+ 	g_main_loop_run(loop);
+@@ -3994,6 +3966,7 @@ static int command_line(GApplication *a, GApplicationCommandLine *cl, gpointer u
+ 
+ int main(int argc, char **argv)
+ {
++	signal(SIGCHLD, SIG_DFL);
+ 	migrate_old_name();
+ 	if (argc == 2 && (strcmp(argv[1], "--version") == 0 || strcmp(argv[1], "-v") == 0)) {
+ 		g_print("tinyhat-games " VERSION "\n");
