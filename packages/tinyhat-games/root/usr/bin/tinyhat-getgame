@@ -28,7 +28,7 @@ entry() {
 install() {
 	entry "$1"
 	case $plat in
-	windows | win32 | win64)
+	windows | win32 | win64 | win16)
 		echo "tinyhat-getgame: $title is a Windows game; the Game Library installs those" >&2
 		exit 1
 		;;
@@ -105,7 +105,7 @@ save_file() {
 files() {
 	entry "$1"
 	case $plat in
-	linux | windows | win32 | win64) ;;
+	linux | windows | win32 | win64 | win16) ;;
 	dos)
 		[ ! -e "$dir" ] || printf '%s\n' "$dir"
 		setup=${XDG_CACHE_HOME:-$HOME/.cache}/tinyhat/dos-setup/${dir##*/}
@@ -147,7 +147,7 @@ missing() {
 			entry "$t"
 			case $plat in
 			linux) command -v "$run" >/dev/null || echo "$t" ;;
-			windows | win32 | win64) ;;
+			windows | win32 | win64 | win16) ;;
 			*) [ -e "$target" ] || echo "$t" ;;
 			esac
 		)

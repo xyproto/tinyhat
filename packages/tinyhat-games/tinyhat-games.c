@@ -440,6 +440,48 @@ static GdkTexture *decode_icon(const pe_file *f, gsize off, gsize size)
 	return t;
 }
 
+static gboolean ne_res(const pe_file *f, gsize ne, guint32 type, guint32 id, gsize *off, gsize *size)
+{
+	gsize rt = ne + rd16(f, ne + 0x24), p = rt + 2;
+	guint32 shift = rd16(f, rt);
+	if (rd16(f, ne + 0x24) == rd16(f, ne + 0x26) || shift > 16)
+		return FALSE;
+	while (need(f, p, 8)) {
+		guint32 t = rd16(f, p), n = rd16(f, p + 2);
+		if (!t)
+			break;
+		for (guint32 i = 0; i < n; i++) {
+			gsize e = p + 8 + (gsize)i * 12;
+			if (!need(f, e, 12))
+				return FALSE;
+			if (t == (0x8000u | type) && (!id || rd16(f, e + 6) == (0x8000u | id))) {
+				*off = (gsize)rd16(f, e) << shift;
+				*size = (gsize)rd16(f, e + 2) << shift;
+				if (*off + *size > f->len && *off < f->len)
+					*size = f->len - *off;
+				return need(f, *off, *size);
+			}
+		}
+		p += 8 + (gsize)n * 12;
+	}
+	return FALSE;
+}
+
+static guint32 best_group_icon(const pe_file *gr)
+{
+	guint32 count = rd16(gr, 4), best_id = 0, best_score = 0;
+	for (guint32 i = 0; i < count; i++) {
+		gsize e = 6 + (gsize)i * 14;
+		if (!need(gr, e, 14))
+			break;
+		guint32 w = gr->p[e], bpp = rd16(gr, e + 6);
+		guint32 score = (w ? w : 256) * 64 + (bpp ? bpp : 4);
+		if (score > best_score)
+			best_score = score, best_id = rd16(gr, e + 12);
+	}
+	return best_id;
+}
+
 static GdkTexture *exe_icon(const char *path)
 {
 	GMappedFile *m = g_mapped_file_new(path, FALSE, NULL);
@@ -463,17 +505,20 @@ static GdkTexture *exe_icon(const char *path)
 		gsize goff, gsize_;
 		if (f.rsrc && res_data(&f, 14, -1, &goff, &gsize_, sections, nsec)) {
 			pe_file gr = { f.p + goff, gsize_, 0 };
-			guint32 count = rd16(&gr, 4), best_id = 0, best_score = 0;
-			for (guint32 i = 0; i < count; i++) {
-				gsize e = 6 + (gsize)i * 14;
-				guint32 w = gr.p && need(&gr, e, 14) ? gr.p[e] : 0;
-				guint32 score = (w ? w : 256) * 64 + rd16(&gr, e + 6);
-				if (need(&gr, e, 14) && score > best_score)
-					best_score = score, best_id = rd16(&gr, e + 12);
-			}
+			guint32 best_id = best_group_icon(&gr);
 			gsize ioff, isize;
 			if (best_id && res_data(&f, 3, best_id, &ioff, &isize, sections, nsec))
 				t = decode_icon(&f, ioff, isize);
+		}
+	} else if (f.len > 0x40 && f.p[0] == 'M' && f.p[1] == 'Z' && pe >= 0x40 && need(&f, pe, 0x40) && memcmp(f.p + pe, "NE", 2) == 0) {
+		gsize goff, gsize_, ioff, isize;
+		if (ne_res(&f, pe, 14, 0, &goff, &gsize_)) {
+			pe_file gr = { f.p + goff, gsize_, 0 };
+			guint32 best_id = best_group_icon(&gr);
+			if (best_id && ne_res(&f, pe, 3, best_id, &ioff, &isize))
+				t = decode_icon(&f, ioff, isize);
+		} else if (ne_res(&f, pe, 3, 0, &ioff, &isize)) {
+			t = decode_icon(&f, ioff, isize);
 		}
 	}
 	g_mapped_file_unref(m);
@@ -1246,11 +1291,11 @@ typedef struct {
 	char *plat, *title, *desc, *file, *url, *sha, *run;
 } offer;
 
-static const char *platform_order[] = { "dos", "scummvm", "nes", "genesis", "gba", "c64", "chip8", "linux", "windows", "win64", "win32", NULL };
+static const char *platform_order[] = { "dos", "scummvm", "nes", "genesis", "gba", "c64", "chip8", "linux", "windows", "win64", "win32", "win16", NULL };
 
 static const char *platform_label(const char *plat)
 {
-	static const char *names[][2] = { { "windows", "Windows" }, { "win64", "Windows" }, { "win32", "Windows" }, { "dos", "DOS" },
+	static const char *names[][2] = { { "windows", "Windows" }, { "win64", "Windows" }, { "win32", "Windows" }, { "win16", "Windows" }, { "dos", "DOS" },
 		{ "scummvm", "ScummVM" }, { "nes", "NES" }, { "genesis", "Genesis" }, { "gba", "Game Boy" }, { "c64", "C64" },
 		{ "chip8", "CHIP-8" }, { "linux", "Linux" }, { "snes", "SNES" }, { "tic80", "TIC-80" }, { "sms", "Master System" },
 		{ "zx", "ZX Spectrum" } };
@@ -1346,6 +1391,13 @@ static gboolean offer_fits(const offer *o)
 		return have_wine() && is_x86_64();
 	if (strcmp(p, "win32") == 0)
 		return have_wine() && !is_x86_64();
+	if (strcmp(p, "win16") == 0) {
+#if defined(__x86_64__) || defined(__i386__)
+		return have_wine();
+#else
+		return FALSE;
+#endif
+	}
 	if (strcmp(p, "dos") == 0)
 		return have("tinyhat-dosbox") || have("dosbox-x");
 	if (strcmp(p, "scummvm") == 0)
@@ -1359,7 +1411,7 @@ static gboolean offer_fits(const offer *o)
 
 static gboolean is_windows_plat(const char *p)
 {
-	return strcmp(p, "windows") == 0 || strcmp(p, "win64") == 0 || strcmp(p, "win32") == 0;
+	return strcmp(p, "windows") == 0 || strcmp(p, "win64") == 0 || strcmp(p, "win32") == 0 || strcmp(p, "win16") == 0;
 }
 
 static void offer_free(offer *o)
@@ -1421,6 +1473,7 @@ static const rom_platform rom_platforms[] = {
 	{ "zx", "zx", " tap tzx z80 sna szx dsk trd scl " },
 	{ "win32", "win32", NULL },
 	{ "win64", "win64", NULL },
+	{ "win16", "win16", NULL },
 };
 
 static const rom_platform *rom_platform_of(const char *plat)
@@ -2681,19 +2734,21 @@ static void settings_save(GtkButton *b, gpointer user)
 			g_free(g->name);
 			g->name = g_strdup(name);
 		}
-		g_free(g->args);
-		g->args = g_strdup(gtk_editable_get_text(g_object_get_data(G_OBJECT(w), "args")));
-		const char *desk = gtk_editable_get_text(g_object_get_data(G_OBJECT(w), "desktop"));
-		int dw = 0, dh = 0;
-		if (*desk && (sscanf(desk, "%dx%d", &dw, &dh) != 2 || dw < 320 || dh < 200)) {
-			alert("The virtual desktop size should look like 800x600", NULL);
-			return;
+		if (g_object_get_data(G_OBJECT(w), "desktop")) {
+			const char *desk = gtk_editable_get_text(g_object_get_data(G_OBJECT(w), "desktop"));
+			int dw = 0, dh = 0;
+			if (*desk && (sscanf(desk, "%dx%d", &dw, &dh) != 2 || dw < 320 || dh < 200)) {
+				alert("The virtual desktop size should look like 800x600", NULL);
+				return;
+			}
+			g_free(g->args);
+			g->args = g_strdup(gtk_editable_get_text(g_object_get_data(G_OBJECT(w), "args")));
+			g_free(g->desktop);
+			g->desktop = g_strdup(desk);
+			g->cnc = gtk_switch_get_active(g_object_get_data(G_OBJECT(w), "cnc"));
+			g->net = gtk_switch_get_active(g_object_get_data(G_OBJECT(w), "net"));
+			g->sandbox = gtk_switch_get_active(g_object_get_data(G_OBJECT(w), "sandbox"));
 		}
-		g_free(g->desktop);
-		g->desktop = g_strdup(desk);
-		g->cnc = gtk_switch_get_active(g_object_get_data(G_OBJECT(w), "cnc"));
-		g->net = gtk_switch_get_active(g_object_get_data(G_OBJECT(w), "net"));
-		g->sandbox = gtk_switch_get_active(g_object_get_data(G_OBJECT(w), "sandbox"));
 		save_game(g);
 		if (has_shortcut(g))
 			write_shortcut(g);
@@ -2720,6 +2775,69 @@ static GtkWidget *grid_row(GtkWidget *grid, int row, const char *label, GtkWidge
 	return child;
 }
 
+static char *dos_game_dir(game *g)
+{
+	if (g_strcmp0(g->platform, "dos") != 0)
+		return NULL;
+	char *root = g_build_filename(g_get_home_dir(), "roms", "DOS", NULL);
+	char *dir = NULL;
+	if (g->catalog) {
+		GString *b = g_string_new(NULL);
+		for (const char *c = g->catalog; *c && b->len < 8; c++)
+			if (g_ascii_isalnum(*c))
+				g_string_append_c(b, g_ascii_toupper(*c));
+		dir = g_build_filename(root, b->str, NULL);
+		g_string_free(b, TRUE);
+	} else if (g->exe && *g->exe) {
+		dir = g_path_get_dirname(g->exe);
+	}
+	if (dir && (strcmp(dir, root) == 0 || !g_file_test(dir, G_FILE_TEST_IS_DIR)))
+		g_clear_pointer(&dir, g_free);
+	g_free(root);
+	return dir;
+}
+
+static gint by_basename(gconstpointer a, gconstpointer b)
+{
+	return g_ascii_strcasecmp(*(const char *const *)a, *(const char *const *)b);
+}
+
+static GPtrArray *dos_setup_programs(const char *dir)
+{
+	static const char *starts[] = { "setup", "install", "setsound", "sndsetup", "soundset", "sound", "config", "setmain", "setblast", NULL };
+	GPtrArray *out = g_ptr_array_new_with_free_func(g_free);
+	GDir *d = dir ? g_dir_open(dir, 0, NULL) : NULL;
+	const char *n;
+	while (d && (n = g_dir_read_name(d))) {
+		char *lower = g_ascii_strdown(n, -1);
+		gboolean prog = g_str_has_suffix(lower, ".exe") || g_str_has_suffix(lower, ".com") || g_str_has_suffix(lower, ".bat");
+		for (int i = 0; prog && starts[i]; i++) {
+			if (g_str_has_prefix(lower, starts[i])) {
+				g_ptr_array_add(out, g_strdup(n));
+				break;
+			}
+		}
+		g_free(lower);
+	}
+	if (d)
+		g_dir_close(d);
+	g_ptr_array_sort(out, by_basename);
+	return out;
+}
+
+static void run_dos_setup(GtkButton *b, gpointer user)
+{
+	(void)b;
+	char *dir = g_path_get_dirname(user);
+	char *argv[] = { "tinyhat-dosbox", user, NULL };
+	GError *err = NULL;
+	if (!g_spawn_async(dir, argv, NULL, G_SPAWN_SEARCH_PATH, NULL, NULL, NULL, &err)) {
+		alert("Could not start DOSBox-X", err->message);
+		g_error_free(err);
+	}
+	g_free(dir);
+}
+
 static void show_settings(game *g)
 {
 	GtkWidget *w = dialog_window(g->name);
@@ -2731,35 +2849,64 @@ static void show_settings(game *g)
 	GtkWidget *name = gtk_entry_new();
 	gtk_editable_set_text(GTK_EDITABLE(name), g->name);
 	grid_row(grid, 0, "Name", name);
-	GtkWidget *exe = gtk_button_new_with_label(g->exe && *g->exe ? g->exe : "Choose…");
-	gtk_widget_set_tooltip_text(exe, "The program that starts the game");
-	gtk_label_set_ellipsize(GTK_LABEL(gtk_button_get_child(GTK_BUTTON(exe))), PANGO_ELLIPSIZE_START);
-	g_signal_connect_data(exe, "clicked", G_CALLBACK(settings_exe), g_strdup(g->id), free_id, 0);
-	grid_row(grid, 1, "Program", exe);
-	GtkWidget *args = gtk_entry_new();
-	gtk_editable_set_text(GTK_EDITABLE(args), g->args ? g->args : "");
-	grid_row(grid, 2, "Arguments", args);
-	GtkWidget *desk = gtk_entry_new();
-	gtk_entry_set_placeholder_text(GTK_ENTRY(desk), "Off, or a size like 800x600");
-	gtk_editable_set_text(GTK_EDITABLE(desk), g->desktop ? g->desktop : "");
-	grid_row(grid, 3, "Window", desk);
-	GtkWidget *cnc = gtk_switch_new();
-	gtk_switch_set_active(GTK_SWITCH(cnc), g->cnc);
-	gtk_widget_set_halign(cnc, GTK_ALIGN_START);
-	gtk_widget_set_tooltip_text(cnc, "Better colours and scaling for older DirectDraw games, like StarCraft and Diablo (downloaded once)");
-	grid_row(grid, 4, "cnc-ddraw", cnc);
-	GtkWidget *net = gtk_switch_new();
-	gtk_switch_set_active(GTK_SWITCH(net), g->net);
-	gtk_widget_set_halign(net, GTK_ALIGN_START);
-	gtk_widget_set_tooltip_text(net, "Let the game use the internet and the local network, for example for multiplayer. "
-		"The game runs in a sandbox and can only see its own files either way.");
-	grid_row(grid, 5, "Internet", net);
-	GtkWidget *box_sw = gtk_switch_new();
-	gtk_switch_set_active(GTK_SWITCH(box_sw), g->sandbox);
-	gtk_widget_set_halign(box_sw, GTK_ALIGN_START);
-	gtk_widget_set_tooltip_text(box_sw, "Run the game in a sandbox where it can only see its own folder. "
-		"Turn this off only for games that need more, like access to a CD drive or your documents.");
-	grid_row(grid, 6, "Sandbox", box_sw);
+	g_object_set_data(G_OBJECT(w), "name", name);
+	char *dosdir = dos_game_dir(g);
+	if (g_strcmp0(g->platform, "dos") == 0) {
+		GPtrArray *progs = dos_setup_programs(dosdir);
+		GtkWidget *setups = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6);
+		for (guint i = 0; i < progs->len; i++) {
+			const char *prog = g_ptr_array_index(progs, i);
+			char *upper = g_ascii_strup(prog, -1);
+			GtkWidget *run = gtk_button_new_with_label(upper);
+			gtk_widget_set_tooltip_text(run, "Run this setup program in DOSBox-X, for example to choose the sound card");
+			g_signal_connect_data(run, "clicked", G_CALLBACK(run_dos_setup), g_build_filename(dosdir, prog, NULL), free_id, 0);
+			gtk_box_append(GTK_BOX(setups), run);
+			g_free(upper);
+		}
+		if (!progs->len) {
+			GtkWidget *none = left_label(dosdir ? "No setup program came with this game" : "Play the game once to download it");
+			gtk_widget_add_css_class(none, "dim-label");
+			gtk_box_append(GTK_BOX(setups), none);
+		}
+		grid_row(grid, 1, "Setup", setups);
+		g_ptr_array_free(progs, TRUE);
+	} else if (is_wine_game(g)) {
+		GtkWidget *exe = gtk_button_new_with_label(g->exe && *g->exe ? g->exe : "Choose…");
+		gtk_widget_set_tooltip_text(exe, "The program that starts the game");
+		gtk_label_set_ellipsize(GTK_LABEL(gtk_button_get_child(GTK_BUTTON(exe))), PANGO_ELLIPSIZE_START);
+		g_signal_connect_data(exe, "clicked", G_CALLBACK(settings_exe), g_strdup(g->id), free_id, 0);
+		grid_row(grid, 1, "Program", exe);
+		GtkWidget *args = gtk_entry_new();
+		gtk_editable_set_text(GTK_EDITABLE(args), g->args ? g->args : "");
+		grid_row(grid, 2, "Arguments", args);
+		GtkWidget *desk = gtk_entry_new();
+		gtk_entry_set_placeholder_text(GTK_ENTRY(desk), "Off, or a size like 800x600");
+		gtk_editable_set_text(GTK_EDITABLE(desk), g->desktop ? g->desktop : "");
+		grid_row(grid, 3, "Window", desk);
+		GtkWidget *cnc = gtk_switch_new();
+		gtk_switch_set_active(GTK_SWITCH(cnc), g->cnc);
+		gtk_widget_set_halign(cnc, GTK_ALIGN_START);
+		gtk_widget_set_tooltip_text(cnc, "Better colours and scaling for older DirectDraw games, like StarCraft and Diablo (downloaded once)");
+		grid_row(grid, 4, "cnc-ddraw", cnc);
+		GtkWidget *net = gtk_switch_new();
+		gtk_switch_set_active(GTK_SWITCH(net), g->net);
+		gtk_widget_set_halign(net, GTK_ALIGN_START);
+		gtk_widget_set_tooltip_text(net, "Let the game use the internet and the local network, for example for multiplayer. "
+			"The game runs in a sandbox and can only see its own files either way.");
+		grid_row(grid, 5, "Internet", net);
+		GtkWidget *box_sw = gtk_switch_new();
+		gtk_switch_set_active(GTK_SWITCH(box_sw), g->sandbox);
+		gtk_widget_set_halign(box_sw, GTK_ALIGN_START);
+		gtk_widget_set_tooltip_text(box_sw, "Run the game in a sandbox where it can only see its own folder. "
+			"Turn this off only for games that need more, like access to a CD drive or your documents.");
+		grid_row(grid, 6, "Sandbox", box_sw);
+		g_object_set_data(G_OBJECT(w), "args", args);
+		g_object_set_data(G_OBJECT(w), "desktop", desk);
+		g_object_set_data(G_OBJECT(w), "cnc", cnc);
+		g_object_set_data(G_OBJECT(w), "net", net);
+		g_object_set_data(G_OBJECT(w), "sandbox", box_sw);
+	}
+	g_free(dosdir);
 	GtkWidget *row = button_row(box);
 	GtkWidget *cancel = gtk_button_new_with_label("Cancel");
 	GtkWidget *ok = gtk_button_new_with_label("Save");
@@ -2768,12 +2915,6 @@ static void show_settings(game *g)
 	gtk_box_append(GTK_BOX(row), ok);
 	g_signal_connect_swapped(cancel, "clicked", G_CALLBACK(gtk_window_destroy), w);
 	g_signal_connect_data(ok, "clicked", G_CALLBACK(settings_save), g_strdup(g->id), free_id, 0);
-	g_object_set_data(G_OBJECT(w), "name", name);
-	g_object_set_data(G_OBJECT(w), "args", args);
-	g_object_set_data(G_OBJECT(w), "desktop", desk);
-	g_object_set_data(G_OBJECT(w), "cnc", cnc);
-	g_object_set_data(G_OBJECT(w), "net", net);
-	g_object_set_data(G_OBJECT(w), "sandbox", box_sw);
 	gtk_window_present(GTK_WINDOW(w));
 }
 
@@ -3275,41 +3416,58 @@ static void remove_shortcut(game *g)
 	g_free(path);
 }
 
-static GdkTexture *pixel_icon(int *size)
+static const char *platform_icon_name(game *g)
 {
-	static GdkTexture *icon;
-	static int shown;
-	static gboolean tried;
-	if (!tried) {
-		tried = TRUE;
-		GtkIconPaintable *p = gtk_icon_theme_lookup_icon(gtk_icon_theme_get_for_display(gdk_display_get_default()),
-			"applications-games", NULL, 32, 1, GTK_TEXT_DIR_NONE, 0);
-		GFile *f = gtk_icon_paintable_get_file(p);
-		char *path = f ? g_file_get_path(f) : NULL;
-		GdkTexture *t = path && g_str_has_suffix(path, ".png") ? gdk_texture_new_from_filename(path, NULL) : NULL;
-		int w = t ? gdk_texture_get_width(t) : 0, h = t ? gdk_texture_get_height(t) : 0, side = MAX(w, h);
-		int k = side > 0 ? 64 / side : 0;
-		if (k >= 1) {
-			gsize stride = (gsize)w * 4, out_stride = stride * k * 2;
-			guchar *src = g_malloc((gsize)h * stride), *dst = g_malloc((gsize)h * k * 2 * out_stride);
-			gdk_texture_download(t, src, stride);
-			for (int y = 0; y < h * k * 2; y++)
-				for (int x = 0; x < w * k * 2; x++)
-					memcpy(dst + (gsize)y * out_stride + (gsize)x * 4, src + (gsize)(y / (k * 2)) * stride + (gsize)(x / (k * 2)) * 4, 4);
-			GBytes *b = g_bytes_new_take(dst, (gsize)h * k * 2 * out_stride);
-			icon = gdk_memory_texture_new(w * k * 2, h * k * 2, GDK_MEMORY_DEFAULT, b, out_stride);
-			g_bytes_unref(b);
-			g_free(src);
-			shown = side * k;
-		}
-		g_clear_object(&t);
-		g_free(path);
-		g_clear_object(&f);
-		g_object_unref(p);
+	const char *plat = g->platform ? g->platform : "";
+	static const char *known[] = { "dos", "win16", "win32", "win64", "nes", "snes", "genesis", "sms", "gba", "c64", "chip8", "tic80", "zx",
+		"linux", "scummvm", NULL };
+	if (!*plat || g_str_has_prefix(plat, "win") || strcmp(plat, "dos") == 0) {
+		exe_facts e = g->exe && *g->exe ? exe_inspect(g->exe) : (exe_facts){ EXE_OTHER, 0, FALSE, NULL };
+		g_free(e.product);
+		if (e.kind == EXE_WIN16)
+			return "win16";
+		if (e.kind == EXE_PE)
+			return e.machine == 0x8664 || e.machine == 0xaa64 ? "win64" : "win32";
+		if (e.kind == EXE_DOS && strcmp(plat, "dos") == 0)
+			return "dos";
+		if (!*plat || strcmp(plat, "windows") == 0)
+			return "win32";
 	}
-	if (icon)
-		*size = shown;
-	return icon;
+	for (int i = 0; known[i]; i++)
+		if (strcmp(plat, known[i]) == 0)
+			return known[i];
+	return "game";
+}
+
+static GdkTexture *platform_icon(game *g)
+{
+	static GHashTable *cache;
+	if (!cache)
+		cache = g_hash_table_new_full(g_str_hash, g_str_equal, NULL, g_object_unref);
+	const char *name = platform_icon_name(g);
+	GdkTexture *t = g_hash_table_lookup(cache, name);
+	if (t)
+		return t;
+	char *path = g_strdup_printf("/usr/share/tinyhat/platforms/%s.png", name);
+	t = gdk_texture_new_from_filename(path, NULL);
+	g_free(path);
+	int w = t ? gdk_texture_get_width(t) : 0, h = t ? gdk_texture_get_height(t) : 0, k = w > 0 && h > 0 ? 64 / MAX(w, h) : 0;
+	if (k > 1) {
+		gsize stride = (gsize)w * 4, out_stride = stride * k;
+		guchar *src = g_malloc((gsize)h * stride), *dst = g_malloc((gsize)h * k * out_stride);
+		gdk_texture_download(t, src, stride);
+		for (int y = 0; y < h * k; y++)
+			for (int x = 0; x < w * k; x++)
+				memcpy(dst + (gsize)y * out_stride + (gsize)x * 4, src + (gsize)(y / k) * stride + (gsize)(x / k) * 4, 4);
+		GBytes *b = g_bytes_new_take(dst, (gsize)h * k * out_stride);
+		g_object_unref(t);
+		t = gdk_memory_texture_new(w * k, h * k, GDK_MEMORY_DEFAULT, b, out_stride);
+		g_bytes_unref(b);
+		g_free(src);
+	}
+	if (t)
+		g_hash_table_insert(cache, (gpointer)name, t);
+	return t;
 }
 
 static GtkWidget *make_card(game *g)
@@ -3322,11 +3480,10 @@ static GtkWidget *make_card(game *g)
 	gtk_widget_set_margin_top(box, 6);
 	gtk_widget_set_margin_bottom(box, 6);
 	GdkTexture *t = game_icon(g);
-	int size = 64;
-	GdkTexture *pixel = t ? NULL : pixel_icon(&size);
+	GdkTexture *fallback = t ? NULL : platform_icon(g);
 	GtkWidget *icon = t ? gtk_image_new_from_paintable(GDK_PAINTABLE(t))
-		: pixel ? gtk_image_new_from_paintable(GDK_PAINTABLE(pixel)) : gtk_image_new_from_icon_name("applications-games");
-	gtk_image_set_pixel_size(GTK_IMAGE(icon), size);
+		: fallback ? gtk_image_new_from_paintable(GDK_PAINTABLE(fallback)) : gtk_image_new_from_icon_name("applications-games");
+	gtk_image_set_pixel_size(GTK_IMAGE(icon), 64);
 	gtk_widget_set_size_request(icon, 64, 64);
 	gtk_widget_set_margin_top(icon, 10);
 	gtk_box_append(GTK_BOX(box), icon);
