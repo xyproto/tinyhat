@@ -19,9 +19,9 @@ check() {
   arches=$(sed -n 's/^\tarch = //p' "$dir/.SRCINFO" 2> /dev/null)
   arch=i686
   case " $(echo $arches) " in
-    *" i686 "* | *" any "*) arch=i686 ;;
-    *" x86_64 "*) arch=x86_64 ;;
+    *" x86_64 "* | *" any "*) arch=x86_64 ;;
     *" aarch64 "*) arch=aarch64 ;;
+    *" i686 "*) arch=i686 ;;
     *" i486 "*) arch=i486 ;;
   esac
   log=$top/build/log/patchcheck-$base.log
@@ -33,6 +33,15 @@ check() {
     return 1
   fi
 }
+while IFS= read -r base; do
+  case " $(sed -n 's/^\tarch = //p' "$top/packages/$base/.SRCINFO" 2> /dev/null | tr '\n' ' ') " in
+    *" x86_64 "* | *" any "* | *" aarch64 "*) ;;
+    *)
+      (cd "$top" && ${NINJA:-ninja -f build/pkgs.ninja} build/.buildroot)
+      break
+      ;;
+  esac
+done < "$top/build/log/patchcheck.list"
 jobs=$(( $(nproc) / 2 ))
 [ "$jobs" -ge 1 ] || jobs=1
 rc=0

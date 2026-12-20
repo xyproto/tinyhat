@@ -262,8 +262,8 @@ compilers: $(NINJA_DEPS)
 	$(NINJA) $(B)/.buildroot $(B)/.buildroot-x86_64 $(B)/.buildroot-aarch64 $(B)/pkg/x86_64/i486-cross $(B)/pkg/x86_64/aarch64-cross
 
 patchcheck: $(NINJA_DEPS)
-	$(NINJA) $(B)/.buildroot
-	scripts/patchcheck.sh $(PKG)
+	$(NINJA) $(B)/.buildroot-x86_64 $(B)/.buildroot-aarch64
+	NINJA="$(NINJA)" scripts/patchcheck.sh $(PKG)
 
 sourcecheck:
 	scripts/sourcecheck.sh
