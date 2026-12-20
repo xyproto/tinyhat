@@ -1,0 +1,25 @@
+pkgname = tinyhat-memstall
+pkgver = 1
+pkgrel = 1
+pkgdesc = 'Stop the largest program when memory pressure stalls freeze the computer'
+arch = i486 i686 x86_64 x86_64_v3 aarch64
+url = https://github.com/xyproto/tinyhat
+license = BSD-3-Clause
+depends = glibc
+source = (
+    tinyhat-memstall.c
+    tinyhat-memstall.service
+)
+sha256sums = (
+    99629adbc2b67387cd76e9baf48026c317bd54f3ecef07879778c3a5d6ab7ab5
+    4b7d4942e8a24c734342ce23fa49ba70b220e5bd29b776428771c699db00eb9d
+)
+
+build {
+    $CC -std=c23 $CFLAGS -o tinyhat-memstall tinyhat-memstall.c $LDFLAGS
+}
+
+package {
+    install -Dm755 tinyhat-memstall "$pkgdir/usr/bin/tinyhat-memstall"
+    install -Dm644 tinyhat-memstall.service "$pkgdir/usr/lib/systemd/system/tinyhat-memstall.service"
+}

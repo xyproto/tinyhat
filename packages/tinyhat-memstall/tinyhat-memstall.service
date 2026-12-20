@@ -1,0 +1,13 @@
+[Unit]
+Description=Stop the largest program when memory stalls freeze the computer
+ConditionPathExists=/proc/pressure/memory
+
+[Service]
+ExecStart=/usr/bin/tinyhat-memstall
+Restart=on-failure
+OOMScoreAdjust=-1000
+Nice=-10
+MemoryMax=8M
+
+[Install]
+WantedBy=multi-user.target
