@@ -11,6 +11,7 @@
 - [ ] Check that the fuzzel scrollbar can be clicked with the mouse and with the gamepad pointer.
 - [ ] Check that Homebrew Search downloads and ROMs in `~/roms` appear in the Game Library and start the right emulator.
 - [ ] Check that 16-bit SkiFree runs from the Game Library on the x86 editions.
+- [ ] Check that the "Example Win16 program in C" menu entry builds and runs Snow Slope with Ctrl+Space twice.
 - [ ] Check hello.exe, 32-bit SkiFree and 16-bit SKI.EXE on the aarch64 image in QEMU, then on the rpi4.
 - [ ] Check that a gamepad still works in Wine games on the Sempron, now that Wine only opens gamepads (no keyboards).
 - [ ] Check in QEMU with 512 MB that `tinyhat-memstall` ends a thrashing program after about 10 s, with a notice.
@@ -20,6 +21,7 @@
 - [ ] Support Windows games also on aarch64 by using `tinywine`.
 - [ ] Run 16-bit Windows (Win16) programs on aarch64 by adding LDT and 16-bit segment support to `tinywine`.
 - [ ] Run native ARM64 Windows programs with Wine on aarch64.
+- [ ] Replace the default icon with something nicer, possibly something CC0 licensed from OpenGameArt.
 
 ### For 1.0.13
 
