@@ -1,7 +1,7 @@
 pkgname = tiny386
-pkgver = 20261219
+pkgver = 20261220
 pkgrel = 1
-_commit = 65d041598b836d131f16224fe1da7467bfa91b8c
+_commit = 10003c36b948662e5851cff5ca448aaeea78c207
 pkgdesc = 'Small i386 PC emulator, with an SDL3 frontend and PipeWire sound'
 arch = i486 i686 x86_64 x86_64_v3 aarch64
 url = https://github.com/hchunhui/tiny386
@@ -12,14 +12,12 @@ makedepends = pipewire sdl3
 source = (
     "tiny386-$_commit.tar.gz::https://github.com/hchunhui/tiny386/archive/$_commit.tar.gz"
     tinyhat.patch
-    fast-phys-mem.patch
     sdl3.c
     config.mk
 )
 sha256sums = (
-    c9e60be8914368048c1fea29fc0a599f677eaeb2426664a90f1bc0b57746e38e
+    201a6bada66bb2e52256cdb89e76f4372d877b53835d1e2afa02e5a609d4b900
     25969baffc6ad4d02e134f27950bae3acd436cc2a4ee86df33f07c70d9e9cf92
-    4489c849c1602e87f1185147328188f74616fd0f42dc3c0ff24b9e3760e8140d
     6b4383655d61df4c31c42bfe26b536fb18b71402b8bde688398ee6e4eefc3007
     396cb8f6626c0d7479aa45799df8ac487375aaba0b0bc255583a727d3a9dbcd3
 )
@@ -27,7 +25,6 @@ sha256sums = (
 prepare {
     cd tiny386-$_commit
     patch -Np1 -i ../tinyhat.patch
-    patch -Np1 -i ../fast-phys-mem.patch
     cp ../sdl3.c ../config.mk .
 }
 

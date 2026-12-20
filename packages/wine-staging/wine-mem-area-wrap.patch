@@ -1,0 +1,11 @@
+--- a/dlls/ntdll/unix/virtual.c	2026-12-20 13:14:20.734116732 +0100
++++ b/dlls/ntdll/unix/virtual.c	2026-12-20 13:14:20.740116727 +0100
+@@ -358,7 +358,7 @@
+ /* set the mem area state for the specified address range */
+ static void set_mem_area_state( void *addr, SIZE_T size, enum area_state state )
+ {
+-    void *end = (char *)addr + size;
++    void *end = (void *)((UINT_PTR)addr + size);
+     unsigned int start_pos, end_pos;
+ 
+     assert( !((UINT_PTR)addr & granularity_mask) );

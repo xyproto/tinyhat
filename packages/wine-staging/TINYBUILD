@@ -1,6 +1,6 @@
 pkgname = wine-staging
 pkgver = 11.23
-pkgrel = 3
+pkgrel = 4
 pkgdesc = 'A compatibility layer for running Windows programs (with the Wine Staging patches)'
 arch = i486 i686 x86_64 x86_64_v3 aarch64
 url = https://wine-staging.com
@@ -31,6 +31,9 @@ source = (
     low-res-modes.patch
     tinywine-default.patch
     tinywine-ldt.patch
+    wine-mem-area-wrap.patch
+    staging-quiet.patch
+    winebus-joysticks-only.patch
 )
 sha256sums = (
     b3eeee8837383b3eefb65e5b95851a2568d1dc54702cb100207dd0082b1a227f
@@ -44,6 +47,9 @@ sha256sums = (
     943b9def69ad259a98c742f5b1a7b9ede20faeb01ef1add5435164c37be0ac11
     22bf5f6fd709211e2ba8d8001de6214d4d4dcf12dc04ac19c440ae00ee9e9603
     c5ef4bd408ed8b84bf6929c83bf39ce5e4151b3672bf9e30d56e6d63e380c327
+    13de270e1e8e4e73bf4fca9f0b9d273db6e76482caca7cccfa160b462fbbdfd6
+    fb20d817afe6f49a3a2edee860044a3eb8b8dd70c5404a20b1b63d189c2a6815
+    c42c112fcbc21f7be458aa6d0df55fb63da10a5390bdc46c4a123f69044dfed3
 )
 flags = arch
 
@@ -56,6 +62,9 @@ prepare {
     patch -d wine-$pkgver -Np1 -i "$srcdir/low-res-modes.patch"
     patch -d wine-$pkgver -Np1 -i "$srcdir/tinywine-default.patch"
     patch -d wine-$pkgver -Np1 -i "$srcdir/tinywine-ldt.patch"
+    patch -d wine-$pkgver -Np1 -i "$srcdir/wine-mem-area-wrap.patch"
+    patch -d wine-$pkgver -Np1 -i "$srcdir/staging-quiet.patch"
+    patch -d wine-$pkgver -Np1 -i "$srcdir/winebus-joysticks-only.patch"
     sed -i 's/ -static -Wl,-Ttext=0x7d400000"/ -static -Wl,--image-base=0x7d400000"/' wine-$pkgver/configure
 }
 
@@ -68,6 +77,10 @@ build {
         --without-pcsclite
         --without-pulse
         --disable-tests
+        --disable-wmadmod
+        --disable-wmvcore
+        --disable-qasf
+        --disable-ir50_32
         --enable-build-id
     )
     local _cross = -O2 -pipe

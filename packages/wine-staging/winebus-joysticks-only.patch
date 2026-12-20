@@ -1,0 +1,17 @@
+--- a/dlls/winebus.sys/bus_udev.c	2026-12-20 14:14:42.550563124 +0100
++++ b/dlls/winebus.sys/bus_udev.c	2026-12-20 14:14:42.567745505 +0100
+@@ -1394,6 +1394,14 @@
+         return;
+     }
+ 
++    if ((subsystem = udev_device_get_subsystem(dev)) && !strcmp(subsystem, "input") &&
++        !udev_device_get_property_value(dev, "ID_INPUT_JOYSTICK"))
++    {
++        TRACE("Ignoring %s, it is not a joystick or gamepad\n", debugstr_a(devnode));
++        if (fd >= 0) close(fd);
++        return;
++    }
++
+     if (fd < 0 && (fd = open(devnode, O_RDWR)) == -1)
+     {
+         WARN("Unable to open udev device %s: %s\n", debugstr_a(devnode), strerror(errno));
