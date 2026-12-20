@@ -26,6 +26,11 @@
       (distro.toml `[deny] image` and the imlib2 `jxl.so` exclude); weigh the size and RAM cost on i486 first.
 - [ ] Add `tinyhat-tiles`, a C+GTK4 or C+SDL3 tile editor that reads and writes Tiled TMJ/TMX
       and exports C arrays for GBA and SNES.
+- [ ] All applications, both in dwl, fullscreen and launched after booting straigth into Fish or Orbiton,
+      or DOS applications, should quit if alt-shift-w is pressed. This makes alt-shift-w a hotkey that users can rely
+      on for every single Tiny Hat application, for the entire system.
+- [ ] Let dwl decorate Wine windows. Patch winewayland to hide the Wine-drawn caption and border (keeping menu bars),
+      like winex11's `Decorated` mode, with a registry switch to get the Wine caption back.
 
 ### For a future version
 
