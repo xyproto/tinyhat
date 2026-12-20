@@ -97,7 +97,11 @@ build {
         }
         aarch64 {
             frags += ../arm64.fragment
-            string match -q 'rpi*' $_variant && frags += ../rpi.fragment ../$_variant.fragment
+            if string match -q 'rpi*' $_variant {
+                frags += ../rpi.fragment ../$_variant.fragment
+            } else {
+                frags += ../arm64-soc.fragment
+            }
             targets = Image modules $(_dtbs)
         }
     }
