@@ -2825,16 +2825,26 @@ static GPtrArray *dos_setup_programs(const char *dir)
 	return out;
 }
 
-static void run_dos_setup(GtkButton *b, gpointer user)
+static void run_dosbox(GtkButton *b, gpointer user)
 {
 	(void)b;
-	char *dir = g_path_get_dirname(user);
+	char *dir = g_file_test(user, G_FILE_TEST_IS_DIR) ? g_strdup(user) : g_path_get_dirname(user);
 	char *argv[] = { "tinyhat-dosbox", user, NULL };
 	GError *err = NULL;
 	if (!g_spawn_async(dir, argv, NULL, G_SPAWN_SEARCH_PATH, NULL, NULL, NULL, &err)) {
 		alert("Could not start DOSBox-X", err->message);
 		g_error_free(err);
 	}
+	g_free(dir);
+}
+
+static void dos_prompt(game *g)
+{
+	char *dir = dos_game_dir(g);
+	if (!dir)
+		dir = g_build_filename(g_get_home_dir(), "roms", "DOS", NULL);
+	g_mkdir_with_parents(dir, 0755);
+	run_dosbox(NULL, dir);
 	g_free(dir);
 }
 
@@ -2859,7 +2869,7 @@ static void show_settings(game *g)
 			char *upper = g_ascii_strup(prog, -1);
 			GtkWidget *run = gtk_button_new_with_label(upper);
 			gtk_widget_set_tooltip_text(run, "Run this setup program in DOSBox-X, for example to choose the sound card");
-			g_signal_connect_data(run, "clicked", G_CALLBACK(run_dos_setup), g_build_filename(dosdir, prog, NULL), free_id, 0);
+			g_signal_connect_data(run, "clicked", G_CALLBACK(run_dosbox), g_build_filename(dosdir, prog, NULL), free_id, 0);
 			gtk_box_append(GTK_BOX(setups), run);
 			g_free(upper);
 		}
@@ -3293,6 +3303,8 @@ static void game_action(GSimpleAction *a, GVariant *param, gpointer user)
 		show_settings(g);
 	else if (strcmp(name, "folder") == 0)
 		open_folder(g);
+	else if (strcmp(name, "dosprompt") == 0)
+		dos_prompt(g);
 	else if (strcmp(name, "controllers") == 0)
 		controllers(g);
 	else if (strcmp(name, "winecfg") == 0)
@@ -3525,6 +3537,8 @@ static GtkWidget *make_card(game *g)
 	menu_item(m, "Settings", "win.settings", g->id);
 	menu_item(m, has_shortcut(g) ? "Remove from the app menu" : "Add to the app menu", "win.shortcut", g->id);
 	menu_item(m, "Open folder", "win.folder", g->id);
+	if (g_strcmp0(g->platform, "dos") == 0)
+		menu_item(m, "DOSBox-X Prompt", "win.dosprompt", g->id);
 	if (is_wine_game(g))
 		menu_item(m, "Wine settings", "win.winecfg", g->id);
 	if (is_wine_game(g))
@@ -3748,6 +3762,7 @@ static void activate(GtkApplication *a, gpointer user)
 	static const GActionEntry wins[] = {
 		{ "settings", game_action, "s", NULL, NULL, { 0 } },
 		{ "folder", game_action, "s", NULL, NULL, { 0 } },
+		{ "dosprompt", game_action, "s", NULL, NULL, { 0 } },
 		{ "winecfg", game_action, "s", NULL, NULL, { 0 } },
 		{ "controllers", game_action, "s", NULL, NULL, { 0 } },
 		{ "stop", game_action, "s", NULL, NULL, { 0 } },

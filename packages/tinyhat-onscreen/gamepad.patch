@@ -1,0 +1,119 @@
+diff --git a/tinyhat-onscreen.c b/tinyhat-onscreen.c
+index 09459be..febecc2 100644
+--- a/tinyhat-onscreen.c
++++ b/tinyhat-onscreen.c
+@@ -132,6 +132,7 @@ static int nitems, menu_sel = -1, window_menu;
+ 
+ static struct xkb_context *xkb;
+ static struct xkb_keymap *keymap;
++static struct xkb_state *kstate;
+ 
+ static pad pads[MAXPADS];
+ static int npads;
+@@ -663,10 +664,20 @@ static void pointer_button(int button, int down) {
+ }
+ 
+ static void send_key(int code, int down) {
+-  if (vkeyboard)
+-    zwp_virtual_keyboard_v1_key(vkeyboard, (uint32_t)now_ms(), (uint32_t)code,
+-                                down ? WL_KEYBOARD_KEY_STATE_PRESSED
+-                                     : WL_KEYBOARD_KEY_STATE_RELEASED);
++  if (!vkeyboard)
++    return;
++  zwp_virtual_keyboard_v1_key(vkeyboard, (uint32_t)now_ms(), (uint32_t)code,
++                              down ? WL_KEYBOARD_KEY_STATE_PRESSED
++                                   : WL_KEYBOARD_KEY_STATE_RELEASED);
++  if (kstate &&
++      xkb_state_update_key(kstate, (xkb_keycode_t)code + 8,
++                           down ? XKB_KEY_DOWN : XKB_KEY_UP) &
++          (XKB_STATE_MODS_EFFECTIVE | XKB_STATE_LAYOUT_EFFECTIVE))
++    zwp_virtual_keyboard_v1_modifiers(
++        vkeyboard, xkb_state_serialize_mods(kstate, XKB_STATE_MODS_DEPRESSED),
++        xkb_state_serialize_mods(kstate, XKB_STATE_MODS_LATCHED),
++        xkb_state_serialize_mods(kstate, XKB_STATE_MODS_LOCKED),
++        xkb_state_serialize_layout(kstate, XKB_STATE_LAYOUT_EFFECTIVE));
+ }
+ 
+ static void tap_key(int code, int shifted) {
+@@ -839,9 +850,30 @@ static int fds_use_pad(int pid) {
+   return found;
+ }
+ 
+-static int game_uses_pad(void) {
+-  if (!focus_pid || is_wine(focus_pid))
++static int maps_sdl(int pid) {
++  char path[64];
++  snprintf(path, sizeof path, "/proc/%d/maps", pid);
++  FILE *f = fopen(path, "r");
++  if (!f)
++    return 0;
++  char line[1024];
++  int found = 0;
++  while (!found && fgets(line, sizeof line, f))
++    found = strstr(line, "/libSDL3.so") || strstr(line, "/libSDL2-2.0.so") ||
++            strstr(line, "/libSDL-1.2.so");
++  fclose(f);
++  return found;
++}
++
++static int owns_pad(int pid) {
++  return is_wine(pid) || maps_sdl(pid) || fds_use_pad(pid);
++}
++
++static int app_owns_pad(void) {
++  if (!focus_pid)
+     return 0;
++  if (focus_game)
++    return 1;
+   uint64_t t = now_ms();
+   if (pad_use_checked && t - pad_use_checked < 2000)
+     return pad_use_cached;
+@@ -886,7 +918,7 @@ static int game_uses_pad(void) {
+   pad_use_cached = 0;
+   for (int i = 0; i < n && !pad_use_cached; i++)
+     if (mark[i])
+-      pad_use_cached = fds_use_pad(pids[i]);
++      pad_use_cached = owns_pad(pids[i]);
+   pad_use_checked = t;
+   return pad_use_cached;
+ }
+@@ -921,7 +953,7 @@ static void padkeys_release(void) {
+ static int padkeys_active(void) { return mode == IDLE && focus_padkeys; }
+ 
+ static int pointer_allowed(void) {
+-  return mode == IDLE && !focus_padkeys && (!focus_game || !game_uses_pad());
++  return mode == IDLE && !focus_padkeys && !app_owns_pad();
+ }
+ 
+ static void read_focus(void) {
+@@ -1238,9 +1270,11 @@ static void button(pad *p, SDL_GamepadButton b, int down) {
+     else if ((role == RB || b == SDL_GAMEPAD_BUTTON_START) && menu_sel >= 0) {
+       item it = items[menu_sel];
+       close_overlay();
+-      if (it.act)
++      if (it.act) {
++        wl_display_roundtrip(dpy);
+         window_action(it.act);
+-      else
++        wl_display_flush(dpy);
++      } else
+         launch(it.exec);
+     } else if ((role == RA || role == RY) && window_menu) {
+       load_items();
+@@ -1283,7 +1317,7 @@ static void button(pad *p, SDL_GamepadButton b, int down) {
+     }
+     return;
+   }
+-  if (focus_game)
++  if (app_owns_pad())
+     return;
+   if (role == RY) {
+     load_items();
+@@ -1405,6 +1439,7 @@ static void setup_keyboard(void) {
+         keyboard_mgr, seat);
+     zwp_virtual_keyboard_v1_keymap(vkeyboard, WL_KEYBOARD_KEYMAP_FORMAT_XKB_V1,
+                                    fd, (uint32_t)size);
++    kstate = xkb_state_new(keymap);
+   }
+   if (fd >= 0)
+     close(fd);
