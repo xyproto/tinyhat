@@ -8,6 +8,7 @@
 
 ### For 1.0.13
 
+- [ ] Use Linux 7.4 for all platforms except i486.
 - [ ] Make 32-bit Windows programs that import `api-ms-win-crt-*` (UCRT) start on aarch64 with `tinywine`.
 - [ ] Let dwl decorate Wine windows. Patch winewayland to hide the Wine-drawn caption and border (keeping menu bars),
       like winex11's `Decorated` mode, with a registry switch to get the Wine caption back. win32u already does the
