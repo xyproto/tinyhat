@@ -1,12 +1,22 @@
 #!/bin/sh
 main() {
 	case ${1-} in
-	right) want=90 ;;
-	flip) want=180 ;;
-	left) want=270 ;;
-	normal) want=normal ;;
-	*) echo "usage: ${0##*/} right|flip|left|normal" >&2; exit 2 ;;
+	right) turn=90 ;;
+	flip) turn=180 ;;
+	left) turn=270 ;;
+	full) turn=0 ;;
+	normal) turn= ;;
+	*) echo "usage: ${0##*/} right|left|flip|full|normal" >&2; exit 2 ;;
 	esac
+	bar=${XDG_RUNTIME_DIR:-/tmp}/tinyhat-bar
+	stamp=${XDG_RUNTIME_DIR:-/tmp}/tinyhat-notice
+	if [ -p "$bar" ] && [ "$(cat "$stamp" 2>/dev/null)" = $$ ]; then
+		(sleep 1; [ "$(cat "$stamp" 2>/dev/null)" = $$ ] && printf 'notice \n' >"$bar") >/dev/null 2>&1 &
+	fi
+	if [ "$turn" = 0 ]; then
+		command -v tinyhat-achieve >/dev/null && exec tinyhat-achieve full-turn
+		exit 0
+	fi
 	info=$(wlr-randr) || exit 1
 	out=
 	[ -r "${XDG_RUNTIME_DIR:-/nonexistent}/tinyhat-output" ] && read -r out < "$XDG_RUNTIME_DIR/tinyhat-output"
@@ -14,7 +24,19 @@ main() {
 	[ -n "$out" ] || out=$(printf '%s\n' "$info" | awk '/^[^ ]/ { o = $1 } /^  Enabled: yes/ { print o; exit }')
 	[ -n "$out" ] || exit 1
 	now=$(printf '%s\n' "$info" | awk -v o="$out" '/^[^ ]/ { cur = ($1 == o) } cur && /^  Transform:/ { print $2; exit }')
-	[ "$now" = "$want" ] && want=normal
+	case $now in
+	90) deg=90 ;;
+	180) deg=180 ;;
+	270) deg=270 ;;
+	*) deg=0 ;;
+	esac
+	if [ -z "$turn" ]; then
+		deg=0
+	else
+		deg=$(((deg + turn) % 360))
+	fi
+	want=$deg
+	[ "$deg" = 0 ] && want=normal
 	wlr-randr --output "$out" --transform "$want" || exit 1
 	file=${XDG_CONFIG_HOME:-$HOME/.config}/tinyhat/rotation
 	mkdir -p "${file%/*}"

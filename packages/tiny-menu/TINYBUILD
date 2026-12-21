@@ -1,6 +1,6 @@
 pkgname = tiny-menu
-pkgver = 0.0.4
-pkgrel = 2
+pkgver = 0.0.6
+pkgrel = 1
 pkgdesc = 'Application menu and dmenu-style picker for Wayland, for keyboard, mouse and gamepad'
 arch = i486 i686 x86_64 x86_64_v3 aarch64
 url = https://github.com/xyproto/tiny-menu
@@ -11,19 +11,12 @@ makedepends = libxkbcommon
 backup = etc/xdg/tiny-menu/tiny-menu.ini
 source = (
     "tiny-menu-v$pkgver.tar.gz::https://github.com/xyproto/tiny-menu/archive/v$pkgver.tar.gz"
-    libgoat.patch
     tiny-menu.ini
 )
 sha256sums = (
-    727a9a98c7c7fe946b0c49bcfdfa7f0ee1e2f0a0f7a6bffc6727d8ad183dc024
-    7353024d3e3f4685da287cff409ed33c6c5a235ddf55345b099b526e144e7606
+    37c970ca83193d786920d7f4f88953bbfe4c7ee3c78b16fd93cda8578eea31c2
     d46fd843f914c8695c96c288e9f8b5c52e85d0c0e3649dc7837a851b2e0f08b0
 )
-
-prepare {
-    cd tiny-menu-$pkgver
-    patch -Np1 -i ../libgoat.patch
-}
 
 build {
     cd tiny-menu-$pkgver

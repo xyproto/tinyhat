@@ -1,6 +1,6 @@
 pkgname = libgoat
-pkgver = 0.2.0
-pkgrel = 2
+pkgver = 0.2.1
+pkgrel = 1
 pkgdesc = 'Small GUI library for Wayland, with widgets, layer surfaces, timers and drawing'
 arch = i486 i686 x86_64 x86_64_v3 aarch64
 url = https://github.com/vmaxer/libgoat
@@ -8,19 +8,8 @@ license = BSD-3-Clause
 nvchecker = source=github github=vmaxer/libgoat prefix=v use_max_tag=true
 depends = glibc wayland libxkbcommon cairo pango glib2
 makedepends = wayland-protocols
-source = (
-    "libgoat-v$pkgver.tar.gz::https://github.com/vmaxer/libgoat/archive/v$pkgver.tar.gz"
-    libgoat.patch
-)
-sha256sums = (
-    037271f19c95ebc3f11699683aa289085245fce0026c8ca0ba85df7862948b5a
-    e1a925b6d229b5af65d1f409a9f378628fd8a16b52ea2735173dc1ea30e787be
-)
-
-prepare {
-    cd libgoat-$pkgver
-    patch -Np1 -i ../libgoat.patch
-}
+source = "libgoat-v$pkgver.tar.gz::https://github.com/vmaxer/libgoat/archive/v$pkgver.tar.gz"
+sha256sums = 20b672c0415059915f3e94b3ab68e25ad189714b43f124cf9fdb160ba2b39acc
 
 build {
     cd libgoat-$pkgver
