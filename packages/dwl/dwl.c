@@ -480,6 +480,8 @@ static void killclient(const Arg *arg);
 static void locksession(struct wl_listener *listener, void *data);
 static void mapnotify(struct wl_listener *listener, void *data);
 static int isgame(Client *c);
+static int hasenv(Client *c, const char *prefix);
+static void shownotice(const char *text, int ms);
 static float clientrenderscale(Client *c);
 static void setboost(Client *c, int on);
 static int gamelocked(Client *c);
@@ -661,6 +663,9 @@ static int hotkeyclick(double x, double y);
 
 static char stext[256];
 static char notice[128];
+static char timednotice[128];
+static struct wl_event_source *noticetimer;
+static Client *closingclient;
 static struct {
 	char key[330], title[128];
 	pixman_image_t *img;
@@ -3667,6 +3672,8 @@ destroynotify(struct wl_listener *listener, void *data)
 {
 	/* Called when the xdg_toplevel is destroyed. */
 	Client *c = wl_container_of(listener, c, destroy);
+	if (c == closingclient)
+		closingclient = NULL;
 	wl_list_remove(&c->destroy.link);
 	wl_list_remove(&c->set_title.link);
 	wl_list_remove(&c->fullscreen.link);
@@ -6344,9 +6351,12 @@ wallgone(Monitor *m)
 		"XXX....XX....XXX", "XX.....XX.....XX", "XX.....XX.....XX", "XXX...XXXX...XXX", ".XXXXXX..XXXXXX.",
 		"..XXXXX..XXXXX..", "...XXXXXXXXXX...", "...X.X.XX.X.X...", "...XXXXXXXXXX...", "....X.X..X.X....",
 	};
+	static const char *hat[] = {
+		"......XXXX......", "......XXXX......", "......BBBB......", "....XXXXXXXX....",
+	};
 	double s = m->wlr_output->scale;
-	int W = (int)(m->m.width * s), H = (int)(m->m.height * s), rows = LENGTH(skull), u = MIN(W, H) / 2 / rows;
-	pixman_color_t bone = convert_color(0xe6dccaff);
+	int hats = LENGTH(hat), W = (int)(m->m.width * s), H = (int)(m->m.height * s), rows = LENGTH(skull) + LENGTH(hat), u = MIN(W, H) / 2 / rows;
+	pixman_color_t bone = convert_color(0xe6dccaff), white = convert_color(0xffffffff), band = convert_color(0x9a9a9aff);
 	WallBuffer *b;
 
 	if (u < 1)
@@ -6356,8 +6366,8 @@ wallgone(Monitor *m)
 		&(pixman_rectangle16_t){ 0, 0, 16 * u, rows * u });
 	for (int r = 0; r < rows; r++)
 		for (int c = 0; c < 16; c++)
-			if (skull[r][c] == 'X')
-				pixman_image_fill_rectangles(PIXMAN_OP_SRC, b->image, &bone, 1,
+			if ((r < hats ? hat[r] : skull[r - hats])[c] != '.')
+				pixman_image_fill_rectangles(PIXMAN_OP_SRC, b->image, r >= hats ? &bone : hat[r][c] == 'B' ? &band : &white, 1,
 					&(pixman_rectangle16_t){ c * u, r * u, u, u });
 	wallplace(b, m, (W - 16 * u) / 2, (H - rows * u) / 2);
 }
@@ -7884,6 +7894,13 @@ killclient(const Arg *arg)
 	client_send_close(sel);
 	if (client_is_unmanaged(sel))
 		return;
+	if (isgame(sel) || hasenv(sel, "TINYHAT_GAMES_RESULT=")) {
+		const char *title = client_get_title(sel);
+		char text[sizeof(notice)];
+		snprintf(text, sizeof(text), "Closing %s...", title && *title ? title : "the game");
+		shownotice(text, 10000);
+		closingclient = sel;
+	}
 	if ((appid = client_get_appid(sel)) && !strcasecmp(appid, "libresprite"))
 		return;
 	pid = clientpid(sel);
@@ -7933,6 +7950,11 @@ mapnotify(struct wl_listener *listener, void *data)
 		.app_id = client_get_appid(c),
 		.title = client_get_title(c),
 	};
+
+	if (!strncmp(notice, "Starting ", 9) && hasenv(c, "TINYHAT_GAMES_RESULT=")) {
+		notice[0] = '\0';
+		drawbars();
+	}
 
 	/* Create scene tree for this client and its border */
 	c->scene = client_surface(c)->data = wlr_scene_tree_create(layers[LyrTile]);
@@ -8715,6 +8737,50 @@ clientrenderscale(Client *c)
 	}
 	fclose(f);
 	return scale >= 0.25f && scale < 1 ? scale : 0;
+}
+
+static int
+hasenv(Client *c, const char *prefix)
+{
+	char path[64], buf[8192];
+	pid_t pid = clientpid(c);
+	size_t n, len = strlen(prefix);
+	int found = 0;
+	FILE *f;
+	if (pid <= 0)
+		return 0;
+	snprintf(path, sizeof(path), "/proc/%d/environ", (int)pid);
+	if (!(f = fopen(path, "r")))
+		return 0;
+	if ((n = fread(buf, 1, sizeof(buf) - 1, f)) > 0) {
+		buf[n] = '\0';
+		for (size_t i = 0; i < n && !found; i += strlen(buf + i) + 1)
+			found = !strncmp(buf + i, prefix, len);
+	}
+	fclose(f);
+	return found;
+}
+
+static int
+noticeexpire(void *data)
+{
+	if (!strcmp(notice, timednotice)) {
+		notice[0] = '\0';
+		drawbars();
+	}
+	return 0;
+}
+
+static void
+shownotice(const char *text, int ms)
+{
+	snprintf(notice, sizeof(notice), "%s", text);
+	snprintf(timednotice, sizeof(timednotice), "%s", notice);
+	if (!noticetimer)
+		noticetimer = wl_event_loop_add_timer(event_loop, noticeexpire, NULL);
+	if (noticetimer)
+		wl_event_source_timer_update(noticetimer, ms);
+	drawbars();
 }
 
 int
@@ -9880,6 +9946,13 @@ unmapnotify(struct wl_listener *listener, void *data)
 {
 	/* Called when the surface is unmapped, and should no longer be shown. */
 	Client *c = wl_container_of(listener, c, unmap);
+	if (c == closingclient) {
+		closingclient = NULL;
+		if (!strncmp(notice, "Closing ", 8)) {
+			notice[0] = '\0';
+			drawbars();
+		}
+	}
 	if (c == grabc) {
 		cursor_mode = CurNormal;
 		grabc = NULL;
