@@ -1,0 +1,38 @@
+diff --git a/tinyhat-games.c b/tinyhat-games.c
+index c33d7db..59b8ac6 100644
+--- a/tinyhat-games.c
++++ b/tinyhat-games.c
+@@ -2909,6 +2909,16 @@ static GPtrArray *play_argv(game *g) {
+   return a;
+ }
+ 
++static void bar_notice(const char *what, const char *name) {
++  char *text = g_strdup_printf("%s %s...", what, name);
++  char *argv[] = {"tinyhat-notice", text, "20", NULL};
++  g_spawn_async(NULL, argv, NULL,
++                G_SPAWN_SEARCH_PATH | G_SPAWN_STDOUT_TO_DEV_NULL |
++                    G_SPAWN_STDERR_TO_DEV_NULL,
++                NULL, NULL, NULL, NULL);
++  g_free(text);
++}
++
+ static void play_start(game *g) {
+   GPtrArray *a = play_argv(g);
+   char *dir = exe_dir(g);
+@@ -2924,6 +2934,7 @@ static void play_start(game *g) {
+   g->unsandboxed_once = FALSE;
+   g->sandboxed_once = FALSE;
+   if (p) {
++    bar_notice("Starting", g->name);
+     g->running = TRUE;
+     g->stopping = FALSE;
+     g->started = g_get_monotonic_time();
+@@ -3031,6 +3042,8 @@ static void play(game *g) {
+ }
+ 
+ static void stop(game *g) {
++  if (!g->stopping)
++    bar_notice("Closing", g->name);
+   g->stopping = TRUE;
+   if (g->proc)
+     g_subprocess_force_exit(g->proc);
