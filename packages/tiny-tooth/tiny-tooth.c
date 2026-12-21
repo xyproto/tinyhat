@@ -5,7 +5,7 @@
 #include <string.h>
 #include <unistd.h>
 
-#define VERSION "1.0.0"
+#define VERSION "1.0.1"
 #define BLUEZ "org.bluez"
 #define ADAPTER_IFACE "org.bluez.Adapter1"
 #define DEVICE_IFACE "org.bluez.Device1"
@@ -17,9 +17,10 @@ static GtkWidget *win, *stack, *power, *mine, *others, *mine_title, *others_box,
 static GDBusObjectManager *om;
 static GDBusConnection *bus;
 static char *adapter_path;
-static GHashTable *busy;
+static GHashTable *busy, *cancelled;
 static guint agent_id, rebuild_id, status_id, watch_id;
-static gboolean scanning;
+static gboolean scanning, powered_off_by_user;
+static int pending_power = -1;
 
 static void rebuild(void);
 static void register_agent(void);
@@ -201,6 +202,8 @@ static void power_done(GObject *src, GAsyncResult *res, gpointer data)
 	gboolean on = GPOINTER_TO_INT(data);
 	if (r)
 		g_variant_unref(r);
+	if (pending_power == on)
+		pending_power = -1;
 	if (err) {
 		alert(on ? "Could not turn Bluetooth on" : "Could not turn Bluetooth off", friendly_error(err));
 		g_error_free(err);
@@ -209,12 +212,46 @@ static void power_done(GObject *src, GAsyncResult *res, gpointer data)
 	rebuild();
 }
 
+static void discovery_done(GObject *src, GAsyncResult *res, gpointer data);
+static void stop_scan(void);
+
+static void cancel_busy(gpointer key, gpointer value, gpointer data)
+{
+	const char *method = !g_strcmp0(value, "Pairing…") ? "CancelPairing" : "Disconnect";
+	g_dbus_connection_call(bus, BLUEZ, key, DEVICE_IFACE, method, NULL, NULL, G_DBUS_CALL_FLAGS_NONE, 5000, NULL,
+		discovery_done, NULL);
+}
+
+static void cancel_clicked(GtkButton *b, gpointer data)
+{
+	const char *path = data;
+	const char *doing = g_hash_table_lookup(busy, path);
+	if (!doing)
+		return;
+	g_hash_table_add(cancelled, g_strdup(path));
+	cancel_busy((gpointer)path, (gpointer)doing, NULL);
+	set_busy(path, NULL);
+}
+
+static gboolean was_cancelled(const char *path)
+{
+	return g_hash_table_remove(cancelled, path);
+}
+
 static void set_power(gboolean on)
 {
 	if (!adapter_path)
 		return;
+	pending_power = on;
+	powered_off_by_user = !on;
 	if (on)
 		rfkill_unblock();
+	else {
+		stop_scan();
+		g_hash_table_foreach(busy, cancel_busy, NULL);
+		g_hash_table_remove_all(busy);
+	}
+	rebuild();
 	set_property(adapter_path, ADAPTER_IFACE, "Powered", g_variant_new_boolean(on), power_done, GINT_TO_POINTER(on));
 }
 
@@ -245,7 +282,7 @@ static void start_scan(void)
 	gboolean powered = prop_bool(a, "Powered"), discovering = prop_bool(a, "Discovering");
 	if (a)
 		g_object_unref(a);
-	if (!powered || scanning || !win || !gtk_widget_get_visible(win))
+	if (!powered || pending_power == 0 || scanning || !win || !gtk_widget_get_visible(win))
 		return;
 	scanning = TRUE;
 	if (!discovering)
@@ -276,7 +313,8 @@ static void connect_done(GObject *src, GAsyncResult *res, gpointer data)
 		g_variant_unref(r);
 	set_busy(path, NULL);
 	if (err) {
-		alert("Could not connect", friendly_error(err));
+		if (!was_cancelled(path) && !powered_off_by_user)
+			alert("Could not connect", friendly_error(err));
 		g_error_free(err);
 	}
 	queue_status();
@@ -308,7 +346,8 @@ static void pair_done(GObject *src, GAsyncResult *res, gpointer data)
 		g_variant_unref(r);
 	if (err && !strstr(err->message, "AlreadyExists")) {
 		set_busy(path, NULL);
-		alert("Could not pair", friendly_error(err));
+		if (!was_cancelled(path) && !powered_off_by_user)
+			alert("Could not pair", friendly_error(err));
 		g_error_free(err);
 		g_free(path);
 		return;
@@ -328,7 +367,8 @@ static void disconnect_done(GObject *src, GAsyncResult *res, gpointer data)
 		g_variant_unref(r);
 	set_busy(path, NULL);
 	if (err) {
-		alert("Could not disconnect", friendly_error(err));
+		if (!was_cancelled(path) && !powered_off_by_user)
+			alert("Could not disconnect", friendly_error(err));
 		g_error_free(err);
 	}
 	queue_status();
@@ -413,6 +453,20 @@ static void forget_clicked(GtkButton *b, gpointer data)
 		g_object_unref(d);
 }
 
+static const char *themed(const char *name)
+{
+	static char plain[128];
+	GtkIconTheme *t = gtk_icon_theme_get_for_display(gdk_display_get_default());
+	if (!g_str_has_suffix(name, "-symbolic") || gtk_icon_theme_has_icon(t, name))
+		return name;
+	g_snprintf(plain, sizeof plain, "%.*s", (int)(strlen(name) - 9), name);
+	if (gtk_icon_theme_has_icon(t, plain))
+		return plain;
+	if (g_str_has_prefix(name, "bluetooth") && gtk_icon_theme_has_icon(t, "bluetooth"))
+		return "bluetooth";
+	return name;
+}
+
 static const char *device_icon(const char *icon)
 {
 	if (!icon)
@@ -470,7 +524,7 @@ static GtkWidget *device_row(GDBusObject *o, GDBusProxy *d)
 	gtk_widget_set_margin_end(row, 8);
 	gtk_widget_set_margin_top(row, 8);
 	gtk_widget_set_margin_bottom(row, 8);
-	GtkWidget *img = gtk_image_new_from_icon_name(device_icon(icon));
+	GtkWidget *img = gtk_image_new_from_icon_name(themed(device_icon(icon)));
 	gtk_image_set_pixel_size(GTK_IMAGE(img), 24);
 	gtk_box_append(GTK_BOX(row), img);
 	GtkWidget *text = gtk_box_new(GTK_ORIENTATION_VERTICAL, 2);
@@ -479,9 +533,10 @@ static GtkWidget *device_row(GDBusObject *o, GDBusProxy *d)
 	gtk_box_append(GTK_BOX(text), label(sub->str, "dim-label"));
 	gtk_box_append(GTK_BOX(row), text);
 	if (doing) {
-		GtkWidget *sp = gtk_spinner_new();
-		gtk_spinner_start(GTK_SPINNER(sp));
-		gtk_box_append(GTK_BOX(row), sp);
+		GtkWidget *c = gtk_button_new_with_label("Cancel");
+		gtk_widget_set_valign(c, GTK_ALIGN_CENTER);
+		g_signal_connect_data(c, "clicked", G_CALLBACK(cancel_clicked), g_strdup(path), free_path, 0);
+		gtk_box_append(GTK_BOX(row), c);
 	} else {
 		GtkWidget *b = gtk_button_new_with_label(connected ? "Disconnect" : paired ? "Connect" : "Pair");
 		gtk_widget_set_valign(b, GTK_ALIGN_CENTER);
@@ -490,7 +545,7 @@ static GtkWidget *device_row(GDBusObject *o, GDBusProxy *d)
 		g_signal_connect_data(b, "clicked", G_CALLBACK(main_clicked), g_strdup(path), free_path, 0);
 		gtk_box_append(GTK_BOX(row), b);
 		if (paired) {
-			GtkWidget *f = gtk_button_new_from_icon_name("user-trash-symbolic");
+			GtkWidget *f = gtk_button_new_from_icon_name(themed("user-trash-symbolic"));
 			gtk_widget_set_tooltip_text(f, "Forget this device");
 			gtk_widget_set_valign(f, GTK_ALIGN_CENTER);
 			gtk_widget_add_css_class(f, "flat");
@@ -511,7 +566,8 @@ typedef struct {
 	GDBusProxy *d;
 	gboolean connected;
 	int rssi;
-	char *name;
+	gboolean random;
+	char *name, *icon;
 } Entry;
 
 static gint by_entry(gconstpointer a, gconstpointer b)
@@ -530,7 +586,29 @@ static void entry_free(gpointer p)
 	g_object_unref(e->d);
 	g_object_unref(e->o);
 	g_free(e->name);
+	g_free(e->icon);
 	g_free(e);
+}
+
+static gboolean same_device(const Entry *a, const Entry *b)
+{
+	return a->name && *a->name && !g_strcmp0(a->name, b->name) && !g_strcmp0(a->icon, b->icon);
+}
+
+static void drop_duplicates(GPtrArray *list, GPtrArray *before)
+{
+	for (guint i = 0; i < list->len;) {
+		Entry *e = g_ptr_array_index(list, i);
+		gboolean dup = FALSE;
+		for (guint j = 0; e->random && before && !dup && j < before->len; j++)
+			dup = same_device(e, g_ptr_array_index(before, j));
+		for (guint j = 0; e->random && !dup && j < i; j++)
+			dup = same_device(e, g_ptr_array_index(list, j));
+		if (dup)
+			g_ptr_array_remove_index(list, i);
+		else
+			i++;
+	}
 }
 
 static void clear_list(GtkWidget *list)
@@ -557,7 +635,7 @@ static gboolean rebuild_now(gpointer data)
 		gtk_widget_set_sensitive(power, FALSE);
 		return G_SOURCE_REMOVE;
 	}
-	gboolean powered = prop_bool(a, "Powered");
+	gboolean powered = pending_power >= 0 ? pending_power : prop_bool(a, "Powered");
 	gtk_widget_set_sensitive(power, TRUE);
 	if (gtk_switch_get_active(GTK_SWITCH(power)) != powered) {
 		g_signal_handlers_block_by_func(power, power_flipped, NULL);
@@ -601,11 +679,17 @@ static gboolean rebuild_now(gpointer data)
 		e->connected = prop_bool(d, "Connected");
 		e->rssi = prop_int(d, "RSSI", -200);
 		e->name = prop_str(d, "Alias");
+		e->icon = prop_str(d, "Icon");
+		char *at = prop_str(d, "AddressType");
+		e->random = !g_strcmp0(at, "random");
+		g_free(at);
 		g_ptr_array_add(paired ? known : nearby, e);
 	}
 	g_list_free_full(objs, g_object_unref);
 	g_ptr_array_sort(known, by_entry);
 	g_ptr_array_sort(nearby, by_entry);
+	drop_duplicates(known, NULL);
+	drop_duplicates(nearby, known);
 
 	clear_list(mine);
 	clear_list(others);
@@ -628,10 +712,37 @@ static gboolean rebuild_now(gpointer data)
 	return G_SOURCE_REMOVE;
 }
 
+static gint64 rebuild_at;
+
+static void rebuild_in(int ms)
+{
+	gint64 at = g_get_monotonic_time() + (gint64)ms * 1000;
+	if (rebuild_id && at >= rebuild_at)
+		return;
+	if (rebuild_id)
+		g_source_remove(rebuild_id);
+	rebuild_at = at;
+	rebuild_id = g_timeout_add(ms, rebuild_now, NULL);
+}
+
 static void rebuild(void)
 {
-	if (!rebuild_id)
-		rebuild_id = g_timeout_add(120, rebuild_now, NULL);
+	rebuild_in(120);
+}
+
+static gboolean only_noise(GVariant *changed, GStrv inv)
+{
+	static const char *noise[] = { "RSSI", "TxPower", "ManufacturerData", "ServiceData", "AdvertisingFlags",
+		"AdvertisingData", NULL };
+	GVariantIter it;
+	const char *key;
+	gboolean quiet = TRUE;
+	g_variant_iter_init(&it, changed);
+	while (quiet && g_variant_iter_next(&it, "{&sv}", &key, NULL))
+		quiet = g_strv_contains(noise, key);
+	for (int i = 0; quiet && inv && inv[i]; i++)
+		quiet = g_strv_contains(noise, inv[i]);
+	return quiet;
 }
 
 static void props_changed(GDBusObjectManagerClient *m, GDBusObjectProxy *o, GDBusProxy *p, GVariant *changed, GStrv inv, gpointer data)
@@ -639,7 +750,9 @@ static void props_changed(GDBusObjectManagerClient *m, GDBusObjectProxy *o, GDBu
 	const char *iface = g_dbus_proxy_get_interface_name(p);
 	if (g_variant_lookup_value(changed, "Connected", NULL) || g_variant_lookup_value(changed, "Powered", NULL))
 		queue_status();
-	if (!strcmp(iface, DEVICE_IFACE) || !strcmp(iface, ADAPTER_IFACE) || !strcmp(iface, BATTERY_IFACE))
+	if (!strcmp(iface, DEVICE_IFACE) && only_noise(changed, inv))
+		rebuild_in(2000);
+	else if (!strcmp(iface, DEVICE_IFACE) || !strcmp(iface, ADAPTER_IFACE) || !strcmp(iface, BATTERY_IFACE))
 		rebuild();
 }
 
@@ -851,11 +964,19 @@ static const char agent_xml[] =
 	"<method name='Cancel'/>"
 	"</interface></node>";
 
+static void agent_registered(GObject *src, GAsyncResult *res, gpointer data)
+{
+	GVariant *r = g_dbus_connection_call_finish(G_DBUS_CONNECTION(src), res, NULL);
+	if (r)
+		g_variant_unref(r);
+	g_dbus_connection_call(bus, BLUEZ, "/org/bluez", "org.bluez.AgentManager1", "RequestDefaultAgent",
+		g_variant_new("(o)", AGENT_PATH), NULL, G_DBUS_CALL_FLAGS_NONE, 5000, NULL, discovery_done, NULL);
+}
+
 static void register_agent(void)
 {
 	static const GDBusInterfaceVTable vt = { agent_call, NULL, NULL, { 0 } };
 	GDBusNodeInfo *info;
-	GVariant *r;
 	if (agent_id || !bus)
 		return;
 	info = g_dbus_node_info_new_for_xml(agent_xml, NULL);
@@ -863,14 +984,9 @@ static void register_agent(void)
 	g_dbus_node_info_unref(info);
 	if (!agent_id)
 		return;
-	r = g_dbus_connection_call_sync(bus, BLUEZ, "/org/bluez", "org.bluez.AgentManager1", "RegisterAgent",
-		g_variant_new("(os)", AGENT_PATH, "KeyboardDisplay"), NULL, G_DBUS_CALL_FLAGS_NONE, 5000, NULL, NULL);
-	if (r)
-		g_variant_unref(r);
-	r = g_dbus_connection_call_sync(bus, BLUEZ, "/org/bluez", "org.bluez.AgentManager1", "RequestDefaultAgent",
-		g_variant_new("(o)", AGENT_PATH), NULL, G_DBUS_CALL_FLAGS_NONE, 5000, NULL, NULL);
-	if (r)
-		g_variant_unref(r);
+	g_dbus_connection_call(bus, BLUEZ, "/org/bluez", "org.bluez.AgentManager1", "RegisterAgent",
+		g_variant_new("(os)", AGENT_PATH, "KeyboardDisplay"), NULL, G_DBUS_CALL_FLAGS_NONE, 5000, NULL,
+		agent_registered, NULL);
 }
 
 static void bluez_appeared(GDBusConnection *c, const char *name, const char *owner, gpointer data)
@@ -890,7 +1006,7 @@ static GtkWidget *message_page(const char *icon, const char *title, const char *
 	gtk_widget_set_halign(box, GTK_ALIGN_CENTER);
 	gtk_widget_set_margin_start(box, 24);
 	gtk_widget_set_margin_end(box, 24);
-	GtkWidget *img = gtk_image_new_from_icon_name(icon);
+	GtkWidget *img = gtk_image_new_from_icon_name(themed(icon));
 	gtk_image_set_pixel_size(GTK_IMAGE(img), 64);
 	gtk_widget_add_css_class(img, "dim-label");
 	gtk_box_append(GTK_BOX(box), img);
@@ -970,8 +1086,8 @@ static void activate(GtkApplication *a, gpointer data)
 	gtk_box_append(GTK_BOX(content), mine);
 	others_box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
 	gtk_box_append(GTK_BOX(others_box), section_title("Other devices"));
-	spinner = gtk_spinner_new();
-	gtk_spinner_start(GTK_SPINNER(spinner));
+	spinner = gtk_label_new("Searching…");
+	gtk_widget_add_css_class(spinner, "dim-label");
 	gtk_widget_set_margin_top(spinner, 8);
 	gtk_box_append(GTK_BOX(others_box), spinner);
 	gtk_box_append(GTK_BOX(content), others_box);
@@ -1075,6 +1191,7 @@ int main(int argc, char **argv)
 	}
 	GError *err = NULL;
 	busy = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, g_free);
+	cancelled = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, NULL);
 	if (!connect_bus(&err)) {
 		fprintf(stderr, "tiny-tooth: %s\n", err ? err->message : "no system bus");
 		g_clear_error(&err);
