@@ -33,7 +33,7 @@
 #define DROPBEAR_ECDSA 1
 
 /* SFTP server path */
-#define SFTPSERVER_PATH "/usr/lib/ssh/sftp-server"
+#define SFTPSERVER_PATH "/usr/lib/dropbear/sftp-server"
 
 /* Spend a small amount of bytes for an increase in performance */
 #define DROPBEAR_SMALL_CODE 0

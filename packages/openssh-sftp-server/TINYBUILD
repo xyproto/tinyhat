@@ -1,0 +1,23 @@
+pkgname = openssh-sftp-server
+pkgver = 10.6p2
+pkgrel = 1
+pkgdesc = 'The SFTP server from OpenSSH, so that scp, sftp and file managers work with dropbear'
+arch = i486 i686 x86_64 x86_64_v3 aarch64
+url = https://www.openssh.com/portable.html
+nvchecker = source=regex url=https://cdn.openbsd.org/pub/OpenBSD/OpenSSH/portable/ regex=openssh-([\d.p]+)\.tar\.gz
+license = SSH-OpenSSH
+depends = glibc
+source = "https://cdn.openbsd.org/pub/OpenBSD/OpenSSH/portable/openssh-$pkgver.tar.gz"
+sha256sums = 9ae44872090cf2f06b3cf9ff147e7f16f309671340763ed2f99248398ae29d5b
+
+build {
+    cd openssh-$pkgver
+    ./configure --prefix=/usr --libexecdir=/usr/lib/dropbear --without-openssl --without-zlib
+    make sftp-server
+}
+
+package {
+    cd openssh-$pkgver
+    install -Dm755 sftp-server "$pkgdir/usr/lib/dropbear/sftp-server"
+    install -Dm644 LICENCE "$pkgdir/usr/share/licenses/$pkgname/LICENCE"
+}
