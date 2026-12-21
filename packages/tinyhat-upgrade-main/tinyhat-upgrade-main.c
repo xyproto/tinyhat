@@ -729,7 +729,7 @@ static void finish(const char *headline)
 		g_string_append_printf(text, "\nThe disk got full in %s while building. Free up some space there and try again.", full_disk);
 	const char *restart[] = { "glibc", "systemd*", "linux*", "dbus*", "tinyhat-system", "tinyhat-mountroot", "kmscon", "seatd", "iwd", "bluez*",
 		"pipewire*", "wireplumber", "mesa", "libdrm", "filesystem", NULL };
-	const char *relogin[] = { "dwl", "wlroots*", "tinyhat-desktop", "tinyhat-gtk-theme", "fuzzel", "foot", "gtk4", "glib2", "wayland", "libinput",
+	const char *relogin[] = { "dwl", "wlroots*", "tinyhat-desktop", "tinyhat-gtk-theme", "tiny-menu", "foot", "gtk4", "glib2", "wayland", "libinput",
 		"pixman", "fcft", "swaylock", "tinyhat-notify", NULL };
 	if (any_named(names, restart))
 		g_string_append(text, "\nRestart the computer to start using the new versions.");

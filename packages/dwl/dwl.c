@@ -9501,8 +9501,8 @@ launcheropen(void)
 void
 spawn(const Arg *arg)
 {
-	static const char *const fuzzelcmd[] = { "fuzzel", NULL };
-	static const Arg direct = { .v = fuzzelcmd };
+	static const char *const menucmd[] = { "tiny-menu", NULL };
+	static const Arg direct = { .v = menucmd };
 	const char *const *argv = arg->v;
 	const char *base = strrchr(argv[0], '/');
 	int plain = (!strcmp(base ? base + 1 : argv[0], "tinyhat-menu") && !argv[1])

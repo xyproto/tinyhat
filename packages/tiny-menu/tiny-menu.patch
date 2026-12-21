@@ -1,0 +1,22 @@
+diff --git a/tiny-menu.c b/tiny-menu.c
+index 77389f5..e93c2b3 100644
+--- a/tiny-menu.c
++++ b/tiny-menu.c
+@@ -1430,7 +1430,7 @@ static void relayout(void) {
+   }
+   lines = opt.lines > 0 ? opt.lines : cfg.lines;
+   if (opt.dmenu && opt.minimal && nitems < lines)
+-    lines = nitems > 0 ? nitems : 1;
++    lines = nitems;
+   if (opt.promptonly)
+     lines = 0;
+   int margin = 2 * (opt.ym > 0 ? opt.ym : 8);
+@@ -3024,7 +3024,7 @@ int main(int argc, char **argv) {
+   surf = wl_compositor_create_surface(comp);
+   wl_surface_add_listener(surf, &surf_listener, NULL);
+   lsurf = zwlr_layer_shell_v1_get_layer_surface(
+-      lsh, surf, NULL, ZWLR_LAYER_SHELL_V1_LAYER_OVERLAY, "tiny-menu");
++      lsh, surf, NULL, ZWLR_LAYER_SHELL_V1_LAYER_OVERLAY, "launcher");
+   zwlr_layer_surface_v1_add_listener(lsurf, &l_listener, NULL);
+   zwlr_layer_surface_v1_set_size(lsurf, W, H);
+   zwlr_layer_surface_v1_set_anchor(lsurf, opt.anchor);

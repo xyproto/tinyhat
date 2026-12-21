@@ -91,7 +91,7 @@ EOF
 		tinyhat-notice "No Wi-Fi networks were found" 6
 		exit 1
 	fi
-	i=$(printf '%s' "$lines" | fuzzel --dmenu --index --only-match --minimal-lines --lines 12 --prompt "Wi-Fi ❯ ") || exit 0
+	i=$(printf '%s' "$lines" | tiny-menu --dmenu --index --only-match --minimal-lines --lines 12 --prompt "Wi-Fi ❯ ") || exit 0
 	path=$(printf '%s' "$paths" | sed -n "$((i + 1))p")
 	[ -n "$path" ] || exit 0
 	if [ "$path" = "$connected" ]; then
@@ -103,7 +103,7 @@ EOF
 
 connected_menu() {
 	name=$(prop "$1" net.connman.iwd.Network Name)
-	case $(printf 'Disconnect\nForget %s\n' "$name" | fuzzel --dmenu --index --only-match --minimal-lines --prompt "$name ❯ ") in
+	case $(printf 'Disconnect\nForget %s\n' "$name" | tiny-menu --dmenu --index --only-match --minimal-lines --prompt "$name ❯ ") in
 	0) busctl --system call net.connman.iwd "$station" net.connman.iwd.Station Disconnect >/dev/null ;;
 	1)
 		known=$(prop "$1" net.connman.iwd.Network KnownNetwork)
@@ -152,7 +152,7 @@ join_network() {
 	for try in 1 2 3; do
 		prompt="Password for $name ❯ "
 		[ "$try" = 1 ] || prompt="Wrong password? Try again ❯ "
-		pw=$(fuzzel --dmenu --prompt-only "$prompt" --password) || exit 0
+		pw=$(tiny-menu --dmenu --prompt-only "$prompt" --password) || exit 0
 		[ -n "$pw" ] || exit 0
 		case ${#pw} in
 		[0-7]) tinyhat-notice "Wi-Fi passwords are at least 8 characters long" 5; continue ;;
