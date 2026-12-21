@@ -609,15 +609,7 @@ function adv.keypressed(key)
     end
 end
 
-local function outlined(text, x, y, width, align, color)
-    love.graphics.setColor(0, 0, 0)
-    for dx = -1, 1 do
-        for dy = -1, 1 do
-            if dx ~= 0 or dy ~= 0 then
-                love.graphics.printf(text, x + dx, y + dy, width, align)
-            end
-        end
-    end
+local function printText(text, x, y, width, align, color)
     love.graphics.setColor(color or { 1, 1, 1 })
     love.graphics.printf(text, x, y, width, align)
 end
@@ -631,7 +623,7 @@ local function drawSpeech()
     local _, lines = font:getWrap(speech.text, width)
     local y = math.max(4, top - #lines * font:getHeight())
     x = math.max(4, math.min(adv.width - width - 4, x - width / 2))
-    outlined(speech.text, x, y, width, "center", who.color or { 1, 1, 0.6 })
+    printText(speech.text, x, y, width, "center", who.color or { 1, 1, 0.6 })
 end
 
 local function drawBar()
@@ -665,7 +657,7 @@ local function drawEditor()
         love.graphics.setColor(0.3, 0.9, 1)
         love.graphics.rectangle("line", dragStart[1] + 0.5, dragStart[2] + 0.5, mouseX - dragStart[1], mouseY - dragStart[2])
     end
-    outlined("Editor: drag to copy a rectangle, click to copy a point, F2 to play", 0, adv.height - adv.barHeight - 20, adv.width, "center", { 0.6, 1, 1 })
+    printText("Editor: drag to copy a rectangle, click to copy a point, F2 to play", 0, adv.height - adv.barHeight - 20, adv.width, "center", { 0.6, 1, 1 })
 end
 
 function adv.draw()
@@ -691,10 +683,10 @@ function adv.draw()
         drawSpeech()
     end
     if label then
-        outlined(label, 0, 6, adv.width, "center")
+        printText(label, 0, 6, adv.width, "center")
     end
     if notice then
-        outlined(notice.text, 0, adv.height - adv.barHeight - 40, adv.width - 8, "right", { 0.6, 1, 0.6 })
+        printText(notice.text, 0, adv.height - adv.barHeight - 40, adv.width - 8, "right", { 0.6, 1, 0.6 })
     end
     if held then
         love.graphics.setColor(1, 1, 1)
@@ -705,7 +697,7 @@ function adv.draw()
         love.graphics.rectangle("fill", 0, 0, adv.width, adv.height)
         love.graphics.setFont(bigFont)
         local _, lines = bigFont:getWrap(ending, adv.width - 40)
-        outlined(ending, 20, (adv.height - #lines * bigFont:getHeight()) / 2, adv.width - 40, "center", { 1, 0.85, 0.4 })
+        printText(ending, 20, (adv.height - #lines * bigFont:getHeight()) / 2, adv.width - 40, "center", { 1, 0.85, 0.4 })
         love.graphics.setFont(font)
     end
     love.graphics.setScissor()
