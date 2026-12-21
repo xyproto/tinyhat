@@ -298,6 +298,7 @@ struct Monitor {
 	int taskx[33], ntasks, taskhover, titlex0, titlex1;
 	int volx0, volx1;
 	int btx0, btx1;
+	int sshx0, sshx1;
 	int wifix0, wifix1;
 	int padx0, padx1;
 	int clockx0, clockx1;
@@ -402,6 +403,7 @@ static KeyboardGroup *createkeyboardgroup(void);
 static void createlayersurface(struct wl_listener *listener, void *data);
 static void createlocksurface(struct wl_listener *listener, void *data);
 static void createmon(struct wl_listener *listener, void *data);
+static void savedrotation(const char *name, struct wlr_output_state *state);
 static int usablemode(struct wlr_output *wlr_output, struct wlr_output_state *state);
 static void createnotify(struct wl_listener *listener, void *data);
 static void createpointer(struct wlr_pointer *pointer);
@@ -1922,6 +1924,8 @@ handheldupdate(void)
 		wallupdate();
 }
 
+static void hotkeypad(void);
+
 static void
 padclose(int i)
 {
@@ -1935,14 +1939,16 @@ padread(int fd, unsigned int mask, void *data)
 {
 	struct js_event e[16];
 	ssize_t n;
-	int i, pressed = 0;
+	int i, pressed = 0, button = 0;
 
 	for (i = 0; i < npads && pads[i].fd != fd; i++);
 	while ((n = read(fd, e, sizeof(e))) > 0)
 		for (size_t j = 0; j < (size_t)n / sizeof(e[0]); j++)
 			if (!(e[j].type & JS_EVENT_INIT) && ((e[j].type & JS_EVENT_BUTTON && e[j].value)
-					|| (e[j].type & JS_EVENT_AXIS && abs(e[j].value) > 24000)))
+					|| (e[j].type & JS_EVENT_AXIS && abs(e[j].value) > 24000))) {
 				pressed = 1;
+				button |= !!(e[j].type & JS_EVENT_BUTTON);
+			}
 	if (i < npads && ((n < 0 && errno != EAGAIN) || n == 0 || mask & (WL_EVENT_HANGUP | WL_EVENT_ERROR))) {
 		padclose(i);
 		handheldupdate();
@@ -1950,6 +1956,8 @@ padread(int fd, unsigned int mask, void *data)
 	}
 	if (pressed)
 		inputseen(2);
+	if (button)
+		hotkeypad();
 	return 0;
 }
 
@@ -2694,6 +2702,10 @@ buttonpress(struct wl_listener *listener, void *data)
 					spawn(&(Arg){.v = (const char *[]){ "tinyhat-mixer", NULL }});
 					return;
 				}
+				if (event->button == BTN_RIGHT && selmon->sshx1 > selmon->sshx0 && cx >= selmon->sshx0 && cx < selmon->sshx1) {
+					spawn(&(Arg){.v = (const char *[]){ "tinyhat-ssh", NULL }});
+					return;
+				}
 				if (event->button == BTN_LEFT && selmon->btx1 > selmon->btx0 && cx >= selmon->btx0 && cx < selmon->btx1) {
 					spawn(&(Arg){.v = (const char *[]){ "tiny-tooth", NULL }});
 					return;
@@ -3361,6 +3373,7 @@ createmon(struct wl_listener *listener, void *data)
 			break;
 		}
 	}
+	savedrotation(wlr_output->name, &state);
 	confmon(m);
 
 	/* The mode is a tuple of (width, height, refresh rate), and each
@@ -4426,6 +4439,8 @@ statusitems(Monitor *m, int x, char *s, int draw)
 				m->fanx0 = x;
 			if (draw && kind == 'T')
 				m->btx0 = x;
+			if (draw && kind == 'K')
+				m->sshx0 = x;
 			if (draw && kind == 'W')
 				m->wifix0 = x;
 			if (draw)
@@ -4446,9 +4461,9 @@ statusitems(Monitor *m, int x, char *s, int draw)
 				case 'H': snprintf(t, sizeof(m->tips[0]), "The computer is too hot"); break;
 				case 'K':
 					if (*text)
-						snprintf(t, sizeof(m->tips[0]), "The SSH server is running (%s)", text);
+						snprintf(t, sizeof(m->tips[0]), "The SSH server is running (%s, right click to stop it)", text);
 					else
-						snprintf(t, sizeof(m->tips[0]), "The SSH server is running");
+						snprintf(t, sizeof(m->tips[0]), "The SSH server is running (right click to stop it)");
 					break;
 				case 'F': snprintf(t, sizeof(m->tips[0]), "Fan: %s (click to change)", text); break;
 				case 'T':
@@ -4474,6 +4489,8 @@ statusitems(Monitor *m, int x, char *s, int draw)
 				m->fanx1 = x;
 			if (draw && kind == 'T')
 				m->btx1 = x;
+			if (draw && kind == 'K')
+				m->sshx1 = x;
 			if (draw && kind == 'W')
 				m->wifix1 = x;
 			if (pad && kind == 'T') {
@@ -4547,7 +4564,7 @@ drawstext(Monitor *m, int x, char *s)
 {
 	m->ntips = 0;
 	if (stickgone) {
-		snprintf(m->tips[0], sizeof(m->tips[0]), "The USB stick was removed: click to power off, right click to restart");
+		snprintf(m->tips[0], sizeof(m->tips[0]), "The boot drive was removed: click to power off, right click to restart");
 		m->tipx[0][0] = 0;
 		m->tipx[0][1] = MENUW(m);
 		m->ntips = 1;
@@ -5745,6 +5762,13 @@ hotkeyhide(void)
 		wl_event_source_timer_update(hk.timer, 0);
 }
 
+static void
+hotkeypad(void)
+{
+	if (hk.node && nowms() > hk.shown + 400)
+		hotkeyhide();
+}
+
 static int
 hotkeyclick(double x, double y)
 {
@@ -5824,7 +5848,7 @@ hotkeyshow(Client *c)
 	uint32_t ink = 0x1a1b26ff, paper = 0xfdf6e3ff, head = colors[SchemeSel][ColBg], cap = 0xffffffff;
 	pid_t pid = clientpid(c);
 	int n = 0, kw = 0, aw = 0, rh, pad = 6, gap = 8, tw, fw, y;
-	const char *foot = "Shown once - press a key or click to hide";
+	const char *foot = "Shown once - press a key, a button or click to hide";
 	const char *base;
 	ssize_t len;
 	FILE *fp;
@@ -6262,21 +6286,27 @@ wallhelp(Monitor *m)
 static void
 wallgone(Monitor *m)
 {
+	static const char *skull[] = {
+		".....XXXXXX.....", "...XXXXXXXXXX...", "..XXXXXXXXXXXX..", ".XXXXXXXXXXXXXX.", ".XXXXXXXXXXXXXX.",
+		"XXX....XX....XXX", "XX.....XX.....XX", "XX.....XX.....XX", "XXX...XXXX...XXX", ".XXXXXX..XXXXXX.",
+		"..XXXXX..XXXXX..", "...XXXXXXXXXX...", "...X.X.XX.X.X...", "...XXXXXXXXXX...", "....X.X..X.X....",
+	};
 	double s = m->wlr_output->scale;
-	int W = (int)(m->m.width * s), H = (int)(m->m.height * s), n = MIN(W, H) / 2, t = MAX(2, n / 7);
-	pixman_color_t red = convert_color(0x922424ff);
+	int W = (int)(m->m.width * s), H = (int)(m->m.height * s), rows = LENGTH(skull), u = MIN(W, H) / 2 / rows;
+	pixman_color_t bone = convert_color(0xe6dccaff);
 	WallBuffer *b;
 
-	if (n < 8)
+	if (u < 1)
 		return;
-	b = wallbuffer(n, n, 0);
-	pixman_image_fill_rectangles(PIXMAN_OP_SRC, b->image, &(pixman_color_t){ 0 }, 1, &(pixman_rectangle16_t){ 0, 0, n, n });
-	for (int y = 0; y < n; y++) {
-		int x = y * (n - t) / (n - 1);
-		pixman_image_fill_rectangles(PIXMAN_OP_SRC, b->image, &red, 2, (pixman_rectangle16_t[]){
-			{ x, y, t, 1 }, { n - t - x, y, t, 1 } });
-	}
-	wallplace(b, m, (W - n) / 2, (H - n) / 2);
+	b = wallbuffer(16 * u, rows * u, 0);
+	pixman_image_fill_rectangles(PIXMAN_OP_SRC, b->image, &(pixman_color_t){ 0 }, 1,
+		&(pixman_rectangle16_t){ 0, 0, 16 * u, rows * u });
+	for (int r = 0; r < rows; r++)
+		for (int c = 0; c < 16; c++)
+			if (skull[r][c] == 'X')
+				pixman_image_fill_rectangles(PIXMAN_OP_SRC, b->image, &bone, 1,
+					&(pixman_rectangle16_t){ c * u, r * u, u, u });
+	wallplace(b, m, (W - 16 * u) / 2, (H - rows * u) / 2);
 }
 
 static int
@@ -6406,7 +6436,7 @@ drawbar(Monitor *m)
 	if (m == selmon) { /* status is only drawn on selected monitor */
 		drwl_setscheme(m->drw, colors[SchemeStatus]);
 		tw = statusw(m);
-		m->volx0 = m->volx1 = m->btx0 = m->btx1 = m->wifix0 = m->wifix1 = m->padx0 = m->padx1 = m->fanx0 = m->fanx1 = m->quietx0 = m->quietx1 = m->clockx0 = m->clockx1 = m->nlaunch = m->ntray = 0;
+		m->volx0 = m->volx1 = m->btx0 = m->btx1 = m->sshx0 = m->sshx1 = m->wifix0 = m->wifix1 = m->padx0 = m->padx1 = m->fanx0 = m->fanx1 = m->quietx0 = m->quietx1 = m->clockx0 = m->clockx1 = m->nlaunch = m->ntray = 0;
 		drwl_rect(m->drw, m->b.width - tw, 0, tw, m->b.height, 1, 1);
 		drawstext(m, m->b.width - tw, stext);
 	}
@@ -8817,6 +8847,26 @@ gamemodefor(Monitor *m, struct wlr_output_mode *cur, int low)
 }
 
 enum { GameEnterMs = 1, GameLeaveMs = 3000, GameGapMs = 2000, GameLockMs = 1000, GameFlipMs = 6000, GameFlipMax = 6 };
+
+static void
+savedrotation(const char *name, struct wlr_output_state *state)
+{
+	static const struct { const char *s; enum wl_output_transform t; } map[] = {
+		{ "normal", WL_OUTPUT_TRANSFORM_NORMAL }, { "90", WL_OUTPUT_TRANSFORM_90 },
+		{ "180", WL_OUTPUT_TRANSFORM_180 }, { "270", WL_OUTPUT_TRANSFORM_270 },
+	};
+	char path[PATH_MAX], out[64], val[16];
+	FILE *f;
+	confpath(path, sizeof(path), "/tinyhat/rotation");
+	if (!(f = fopen(path, "r")))
+		return;
+	while (fscanf(f, "%63s %15s", out, val) == 2)
+		if (!strcmp(out, name))
+			for (size_t i = 0; i < LENGTH(map); i++)
+				if (!strcmp(val, map[i].s))
+					wlr_output_state_set_transform(state, map[i].t);
+	fclose(f);
+}
 
 static int
 wantsletterbox(Monitor *m)
