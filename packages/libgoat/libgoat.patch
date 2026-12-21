@@ -1,0 +1,64 @@
+diff --git a/goat.c b/goat.c
+index 1decace..d2fee57 100644
+--- a/goat.c
++++ b/goat.c
+@@ -95,7 +95,10 @@ goat *goat_window_of(goat *g) {
+ 
+ goat *goat_parent(goat *g) { return g ? g->parent : NULL; }
+ 
+-static void dirty(goat *g) { goat__wl_dirty(goat_window_of(g)); }
++static void dirty(goat *g) {
++  if (g && g->kind != K_TIMER && g->kind != K_WATCH)
++    goat__wl_dirty(goat_window_of(g));
++}
+ 
+ void goat_redraw(goat *g) { dirty(g); }
+ 
+@@ -739,13 +742,15 @@ static void hover(goat *win, goat *t) {
+   goat *old = win->hover;
+   win->hover = t;
+   if (old) {
+-    dirty(old);
+-    if (!builtin(old))
++    if (builtin(old))
++      dirty(old);
++    else
+       emit(old, GOAT_LEAVE);
+   }
+   if (t) {
+-    dirty(t);
+-    if (!builtin(t))
++    if (builtin(t))
++      dirty(t);
++    else
+       emit(t, GOAT_ENTER);
+     goat__wl_cursor(cursor_of(t));
+   }
+@@ -997,7 +1002,6 @@ void goat__key(goat *win, uint32_t sym, const char *utf8, int mods,
+ }
+ 
+ void goat__focus(goat *win, bool in) {
+-  dirty(win);
+   emit(win, in ? GOAT_FOCUS : GOAT_UNFOCUS);
+ }
+ 
+diff --git a/wayland.c b/wayland.c
+index c61e2b5..c2a65e6 100644
+--- a/wayland.c
++++ b/wayland.c
+@@ -212,7 +212,6 @@ static void configured(struct win *w, int width, int height) {
+   w->w = width;
+   w->h = height;
+   w->configured = true;
+-  w->dirty = true;
+   if (changed)
+     goat__configure(w->g, width, height);
+ }
+@@ -225,7 +224,6 @@ static void surf_enter(void *d, struct wl_surface *s, struct wl_output *wo) {
+       int oldscale = goat__wl_scale(w->g);
+       double olddpi = goat__wl_dpi(w->g);
+       w->out = o;
+-      w->dirty = true;
+       if (w->configured && (oldscale != goat__wl_scale(w->g) ||
+                             olddpi != goat__wl_dpi(w->g)))
+         goat__configure(w->g, w->w, w->h);
