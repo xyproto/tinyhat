@@ -1,6 +1,6 @@
 pkgname = solitude
 pkgver = 0.1.0
-pkgrel = 2
+pkgrel = 3
 _commit = 421a963058e5497b50fa9f24e9fef7341aa470e9
 _tesserae = a43e56aa7312c1710160acbbe25d383d91046951
 pkgdesc = 'Solitaire card games: Klondike, FreeCell, Spider, Pyramid, Golf, TriPeaks, Yukon and more, ported to SDL3'
@@ -14,12 +14,14 @@ source = (
     "git+https://github.com/liamoc/desktop_games#commit=$_commit"
     "git+https://github.com/liamoc/tesserae#commit=$_tesserae"
     sdl3.patch
+    responsive.patch
     solitude.desktop
 )
 sha256sums = (
     80f657007d4967da6b1f0637acc203a93a629a21bd15adcb53e941c445b52b74
     5cb64ce507c38c5f6f5b2131669bfdaab2cda8a75cab0ede78402fd38970a8f6
     eb724d932dbe4e2714913c63e4a49ba49ac2da2803455dd2e26ec8700d599e9e
+    4e1da5bfbd391a4a790a4314d7586e5852dfc7bbd60ed4c2a8e60d10cfe901c9
     cec573c776b7f640c1e6aa825f8f84b90e8983090ebea1f11b7944b3eb6e130e
 )
 flags = arch
@@ -31,6 +33,7 @@ prepare {
     rm -rf tesserae .cargo
     cp -a ../tesserae tesserae
     patch -Np1 -i ../sdl3.patch
+    patch -Np1 -i ../responsive.patch
     cargo fetch --locked --target "$(rustc --print host-tuple)"
 }
 

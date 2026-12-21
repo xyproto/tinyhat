@@ -1,0 +1,98 @@
+--- a/solitude/src/main.rs
++++ b/solitude/src/main.rs
+@@ -729,7 +729,22 @@
+         table
+     }
+ 
+-    fn draw<'t>(&self, canvas: &mut Canvas<Window>, show_selection: bool, graphics: &GraphicsSet<Texture<'t>>) {
++    fn static_key(&self) -> u64 {
++        use std::hash::{Hash, Hasher};
++        let mut h = std::collections::hash_map::DefaultHasher::new();
++        for i in &self.decks {
++            (&i.cards, i.emblem, i.position).hash(&mut h);
++        }
++        for i in &self.wells {
++            (&i.cards, i.current_trail, i.position).hash(&mut h);
++        }
++        for i in &self.stacks {
++            (&i.cards, i.hidden_point, i.frame_visible, i.position).hash(&mut h);
++        }
++        h.finish()
++    }
++
++    fn draw_static<'t>(&self, canvas: &mut Canvas<Window>, graphics: &GraphicsSet<Texture<'t>>) {
+         graphics.table.draw(canvas,(0,0));
+         for i in &self.decks {
+             i.draw(canvas,graphics)
+@@ -740,6 +755,19 @@
+         for i in &self.stacks {
+             i.draw(canvas,graphics)
+         }
++    }
++
++    fn draw<'t>(&self, canvas: &mut Canvas<Window>, show_selection: bool, graphics: &GraphicsSet<Texture<'t>>, cache: &mut Texture<'t>, cache_key: &mut Option<u64>) {
++        let key = self.static_key();
++        if *cache_key != Some(key) {
++            canvas.with_texture_canvas(cache, |c| {
++                c.clear();
++                self.draw_static(c, graphics);
++            }).unwrap();
++            *cache_key = Some(key);
++        }
++        let (w, h) = (cache.width(), cache.height());
++        canvas.copy(cache, None, Rect::new(0, 0, w, h)).unwrap();
+         for (x,i) in &self.animations {
+             x.draw(canvas,graphics, *i)
+         }
+@@ -755,12 +783,9 @@
+         }
+     }
+ 
+-    fn tick(&mut self) -> Vec<(Animation,u32)> {
+-        for (x,i) in &mut self.animations {
+-            *i+=1;            
+-            if *i == x.time {
+-            
+-            }
++    fn tick(&mut self, frames: u32) -> Vec<(Animation,u32)> {
++        for (_,i) in &mut self.animations {
++            *i += frames;
+         }
+         let (done, v): (Vec<_>, Vec<_>) = self.animations.drain(..).partition(|(x,i)| *i >= x.time );
+         self.animations = v;
+@@ -931,12 +956,16 @@
+     let mut rate_limiter = FPSManager::new();
+     rate_limiter.set_framerate(60).unwrap();
+     let mut micro_mode = false;
++    let mut last_tick: Option<std::time::Instant> = None;
++    let mut table_cache = texture_creator.create_texture_target(None, tw, th).unwrap();
++    table_cache.set_blend_mode(BlendMode::None);
++    let mut table_key: Option<u64> = None;
+     loop {
+         if let Some((cards,_)) = &attached_cards {
+-            table.draw(&mut canvas, false, &graphics_set);
++            table.draw(&mut canvas, false, &graphics_set, &mut table_cache, &mut table_key);
+             Stack::draw_cards(&cards, 0, false, (mx + grab_offset.0,my + grab_offset.1), &mut canvas, &graphics_set);
+         } else {
+-            table.draw(&mut canvas,true,&graphics_set);
++            table.draw(&mut canvas, true, &graphics_set, &mut table_cache, &mut table_key);
+         }
+         move_count_gfx.draw_rect(0, 0, 4, 1, Tile {fg: TRANSPARENT, bg: TRANSPARENT, index:0});
+         move_count_gfx.draw_text(&table.move_count.to_string(), &graphics_set.tile_set , 0, 0, WHITE, TRANSPARENT);
+@@ -959,11 +988,15 @@
+         canvas.present();
+         if table.animations.len() > 0 {
+             rate_limiter.delay();
+-            let animations = table.tick();
++            let now = std::time::Instant::now();
++            let frames = last_tick.map_or(1, |t| ((now - t).as_secs_f32() * 60.0).round().max(1.0) as u32);
++            last_tick = Some(now);
++            let animations = table.tick(frames);
+             for i in animations {
+                 (i.0.and_then)(&mut table);
+             }
+         } else {
++            last_tick = None;
+             let mut event_happened = false;
+             while !event_happened {
+                 for mut event in event_pump.poll_iter() {
