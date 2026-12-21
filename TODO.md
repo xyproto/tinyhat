@@ -3,28 +3,32 @@
 ### For 1.0.12
 
 - [ ] Make 32-bit Windows programs that import `api-ms-win-crt-*` (UCRT) start on aarch64 with `tinywine`.
-- [ ] Also add comments about 2x ctrl-space at the top of the Win16, Win32 and Win64 example programs + all the other example programs.
-- [ ] Make the Win16 example program compile and run from Orbiton.
-- [ ] When the boot SD card or USB stick is pulled out while Tiny Hat runs, draw a skull (like the skull emoji) on the dwl background.
 - [ ] Let dwl decorate Wine windows. Patch winewayland to hide the Wine-drawn caption and border (keeping menu bars),
-      like winex11's `Decorated` mode, with a registry switch to get the Wine caption back.
+      like winex11's `Decorated` mode, with a registry switch to get the Wine caption back. win32u already does the
+      work (`get_visible_rect`, `decorated_mode` from `HKCU\Software\Wine\X11 Driver` "Decorated", also per app
+      in AppDefaults): winewayland only needs a `pGetWindowStyleMasks` like `X11DRV_GetWindowStyleMasks` (top-level
+      windows with WS_CAPTION, not tool or layered windows). dwl tabs are off by default, so dwl must then give
+      these windows a title tab with a close button, or they lose their only title bar.
 
 ### For 1.0.13
 
-- [ ] In the Piano example, use an FT2 like piano/keyboard layout, with black and white keys.
-- [ ] Right click to stop the ssh server + mouseover text for this.
 - [ ] Find out why the card game Solitude performs horribly (at least on the Sempron) and fix it.
 - [ ] Make the CHIP-8 example run when booting into Orbiton directly, where it now shows only a mouse pointer.
 - [ ] Support JPEG XL everywhere: viewing, thumbnails and saving in every image-capable program (gdk-pixbuf loader for
       GTK4 apps like tinyhat-view and Tiny Hat Files, imlib2's jxl loader, SDL3_image, TinySurf/NetSurfy, LibreSprite,
       GrafX2, raylib), with `.jxl` file associations. libjxl (and highway) are packaged but denied in the image today
       (distro.toml `[deny] image` and the imlib2 `jxl.so` exclude); weigh the size and RAM cost on i486 first.
-- [ ] All applications, both in dwl, fullscreen and launched after booting straigth into Fish or Orbiton,
-      or DOS applications, should quit if alt-shift-w is pressed. This makes alt-shift-w a hotkey that users can rely
-      on for every single Tiny Hat application, for the entire system.
+- [ ] Make alt-shift-w quit programs in the console modes too (dwl closes every window with it, and console fish
+      exits on it): make Orbiton quit on ESC W (xyproto/vt key parsing) and check SDL KMSDRM programs started from
+      the console.
 
 ### For a future version
 
+- [ ] TinySurf on github.com: the hero stays at `opacity:0` because hydration fails. Adding `reportError`, an
+      EventTarget fallback for AbortSignal (`EventTarget.prototype.addEventListener.call(signal, ...)`) and
+      constructable stylesheets (`new CSSStyleSheet()`, `adoptedStyleSheets`) removes every JS error, but then the
+      page needs 47 seconds of QuickJS time before anything shows. The diff is in
+      build/qmt/surf/tinysurf-js-compat.diff; it needs a JS time budget or lazy script execution first.
 - [ ] Add `tinyhat-tiles`, a C+GTK4 or C+SDL3 tile editor that reads and writes Tiled TMJ/TMX
       and exports C arrays for GBA and SNES.
 - [ ] Add a RISC-V (riscv64) release of Tiny Hat.
