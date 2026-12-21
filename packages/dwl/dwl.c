@@ -544,6 +544,7 @@ static void tag(const Arg *arg);
 static void tagmon(const Arg *arg);
 static void tile(Monitor *m);
 static void togglebar(const Arg *arg);
+static void togglehatcolor(const Arg *arg);
 static void togglefloating(const Arg *arg);
 static int stickgone;
 static struct wl_event_source *sticktimer;
@@ -585,6 +586,7 @@ static void *exclusive_focus;
 static Client *focused_client;
 static struct wl_display *dpy;
 static struct wl_event_loop *event_loop;
+static int cyanhat;
 static int hatframe, launchframe, launchpressed = -1, iconwhite, iconlift, heartlogo, logoflip;
 static struct wl_event_source *hattimer, *launchtimer, *menutimer;
 static int menupending;
@@ -1879,6 +1881,7 @@ confinit(void)
 	confdef.rate = repeat_rate;
 	confdef.delay = repeat_delay;
 	infoicon = stateread("info-icon", 1);
+	cyanhat = stateread("cyan-hat", 0);
 	bgstate(path, sizeof(path));
 	if ((f = fopen(path, "r"))) {
 		if (fscanf(f, "%d", &bgindex) != 1)
@@ -2758,7 +2761,7 @@ buttonpress(struct wl_listener *listener, void *data)
 		mods = keyboard ? wlr_keyboard_get_modifiers(keyboard) : 0;
 		if (click == ClkRoot && event->button == BTN_LEFT && !CLEANMASK(mods)) {
 			doodle.active = 1;
-			doodle.shape = doodle.count < 3 ? 0 : doodle.count < 5 ? 1 : doodle.count < 6 ? 2 : 3;
+			doodle.shape = stickgone || doodle.count >= 6 ? 3 : doodle.count < 3 ? 0 : doodle.count < 5 ? 1 : 2;
 			if (doodle.shape != 3) {
 				doodlestop();
 			} else {
@@ -3074,7 +3077,7 @@ commitnotify(struct wl_listener *listener, void *data)
 	if (c->isfullscreen && client_surface(c)->mapped)
 		fsoffset(c);
 	if (c->renderscale > 0)
-		client_set_scale(client_surface(c), c->isfullscreen ? c->renderscale : c->mon ? c->mon->wlr_output->scale : 1);
+		client_set_scale(client_surface(c), c->renderscale);
 
 	if (c->surface.xdg->initial_commit) {
 		/*
@@ -3086,7 +3089,7 @@ commitnotify(struct wl_listener *listener, void *data)
 		applyrules(c);
 		c->renderscale = clientrenderscale(c);
 		if (c->mon) {
-			client_set_scale(client_surface(c), c->renderscale > 0 && c->isfullscreen ? c->renderscale : c->mon->wlr_output->scale);
+			client_set_scale(client_surface(c), c->renderscale > 0 ? c->renderscale : c->mon->wlr_output->scale);
 			client_set_bounds(c, c->mon->w.width * 19 / 20 - 2 * (int)borderpx,
 					c->mon->w.height * 19 / 20 - 2 * (int)borderpx);
 		}
@@ -3804,7 +3807,8 @@ drawlogo(Monitor *m)
 			int rr = logoflip ? 7 - r : r;
 			for (int c = 0; c < 9; c++)
 				if (heart[rr][c] == 'X')
-					inkrect(m, hatframe ? 0xffffffff : rr < 2 && (c == 1 || c == 6) ? 0xf7768eff : 0xd0304aff,
+					inkrect(m, hatframe ? 0xffffffff : rr < 2 && (c == 1 || c == 6) ? (cyanhat ? 0x7dcfffff : 0xf7768eff)
+						: cyanhat ? colors[SchemeSel][ColBg] : 0xd0304aff,
 						hx + c * px, hy + r * px, hx + (c + 1) * px, hy + (r + 1) * px);
 		}
 	} else {
@@ -3815,7 +3819,7 @@ drawlogo(Monitor *m)
 				y1 = s - y0;
 				y0 = t;
 			}
-			inkrect(m, hatframe ? 0xffffffff : hat[r][0] ? 0x494949ff : 0x922424ff, ox + (hat[r][1] - 2) * s / 19, oy + y0,
+			inkrect(m, hatframe ? 0xffffffff : hat[r][0] ? 0x494949ff : cyanhat ? colors[SchemeSel][ColBg] : 0x922424ff, ox + (hat[r][1] - 2) * s / 19, oy + y0,
 				ox + (hat[r][3] - 2) * s / 19, oy + y1);
 		}
 	}
@@ -3829,6 +3833,14 @@ drawlogo(Monitor *m)
 					inkrect(m, feather[r][c] == 'c' ? 0x7dcfffff : 0x1a9e96ff,
 						fx + c * px, fy + r * px, fx + (c + 1) * px, fy + (r + 1) * px);
 	}
+}
+
+static void
+togglehatcolor(const Arg *arg)
+{
+	cyanhat = !cyanhat;
+	statewrite("cyan-hat", cyanhat);
+	drawbars();
 }
 
 static int
@@ -5357,6 +5369,45 @@ doodlespawn(void)
 		memmove(doodle.part, doodle.part + drop, (size_t)(doodle.nparts - drop) * sizeof(*doodle.part));
 		doodle.nparts -= drop;
 	}
+	if (stickgone) {
+		int old = doodle.nparts;
+		while (want-- > 0) {
+			int fresh = doodle.active && doodle.strokepoints > 0 && doodlerand() % 4 != 0;
+			int n = fresh ? MIN(doodle.strokepoints, doodle.npoints) : doodle.npoints;
+			int r = (int)(doodlerand() % n), i = (doodle.firstpoint + doodle.npoints - 1 - r * r / n) % FIREPOINTS;
+			FirePart *p = &doodle.part[doodle.nparts++];
+			float v = doodlefrand();
+			if (old && doodlerand() % 3 == 0) {
+				FirePart *from = &doodle.part[doodlerand() % (uint32_t)old];
+				float a = doodlefrand() * 6.2831853f, sp = 2 + doodlefrand() * 5;
+				p->x = p->xo = from->x;
+				p->y = from->y;
+				p->life = 1;
+				p->fade = 0.05f + v * 0.07f;
+				p->size = 3 + doodlefrand() * 3;
+				p->grow = 0.4f;
+				p->xi = cosf(a) * sp;
+				p->yi = sinf(a) * sp - 2;
+				p->r = 2.2f + doodlefrand() * 0.8f;
+				p->g = 0.5f + doodlefrand() * 0.6f;
+				p->b = 3.5f;
+				continue;
+			}
+			p->x = p->xo = doodle.points[i].x;
+			p->y = doodle.points[i].y;
+			p->life = 1;
+			p->fade = (v * 0.3f + 0.06f) * 0.33f;
+			p->size = 14;
+			p->grow = 2.5f * doodlefrand();
+			p->xi = (doodlefrand() * 20 - 10) * 0.4f;
+			p->yi = (doodlefrand() * 20 - 15) * 0.4f;
+			v = doodlefrand() / 1.7f;
+			p->r = 1 - v * 0.6f;
+			p->g = 0.06f * (1 - v);
+			p->b = 0.05f * (1 - v);
+		}
+		return;
+	}
 	while (want-- > 0) {
 		int fresh = doodle.active && doodle.strokepoints > 0 && doodlerand() % 4 != 0;
 		int n = fresh ? MIN(doodle.strokepoints, doodle.npoints) : doodle.npoints;
@@ -5637,6 +5688,8 @@ doodleend(void)
 		return;
 	doodle.active = 0;
 	padhelpoffer();
+	if (stickgone)
+		return;
 	if (doodle.shape == 3) {
 		doodle.count++;
 		switch (doodleclassify()) {
