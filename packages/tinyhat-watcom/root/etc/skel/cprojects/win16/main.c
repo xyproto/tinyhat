@@ -1,3 +1,4 @@
+// Press Ctrl+Space in this editor to build, or press it twice in rapid succession to build and run it in Wine.
 #define STRICT
 #include <string.h>
 #include <windows.h>

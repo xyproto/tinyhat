@@ -1,3 +1,4 @@
+// Press Ctrl+Space in this editor to build, or press it twice in rapid succession to build and run it.
 #include <SDL3/SDL.h>
 #include <math.h>
 #include <stdlib.h>

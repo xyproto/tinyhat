@@ -4,6 +4,7 @@
 # site: https://github.com/kitao/pyxel
 # license: MIT
 # version: 1.0
+# Press Ctrl+Space in this editor to check it, or press it twice in rapid succession to run it.
 
 import pyxel
 
