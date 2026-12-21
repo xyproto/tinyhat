@@ -1,6 +1,6 @@
 pkgname = tinyhat-onscreen
-pkgver = 0.0.3
-pkgrel = 6
+pkgver = 0.0.4
+pkgrel = 1
 pkgdesc = 'Gamepad pointer, radial launcher and on-screen keyboard for Tiny Hat'
 arch = i486 i686 x86_64 x86_64_v3 aarch64
 url = https://github.com/xyproto/tinyhat-onscreen
@@ -10,17 +10,8 @@ depends = glibc sdl3 wayland cairo libxkbcommon
 makedepends = wayland-protocols
 source = (
     "tinyhat-onscreen-v$pkgver.tar.gz::https://github.com/xyproto/tinyhat-onscreen/archive/v$pkgver.tar.gz"
-    gamepad.patch
 )
-sha256sums = (
-    b709d53fb8831e42c1a8b65eead185b78bf1d8f495c2d8b63379503aecb80816
-    067e59cd820e9e8422f39a83dd8c0ad7d2a3078cf24a6109e7bcc1dffc5fbc8e
-)
-
-prepare {
-    cd tinyhat-onscreen-$pkgver
-    patch -Np1 -i ../gamepad.patch
-}
+sha256sums = a0748f54203b425e39f9e3e6e4e743100eb590537117e73b9c0f301840e12c04
 
 build {
     cd tinyhat-onscreen-$pkgver
