@@ -7,3 +7,6 @@ if status is-login; and test -z "$WAYLAND_DISPLAY"; and isatty stdin
         exec tinyhat-session
     end
 end
+if status is-interactive; and set -q TINYHAT_KMSCON
+    bind alt-W exit
+end
