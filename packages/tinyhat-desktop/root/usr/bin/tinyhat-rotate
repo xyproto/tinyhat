@@ -1,0 +1,32 @@
+#!/bin/sh
+main() {
+	case ${1-} in
+	right) want=90 ;;
+	flip) want=180 ;;
+	left) want=270 ;;
+	normal) want=normal ;;
+	*) echo "usage: ${0##*/} right|flip|left|normal" >&2; exit 2 ;;
+	esac
+	info=$(wlr-randr) || exit 1
+	out=
+	[ -r "${XDG_RUNTIME_DIR:-/nonexistent}/tinyhat-output" ] && read -r out < "$XDG_RUNTIME_DIR/tinyhat-output"
+	printf '%s\n' "$info" | grep -q "^$out " 2>/dev/null || out=
+	[ -n "$out" ] || out=$(printf '%s\n' "$info" | awk '/^[^ ]/ { o = $1 } /^  Enabled: yes/ { print o; exit }')
+	[ -n "$out" ] || exit 1
+	now=$(printf '%s\n' "$info" | awk -v o="$out" '/^[^ ]/ { cur = ($1 == o) } cur && /^  Transform:/ { print $2; exit }')
+	[ "$now" = "$want" ] && want=normal
+	wlr-randr --output "$out" --transform "$want" || exit 1
+	file=${XDG_CONFIG_HOME:-$HOME/.config}/tinyhat/rotation
+	mkdir -p "${file%/*}"
+	others=$([ -r "$file" ] && awk -v o="$out" '$1 != o' "$file")
+	{
+		[ -z "$others" ] || printf '%s\n' "$others"
+		[ "$want" = normal ] || printf '%s %s\n' "$out" "$want"
+	} > "$file.tmp"
+	if [ -s "$file.tmp" ]; then
+		command mv -f "$file.tmp" "$file"
+	else
+		command rm -f "$file.tmp" "$file"
+	fi
+}
+main "$@"; exit
