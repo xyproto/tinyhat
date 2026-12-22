@@ -1,0 +1,12 @@
+[Unit]
+Description=Limit the memory that programs started from the desktop can use together
+DefaultDependencies=no
+Before=user@1000.service systemd-user-sessions.service
+After=local-fs.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/tinyhat/app-memory
+
+[Install]
+WantedBy=multi-user.target

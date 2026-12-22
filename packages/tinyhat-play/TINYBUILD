@@ -1,6 +1,6 @@
 pkgname = tinyhat-play
-pkgver = 1.3.15
-pkgrel = 3
+pkgver = 1.3.18
+pkgrel = 1
 pkgdesc = 'Search for, download and launch homebrew games for classic gaming platforms'
 arch = i486 i686 x86_64 x86_64_v3 aarch64
 url = https://github.com/xyproto/tinyhat-play
@@ -12,18 +12,8 @@ makedepends = fontconfig
 provides = tinyhat-retro tinyhat-games
 conflicts = tinyhat-retro tinyhat-games
 replaces = tinyhat-retro tinyhat-games
-source = (
-    "tinyhat-play-$pkgver.tar.gz::https://github.com/xyproto/tinyhat-play/archive/refs/tags/v$pkgver.tar.gz"
-    notices.patch
-)
-sha256sums = (
-    0626667cbe349d82d8e56d26d159ebbd3f1248dab0d70c1690e24fbdf3e262e8
-    008b61d2f2cf7563596396a426ef6fcb0ad6b0af274bdce49696933dd810b894
-)
-
-prepare {
-    patch -Np1 -d tinyhat-play-$pkgver -i "$srcdir/notices.patch"
-}
+source = "tinyhat-play-$pkgver.tar.gz::https://github.com/xyproto/tinyhat-play/archive/refs/tags/v$pkgver.tar.gz"
+sha256sums = 5f2c513a76a172db47941a755f69ef27870d4c29b595f2e7af025e77e4694a4f
 
 build {
     make -C tinyhat-play-$pkgver

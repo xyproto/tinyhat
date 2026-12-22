@@ -6,15 +6,32 @@ count() {
 stamp() {
 	stat -c %Y /run/earlyoom/killed 2>/dev/null || echo 0
 }
+ramstamp() {
+	stat -c %Y /run/tinyhat/ram-warning 2>/dev/null || echo 0
+}
 mkdir -p /run/tinyhat
 n=0
 s=0
-[ -f "$state" ] && read -r n s <"$state"
+w=0
+[ -f "$state" ] && read -r n s w <"$state"
 m=$(count)
 t=$(stamp)
-echo "$m $t" >"$state"
+r=$(ramstamp)
+echo "$m $t $r" >"$state"
+if [ "$r" != "${w:-0}" ] && [ "$r" != 0 ]; then
+	text=$(head -n 1 /run/tinyhat/ram-warning)
+	for b in /run/user/*/tinyhat-bar; do
+		[ -p "$b" ] || continue
+		runuser -u "$(stat -c %U "$b")" -- env XDG_RUNTIME_DIR="${b%/*}" tinyhat-notice "$text" 20
+	done
+fi
+killed=
 if [ "$t" != "$s" ]; then
-	/usr/lib/tinyhat/oom-notice "$(head -n 1 /run/earlyoom/killed 2>/dev/null)"
+	killed=$(head -n 1 /run/earlyoom/killed 2>/dev/null)
 elif [ "$m" != "$n" ]; then
-	/usr/lib/tinyhat/oom-notice "$(dmesg | sed -n 's/.*Killed process [0-9]* (\(.*\)) total-vm.*/\1/p' | tail -n 1)"
+	killed=$(dmesg | sed -n 's/.*Killed process [0-9]* (\(.*\)) total-vm.*/\1/p' | tail -n 1)
+fi
+if [ -n "$killed" ]; then
+	/usr/lib/tinyhat/oom-notice "$killed"
+	/usr/lib/tinyhat/crashlog "Out of memory: $killed was stopped"
 fi

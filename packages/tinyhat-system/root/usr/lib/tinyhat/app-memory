@@ -1,0 +1,10 @@
+#!/bin/sh
+total=$(awk '/^MemTotal:/ { print $2 * 1024 }' /proc/meminfo)
+[ -n "$total" ] || exit 0
+mib=1048576
+reserve=$((total / 8))
+[ "$reserve" -ge $((160 * mib)) ] || reserve=$((160 * mib))
+max=$((total - reserve))
+[ "$max" -gt $((64 * mib)) ] || exit 0
+mkdir -p /run/systemd/user/app.slice.d
+printf '[Slice]\nMemoryMax=%s\nMemorySwapMax=%s\n' "$max" $((total / 3)) >/run/systemd/user/app.slice.d/50-tinyhat-memory.conf

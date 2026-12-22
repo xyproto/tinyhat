@@ -1,0 +1,14 @@
+#!/bin/sh
+keys=
+mirrors=
+[ -f /etc/pacman.d/gnupg/trustdb.gpg ] || keys=1
+[ -e /var/lib/tinyhat/mirrors-ranked ] || ! command -v tipi >/dev/null || mirrors=1
+[ -n "$keys$mirrors" ] || exit 0
+if [ -n "$keys" ]; then
+	echo ":: Setting up pacman's keyring (once per boot, this can take a minute)..."
+	systemctl start tinyhat-pacman-keys.service
+fi
+if [ -n "$mirrors" ] && tipi -q online >/dev/null 2>&1; then
+	tipi mirrors
+fi
+exit 0

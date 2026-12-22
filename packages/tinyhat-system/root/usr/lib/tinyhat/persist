@@ -182,6 +182,34 @@ hibernated() {
     esac
 }
 
+sleeping_os() {
+    for b in /sys/block/*; do
+        n=${b##*/}
+        case $n in loop* | ram* | zram* | sr* | fd* | "$disk") continue ;; esac
+        removable "$n" && continue
+        for p in "$b/$n"*/partition; do
+            p=${p%/partition}
+            d=/dev/${p##*/}
+            [ -b "$d" ] || continue
+            for off in 4086 8182 16374 32758 65526; do
+                case $(dd if="$d" bs=1 skip=$off count=10 2>/dev/null | tr -d '\000') in
+                S1SUSPEND* | S2SUSPEND* | ULSUSPEND* | LINHIB0001*) return 0 ;;
+                esac
+            done
+            [ "$(blkid -p -s TYPE -o value "$d")" = ntfs ] || continue
+            hostmount "$d" ro || continue
+            case $(head -c 4 /run/tinyhat/host/hiberfil.sys 2>/dev/null) in
+            hibr | HIBR | wake | WAKE)
+                umount /run/tinyhat/host
+                return 0
+                ;;
+            esac
+            umount /run/tinyhat/host
+        done
+    done
+    return 1
+}
+
 probeopts() {
     case $(blkid -p -s TYPE -o value "$1") in
     ext2 | ext3 | ext4) echo ro,noload ;;
@@ -215,6 +243,7 @@ savefile() {
     found=0
     f=/run/tinyhat/host/tinyhat/config.img
     mkdir -p /run/tinyhat/host /run/tinyhat/data
+    sleeping_os && return 1
     for b in /sys/block/*; do
         n=${b##*/}
         case $n in loop* | ram* | zram* | sr* | fd* | "$disk") continue ;; esac

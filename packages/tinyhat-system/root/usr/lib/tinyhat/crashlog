@@ -1,0 +1,27 @@
+#!/bin/sh
+report() {
+	echo "Tiny Hat $(. /etc/os-release && echo "$VERSION_ID"), Linux $(uname -r) $(uname -m)"
+	echo "$(date '+%Y-%m-%d %H:%M:%S'), up $(cut -d' ' -f1 /proc/uptime) s: $1"
+	echo
+	free -m
+	[ -f /run/tinyhat/ram-warning ] && { echo; cat /run/tinyhat/ram-warning; }
+	echo
+	journalctl -b -q -n 80 -o short-monotonic --no-pager 2>/dev/null | cut -c1-200
+}
+
+main() {
+	[ "$(id -u)" = 0 ] || exec doas -n "$0" "$@"
+	read -r dev offset size </run/tinyhat/crashlog 2>/dev/null || exit 0
+	[ -b "$dev" ] && [ "$size" -ge 4096 ] && [ $((offset % 4096)) = 0 ] && [ $((size % 4096)) = 0 ] || exit 0
+	stamp=/run/tinyhat/crashlog.stamp
+	now=$(cut -d. -f1 /proc/uptime)
+	last=$(cat "$stamp" 2>/dev/null || echo -100)
+	[ $((now - last)) -ge 60 ] || exit 0
+	echo "$now" >"$stamp"
+	{
+		printf 'TINYHAT CRASH 1 NEW \n'
+		report "${1:-Unknown problem}" | head -c $((size - 64))
+		head -c "$size" /dev/zero | tr '\0' ' '
+	} | head -c "$size" | dd of="$dev" bs=4096 seek=$((offset / 4096)) count=$((size / 4096)) iflag=fullblock conv=notrunc,fsync status=none
+}
+main "$@"; exit
