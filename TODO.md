@@ -1,12 +1,9 @@
 ## Plans
 
-### For 1.0.12
+### For 1.0.13
 
 - [ ] Make 32-bit Windows programs that import `api-ms-win-crt-*` (UCRT) start on aarch64 with `tinywine`.
 - [ ] Add support for RG351v.
-
-### For 1.0.13
-
 - [ ] Let dwl decorate Wine windows. Patch winewayland to hide the Wine-drawn caption and border (keeping menu bars),
       like winex11's `Decorated` mode, with a registry switch to get the Wine caption back. win32u already does the
       work (`get_visible_rect`, `decorated_mode` from `HKCU\Software\Wine\X11 Driver` "Decorated", also per app
