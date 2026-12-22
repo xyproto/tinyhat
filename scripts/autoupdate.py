@@ -319,7 +319,11 @@ def check_prepare(report):
         log("no build environment (build/.buildroot), so prepare() of the updated packages is not checked")
         return
     log(f"checking prepare() of {len(names)} updated packages")
-    r = subprocess.run(["scripts/patchcheck.sh", *names], cwd=TOP, capture_output=True, text=True)
+    env = dict(os.environ)
+    if "SOURCE_DATE_EPOCH" not in env:
+        git = subprocess.run(["git", "log", "-1", "--format=%ct"], cwd=TOP, capture_output=True, text=True)
+        env["SOURCE_DATE_EPOCH"] = git.stdout.strip() or "315532800"
+    r = subprocess.run(["scripts/patchcheck.sh", *names], cwd=TOP, env=env, capture_output=True, text=True)
     for line in r.stdout.splitlines():
         if ": prepare() failed" in line:
             base = line.split(":", 1)[0]
