@@ -45,7 +45,7 @@ th_prepare() {
 
 # th_space EXTRA_BYTES fails early, with a clear message, if EXTRA_BYTES will not fit next to the packages (tipi checks those)
 th_space() {
-	need=$(($1 + 64 * 1048576))
+	need=$(($1 + 16 * 1048576))
 	have=$(free_bytes /)
 	[ -n "$have" ] || return 0
 	if [ "$have" -lt "$need" ]; then

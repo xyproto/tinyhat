@@ -18,14 +18,19 @@ MonkeyJumpGo (in the menu) plays Go on this PC."
 th_prepare
 if [ -n "$jbrfile" ]; then
 	if [ ! -x "$jbr/bin/java" ]; then
-		th_space $((300 * 1048576)) fontconfig freetype2 alsa-lib libxkbcommon wayland
+		th_space $((140 * 1048576)) fontconfig freetype2 alsa-lib libxkbcommon wayland
 		th_install fontconfig freetype2 alsa-lib libxkbcommon wayland
 		tmp=$(mktemp -d /var/tmp/tinyhat-java.XXXXXX) || fail "Could not make a temporary directory."
 		trap 'rm -rf "$tmp"' EXIT
 		printf '\nDownloading the JetBrains Runtime (Java with Wayland support, 100 MB)...\n'
-		curl -fL --max-time 1800 -o "$tmp/$jbrfile" "https://cache-redirector.jetbrains.com/intellij-jbr/$jbrfile" || fail "Could not download Java."
-		echo "$jbrsum  $tmp/$jbrfile" | sha512sum -c --status || fail "The Java download is damaged. Try again."
-		mkdir "$tmp/x" && bsdtar -xf "$tmp/$jbrfile" -C "$tmp/x" --strip-components 1 || fail "Could not unpack Java."
+		mkfifo "$tmp/pipe" && mkdir "$tmp/x" || fail "Could not make a temporary directory."
+		sha512sum <"$tmp/pipe" >"$tmp/sum" &
+		curl -fL --max-time 1800 "https://cache-redirector.jetbrains.com/intellij-jbr/$jbrfile" | tee "$tmp/pipe" |
+			bsdtar -xf - -C "$tmp/x" --strip-components 1 --exclude '*/lib/server/classes_nocoops.jsa' --exclude '*/lib/ct.sym'
+		ok=$?
+		wait
+		[ "$ok" = 0 ] || fail "Could not download Java."
+		[ "$(cut -d' ' -f1 "$tmp/sum")" = "$jbrsum" ] || fail "The Java download is damaged. Try again."
 		doas rm -rf "$jbr.new" && doas mv "$tmp/x" "$jbr.new" && doas chown -R root:root "$jbr.new" && doas mv "$jbr.new" "$jbr" || fail "Could not install Java."
 	fi
 fi
