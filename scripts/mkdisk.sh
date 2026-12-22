@@ -8,6 +8,14 @@ root=$2
 first=$3
 type=$4
 first_mib=$5
+lead_mib=${8:-1}
+first_flag=
+root_flag=", bootable"
+if [ "${9-}" = first ]; then
+  first_flag=", bootable"
+  root_flag=
+fi
+lead=$((lead_mib * 2048))
 part=$out.part
 content=$(du -sm --apparent-size "$root" | cut -f1)
 part_mib=$((content + content / 32 + 8))
@@ -24,17 +32,17 @@ TEST_DIR=1 TEST_DEV=1 QA_CHECK_FS=xfs "$top/scripts/x86_64-tool.sh" mkfs.xfs -q 
 python3 "$top/scripts/xfsnormalize.py" "$part" "${SOURCE_DATE_EPOCH:?}"
 
 rm -f "$out"
-truncate -s "$((part_mib + first_mib + 1))M" "$out"
+truncate -s "$((part_mib + first_mib + lead_mib))M" "$out"
 if [ "${7-}" = last ]; then
-  first_lba=$((2048 + part_mib * 2048))
-  printf 'label: dos\nlabel-id: 0x7417a700\nstart=%d, size=%d, type=%s\nstart=2048, size=%d, type=83, bootable\n' \
-    "$first_lba" "$((first_mib * 2048))" "$type" "$((part_mib * 2048))" | sfdisk -q "$out"
-  dd if="$part" of="$out" bs=1M seek=1 conv=notrunc status=none
+  first_lba=$((lead + part_mib * 2048))
+  printf 'label: dos\nlabel-id: 0x7417a700\nstart=%d, size=%d, type=%s%s\nstart=%d, size=%d, type=83%s\n' \
+    "$first_lba" "$((first_mib * 2048))" "$type" "$first_flag" "$lead" "$((part_mib * 2048))" "$root_flag" | sfdisk -q "$out"
+  dd if="$part" of="$out" bs=1M seek="$lead_mib" conv=notrunc status=none
 else
-  first_lba=2048
-  printf 'label: dos\nlabel-id: 0x7417a700\nstart=2048, size=%d, type=%s\nstart=%d, type=83, bootable\n' \
-    "$((first_mib * 2048))" "$type" "$((2048 + first_mib * 2048))" | sfdisk -q "$out"
-  dd if="$part" of="$out" bs=1M seek="$((first_mib + 1))" conv=notrunc status=none
+  first_lba=$lead
+  printf 'label: dos\nlabel-id: 0x7417a700\nstart=%d, size=%d, type=%s%s\nstart=%d, type=83%s\n' \
+    "$lead" "$((first_mib * 2048))" "$type" "$first_flag" "$((lead + first_mib * 2048))" "$root_flag" | sfdisk -q "$out"
+  dd if="$part" of="$out" bs=1M seek="$((first_mib + lead_mib))" conv=notrunc status=none
 fi
 dd if="$first" of="$out" bs=512 seek="$first_lba" conv=notrunc status=none
 for s in 0 6; do

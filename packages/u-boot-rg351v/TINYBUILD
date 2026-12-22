@@ -1,0 +1,57 @@
+pkgname = u-boot-rg351v
+pkgver = 2026.10
+_tfa = 2.16.0
+_dtc = 8f48565e5cfedc74d3f7512f1e0188e9d85dc1de
+pkgrel = 1
+pkgdesc = 'U-Boot with TF-A for the Anbernic RG351V, written to the start of its SD card'
+arch = aarch64
+url = https://u-boot.org
+nvchecker = source=github github=u-boot/u-boot prefix=v use_max_tag=true 'include_regex=v[0-9]{4}\.[0-9]{2}'
+license = GPL-2.0-or-later BSD-3-Clause
+makedepends_build = bc bison flex dtc swig python python-pyelftools python-setuptools openssl
+options = '!debug' '!strip'
+source = (
+    "u-boot-$pkgver.tar.gz::https://github.com/u-boot/u-boot/archive/refs/tags/v$pkgver.tar.gz"
+    "tf-a-$_tfa.tar.gz::https://github.com/ARM-software/arm-trusted-firmware/archive/refs/tags/v$_tfa.tar.gz"
+    "dtc-$_dtc.tar.gz::https://github.com/dgibson/dtc/archive/$_dtc.tar.gz"
+    rk3326-anbernic-rg351v-u-boot.dtsi
+    rg351v.config
+)
+sha256sums = (
+    f943a88389c8fd70a6b0d061a88267465e143c7ca6ea2b75837ab20f5b60c739
+    c6b64929bc41877f657699f054cb3ead81c546a1221b691e448e506665eec9dd
+    ff810e48bffc138fe2ff2e76e7bce0b6830046730ec16acefdd1549c31356a18
+    edd710cb8ee11498a4331c8427e294afe6277cab75bcfef6c00bf2414289ecea
+    1c30245f7da2ddb4f44d37bf77e7f09a4741a1d1b8ce71cf3f1914ded739b1f7
+)
+
+_hostenv {
+    unset CFLAGS CXXFLAGS CPPFLAGS LDFLAGS PKG_CONFIG_LIBDIR PKG_CONFIG_SYSROOT_DIR PKG_CONFIG_FDO_SYSROOT_RULES
+    if defined TINYHAT_CROSS {
+        global export PATH = $(string match -v -- /usr/$TINYHAT_CROSS/bin $PATH)
+        global export CROSS_COMPILE = $TINYHAT_CROSS-
+    }
+}
+
+build {
+    _hostenv
+    cd arm-trusted-firmware-$_tfa
+    rmdir contrib/dtc
+    ln -s $srcdir/dtc-$_dtc contrib/dtc
+    make PLAT=px30 DEBUG=0 bl31
+    cd ../u-boot-$pkgver
+    cp ../rk3326-anbernic-rg351v-u-boot.dtsi arch/arm/dts/
+    make odroid-go2_defconfig
+    ./scripts/kconfig/merge_config.sh -m -O . .config ../rg351v.config
+    make olddefconfig
+    grep -qx 'CONFIG_TARGET_EVB_PX30=y' .config
+    grep -qx 'CONFIG_DEFAULT_DEVICE_TREE="rockchip/rk3326-anbernic-rg351v"' .config
+    make BL31=$srcdir/arm-trusted-firmware-$_tfa/build/px30/release/bl31/bl31.elf
+}
+
+package {
+    cd u-boot-$pkgver
+    install -Dm644 u-boot-rockchip.bin -t $pkgdir/usr/lib/u-boot/rg351v/
+    install -Dm644 Licenses/gpl-2.0.txt -t $pkgdir/usr/share/licenses/$pkgname/
+    install -Dm644 ../arm-trusted-firmware-$_tfa/docs/license.rst $pkgdir/usr/share/licenses/$pkgname/LICENSE.tf-a
+}

@@ -33,6 +33,9 @@ _kcflags {
         aarch64-rpi5 {
             echo -mcpu=cortex-a76
         }
+        aarch64-rg351v {
+            echo -mcpu=cortex-a35
+        }
     }
 }
 
@@ -73,6 +76,9 @@ _dtbs {
         rpi5 {
             printf 'broadcom/%s.dtb\n' bcm2712-rpi-5-b bcm2712-d-rpi-5-b
         }
+        rg351v {
+            echo rockchip/rk3326-anbernic-rg351v.dtb
+        }
     }
 }
 
@@ -99,8 +105,10 @@ build {
             frags += ../arm64.fragment
             if string match -q 'rpi*' $_variant {
                 frags += ../rpi.fragment ../$_variant.fragment
-            } else {
+            } else if test $_variant = generic {
                 frags += ../arm64-soc.fragment
+            } else {
+                frags += ../$_variant.fragment
             }
             targets = Image modules $(_dtbs)
         }

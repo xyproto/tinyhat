@@ -1,0 +1,37 @@
+pkgname = linux-tinyhat-rg351v
+_variant = rg351v
+source $here/kernel.tsh
+pkgrel = 1
+pkgdesc = 'The Tiny Hat Linux kernel for the Anbernic RG351V handheld, its modules and the xpadneo driver'
+arch = aarch64
+url = https://www.kernel.org/
+license = GPL-2.0-only
+provides = NTSYNC-MODULE
+makedepends_build = bc bison cpio flex kmod libelf python xz zstd
+options = '!debug' '!strip'
+source = (
+    "linux-$_kver.tar.gz::https://git.kernel.org/torvalds/t/linux-$_kver.tar.gz"
+    "xpadneo-$_xpadneo.tar.gz::https://github.com/atar-axis/xpadneo/archive/refs/tags/v$_xpadneo.tar.gz"
+    common.fragment
+    arm64.fragment
+    rg351v.fragment
+    panic.patch
+    sched.patch
+    kswapd.patch
+    slab_tiny.patch
+    slab_tiny.fragment
+    kcheck.py
+)
+sha256sums = (
+    4e74abad1357a91c265a5ee549d31bb04f79cd80da05d01ab74a490b8e848470
+    084c1ef57b4567c54cb4e4c01c9ae47b180c59a001457ad1e0ed574fdd09b59b
+    cdc34f4309ee1ca56d0664461296ecf88d6ecab750a9848cf8267f856c0e68e0
+    ac0370758be653725a12f580160676ba84f24c1c79f4fc007ae8de487e474005
+    51f2eaae8e3817abde15a778522fc1563687189f1b7731436f504567958ca8dd
+    7fc8ede9d5b9b8c69683a2ce8f952b4d87c3018a701acf2a7f709108d96d5b98
+    1c5c8d973ac13445076b0a47db6e28111de7de3e8fb3f6dd8a67547b8abcb717
+    990976d428f3bd918fe870beea31ddb4266e77c445156cf1739fcfa30af8f537
+    abd3654b2b6eccd7f055b702951448b78687545876cbc520e08daddcb4af0802
+    fdf0ad43ded0e3e12875172d69058d7b46df28ccf5c100655a50e51464a34878
+    32c42d976b23768445c9d05f7826dd8ac9d31ff1275881206d5416bfd56d636a
+)

@@ -731,6 +731,11 @@ def images_ninja(groups):
                     "build/pkg/x86_64/mtools build/pkg/i486/tinyhat-freedos build/version scripts/mkimg-rpi.sh "
                     "scripts/mkbootfat.sh scripts/mkdisk.sh scripts/xfsnormalize.py config/rpi/config.txt config/rpi/cmdline.txt")
             cmd = f"TINYHAT_VERSION=\"$version\" scripts/mkimg-rpi.sh {img}.img build/initramfs-aarch64.img {rootimg} {kernel}"
+        elif "rockchip" in p["boot"]:
+            deps = (f"{kernel} build/initramfs-aarch64.img {rootimg} build/.buildroot build/.buildroot-x86_64 "
+                    f"build/pkg/x86_64/mtools build/pkg/aarch64/u-boot-{name} build/version scripts/mkimg-{name}.sh "
+                    f"scripts/mkbootfat.sh scripts/mkdisk.sh scripts/xfsnormalize.py config/{name}/extlinux.conf")
+            cmd = f"TINYHAT_VERSION=\"$version\" scripts/mkimg-{name}.sh {img}.img build/initramfs-aarch64.img {rootimg} {kernel}"
         else:
             deps = (f"{kernel} build/initramfs-aarch64.img {rootimg} build/.buildroot build/.buildroot-aarch64 "
                     "build/.buildroot-x86_64 build/pkg/x86_64/mtools build/pkg/i486/grub build/pkg/aarch64/grub "
