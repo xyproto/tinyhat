@@ -1,11 +1,11 @@
 #!/bin/sh
 main() {
-	if pkill -x -u "$(id -u)" tiny-menu; then
+	if pkill -x -u "$(id -u)" fuzzel; then
 		sleep 0.2
 	fi
 	if [ "${1-}" = --from-bar ]; then
-		exec tiny-menu --anchor top-left --x-margin 8 --y-margin 5
+		exec fuzzel --line-height=38px --lines=12 --anchor top-left --x-margin 8 --y-margin 5
 	fi
-	exec tiny-menu
+	exec fuzzel --line-height=38px --lines=12
 }
 main "$@"; exit

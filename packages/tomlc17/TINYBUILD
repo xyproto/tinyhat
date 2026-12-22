@@ -1,5 +1,5 @@
 pkgname = tomlc17
-pkgver = R261109
+pkgver = R261116
 pkgrel = 1
 pkgdesc = 'TOML parser library in C17, as a static library'
 arch = i486 i686 x86_64 x86_64_v3 aarch64
@@ -8,7 +8,7 @@ nvchecker = source=github github=cktan/tomlc17 use_max_tag=true 'include_regex=R
 license = MIT
 options = staticlibs
 source = "tomlc17-$pkgver.tar.gz::https://github.com/cktan/tomlc17/archive/refs/tags/$pkgver.tar.gz"
-sha256sums = f4d54c5ac871688582a9d56c88400d245f3846e298169944fb189e5666e25932
+sha256sums = 0a9fd8636cf79a08a01e75cb04a1a62b7e0e689576c2407cc1d571e92df7df4b
 
 build {
     make -C tomlc17-$pkgver/src CFLAGS="$CFLAGS -std=c17 -fpic -DNDEBUG" libtomlc17.a

@@ -1,5 +1,5 @@
 diff --git a/CMakeLists.txt b/CMakeLists.txt
-index 9446788..1333c86 100644
+index f9adfbb..9742bc5 100644
 --- a/CMakeLists.txt
 +++ b/CMakeLists.txt
 @@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.7)
@@ -8,10 +8,10 @@ index 9446788..1333c86 100644
  
 -find_package(SDL2 REQUIRED)
 +find_package(SDL3 REQUIRED CONFIG)
- set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${pt2-clone_SOURCE_DIR}/release/other/")
- 
- if((CMAKE_CXX_COMPILER_ID MATCHES "Clang") OR (CMAKE_CXX_COMPILER_ID MATCHES "GNU"))
-@@ -18,12 +18,7 @@ file(GLOB pt2-clone_SRC
+ if(NOT DEFINED CMAKE_RUNTIME_OUTPUT_DIRECTORY)
+ 	set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${pt2-clone_SOURCE_DIR}/release/other/")
+ endif()
+@@ -20,12 +20,7 @@ file(GLOB pt2-clone_SRC
  )
  
  add_executable(pt2-clone ${pt2-clone_SRC})
@@ -74,7 +74,7 @@ index e7039fd..0e84bba 100644
  	return returnValue;
  }
 diff --git a/src/pt2_audio.c b/src/pt2_audio.c
-index 299986c..c4ee2ba 100644
+index 0928885..00b740b 100644
 --- a/src/pt2_audio.c
 +++ b/src/pt2_audio.c
 @@ -9,7 +9,7 @@
@@ -225,7 +225,7 @@ index f753349..92581b4 100644
  #include <stdbool.h>
  
 diff --git a/src/pt2_header.h b/src/pt2_header.h
-index 63ecdda..913ed77 100644
+index df8d179..b0934cb 100644
 --- a/src/pt2_header.h
 +++ b/src/pt2_header.h
 @@ -1,6 +1,10 @@
@@ -254,7 +254,7 @@ index 4151b11..fc67d47 100644
  #include <stdio.h>
  #include <stdint.h>
 diff --git a/src/pt2_hpc.c b/src/pt2_hpc.c
-index d892468..b903b20 100644
+index c834ee4..39cee55 100644
 --- a/src/pt2_hpc.c
 +++ b/src/pt2_hpc.c
 @@ -16,7 +16,8 @@
@@ -606,7 +606,7 @@ index 855120c..0eda99c 100644
  void renderTextEditCursor(void);
  void removeTextEditCursor(void);
 diff --git a/src/pt2_visuals.c b/src/pt2_visuals.c
-index 7a1f4ad..90801fa 100644
+index 52dec1a..5cf8e6b 100644
 --- a/src/pt2_visuals.c
 +++ b/src/pt2_visuals.c
 @@ -1619,9 +1619,7 @@ void endFPSCounter(void)

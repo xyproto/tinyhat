@@ -1,5 +1,5 @@
 diff --git a/terminal.c b/terminal.c
-index beee1f9..e042676 100644
+index e9e10e8..3a9ca65 100644
 --- a/terminal.c
 +++ b/terminal.c
 @@ -1168,6 +1168,56 @@ static void fdm_client_terminated(
@@ -59,14 +59,14 @@ index beee1f9..e042676 100644
  struct terminal *
  term_init(const struct config *conf, struct fdm *fdm, struct reaper *reaper,
            struct wayland *wayl, const char *foot_exe, const char *cwd,
-@@ -1435,16 +1485,10 @@ term_init(const struct config *conf, struct fdm *fdm, struct reaper *reaper,
+@@ -1441,16 +1491,10 @@ term_init(const struct config *conf, struct fdm *fdm, struct reaper *reaper,
      add_utmp_record(conf, reaper, ptmx);
  
      if (!pty_path) {
 -        /* Start the slave/client */
 -        if ((term->slave = slave_spawn(
--                 term->ptmx, argc, term->cwd, argv, envp, &conf->env_vars,
--                 conf->term, conf->shell, conf->login_shell,
+-                 term->ptmx, slave_argc, term->cwd, slave_argv, slave_envp,
+-                 &conf->env_vars, conf->term, conf->shell, conf->login_shell,
 -                 &conf->notifications)) == -1)
 -        {
 -            goto err;
@@ -74,13 +74,13 @@ index beee1f9..e042676 100644
 -
 -        reaper_add(term->reaper, term->slave, &fdm_client_terminated, term);
 +        term->spawn.pending = true;
-+        term->spawn.argc = argc;
-+        term->spawn.argv = strv_dup((const char *const *)argv);
-+        term->spawn.envp = strv_dup(envp);
++        term->spawn.argc = slave_argc;
++        term->spawn.argv = strv_dup((const char *const *)slave_argv);
++        term->spawn.envp = strv_dup(slave_envp);
      }
  
      /* Guess scale; we're not mapped yet, so we don't know on which
-@@ -1514,6 +1558,9 @@ term_window_configured(struct terminal *term)
+@@ -1520,6 +1564,9 @@ term_window_configured(struct terminal *term)
  
          const bool gamma_correct = wayl_do_linear_blending(term->wl, term->conf);
          LOG_INFO("gamma-correct blending: %s", gamma_correct ? "enabled" : "disabled");
@@ -90,7 +90,7 @@ index beee1f9..e042676 100644
      }
  }
  
-@@ -1950,10 +1997,12 @@ term_destroy(struct terminal *term)
+@@ -1956,6 +2003,8 @@ term_destroy(struct terminal *term)
  
      free(term->foot_exe);
      free(term->cwd);
@@ -99,13 +99,17 @@ index beee1f9..e042676 100644
      free(term->mouse_user_cursor);
      free(term->color_stack.stack);
  
+@@ -1963,7 +2012,7 @@ term_destroy(struct terminal *term)
+         free(term->argv[i]);
+     free(term->argv);
+ 
 -    int ret = EXIT_SUCCESS;
 +    int ret = term->spawn.failed ? EXIT_FAILURE : EXIT_SUCCESS;
  
      if (term->slave > 0) {
          /* We'll deal with this explicitly */
 diff --git a/terminal.h b/terminal.h
-index 32145ca..066a837 100644
+index 3b5bef7..148cc6c 100644
 --- a/terminal.h
 +++ b/terminal.h
 @@ -834,6 +834,14 @@ struct terminal {
@@ -122,4 +126,4 @@ index 32145ca..066a837 100644
 +
      bool grapheme_shaping;
      bool size_notifications;
- };
+ 

@@ -185,12 +185,12 @@ choices() {
 menu() {
 	local list n
 	for _ in $(seq 20); do
-		pgrep -x -u "$(id -u)" tiny-menu >/dev/null || break
+		pgrep -x -u "$(id -u)" fuzzel >/dev/null || break
 		sleep 0.1
 	done
 	list=$(choices)
 	[ -n "$list" ] || { tinyhat-notice "There is no Firefox for this computer" 4; exit 1; }
-	n=$(printf '%s\n' "$list" | cut -f2 | tiny-menu --dmenu --index --minimal-lines --width 100 --prompt "Install Firefox, sizes are approximate ($(freeline)) ❯ ") || exit 0
+	n=$(printf '%s\n' "$list" | cut -f2 | fuzzel --dmenu --index --minimal-lines --width 100 --prompt "Install Firefox, sizes are approximate ($(freeline)) ❯ ") || exit 0
 	exec foot -T "Install Firefox" "$0" --run "$(printf '%s\n' "$list" | sed -n "$((n + 1))p" | cut -f1)"
 }
 

@@ -1,6 +1,6 @@
 pkgname = tinyhat-play
 pkgver = 1.3.15
-pkgrel = 2
+pkgrel = 3
 pkgdesc = 'Search for, download and launch homebrew games for classic gaming platforms'
 arch = i486 i686 x86_64 x86_64_v3 aarch64
 url = https://github.com/xyproto/tinyhat-play
@@ -33,5 +33,8 @@ package {
     make -C tinyhat-play-$pkgver DESTDIR="$pkgdir" PREFIX=/usr install
     sed -i -e 's/^Name=.*/Name=Homebrew Search/' -e 's/^Comment=.*/Comment=Search for freeware and homebrew games by name, then download and play them/' "$pkgdir/usr/share/applications/tinyhat-play.desktop"
     grep -qx 'Name=Homebrew Search' "$pkgdir/usr/share/applications/tinyhat-play.desktop"
+    sed -i 's/^Icon=.*/Icon=system-search/' "$pkgdir/usr/share/applications/tinyhat-play.desktop"
+    sed -i 's/^Icon=.*/Icon=org.gnome.Games/' "$pkgdir/usr/share/applications/tinyhat-games.desktop"
+    grep -qx 'Icon=org.gnome.Games' "$pkgdir/usr/share/applications/tinyhat-games.desktop"
     grep -qx 'export TINYHAT_GAME=1' "$pkgdir/usr/bin/tinyhat-emulate"
 }

@@ -626,7 +626,7 @@ static int showmenu(const char *name, const char *path)
 			fprintf(f, "%s\n", entries[i].label);
 		fclose(f);
 	}
-	snprintf(cmd, sizeof(cmd), "tiny-menu --dmenu --index --prompt 'Menu ❯ ' <%s", tmp);
+	snprintf(cmd, sizeof(cmd), "fuzzel --dmenu --index --prompt 'Menu ❯ ' <%s", tmp);
 	if ((f = popen(cmd, "r"))) {
 		if (fgets(out, sizeof(out), f))
 			choice = atoi(out);

@@ -2,7 +2,7 @@ pkgbase = sqlite
 # No sqlite-doc package: the HTML documentation is on sqlite.org, and Tiny Hat has no -doc packages.
 # No sqlite-tcl or sqlite-analyzer either: nothing in Tiny Hat uses them, and they need Tcl to build
 pkgname = sqlite lemon
-pkgver = 3.54.1
+pkgver = 3.55.0
 _srcver = $(echo $pkgver | awk -F. '{ printf "%d%02d%02d00", $1, $2, $3 }')
 pkgrel = 1
 pkgdesc = 'A C library that implements an SQL database engine'
@@ -19,7 +19,7 @@ source = (
 )
 # upstream now switched to sha3sums - currently not supported by makepkg
 sha256sums = (
-    387e7f6cad4797b17848c07d453dc6606917bb356a6cfe5a3abafd38c240c71b
+    253298b330bb5c78035db3334610b7aad3f03f92f6079a667ab22d58e3c91a8f
     ce0083835e458236c83d4f74ad398816e29859cd2f940c7aad9080835b50dcec
     4e57d9ac979f1c9872e69799c2597eeef4c6ce7224f3ede0bf9dc8d217b1e65d
 )
@@ -65,7 +65,7 @@ build {
     sed -i -e 's/$(LDFLAGS.libsqlite3)/ -Wl,-O1,--as-needed \0/g' main.mk
     make
     # build additional tools - broken build: changeset rbu
-    make dbdump dbhash dbtotxt index_usage showdb showjournal showshm \
+    make dbhash dbtotxt index_usage showdb showjournal showshm \
         showstat4 showwal sqldiff sqlite3_expert sqlite3_rsync
     cp lemon lemon.target
     if test $cross = 1 {
@@ -80,7 +80,7 @@ package_sqlite {
     replaces = sqlite3
     cd sqlite-src-$_srcver
     make DESTDIR="$pkgdir" install
-    install -m755 dbdump dbhash dbtotxt index_usage showdb showjournal showshm \
+    install -m755 dbhash dbtotxt index_usage showdb showjournal showshm \
         showstat4 showwal sqldiff sqlite3_expert sqlite3_rsync "$pkgdir"/usr/bin/
     # install manpage
     install -m755 -d "$pkgdir"/usr/share/man/man1
