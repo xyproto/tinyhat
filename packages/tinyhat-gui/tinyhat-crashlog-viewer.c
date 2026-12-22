@@ -106,7 +106,8 @@ int main(void)
 	gtk_init();
 	GMainLoop *loop = g_main_loop_new(NULL, FALSE);
 	win = gtk_window_new();
-	gtk_window_set_title(GTK_WINDOW(win), "Kernel crash log");
+	gboolean stick = g_str_has_prefix(strrchr(path, '/') + 1, "stick-");
+	gtk_window_set_title(GTK_WINDOW(win), stick ? "Crash log" : "Kernel crash log");
 	gtk_window_set_default_size(GTK_WINDOW(win), 760, 480);
 	g_signal_connect(win, "destroy", G_CALLBACK(on_destroy), loop);
 	GtkWidget *box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 8);
@@ -116,7 +117,8 @@ int main(void)
 	gtk_widget_set_margin_end(box, 16);
 	gtk_window_set_child(GTK_WINDOW(win), box);
 
-	GtkWidget *label = gtk_label_new("The Linux kernel crashed before an earlier reboot. These are its last messages.");
+	GtkWidget *label = gtk_label_new(stick ? "Tiny Hat ran into trouble before an earlier reboot. This is what it saved on the boot stick."
+					       : "The Linux kernel crashed before an earlier reboot. These are its last messages.");
 	gtk_label_set_wrap(GTK_LABEL(label), TRUE);
 	gtk_label_set_xalign(GTK_LABEL(label), 0);
 	gtk_box_append(GTK_BOX(box), label);

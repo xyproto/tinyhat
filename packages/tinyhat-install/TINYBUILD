@@ -1,23 +1,23 @@
 pkgname = tinyhat-install
-pkgver = 1.0.1
+pkgver = 1.0.3
 pkgrel = 1
-pkgdesc = 'Installs Tiny Hat on a disk, set up from an ICODE: installation settings as sentences about hats'
+pkgdesc = 'Installs Tiny Hat on a disk, set up from an ICODE, a sentence that holds your choices'
 arch = i486 i686 x86_64 x86_64_v3 aarch64
-url = https://github.com/xyproto/tinyhat-installer
-nvchecker = source=github github=xyproto/tinyhat-installer prefix=v use_max_tag=true
+url = https://github.com/xyproto/tinyhat-install
+nvchecker = source=github github=xyproto/tinyhat-install prefix=v use_max_tag=true
 license = BSD-3-Clause
 depends = glib2 gtk4 tinyhat-system util-linux xfsprogs dosfstools tipi
 makedepends = icode
 source = (
-    "tinyhat-installer-$pkgver.tar.gz::https://github.com/xyproto/tinyhat-installer/archive/refs/tags/v$pkgver.tar.gz"
+    "tinyhat-install-$pkgver.tar.gz::https://github.com/xyproto/tinyhat-install/archive/refs/tags/v$pkgver.tar.gz"
 )
-sha256sums = 4904bcd65dd7b9fab99ffc8f9d0b118a0ece0ff0fe18cbc1b01ebe1ad06a8c0e
+sha256sums = 4fd38c387917cc98c4048d54c4b9d265b58233447358d063d7fc7ea3b708567c
 
 build {
-    make -C tinyhat-installer-$pkgver
+    make -C tinyhat-install-$pkgver
 }
 
 package {
-    make -C tinyhat-installer-$pkgver DESTDIR="$pkgdir" PREFIX=/usr install
-    install -Dm644 tinyhat-installer-$pkgver/LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+    make -C tinyhat-install-$pkgver DESTDIR="$pkgdir" PREFIX=/usr install
+    install -Dm644 tinyhat-install-$pkgver/LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
 }

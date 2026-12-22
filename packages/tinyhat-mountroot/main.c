@@ -14,6 +14,8 @@
 #include <fcntl.h>
 #include <glob.h>
 #include <limits.h>
+#include <linux/fiemap.h>
+#include <linux/fs.h>
 #include <linux/loop.h>
 #include <linux/reboot.h>
 #include <stdarg.h>
@@ -49,6 +51,7 @@ static char dev[PATH_MAX], disk[NAME_MAX + 1];
 static const char *where = "";
 
 static void guru(const char *what, int retry);
+static long long mem_total(void);
 
 static int exists(const char *path)
 {
@@ -648,7 +651,8 @@ static const char *make_data(void)
 		return "partition 3 is not a Linux partition";
 	char out[256];
 	char *wipe[] = { "/usr/bin/wipefs", "-n", part, NULL };
-	run_cmd(wipe, NULL, NULL, out, sizeof out, 1);
+	if (run_cmd(wipe, NULL, NULL, out, sizeof out, 1) != 0)
+		return "could not check that partition 3 is empty";
 	if (out[0])
 		return "partition 3 is not empty";
 	say("progress 35");
@@ -693,6 +697,52 @@ static int hibernated(const char *d)
 	return 0;
 }
 
+// sleeping_os tells if an operating system on a fixed disk is hibernated, or shut down with Windows fast startup, so
+// that none of the partitions on the fixed disks may be written to: a Linux hibernation image in a swap partition, or
+// a hibernation file in the root of an NTFS partition
+static int sleeping_os(void)
+{
+	static const char *const sigs[] = { "S1SUSPEND", "S2SUSPEND", "ULSUSPEND", "LINHIB0001" };
+	static const char *const hib[] = { "hibr", "HIBR", "wake", "WAKE" };
+	struct dirent **disks, **parts;
+	int ndisks = list_dir("/sys/block", &disks), found = 0;
+	for (int i = 0; i < ndisks && !found; i++) {
+		const char *n = disks[i]->d_name;
+		if (!strcmp(n, disk) || removable(n) || skipped_disk(n, 1))
+			continue;
+		char p[PATH_MAX];
+		snprintf(p, sizeof p, "/sys/block/%s", n);
+		int nparts = list_dir(p, &parts);
+		for (int j = 0; j < nparts && !found; j++) {
+			if (!is_partition(n, parts[j]->d_name))
+				continue;
+			char d[PATH_MAX];
+			unsigned char b[10];
+			snprintf(d, sizeof d, "/dev/%s", parts[j]->d_name);
+			if (!is_block(d))
+				continue;
+			for (long off = 4096; off <= 65536 && !found; off *= 2)
+				if (read_at(d, off - 10, b, 10))
+					for (size_t k = 0; k < sizeof sigs / sizeof *sigs; k++)
+						if (!memcmp(b, sigs[k], strlen(sigs[k])))
+							found = 1;
+			if (found || strcmp(fs_type(d), "ntfs"))
+				continue;
+			mkdir_all("/run/tinyhat/probe");
+			if (do_mount(d, "/run/tinyhat/probe", "ntfs3", "ro") != 0)
+				continue;
+			if (read_at("/run/tinyhat/probe/hiberfil.sys", 0, b, 4))
+				for (size_t k = 0; k < sizeof hib / sizeof *hib; k++)
+					if (!memcmp(b, hib[k], 4))
+						found = 1;
+			umount("/run/tinyhat/probe");
+		}
+		free_list(parts, nparts);
+	}
+	free_list(disks, ndisks);
+	return found;
+}
+
 static int host_writable(void)
 {
 	char *o = mount_field("/run/tinyhat/host", 3);
@@ -735,6 +785,11 @@ static int find_save_file(void)
 			if (exists(f) && !strcmp(label, "THCONFIG") && !hibernated(d)) {
 				done = 1;
 				umount("/run/tinyhat/host");
+				if (sleeping_os()) {
+					tell("Tiny Hat: another operating system on this machine is hibernated (or uses Windows fast "
+					     "startup), so nothing is saved to this machine this time");
+					break;
+				}
 				if (!host_mount(d, "noatime"))
 					break;
 				if (host_writable() && mount_loop(f, "/run/tinyhat/data", "xfs", "noatime,lazytime") == 0)
@@ -903,7 +958,8 @@ static void guru(const char *what, int retry)
 	for (;;) {
 		int code = -1;
 		if (exists("/bin/tinyhat-guru")) {
-			char *args[] = { "/bin/tinyhat-guru", title, "2", "/run/guru.log", "", NULL };
+			char *args[] = { "/bin/tinyhat-guru", title, "2", "/run/guru.log",
+				retry ? "Enter=Try again,R=Restart,P=Power off" : "Enter=Restart,P=Power off", NULL };
 			code = run_cmd(args, NULL, NULL, NULL, 0, 0);
 			if (code < 0)
 				code = 0;
@@ -912,13 +968,76 @@ static void guru(const char *what, int retry)
 			fflush(stdout);
 			msleep(10000);
 		}
-		if (code == 'r')
+		if (code == 'r' || (code == '\n' && !retry))
 			reboot_now(LINUX_REBOOT_CMD_RESTART);
 		else if (code == 'p')
 			reboot_now(LINUX_REBOOT_CMD_POWER_OFF);
 		if (retry)
 			return;
 	}
+}
+
+// mount_ram_layer mounts the tmpfs for files written while running, leaving a reserve of RAM for programs,
+// so that filling it ends in a full disk instead of running out of memory
+static void mount_ram_layer(const char *name)
+{
+	long long mem = mem_total(), reserve = mem / 4 > 192 * MIB ? mem / 4 : 192 * MIB, size = mem - reserve;
+	char opts[64];
+	if (size < 64 * MIB)
+		size = 64 * MIB;
+	snprintf(opts, sizeof opts, "size=%lldk,mode=0755", size / 1024);
+	do_mount(name, "/run/tinyhat/rw", "tmpfs", opts);
+}
+
+// crashlog_setup finds the blocks of the crash log file that the image reserves on the boot partition, so that a crash
+// report can be written straight to them later without touching the file system. A report not shown yet goes to the
+// crash log viewer and is marked as seen
+static void crashlog_setup(void)
+{
+	static const char fresh[] = "TINYHAT CRASH 1 NEW \n", seen[] = "TINYHAT CRASH 1 SEEN\n";
+	static _Alignas(struct fiemap) unsigned char map[sizeof(struct fiemap) + 2 * sizeof(struct fiemap_extent)];
+	struct fiemap *f = (struct fiemap *)map;
+	struct fiemap_extent *e = f->fm_extents;
+	struct stat st;
+	static char buf[65536];
+	int fd = open("/run/tinyhat/boot/tinyhat/crash.log", O_RDONLY | O_CLOEXEC);
+	if (fd < 0)
+		return;
+	memset(map, 0, sizeof map);
+	f->fm_length = ~0ULL;
+	f->fm_flags = FIEMAP_FLAG_SYNC;
+	f->fm_extent_count = 2;
+	unsigned bad = FIEMAP_EXTENT_UNKNOWN | FIEMAP_EXTENT_DELALLOC | FIEMAP_EXTENT_ENCODED | FIEMAP_EXTENT_DATA_ENCRYPTED |
+		       FIEMAP_EXTENT_NOT_ALIGNED | FIEMAP_EXTENT_DATA_INLINE | FIEMAP_EXTENT_DATA_TAIL | FIEMAP_EXTENT_UNWRITTEN;
+	if (fstat(fd, &st) != 0 || st.st_size < 4096 || st.st_size > (off_t)sizeof buf || st.st_size % 4096 ||
+	    ioctl(fd, FS_IOC_FIEMAP, f) != 0 || f->fm_mapped_extents != 1 || e[0].fe_logical != 0 ||
+	    e[0].fe_length < (unsigned long long)st.st_size || (e[0].fe_flags & bad) || e[0].fe_physical % 4096) {
+		close(fd);
+		return;
+	}
+	ssize_t n = read(fd, buf, (size_t)st.st_size);
+	close(fd);
+	if (n == st.st_size && !memcmp(buf, fresh, sizeof fresh - 1)) {
+		size_t len = (size_t)n;
+		while (len > sizeof fresh - 1 && (buf[len - 1] == ' ' || buf[len - 1] == '\n'))
+			len--;
+		mkdir_all("/newroot/var/lib/tinyhat/crashlogs");
+		int out = open("/newroot/var/lib/tinyhat/crashlogs/stick-crash.txt", O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0644);
+		if (out >= 0) {
+			if (write(out, buf + sizeof fresh - 1, len - (sizeof fresh - 1)) < 0 || write(out, "\n", 1) < 0)
+				unlink("/newroot/var/lib/tinyhat/crashlogs/stick-crash.txt");
+			close(out);
+		}
+		int bd = open(dev, O_WRONLY | O_CLOEXEC);
+		if (bd >= 0) {
+			if (pwrite(bd, seen, sizeof seen - 1, (off_t)e[0].fe_physical) == (ssize_t)(sizeof seen - 1))
+				fsync(bd);
+			close(bd);
+		}
+	}
+	char where[PATH_MAX + 64];
+	snprintf(where, sizeof where, "%s %llu %lld\n", dev, (unsigned long long)e[0].fe_physical, (long long)st.st_size);
+	write_file("/run/tinyhat/crashlog", where);
 }
 
 // load_modules loads the kernel modules in /modules/order, in that order
@@ -1062,10 +1181,10 @@ static void remove_tree(const char *dir, dev_t dv)
 	free_list(list, n);
 }
 
-static void remove_all(const char *path)
+static void remove_all(const char *path, dev_t dv)
 {
 	struct stat st;
-	if (lstat(path, &st) != 0)
+	if (lstat(path, &st) != 0 || st.st_dev != dv)
 		return;
 	if (S_ISDIR(st.st_mode)) {
 		struct dirent **list;
@@ -1073,7 +1192,7 @@ static void remove_all(const char *path)
 		for (int i = 0; i < n; i++) {
 			char p[PATH_MAX];
 			snprintf(p, sizeof p, "%s/%s", path, list[i]->d_name);
-			remove_all(p);
+			remove_all(p, dv);
 		}
 		free_list(list, n);
 		rmdir(path);
@@ -1567,7 +1686,7 @@ int main(int argc, char **argv)
 	}
 	if (!strcmp(toram, "1")) {
 		tell("Tiny Hat: copying the system to RAM, this takes a moment...");
-		do_mount("ram", "/run/tinyhat/rw", "tmpfs", "size=90%,mode=0755");
+		mount_ram_layer("ram");
 		say("msg Copying Tiny Hat to RAM");
 		if (copy_file(img, "/run/tinyhat/rw/root.sfs") == 0) {
 			img = "/run/tinyhat/rw/root.sfs";
@@ -1577,7 +1696,7 @@ int main(int argc, char **argv)
 		say("progress -1");
 		say("msg");
 	} else
-		do_mount("rw", "/run/tinyhat/rw", "tmpfs", "size=75%,mode=0755");
+		mount_ram_layer("rw");
 	snprintf(msg, sizeof msg, "could not mount %s", img);
 	check(mount_loop(img, "/run/tinyhat/lower", "squashfs", "ro"), msg);
 
@@ -1620,11 +1739,12 @@ int main(int argc, char **argv)
 		where = "";
 	if (reset && where[0] && mounted("/run/tinyhat/data")) {
 		say("msg Erasing the saved packages, files and settings");
-		struct dirent **list;
-		int n = list_dir("/run/tinyhat/data", &list);
+		struct dirent **list = NULL;
+		struct stat ds;
+		int n = stat("/run/tinyhat/data", &ds) == 0 ? list_dir("/run/tinyhat/data", &list) : 0;
 		for (int i = 0; i < n; i++) {
 			snprintf(p, sizeof p, "/run/tinyhat/data/%s", list[i]->d_name);
-			remove_all(p);
+			remove_all(p, ds.st_dev);
 		}
 		free_list(list, n);
 		write_file("/run/tinyhat/data/.tinyhat-seed", "");
@@ -1682,13 +1802,16 @@ int main(int argc, char **argv)
 	}
 	umount2("/run/tinyhat/lower", MNT_DETACH);
 	umount2("/run/tinyhat/rw", MNT_DETACH);
+	crashlog_setup();
 	umount2("/run/tinyhat/boot", MNT_DETACH);
 	if (!strcmp(where, "disk"))
 		umount2("/run/tinyhat/data", MNT_DETACH);
 	if (!strcmp(where, "file") && !exists("/run/tinyhat/persistroot")) {
 		umount("/run/tinyhat/data");
 		umount("/run/tinyhat/host");
-		remove_all("/run/initramfs");
+		struct stat is;
+		if (stat("/run/initramfs", &is) == 0)
+			remove_all("/run/initramfs", is.st_dev);
 	}
 	snprintf(p, sizeof p, "%s\n", dev);
 	write_file("/run/tinyhat/bootdev", p);

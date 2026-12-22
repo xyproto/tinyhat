@@ -4,7 +4,7 @@
 
 #define ATTRS "standard::name,standard::display-name,standard::type,standard::size,standard::icon,standard::is-hidden,standard::is-backup,standard::is-symlink,standard::fast-content-type,time::modified"
 
-enum { JOB_COPY, JOB_MOVE, JOB_DELETE, JOB_RESTORE, JOB_EMPTY, JOB_EXTRACT, JOB_COMPRESS };
+enum { JOB_COPY, JOB_MOVE, JOB_DELETE, JOB_RESTORE, JOB_EMPTY, JOB_COMPRESS };
 enum { COL_NAME, COL_SIZE, COL_TYPE, COL_TIME };
 
 typedef struct {
@@ -542,36 +542,6 @@ static gboolean run_tool(const char *const *argv, GCancellable *c, GError **err)
 	return ok;
 }
 
-static void extract_one(GFile *f, GCancellable *c, GError **err)
-{
-	auto name = g_file_get_basename(f);
-	auto stem = g_strndup(name, archive_suffix(name) ? (gsize)(archive_suffix(name) - name) : strlen(name));
-	auto parent = g_file_get_parent(f);
-	auto dest = unique_child(parent, stem);
-	if (g_file_make_directory(dest, c, err)) {
-		auto path = g_file_peek_path(f);
-		auto to = g_file_peek_path(dest);
-		const char *bsdtar[] = { "bsdtar", "-xf", path, "-C", to, NULL };
-		auto o = g_strconcat("-o", to, NULL);
-		const char *sevenzip[] = { "7z", "x", "-y", o, path, NULL };
-		GError *first = NULL;
-		if (!run_tool(bsdtar, c, &first) && !g_cancellable_is_cancelled(c) && !run_tool(sevenzip, c, NULL)) {
-			g_propagate_error(err, first);
-			first = NULL;
-		}
-		g_clear_error(&first);
-		if (!*err)
-			g_cancellable_set_error_if_cancelled(c, err);
-		if (*err)
-			delete_tree(dest, NULL, NULL);
-		g_free(o);
-	}
-	g_object_unref(dest);
-	g_object_unref(parent);
-	g_free(stem);
-	g_free(name);
-}
-
 static void compress_files(GList *files, GFile *dest, GCancellable *c, GError **err)
 {
 	auto argv = g_ptr_array_new_with_free_func(g_free);
@@ -630,11 +600,6 @@ static void job_thread(GTask *task, gpointer src, gpointer data, GCancellable *c
 		if (j->kind == JOB_DELETE) {
 			progress("Deleting", i, n, f);
 			delete_tree(f, c, &err);
-			continue;
-		}
-		if (j->kind == JOB_EXTRACT) {
-			progress("Extracting", i, n, f);
-			extract_one(f, c, &err);
 			continue;
 		}
 		if (j->kind == JOB_RESTORE) {
@@ -1356,7 +1321,18 @@ static void act_newfile(GSimpleAction *a, GVariant *p, gpointer d)
 static void act_extract(GSimpleAction *a, GVariant *p, gpointer d)
 {
 	UNUSED_ACTION_ARGS;
-	run_job(JOB_EXTRACT, selected_files(act), NULL);
+	auto files = selected_files(act);
+	for (auto l = files; l; l = l->next) {
+		auto path = g_file_get_path(l->data);
+		const char *argv[] = { "tinyhat-extract", path, NULL };
+		GError *err = NULL;
+		if (path && !g_spawn_async(NULL, (char **)argv, NULL, G_SPAWN_SEARCH_PATH, NULL, NULL, NULL, &err)) {
+			set_status(err->message);
+			g_error_free(err);
+		}
+		g_free(path);
+	}
+	g_list_free_full(files, g_object_unref);
 }
 
 static void act_wallpaper(GSimpleAction *a, GVariant *p, gpointer d)

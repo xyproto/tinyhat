@@ -483,6 +483,7 @@ static int isgame(Client *c);
 static int hasenv(Client *c, const char *prefix);
 static void shownotice(const char *text, int ms);
 static float clientrenderscale(Client *c);
+static void nearestbuffer(struct wlr_scene_buffer *buffer, int sx, int sy, void *data);
 static void setboost(Client *c, int on);
 static int gamelocked(Client *c);
 static pid_t clientpid(Client *c);
@@ -524,6 +525,8 @@ static void setsel(struct wl_listener *listener, void *data);
 static void settabs(int on);
 static void setup(void);
 static void spawn(const Arg *arg);
+static void unprotect(void);
+static void execscoped(char **argv);
 static int menunotice(void *data);
 static int recenter(Client *c);
 static void trayclick(int i, uint32_t button);
@@ -3081,8 +3084,10 @@ commitnotify(struct wl_listener *listener, void *data)
 
 	if (c->isfullscreen && client_surface(c)->mapped)
 		fsoffset(c);
-	if (c->renderscale > 0)
+	if (c->renderscale > 0) {
 		client_set_scale(client_surface(c), c->renderscale);
+		wlr_scene_node_for_each_buffer(&c->scene_surface->node, nearestbuffer, NULL);
+	}
 
 	if (c->surface.xdg->initial_commit) {
 		/*
@@ -8628,6 +8633,7 @@ run(char *startup_cmd)
 			setpriority(PRIO_PROCESS, 0, 0);
 			close(STDIN_FILENO);
 			setsid();
+			unprotect();
 			unblocksignals();
 			execl("/bin/sh", "/bin/sh", "-c", startup_cmd, NULL);
 			die("startup: execl:");
@@ -8714,6 +8720,15 @@ static int
 toobig(Client *c, int w, int h)
 {
 	return c->mon && (w > c->mon->w.width * 19 / 20 || h > c->mon->w.height * 19 / 20);
+}
+
+static void
+nearestbuffer(struct wlr_scene_buffer *buffer, int sx, int sy, void *data)
+{
+	(void)sx;
+	(void)sy;
+	(void)data;
+	wlr_scene_buffer_set_filter_mode(buffer, WLR_SCALE_FILTER_NEAREST);
 }
 
 static float
@@ -9667,6 +9682,40 @@ launcheropen(void)
 	return 0;
 }
 
+static void
+execscoped(char **argv)
+{
+	static const char *const pre[] = { "systemd-run", "--user", "--scope", "--quiet", "--collect", "--slice=app.slice", "--" };
+	const char *rt = getenv("XDG_RUNTIME_DIR");
+	char bus[PATH_MAX];
+	size_t n = 0, npre = sizeof(pre) / sizeof(pre[0]);
+	while (argv[n])
+		n++;
+	if (rt && snprintf(bus, sizeof(bus), "%s/systemd/private", rt) < (int)sizeof(bus)
+			&& access(bus, F_OK) == 0 && access("/usr/bin/systemd-run", X_OK) == 0) {
+		char **all = calloc(npre + n + 1, sizeof(char *));
+		if (all) {
+			for (size_t i = 0; i < npre; i++)
+				all[i] = (char *)pre[i];
+			for (size_t i = 0; i < n; i++)
+				all[npre + i] = argv[i];
+			execv("/usr/bin/systemd-run", all);
+			free(all);
+		}
+	}
+	execvp(argv[0], argv);
+}
+
+static void
+unprotect(void)
+{
+	int fd = open("/proc/self/oom_score_adj", O_WRONLY | O_CLOEXEC);
+	if (fd >= 0) {
+		if (write(fd, "0", 1) < 0) {}
+		close(fd);
+	}
+}
+
 void
 spawn(const Arg *arg)
 {
@@ -9692,8 +9741,9 @@ spawn(const Arg *arg)
 		open("/dev/null", O_RDWR);
 		dup2(STDERR_FILENO, STDOUT_FILENO);
 		setsid();
+		unprotect();
 		unblocksignals();
-		execvp(((char **)arg->v)[0], (char **)arg->v);
+		execscoped((char **)arg->v);
 		die("dwl: execvp %s failed:", ((char **)arg->v)[0]);
 	}
 }

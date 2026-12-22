@@ -4,11 +4,20 @@ state=${XDG_CACHE_HOME:-$HOME/.cache}/tinyhat
 try=$(cat "$state/session-failed")
 rm -f "$state/session-failed"
 log=$state/dwl.log
+[ "$try" = 1 ] && times=once || times="$try times"
+what="The graphical session (dwl) stopped $times"
+class=3
+kills=$(awk '$1 == "oom_kill" { print $2 }' /proc/vmstat 2>/dev/null)
+if [ "${kills:-0}" -gt 0 ] || [ -e /run/earlyoom/killed ]; then
+    what="Ran out of memory"
+    class=4
+fi
+/usr/lib/tinyhat/crashlog "$what" 2>/dev/null
 while :; do
-    tinyhat-guru "The graphical session (dwl) stopped $try times" 3 "$log" "Enter=Try again,T=Text console,R=Restart,P=Power off"
+    tinyhat-guru "$what" "$class" "$log" "Enter=Restart,D=Try the desktop again,T=Text console,P=Power off"
     case $? in
-    10) exec tinyhat-session ;;
-    114) exec doas systemctl reboot ;;
+    10 | 114) exec doas systemctl reboot ;;
+    100) exec doas systemctl --no-block start tinyhat-desktop.service ;;
     112) exec doas systemctl poweroff ;;
     116) break ;;
     esac

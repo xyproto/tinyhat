@@ -1,0 +1,16 @@
+diff --git a/src/pacman/pacman.c b/src/pacman/pacman.c
+index 9cd4007..fdf2981 100644
+--- a/src/pacman/pacman.c
++++ b/src/pacman/pacman.c
+@@ -1322,6 +1322,11 @@ int main(int argc, char *argv[])
+ 	/* Log command line */
+ 	if(needs_root()) {
+ 		cl_to_log(argc, argv);
++		if(myuid == 0 && access("/run/systemd/system", F_OK) == 0
++				&& access("/usr/lib/tinyhat/pacman-prepare", X_OK) == 0) {
++			int prepared = system("/usr/lib/tinyhat/pacman-prepare");
++			(void)prepared;
++		}
+ 	}
+ 
+ 	/* start the requested operation */
