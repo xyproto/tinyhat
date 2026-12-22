@@ -1,0 +1,18 @@
+pkgname = tinyhat-extract
+pkgver = 1
+pkgrel = 1
+pkgdesc = 'Asks where to extract an archive or compressed file, then extracts it safely'
+arch = i486 i686 x86_64 x86_64_v3 aarch64
+url = https://github.com/xyproto/tinyhat
+license = BSD-3-Clause
+depends = gtk4 libarchive
+source = tinyhat-extract.c
+sha256sums = cd53e58dbdabe88b7a5d9ead056c5a71b70686fb61b22723711c7a8692532b13
+
+build {
+    $CC -std=c23 $CFLAGS $(pkg-config --cflags gtk4 libarchive | string split -n ' ') -o tinyhat-extract tinyhat-extract.c $LDFLAGS $(pkg-config --libs gtk4 libarchive | string split -n ' ')
+}
+
+package {
+    install -Dm755 tinyhat-extract "$pkgdir/usr/bin/tinyhat-extract"
+}
