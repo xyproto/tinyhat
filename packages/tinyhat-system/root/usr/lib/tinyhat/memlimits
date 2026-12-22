@@ -1,0 +1,18 @@
+#!/bin/sh
+case ${1-} in
+on)
+	rm -f /var/lib/tinyhat/memlimits-off
+	/usr/lib/tinyhat/app-memory
+	systemctl start earlyoom.service
+	;;
+off)
+	mkdir -p /var/lib/tinyhat
+	ln -sfn /usr/bin/true /var/lib/tinyhat/memlimits-off
+	systemctl stop earlyoom.service
+	rm -f /run/systemd/user/app.slice.d/50-tinyhat-memory.conf /run/tinyhat/memlimits-on
+	;;
+*)
+	echo "usage: ${0##*/} on|off" >&2
+	exit 2
+	;;
+esac

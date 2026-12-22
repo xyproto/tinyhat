@@ -1,0 +1,17 @@
+#!/bin/sh
+case ${1-} in
+on)
+	tinyhat-root /usr/lib/tinyhat/memlimits on || exec tinyhat-notice "Could not enable earlyoom and the memory limits" 4
+	systemctl --user daemon-reload
+	tinyhat-notice "earlyoom and the memory limits are on" 3
+	;;
+off)
+	tinyhat-root /usr/lib/tinyhat/memlimits off || exec tinyhat-notice "Could not disable earlyoom and the memory limits" 4
+	systemctl --user daemon-reload
+	tinyhat-notice "earlyoom and the memory limits are off, also after a restart. Running out of memory can now freeze the computer" 8
+	;;
+*)
+	echo "usage: ${0##*/} on|off" >&2
+	exit 2
+	;;
+esac

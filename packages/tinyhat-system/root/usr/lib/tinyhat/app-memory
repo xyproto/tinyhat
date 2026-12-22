@@ -8,3 +8,5 @@ max=$((total - reserve))
 [ "$max" -gt $((64 * mib)) ] || exit 0
 mkdir -p /run/systemd/user/app.slice.d
 printf '[Slice]\nMemoryMax=%s\nMemorySwapMax=%s\n' "$max" $((total / 3)) >/run/systemd/user/app.slice.d/50-tinyhat-memory.conf
+mkdir -p /run/tinyhat
+ln -sfn /usr/bin/true /run/tinyhat/memlimits-on
