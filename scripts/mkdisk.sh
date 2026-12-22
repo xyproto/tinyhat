@@ -11,6 +11,10 @@ first_mib=$5
 part=$out.part
 content=$(du -sm --apparent-size "$root" | cut -f1)
 part_mib=$((content + content / 32 + 8))
+if [ -d "$root/tinyhat" ]; then
+  { printf 'TINYHAT CRASH 1 NONE\n'; head -c 65515 /dev/zero | tr '\0' ' '; } > "$root/tinyhat/crash.log"
+  touch -h -d "@${SOURCE_DATE_EPOCH:?}" "$root/tinyhat/crash.log"
+fi
 rm -f "$part"
 truncate -s "${part_mib}M" "$part"
 TEST_DIR=1 TEST_DEV=1 QA_CHECK_FS=xfs "$top/scripts/x86_64-tool.sh" mkfs.xfs -q -f -L TINYHAT \
