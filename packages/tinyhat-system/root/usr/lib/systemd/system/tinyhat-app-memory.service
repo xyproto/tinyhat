@@ -2,7 +2,8 @@
 Description=Limit the memory that programs started from the desktop can use together
 DefaultDependencies=no
 Before=user@1000.service systemd-user-sessions.service
-After=local-fs.target
+After=local-fs.target tinyhat-persist.service
+ConditionPathExists=!/var/lib/tinyhat/memlimits-off
 
 [Service]
 Type=oneshot
