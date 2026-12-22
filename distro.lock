@@ -201,6 +201,7 @@ toolpkgs = [
     "python-ply",
     "python-poetry-core",
     "python-pycparser",
+    "python-pyelftools",
     "python-pygments",
     "python-pyproject-hooks",
     "python-pyyaml",
@@ -232,6 +233,7 @@ toolpkgs = [
     "soundfont-synthesizer",
     "strace",
     "swaylock",
+    "swig",
     "systemd-resolvconf",
     "systemd-sysvcompat",
     "tar",
@@ -490,6 +492,7 @@ libxml2 = ["libxml2"]
 linux-api-headers = ["linux-api-headers"]
 linux-firmware = ["linux-firmware-atheros", "linux-firmware-broadcom", "linux-firmware-mediatek", "linux-firmware-realtek", "linux-firmware-whence"]
 linux-tinyhat = []
+linux-tinyhat-rg351v = []
 linux-tinyhat-rpi3 = []
 linux-tinyhat-rpi4 = []
 linux-tinyhat-rpi5 = []
@@ -650,6 +653,7 @@ tomlc17 = ["tomlc17"]
 ttf-dejavu = ["ttf-dejavu"]
 ttf-jetbrains-mono = ["ttf-jetbrains-mono"]
 tzdata = ["tzdata"]
+u-boot-rg351v = []
 unarj = ["unarj"]
 unrar = ["unrar"]
 unzip = ["unzip"]
@@ -1142,6 +1146,7 @@ distcc = { repo = "extra", version = "3.4-16", file = "distcc-3.4-16-aarch64.pkg
 docbook-xml = { repo = "extra", version = "4.5-11", file = "docbook-xml-4.5-11-any.pkg.tar.xz", sha256 = "bcfe760c01b18cc8725509c3ed6b862df8db42eb3bdf2812a91054edb5b44c7f" }
 docbook-xsl = { repo = "extra", version = "1.79.2-9", file = "docbook-xsl-1.79.2-9-any.pkg.tar.xz", sha256 = "08b37365fb00e8db4662b20beb91fa11ce6bf4913729dae9582a3ca30b63856f" }
 dosfstools = { repo = "core", version = "4.2-5", file = "dosfstools-4.2-5-aarch64.pkg.tar.xz", sha256 = "c41120c6c89469f259d5248ea2ed0a7bea19f8a38d493682f7ff82037a862c21" }
+dtc = { repo = "extra", version = "1:1.8.1-1", file = "dtc-1:1.8.1-1-aarch64.pkg.tar.xz", sha256 = "c60faaee0f149ef74fc9feb9aba5cc564d971e021c5bff523568ae0fb257a319" }
 duktape = { repo = "extra", version = "2.7.0-7", file = "duktape-2.7.0-7-aarch64.pkg.tar.xz", sha256 = "1e3c597a3290017cfef0aec1300fc9a4212a5af3680857807431bf881f3cf64d" }
 e2fsprogs = { repo = "core", version = "1.47.4-1", file = "e2fsprogs-1.47.4-1-aarch64.pkg.tar.xz", sha256 = "153046071f8abf1caf546a0352c7d268fb07a5b0ba0abd996de382adc8692842" }
 ed = { repo = "extra", version = "1.22.6-1", file = "ed-1.22.6-1-aarch64.pkg.tar.xz", sha256 = "409a318c2903c6204b2f5850056b3a440345e272e7b7d33c5f66e9157dea5ea8" }
@@ -1372,6 +1377,7 @@ python-packaging = { repo = "extra", version = "26.4-1", file = "python-packagin
 python-platformdirs = { repo = "extra", version = "4.15.1-1", file = "python-platformdirs-4.15.1-1-any.pkg.tar.xz", sha256 = "262231942aff388aa1c4fa0166cf243d5da6887ee83164a4ffb3c2f18e07be2e" }
 python-ply = { repo = "extra", version = "3.11-17", file = "python-ply-3.11-17-any.pkg.tar.xz", sha256 = "f04f27c984672ed2390140569c01d01046987fd69e93ac1d117c41eaf8b0161d" }
 python-pycparser = { repo = "extra", version = "3.12-1", file = "python-pycparser-3.12-1-any.pkg.tar.xz", sha256 = "9007a087f9d559f05d2b58bc8b70f38e2bf0563c19401486dbc5d8a2d2cff697" }
+python-pyelftools = { repo = "extra", version = "0.33-1", file = "python-pyelftools-0.33-1-any.pkg.tar.xz", sha256 = "f6217743d87dfe2c8bffdd0313c3394057dfac05499c891469faeb5c0c2bed85" }
 python-pyproject-hooks = { repo = "extra", version = "1.3.3-1", file = "python-pyproject-hooks-1.3.3-1-any.pkg.tar.xz", sha256 = "a3fd60efe093a98c406955ead491f02a075440d58c4f1eb21609cdd3714cf4f7" }
 python-setuptools = { repo = "extra", version = "1:84.2.1-1", file = "python-setuptools-1:84.2.1-1-any.pkg.tar.xz", sha256 = "bac800a7eebce3ce753826b6b54abff43789cc703adbe494f0d49d51e3e03188" }
 python-tqdm = { repo = "extra", version = "4.70.2-1", file = "python-tqdm-4.70.2-1-any.pkg.tar.xz", sha256 = "f66865c086a207084f828f29e262e2caaeb08bc0fd2d77af06052d2d31b051cd" }
@@ -1396,6 +1402,7 @@ spirv-tools = { repo = "extra", version = "1:1.4.370.0-1", file = "spirv-tools-1
 sqlite = { repo = "core", version = "3.55.0-1", file = "sqlite-3.55.0-1-aarch64.pkg.tar.xz", sha256 = "d2adedb13434a26cc8f7b165e798df2cfd9fdf14e39afa56ec6dcf8fe4fd3d45" }
 squashfs-tools = { repo = "extra", version = "4.7.5-1", file = "squashfs-tools-4.7.5-1-aarch64.pkg.tar.xz", sha256 = "824baab4fbafb7a1e6a350dd9ea6825243ecb2b082c07ea0840ec2532f0fe7dc" }
 sudo = { repo = "core", version = "1.9.17.p2-7", file = "sudo-1.9.17.p2-7-aarch64.pkg.tar.xz", sha256 = "69da26eb8e8f7f5c86a00a3d9fd4682486dde02e74102fd2e18a8fbf4445e059" }
+swig = { repo = "extra", version = "4.5.1-1", file = "swig-4.5.1-1-aarch64.pkg.tar.xz", sha256 = "783e06ae5920fb18b0b89dba4c1e41df192d1f28f122c624a83a29454557ffe5" }
 systemd = { repo = "core", version = "262.3-1", file = "systemd-262.3-1-aarch64.pkg.tar.xz", sha256 = "eb5c059043b9e15724d3dbea185e8b23c59c521f8e283d00f95a0d6eaf1ce2d2" }
 systemd-libs = { repo = "core", version = "262.3-1", file = "systemd-libs-262.3-1-aarch64.pkg.tar.xz", sha256 = "f67810f8fcf0c2547edc694233eb5404244219501ff8c694b1afe9babac382ae" }
 tar = { repo = "core", version = "1.35-5", file = "tar-1.35-5-aarch64.pkg.tar.xz", sha256 = "8a9a195736b5cdac96c0511b6a6ea8417477552cf1ad24d904bf6476539b0ad3" }
@@ -1490,6 +1497,7 @@ docbook-xml = { repo = "extra", version = "4.5-11", file = "docbook-xml-4.5-11-a
 docbook-xsl = { repo = "extra", version = "1.79.2-9", file = "docbook-xsl-1.79.2-9-any.pkg.tar.zst", sha256 = "db99c591878ef9696353af75ce19cd6d082b4512ca5acc098c8464d1aeeda168" }
 dosfstools = { repo = "core", version = "4.2-5", file = "dosfstools-4.2-5-x86_64.pkg.tar.zst", sha256 = "03a7d8bd939a80418d9744afad00c22b91c4b411bdf9662744647c383a0ec503" }
 doxygen = { repo = "extra", version = "1.18.0-2", file = "doxygen-1.18.0-2-x86_64.pkg.tar.zst", sha256 = "6f5fd4fd1a91523af17b2d4e9fce1b45b6260944d7d03fd1a22dda59311bb53e" }
+dtc = { repo = "extra", version = "1:1.8.1-1", file = "dtc-1:1.8.1-1-x86_64.pkg.tar.zst", sha256 = "c377d325b42c4250102615e779cdeb67816a176cd0c55c018f7c81920057eb43" }
 duktape = { repo = "extra", version = "2.7.0-7", file = "duktape-2.7.0-7-x86_64.pkg.tar.zst", sha256 = "92452979e8cc6f34558ee4d9c3f34f8b7e0d7a8ebff94296b68c7926f00895cd" }
 e2fsprogs = { repo = "core", version = "1.47.4-1", file = "e2fsprogs-1.47.4-1-x86_64.pkg.tar.zst", sha256 = "a78971bbbe0ae89d15a0cbbc952e64462edc5a6f991c1bb9cefd0539ca548bd4" }
 ed = { repo = "extra", version = "1.22.6-1", file = "ed-1.22.6-1-x86_64.pkg.tar.zst", sha256 = "2d0dbbe2bc551beac348199e35feb75adce8dfe98247f8fcc950a03ffd814aa5" }
@@ -1819,6 +1827,7 @@ python-packaging = { repo = "extra", version = "26.4-1", file = "python-packagin
 python-platformdirs = { repo = "extra", version = "4.15.1-1", file = "python-platformdirs-4.15.1-1-any.pkg.tar.zst", sha256 = "a5c3f7e37bb62578b48bb35f09deabd25e422c93187735fb1f48974467c28331" }
 python-ply = { repo = "extra", version = "3.11-17", file = "python-ply-3.11-17-any.pkg.tar.zst", sha256 = "1370d09b278eeb1387b3a2276dc56fc0138ee2b2c3696fabf6cd53c78e06500b" }
 python-pycparser = { repo = "extra", version = "3.12-1", file = "python-pycparser-3.12-1-any.pkg.tar.zst", sha256 = "dd8f407a64445e2854ddb05235a0f372918d6e84e66499741511e11b084e6ec8" }
+python-pyelftools = { repo = "extra", version = "0.33-1", file = "python-pyelftools-0.33-1-any.pkg.tar.zst", sha256 = "841bd44ba6c6d117590acc688ab683aa548772499d4b2b66abef2b6cee1f3883" }
 python-pygments = { repo = "extra", version = "2.21.0-1", file = "python-pygments-2.21.0-1-any.pkg.tar.zst", sha256 = "a9b41640ce170eb5113412f8399e3ab18fcf65bd1c5bef77607ff5a593e607a8" }
 python-pyproject-hooks = { repo = "extra", version = "1.3.3-1", file = "python-pyproject-hooks-1.3.3-1-any.pkg.tar.zst", sha256 = "dabe1aa4d54477e8d43e9b93f728deb8c5f195e2e76d3a8943e7df70341cbfab" }
 python-pytz = { repo = "extra", version = "2026.1-1", file = "python-pytz-2026.1-1-any.pkg.tar.zst", sha256 = "e9c5e927fa574bba9364f13230fb6d6048f52fae30e05e93bf7d063b1a341cd3" }
@@ -1867,6 +1876,7 @@ sqlite = { repo = "core", version = "3.55.0-1", file = "sqlite-3.55.0-1-x86_64.p
 squashfs-tools = { repo = "extra", version = "4.7.5-1", file = "squashfs-tools-4.7.5-1-x86_64.pkg.tar.zst", sha256 = "ebb145471e5a1c47b5bc49bbc21f83c6ab6ee61940ab5aeb5fea51d936407c9b" }
 sratom = { repo = "extra", version = "0.6.22-1", file = "sratom-0.6.22-1-x86_64.pkg.tar.zst", sha256 = "d1e9488f3c1b8a05d3061bf6d798eea6edba8ad8918b44e4289df2aa09be1a5a" }
 sudo = { repo = "core", version = "1.9.17.p2-7", file = "sudo-1.9.17.p2-7-x86_64.pkg.tar.zst", sha256 = "62ab2b3292fa45bc2b7ab2ffacb9971c7f42ca384226e9bb49a87a5fcaf7625c" }
+swig = { repo = "extra", version = "4.5.1-1", file = "swig-4.5.1-1-x86_64.pkg.tar.zst", sha256 = "6f4a5148a0e3e01068ff67c88e7b0c8728cc4cae5a9fef36ae4437003f7d1d5e" }
 systemd = { repo = "core", version = "262.3-1", file = "systemd-262.3-1-x86_64.pkg.tar.zst", sha256 = "e7788691589f8c33b90344c8ab4fa1dd41c68044a3f0371f350dcc31977ea96b" }
 systemd-libs = { repo = "core", version = "262.3-1", file = "systemd-libs-262.3-1-x86_64.pkg.tar.zst", sha256 = "3b5beb210324fe2a41c1b793648ecd0dda90b07745fc480940281554e55a1457" }
 tar = { repo = "core", version = "1.35-5", file = "tar-1.35-5-x86_64.pkg.tar.zst", sha256 = "e8a3baa1b4bd754442f92c1c25794b9225700f931e1d2c175bb2e7d9a28725e7" }
@@ -1912,7 +1922,7 @@ zlib-ng = { repo = "extra", version = "2.3.3-1", file = "zlib-ng-2.3.3-1-x86_64.
 zstd = { repo = "core", version = "1.6.0-1", file = "zstd-1.6.0-1-x86_64.pkg.tar.zst", sha256 = "db992d0d45957537d9839328060eea985cb30981622f3f9f71b70092ec203b7e" }
 
 [host-x86_64]
-inputs = "3b057b5f87ac09b82807da50e729a1d5cbcc420f8a39d70d89dd0b82faf160ed"
+inputs = "6640172d1374475421d5c3390aa88e0bd14b2382633df4ded7dd4a5607ef2784"
 packages = ["autoconf", "automake", "bash", "bc", "ca-certificates", "ca-certificates-java", "ca-certificates-utils", "cpio", "curl", "docbook-xml", "docbook-xsl", "doxygen", "git", "go", "go-pie", "gperf", "gtk-update-icon-cache", "jq", "libalpm.so", "libcrypto.so", "libcurl.so", "libssl.so", "mingw-w64-binutils", "mingw-w64-crt", "mingw-w64-gcc", "mingw-w64-headers", "mingw-w64-headers-bootstrap", "mingw-w64-winpthreads", "openssl", "pacman", "perl", "perl-archive-tar", "perl-attribute-handlers", "perl-autodie", "perl-autoloader", "perl-autouse", "perl-base", "perl-bignum", "perl-carp", "perl-compress-raw-bzip2", "perl-compress-raw-zlib", "perl-config-perl-v", "perl-constant", "perl-cpan", "perl-cpan-meta", "perl-cpan-meta-requirements", "perl-cpan-meta-yaml", "perl-data-dumper", "perl-db_file", "perl-devel-ppport", "perl-devel-selfstubber", "perl-digest", "perl-digest-md5", "perl-digest-sha", "perl-dumpvalue", "perl-encode", "perl-encoding-warnings", "perl-env", "perl-experimental", "perl-exporter", "perl-extutils-cbuilder", "perl-extutils-constant", "perl-extutils-install", "perl-extutils-makemaker", "perl-extutils-manifest", "perl-extutils-parsexs", "perl-extutils-pl2bat", "perl-file-fetch", "perl-file-path", "perl-file-temp", "perl-filter-simple", "perl-filter-util-call", "perl-findbin", "perl-getopt-long", "perl-http-tiny", "perl-i18n-collate", "perl-i18n-langtags", "perl-if", "perl-io", "perl-io-compress", "perl-io-socket-ip", "perl-io-zlib", "perl-ipc-cmd", "perl-ipc-sysv", "perl-json-pp", "perl-lib", "perl-libnet", "perl-locale-maketext", "perl-locale-maketext-simple", "perl-math-bigint", "perl-math-bigint-fastcalc", "perl-math-complex", "perl-memoize", "perl-mime-base64", "perl-module-corelist", "perl-module-load", "perl-module-load-conditional", "perl-module-loaded", "perl-module-metadata", "perl-net-ping", "perl-params-check", "perl-parent", "perl-pathtools", "perl-perl-ostype", "perl-perlfaq", "perl-perlio-via-quotedprint", "perl-pod-checker", "perl-pod-escapes", "perl-pod-perldoc", "perl-pod-simple", "perl-pod-usage", "perl-podlators", "perl-safe", "perl-scalar-list-utils", "perl-search-dict", "perl-selfloader", "perl-socket", "perl-storable", "perl-sys-syslog", "perl-term-ansicolor", "perl-term-cap", "perl-term-complete", "perl-term-readline", "perl-term-table", "perl-test", "perl-test-harness", "perl-test-simple", "perl-text-abbrev", "perl-text-balanced", "perl-text-parsewords", "perl-text-tabs", "perl-thread-queue", "perl-thread-semaphore", "perl-threads", "perl-threads-shared", "perl-tie-file", "perl-tie-refhash", "perl-time-hires", "perl-time-local", "perl-time-piece", "perl-unicode-collate", "perl-unicode-normalize", "perl-version", "perl-xsloader", "python-sphinx", "re2c", "sassc", "sccache", "sequoia-sq", "sh", "xa", "xmlto", "xorg-bdftopcf", "xorg-xcursorgen", "yasm"]
 
 [imports]

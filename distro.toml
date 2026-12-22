@@ -90,6 +90,17 @@ formats = ["img"]
 pacman_arch = ["aarch64"]
 tests = []
 
+[platform.rg351v]
+label = "Anbernic RG351V"
+arch = "aarch64"
+kernel = "linux-tinyhat-rg351v"
+build_env = "aarch64"
+packages = "image-aarch64"
+boot = ["rockchip"]
+formats = ["img"]
+pacman_arch = ["aarch64"]
+tests = []
+
 [deny]
 # image: never in an image (checked when the package lists are worked out, when updates are
 # considered and in the finished root filesystems). Patterns, or NAME<VERSION for versions that are too old.
@@ -566,8 +577,9 @@ add = ["archlinuxarm-keyring", "pacman", "tinyhat-cgoban", "tinyhat-freedos-laun
 uefi = []
 rpi = ["raspberrypi-bootloader", "firmware-raspberrypi"]
 rpi_max_mib = 640
+rg351v_max_mib = 656
 # Built for the boot partition and the initramfs, not installed in the root file system
-boot = ["linux-tinyhat", "linux-tinyhat-rpi3", "linux-tinyhat-rpi4", "linux-tinyhat-rpi5", "grub", "tinyhat-freedos", "tinyhat-mountroot", "tinyhat-splash", "tinyhat-boot-animations"]
+boot = ["linux-tinyhat", "linux-tinyhat-rpi3", "linux-tinyhat-rpi4", "linux-tinyhat-rpi5", "linux-tinyhat-rg351v", "u-boot-rg351v", "grub", "tinyhat-freedos", "tinyhat-mountroot", "tinyhat-splash", "tinyhat-boot-animations"]
 # Added to the build environment, which otherwise has what the built PKGBUILDs and TINYBUILDs need
 buildroot = ["go", "distcc"]
 # The firmware, kernel and device trees go on the FAT boot partition instead
