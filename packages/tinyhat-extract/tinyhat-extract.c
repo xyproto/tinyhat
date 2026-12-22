@@ -2,13 +2,18 @@
 #include <archive.h>
 #include <archive_entry.h>
 #include <errno.h>
+#include <fcntl.h>
 #include <ftw.h>
 #include <gtk/gtk.h>
+#include <linux/landlock.h>
+#include <pthread.h>
 #include <string.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <sys/stat.h>
+#include <sys/prctl.h>
 #include <sys/statvfs.h>
+#include <sys/syscall.h>
 #include <unistd.h>
 
 enum { LAYOUT_FOLDER = 1, LAYOUT_FILE, LAYOUT_MANY, LAYOUT_RAW };
@@ -358,10 +363,46 @@ static char *room_text(long long need, long long have, int ram)
 	return t;
 }
 
-static void extract_thread(GTask *task, gpointer src, gpointer data, GCancellable *c)
+static void confine(const char *dir)
 {
-	(void)src;
-	(void)data;
+	struct landlock_ruleset_attr attr = { 0 };
+	struct landlock_path_beneath_attr rule = { 0 };
+	long abi = syscall(SYS_landlock_create_ruleset, NULL, 0, LANDLOCK_CREATE_RULESET_VERSION);
+	int rs, fd;
+	if (abi < 1)
+		return;
+	attr.handled_access_fs = LANDLOCK_ACCESS_FS_WRITE_FILE | LANDLOCK_ACCESS_FS_REMOVE_DIR |
+				 LANDLOCK_ACCESS_FS_REMOVE_FILE | LANDLOCK_ACCESS_FS_MAKE_CHAR |
+				 LANDLOCK_ACCESS_FS_MAKE_DIR | LANDLOCK_ACCESS_FS_MAKE_REG | LANDLOCK_ACCESS_FS_MAKE_SOCK |
+				 LANDLOCK_ACCESS_FS_MAKE_FIFO | LANDLOCK_ACCESS_FS_MAKE_BLOCK | LANDLOCK_ACCESS_FS_MAKE_SYM;
+	if (abi >= 2)
+		attr.handled_access_fs |= LANDLOCK_ACCESS_FS_REFER;
+	if (abi >= 3)
+		attr.handled_access_fs |= LANDLOCK_ACCESS_FS_TRUNCATE;
+	if (abi >= 5)
+		attr.handled_access_fs |= LANDLOCK_ACCESS_FS_IOCTL_DEV;
+	if ((rs = (int)syscall(SYS_landlock_create_ruleset, &attr, sizeof(attr), 0)) < 0)
+		return;
+	if ((fd = open(dir, O_PATH | O_DIRECTORY | O_CLOEXEC)) >= 0) {
+		rule.allowed_access = attr.handled_access_fs & ~(__u64)LANDLOCK_ACCESS_FS_IOCTL_DEV;
+		rule.parent_fd = fd;
+		if (syscall(SYS_landlock_add_rule, rs, LANDLOCK_RULE_PATH_BENEATH, &rule, 0) == 0 &&
+		    prctl(PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0) == 0 && syscall(SYS_landlock_restrict_self, rs, 0) != 0)
+			g_warning("landlock: %s", g_strerror(errno));
+		close(fd);
+	}
+	close(rs);
+}
+
+typedef struct {
+	GCancellable *c;
+	gboolean ok;
+} Job;
+
+static void *extract_confined(void *data)
+{
+	Job *j = data;
+	GCancellable *c = j->c;
 	char *err = NULL;
 	struct archive *a, *w;
 	struct archive_entry *e;
@@ -371,13 +412,12 @@ static void extract_thread(GTask *task, gpointer src, gpointer data, GCancellabl
 		       ARCHIVE_EXTRACT_SECURE_SYMLINKS | ARCHIVE_EXTRACT_SECURE_NOABSOLUTEPATHS;
 	if (chdir(A.target) != 0) {
 		A.error = g_strdup_printf("Could not open the folder: %s", g_strerror(errno));
-		g_task_return_boolean(task, FALSE);
-		return;
+		return NULL;
 	}
+	confine(A.target);
 	if (!(a = open_archive(A.password, &err))) {
 		A.error = err;
-		g_task_return_boolean(task, FALSE);
-		return;
+		return NULL;
 	}
 	w = archive_write_disk_new();
 	archive_write_disk_set_options(w, flags);
@@ -443,7 +483,23 @@ static void extract_thread(GTask *task, gpointer src, gpointer data, GCancellabl
 	if (chdir("/") != 0)
 		g_warning("chdir: %s", g_strerror(errno));
 	A.error = err;
-	g_task_return_boolean(task, !err && !g_cancellable_is_cancelled(c));
+	j->ok = !err && !g_cancellable_is_cancelled(c);
+	return NULL;
+}
+
+static void extract_thread(GTask *task, gpointer src, gpointer data, GCancellable *c)
+{
+	Job j = { c, FALSE };
+	pthread_t t;
+	(void)src;
+	(void)data;
+	if (pthread_create(&t, NULL, extract_confined, &j) != 0) {
+		A.error = g_strdup("Could not start extracting.");
+		g_task_return_boolean(task, FALSE);
+		return;
+	}
+	pthread_join(t, NULL);
+	g_task_return_boolean(task, j.ok);
 }
 
 static void show_error(const char *text)
