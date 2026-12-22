@@ -905,6 +905,18 @@ def cmd_extract(lockfile, pkgdir, root, excludes=(), everywhere=()):
     base = [".PKGINFO", ".BUILDINFO", ".MTREE", ".INSTALL", ".CHANGELOG"] + list(everywhere)
     owner = ["-p", "--numeric-owner"] if os.geteuid() == 0 else []
     order = {"i686": 1, "lib32": 2}
+    owners = {}
+    for p in read_lock(lockfile):
+        if p["repo"] in order:
+            continue
+        names = subprocess.run(["bsdtar", "-tf", os.path.join(pkgdir, p["filename"])], check=True,
+                               capture_output=True, text=True).stdout.splitlines()
+        for name in names:
+            if name and not name.endswith("/") and not name.startswith("."):
+                owners.setdefault(name, []).append(p["name"])
+    shared = sorted(f"{name} ({', '.join(names)})" for name, names in owners.items() if len(names) > 1)
+    if shared:
+        die("these files are in more than one package:\n  " + "\n  ".join(shared))
     for p in sorted(read_lock(lockfile), key=lambda p: order.get(p["repo"], 0)):
         path = os.path.join(pkgdir, p["filename"])
         pats = base if p["name"] in own else base + list(excludes)

@@ -1,6 +1,6 @@
 pkgname = libmnl
 pkgver = 1.0.5
-pkgrel = 2
+pkgrel = 3
 pkgdesc = 'Minimalistic user-space library oriented to Netlink developers.'
 arch = i486 i686 x86_64 x86_64_v3 aarch64
 url = https://www.netfilter.org/projects/libmnl/
@@ -18,4 +18,5 @@ build {
 package {
     cd $pkgname-$pkgver
     make DESTDIR="$pkgdir" install
+    rm "$pkgdir"/usr/share/man/man3/LIST_ENTRY.3
 }
