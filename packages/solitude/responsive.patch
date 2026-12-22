@@ -60,13 +60,14 @@
          }
          let (done, v): (Vec<_>, Vec<_>) = self.animations.drain(..).partition(|(x,i)| *i >= x.time );
          self.animations = v;
-@@ -931,12 +956,16 @@
+@@ -931,12 +956,17 @@
      let mut rate_limiter = FPSManager::new();
      rate_limiter.set_framerate(60).unwrap();
      let mut micro_mode = false;
 +    let mut last_tick: Option<std::time::Instant> = None;
 +    let mut table_cache = texture_creator.create_texture_target(None, tw, th).unwrap();
 +    table_cache.set_blend_mode(BlendMode::None);
++    table_cache.set_scale_mode(sdl3::render::ScaleMode::Nearest);
 +    let mut table_key: Option<u64> = None;
      loop {
          if let Some((cards,_)) = &attached_cards {
@@ -79,7 +80,7 @@
          }
          move_count_gfx.draw_rect(0, 0, 4, 1, Tile {fg: TRANSPARENT, bg: TRANSPARENT, index:0});
          move_count_gfx.draw_text(&table.move_count.to_string(), &graphics_set.tile_set , 0, 0, WHITE, TRANSPARENT);
-@@ -959,11 +988,15 @@
+@@ -959,11 +989,15 @@
          canvas.present();
          if table.animations.len() > 0 {
              rate_limiter.delay();
