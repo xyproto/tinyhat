@@ -1,15 +1,19 @@
 ## Plans
 
+### For 1.0.12
+
+- [ ] Make 32-bit Windows programs that import `api-ms-win-crt-*` (UCRT) start on aarch64 with `tinywine`.
+- [ ] Add support for RG351v.
+
 ### For 1.0.13
 
-- [ ] Reduce the memory use, disk use and boot speed further.
-- [ ] Make 32-bit Windows programs that import `api-ms-win-crt-*` (UCRT) start on aarch64 with `tinywine`.
 - [ ] Let dwl decorate Wine windows. Patch winewayland to hide the Wine-drawn caption and border (keeping menu bars),
       like winex11's `Decorated` mode, with a registry switch to get the Wine caption back. win32u already does the
       work (`get_visible_rect`, `decorated_mode` from `HKCU\Software\Wine\X11 Driver` "Decorated", also per app
       in AppDefaults): winewayland only needs a `pGetWindowStyleMasks` like `X11DRV_GetWindowStyleMasks` (top-level
       windows with WS_CAPTION, not tool or layered windows). dwl tabs are off by default, so dwl must then give
       these windows a title tab with a close button, or they lose their only title bar.
+- [ ] Reduce the memory use, disk use and boot speed further.
 - [ ] Make `alt-shift-w` quit programs in the console modes too (dwl closes every window with it, and console fish
       exits on it): make Orbiton quit on ESC W (xyproto/vt key parsing) and check SDL KMSDRM programs started from
       the console.
@@ -20,7 +24,6 @@
 
 ### For 1.0.14
 
-- [ ] Add a RISC-V (riscv64) release of Tiny Hat.
 - [ ] Add a creative hub web page, where users can browse, run, vote for and share
       programs for SNES, C64, TIC80 etc, with a C+GTK4 application for browsing,
       downloading and running them. Perhaps using an existing page like [itch.io](https://itch.io)?
@@ -30,8 +33,10 @@
 
 ### For a future version
 
-- [ ] Make a complete workflows + tutorial for each platform, including music and graphics.
 - [ ] Improve the TinySurf browser so that more major web pages can work with it.
+- [ ] Make a complete workflows + tutorial for each platform, including music and graphics.
+- [ ] Add a RISC-V (riscv64) release of Tiny Hat.
+- [ ] Add a Raspberry Pi Zero W2 release of Tiny Hat.
 
 ### Issues that should be fixed, packaged and/or reported upsteam
 
