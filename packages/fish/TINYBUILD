@@ -1,6 +1,6 @@
 pkgname = fish
-pkgver = 4.9.3
-pkgrel = 5
+pkgver = 4.10.0
+pkgrel = 1
 pkgdesc = 'Smart and user friendly shell intended mostly for interactive use'
 url = https://fishshell.com/
 nvchecker = source=git git=https://github.com/fish-shell/fish-shell.git 'exclude_regex=.*(pre|release|weekly|rc|alpha|beta|dev).*'
@@ -20,18 +20,9 @@ optdepends = (
 )
 install = fish.install
 backup = etc/fish/config.fish
-source = (
-    "$pkgname::git+https://github.com/fish-shell/fish-shell#tag=$pkgver"
-    cmake-install-code.patch
-)
-sha512sums = (
-    017388b8776fb86563cf475fa280d07b3e3016c00b48f1141dbd6596e041e98ad614ecdb85e2cda92699179caebee64d95193f3a9d9653769de05cdf8d38d9cc
-    32438242eb08215664ebc693e12bf50440d5cc3042a4966a43b1f69a35af841040ca50f1eaf999c2c49ee4c212763a14c36a1e6241e7568d6a495f523cba5d42
-)
-b2sums = (
-    223586c51e69adbf5ba00df84b3d2f23cc730d989f22afab0e29064bf2d94e9bbbf746f3c46146fb1c696d7c4a3b6008d5c89d15bda0cede6a618472a159b6e8
-    537b0bbacb3d3e396236db7d16c661d800b2f81877771195ea398d07fbf873ad502239df493f6e255e33e62dc965d6f1ddee7641779e098ef97befe5500cf28a
-)
+source = "$pkgname::git+https://github.com/fish-shell/fish-shell#tag=$pkgver"
+sha512sums = 5b3630ff3b99b360853aa335cb3e74716a1e9a490fb24d8a3d66126449cd2b4aabc02d0150f67c4716aa9ea3439ff404b01b55d0da2fb298f8d8b49dcaa9caa2
+b2sums = bd54d2d39cce27b91424c15f84bbad59088bf41dcbebcad6f940348191a64faf874bfd6ee00856cee67ed2cd1b5df43efe1fd18809539667a521a9e42a86c77d
 flags = arch
 # network: cargo (through CMake) downloads its crates while building (builds have no network access otherwise)
 options += network
@@ -39,7 +30,6 @@ options += leakpath
 
 prepare {
     cd $pkgname
-    patch -Np1 -i ../cmake-install-code.patch
     sed -i 's/^\( *add_custom_target(doc ALL DEPENDS\) sphinx-docs sphinx-manpages)$/\1 sphinx-manpages)/' cmake/Docs.cmake
     grep -q '^ *add_custom_target(doc ALL DEPENDS sphinx-manpages)$' cmake/Docs.cmake
     cargo update -p chacha20 --precise 0.10.2
