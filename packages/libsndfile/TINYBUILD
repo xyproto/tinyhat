@@ -1,13 +1,13 @@
 pkgname = libsndfile
 pkgver = 1.2.2
-pkgrel = 4
+pkgrel = 5
 pkgdesc = 'A C library for reading and writing files containing sampled audio data'
 arch = i486 i686 x86_64 x86_64_v3 aarch64
 url = https://libsndfile.github.io/libsndfile/
 nvchecker = source=git git=https://github.com/libsndfile/libsndfile.git prefix=v
 license = LGPL-2.1-or-later
 depends = glibc
-makedepends = alsa-lib cmake flac lame libogg libvorbis mpg123 opus python sqlite
+makedepends = alsa-lib cmake flac libogg libvorbis opus python sqlite
 optdepends = 'alsa-lib: for sndfile-play'
 provides = libsndfile.so
 flags = arch
@@ -44,7 +44,7 @@ build {
         CMAKE_BUILD_TYPE=None -D
         CMAKE_POLICY_VERSION_MINIMUM=3.5 -D
         ENABLE_EXTERNAL_LIBS=ON -D
-        ENABLE_MPEG=ON -S
+        ENABLE_MPEG=OFF -S
         $pkgname-$pkgver -W
         no-dev
     )
@@ -68,7 +68,7 @@ check {
 }
 
 package {
-    depends += flac libFLAC.so lame libmp3lame.so libogg libogg.so libvorbis libvorbis.so libvorbisenc.so mpg123 libmpg123.so opus libopus.so
+    depends += flac libFLAC.so libogg libogg.so libvorbis libvorbis.so libvorbisenc.so opus libopus.so
 
     DESTDIR="$pkgdir" cmake --install build
     install -vDm 644 $pkgname-$pkgver/{AUTHORS,ChangeLog,README} -t "$pkgdir/usr/share/doc/$pkgname"
