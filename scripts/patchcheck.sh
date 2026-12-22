@@ -41,7 +41,7 @@ while IFS= read -r base; do
   case " $(sed -n 's/^\tarch = //p' "$top/packages/$base/.SRCINFO" 2> /dev/null | tr '\n' ' ') " in
     *" x86_64 "* | *" any "* | *" aarch64 "*) ;;
     *)
-      (cd "$top" && ${NINJA:-ninja -f build/pkgs.ninja} build/.buildroot)
+      (cd "$top" && { [ -n "${NINJA:-}" ] || make -s build/pkgs.ninja; } && ${NINJA:-ninja -f build/pkgs.ninja} build/.buildroot)
       break
       ;;
   esac
