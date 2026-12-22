@@ -32,7 +32,7 @@ for v in /sys/class/drm/card*/device/vendor; do
 	case " $vulkan " in *" vulkan-$d "*) ;; *) vulkan="$vulkan vulkan-$d lib32-vulkan-$d" ;; esac
 done
 [ -n "$vulkan" ] || vulkan="vulkan-swrast lib32-vulkan-swrast"
-doas systemd-nspawn -q --register=no -D "$root" --pipe sh -c '
+doas bwrap --bind "$root" / --dev /dev --proc /proc --tmpfs /tmp --ro-bind /etc/resolv.conf /etc/resolv.conf --unshare-pid --die-with-parent sh -c '
 	pacman-key --init && pacman-key --populate archlinux && locale-gen &&
 	pacman -Syu --noconfirm --needed steam bubblewrap pipewire-pulse mesa lib32-mesa ttf-liberation "$@"' sh $vulkan || fail "Could not install Steam."
 printf '\nSteam is installed and will start now.\n'
