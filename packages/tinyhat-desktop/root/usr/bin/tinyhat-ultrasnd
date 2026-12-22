@@ -19,12 +19,17 @@ main() {
 		finish
 	fi
 	printf 'This downloads FreePats (25 MB) and turns it into Gravis Ultrasound sounds for DOS games.\n\n'
-	tmp=$(mktemp -d) || fail "Could not make a temporary folder."
+	mkdir -p -- "${dir%/*}" || fail "Could not make ${dir%/*}"
+	tmp=$(mktemp -d "$dir.tmp.XXXXXX") || fail "Could not make a temporary folder."
 	trap 'rm -rf -- "$tmp"' EXIT
-	curl -fL --progress-bar --max-time 900 -o "$tmp/freepats.tar.gz" "$url" || fail "Could not download $url"
-	echo "$sum  $tmp/freepats.tar.gz" | sha256sum -c --status || fail "The download is not the expected file."
-	tar -xzf "$tmp/freepats.tar.gz" -C "$tmp" || fail "Could not unpack the download."
-	tar -xjf "$tmp"/freepats-20060219/upstream/freepats-20060219.tar.bz2 -C "$tmp" || fail "Could not unpack FreePats."
+	mkfifo "$tmp/pipe" || fail "Could not make a temporary folder."
+	sha256sum <"$tmp/pipe" >"$tmp/sum" &
+	curl -fL --progress-bar --max-time 900 "$url" | tee "$tmp/pipe" |
+		tar -xzOf - freepats-20060219/upstream/freepats-20060219.tar.bz2 | tar -xjf - -C "$tmp"
+	ok=$?
+	wait
+	[ "$ok" = 0 ] || fail "Could not download and unpack $url"
+	[ "$(cut -d' ' -f1 "$tmp/sum")" = "$sum" ] || fail "The download is not the expected file."
 	rm -rf -- "$dir.new"
 	python3 /usr/lib/tinyhat/mkultrasnd.py "$tmp/freepats" "$dir.new" || fail "Could not make the sounds."
 	install -Dm644 "$tmp/freepats/COPYING" "$dir.new/COPYING"
