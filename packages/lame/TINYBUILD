@@ -13,13 +13,11 @@ source = (
     "https://sourceforge.net/projects/lame/files/lame/$pkgver/lame-$pkgver.tar.gz"
     lame-symbols.patch
     lame-cbr-abr-quality-settings-clamp.patch
-    lame-utf8-id3.patch
 )
 b2sums = (
     c08014fdb87f6112109e25bc403d60bb8b4ef5df6e43d2f5a31dff736db458a40e45b62c434ea5ab5bd3efcd729b5b64736b050f39a4f22f5333d8bccddf367f
     c8cc00f560515231dba1bf9393d056ecb11c2268bafae4923e8c2594b92de473b94e6e5cbef1e52b4843ddd36bb4e06ea6b24ac4a18aa682b2ab7c5ef6deb73c
     217cf6611f13cb91997856c3af9c30b7c23fa3744126d27f71768001b6799a4a100c9c0baec34beb656fee1c8c519c86b1a9c549e2ea6befe197eb930f70caaa
-    c9202f7e19f6c11f60739b2e28c7d5ae4d11e51ce60442da855721f6800bd2c7a616aa9864e29d8fce648fe9de011e8eb5dec0574a14084f18da153f73266aaf
 )
 flags = arch
 
@@ -27,7 +25,6 @@ prepare {
     cd lame-$pkgver
     patch -Np1 -i ../lame-symbols.patch
     patch -Np1 -i ../lame-cbr-abr-quality-settings-clamp.patch
-    patch -Np1 -i ../lame-utf8-id3.patch
     autoreconf -fiv -I /usr/share/gettext/m4
 }
 
