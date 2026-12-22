@@ -1,6 +1,6 @@
 pkgname = libglvnd-wayland
 pkgver = 1.7.1
-pkgrel = 1
+pkgrel = 2
 pkgdesc = 'The GL Vendor-Neutral Dispatch library, for Wayland (EGL, GLES, OpenGL; no GLX)'
 arch = i486 i686 x86_64 x86_64_v3 aarch64
 url = https://gitlab.freedesktop.org/glvnd/libglvnd
@@ -13,11 +13,11 @@ provides = "libglvnd=$pkgver" libegl libgles libEGL.so libGLESv2.so libGLdispatc
 conflicts = libglvnd
 groups = tinyhat-replaceable
 source = (
-    "https://gitlab.freedesktop.org/glvnd/libglvnd/-/archive/v$pkgver/libglvnd-v$pkgver.tar.gz"
+    "libglvnd-v$pkgver::git+https://gitlab.freedesktop.org/glvnd/libglvnd.git#commit=cb80b23fd3d85c25c3d9c026b9828093d8e7fb27"
     license-from-upstream
 )
 sha256sums = (
-    35e2829c5ade9191a27b11eb152c61ea7886fbb7b6ea76e46a88dd9dcc32b34a
+    94e5dfa626b53a91523f2a3fbdf2ba2fe6d11723b5eef170984b379b4062b25d
     1a99f7487849c41fc3520e0af3dfcf28a0df05e78956d9ec58c2c52b1f20a77d
 )
 flags = arch
