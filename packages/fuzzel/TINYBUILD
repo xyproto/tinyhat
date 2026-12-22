@@ -1,0 +1,49 @@
+pkgname = fuzzel
+pkgver = 1.15.1
+pkgrel = 1
+pkgdesc = 'Application launcher for Wayland'
+arch = i486 i686 x86_64 x86_64_v3 aarch64
+url = https://codeberg.org/dnkl/fuzzel
+nvchecker = source=gitea gitea=dnkl/fuzzel host=codeberg.org use_max_tag=true
+license = MIT
+options = sstrip
+makedepends_build = elfkickers
+depends = libcairo.so fcft libpng libutf8proc libxkbcommon pixman wayland
+makedepends = meson ninja scdoc tllist wayland-protocols
+backup = etc/xdg/fuzzel/fuzzel.ini
+source = (
+    "fuzzel-$pkgver.tar.gz::https://codeberg.org/dnkl/fuzzel/archive/$pkgver.tar.gz"
+    wheel-scroll.patch
+    font-low-dpi.patch
+    fuzzel.ini
+    scrollbar.patch
+    icon-contexts.patch
+)
+sha256sums = (
+    c3ac956fc8dc1056d3db3a670efa2bbd9cb6be229f43fa3ca64d52f7445072af
+    25174ede4fc2668bac03ac3f7aee458e7102b59ae2dd0cc98e5de10ea0324da6
+    49340e3c8451f3e77f52c45dff1bcaf34ec57cd09340fa0feeda0198c3fdf4ed
+    a7c84ee9374a4f3b11fd76e5aca0dab400b9d42ee3213c6692d2a6d11be80fc1
+    f188769f86f8f2eeb84de837cacee6fcb9676fb4a0d61f2874c22ac7f4e09cc8
+    7daff528e9cc08acee40c45104bed9899868ef1a4628e093cd567ff6f8ece078
+)
+
+prepare {
+    cd fuzzel
+    patch -Np1 -i ../wheel-scroll.patch
+    patch -Np1 -i ../font-low-dpi.patch
+    patch -Np1 -i ../scrollbar.patch
+    patch -Np1 -i ../icon-contexts.patch
+}
+
+build {
+    local export CFLAGS = $CFLAGS -O3
+    meson setup build fuzzel --prefix=/usr --buildtype=release -Db_ndebug=true -Dwerror=false -Denable-cairo=enabled -Dpng-backend=libpng -Dsvg-backend=nanosvg
+    ninja -C build
+}
+
+package {
+    DESTDIR="$pkgdir" ninja -C build install
+    install -Dm644 fuzzel.ini "$pkgdir/etc/xdg/fuzzel/fuzzel.ini"
+    install -Dm644 fuzzel/LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

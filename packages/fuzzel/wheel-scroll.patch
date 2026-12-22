@@ -1,0 +1,12 @@
+--- a/wayland.c
++++ b/wayland.c
+@@ -1245,7 +1245,8 @@
+     seat->pointer.x = round(seat->wayl->scale * x);
+     seat->pointer.y = round(seat->wayl->scale * y);
+ 
+-    if (old_x != 0 && old_y != 0)
++    if (old_x != 0 && old_y != 0 &&
++        (old_x != seat->pointer.x || old_y != seat->pointer.y))
+         select_hovered_match(seat, false);
+ }
+ 
