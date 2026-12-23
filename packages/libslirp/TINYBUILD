@@ -1,24 +1,25 @@
 pkgname = libslirp
 pkgver = 4.9.8
-pkgrel = 1
+pkgrel = 2
 pkgdesc = 'General purpose TCP-IP emulator'
 arch = i486 i686 x86_64 x86_64_v3 aarch64
 url = https://gitlab.freedesktop.org/slirp/libslirp
 nvchecker = source=git git=https://gitlab.freedesktop.org/slirp/libslirp.git prefix=v 'include_regex=v.*' use_max_tag=true
 license = BSD MIT
 depends = glib2
-makedepends = meson
+makedepends = git meson
 provides = libslirp.so
-source = "https://gitlab.freedesktop.org/slirp/libslirp/-/archive/v$pkgver/libslirp-v$pkgver.tar.gz"
-sha256sums = 8e6419aba575d9b35a188ae3c1f2c4ba5140469100823561122bd890e5b94bae
+_commit = 73e7e5f592966de8cda3479869328c3dd7a13ef8
+source = "git+https://gitlab.freedesktop.org/slirp/libslirp.git#commit=$_commit"
+sha256sums = c1f373ab2785a9fa5134493ca10c85848e46bd6f7c722b6a9b104935618267db
 flags = arch
 
 build {
-    arch-meson "$pkgname-v$pkgver" build
+    arch-meson $pkgname build
     ninja -C build
 }
 
 package {
     DESTDIR="$pkgdir" meson install -C build
-    install -vDm 644 "$pkgname-v$pkgver"/COPYRIGHT "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+    install -vDm 644 $pkgname/COPYRIGHT "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
 }

@@ -1,6 +1,6 @@
 pkgname = wine-staging
 pkgver = 11.23
-pkgrel = 4
+pkgrel = 5
 pkgdesc = 'A compatibility layer for running Windows programs (with the Wine Staging patches)'
 arch = i486 i686 x86_64 x86_64_v3 aarch64
 url = https://wine-staging.com
@@ -9,7 +9,7 @@ license = LGPL-2.1-or-later
 provides = wine=$pkgver
 conflicts = wine
 replaces = wine
-depends = alsa-lib dbus fontconfig freetype2 gcc-libs glibc gnutls libpcap libunwind libxkbcommon mesa systemd-libs wayland
+depends = alsa-lib dbus fontconfig freetype2 gcc-libs glibc gnutls libunwind libxkbcommon mesa systemd-libs wayland
 match $CARCH {
     aarch64 {
         makedepends_build = bison flex clang lld autoconf perl python
@@ -76,6 +76,7 @@ build {
         --without-gstreamer
         --without-pcsclite
         --without-pulse
+        --without-pcap
         --disable-tests
         --disable-wmadmod
         --disable-wmvcore

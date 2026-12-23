@@ -1,6 +1,6 @@
 pkgname = dosbox-x
 pkgver = 2026.11.28
-pkgrel = 5
+pkgrel = 6
 pkgdesc = 'DOS emulator, Tiny Hat fork using SDL3'
 arch = i486 i686 x86_64 x86_64_v3 aarch64
 url = https://github.com/xyproto/dosbox-x
@@ -8,7 +8,7 @@ nvchecker = source=github github=xyproto/dosbox-x use_max_tag=true
 license = GPL-2.0-or-later
 options = sstrip
 makedepends_build = elfkickers
-depends = sdl3 libglvnd fluidsynth libslirp libpng zlib alsa-lib ncurses libpcap duktape freetype2
+depends = sdl3 libglvnd fluidsynth libslirp libpng zlib alsa-lib ncurses duktape freetype2
 makedepends = autoconf automake
 source = (
     "dosbox-x-$pkgver.tar.gz::https://github.com/xyproto/dosbox-x/archive/refs/tags/$pkgver.tar.gz"
@@ -36,7 +36,7 @@ build {
     contains $CARCH i486 i686 && export LDFLAGS = "$LDFLAGS -no-pie"
     ./configure --prefix=/usr --enable-sdl3 --enable-opengl --disable-x11 --enable-core-inline \
         --disable-debug --disable-avcodec --enable-libfluidsynth --enable-libslirp \
-        --disable-printer --disable-sdlnet
+        --disable-printer --disable-sdlnet ac_cv_header_pcap_h=no ac_cv_lib_pcap_pcap_open_live=no
     make
 }
 
