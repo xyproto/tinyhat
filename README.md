@@ -22,7 +22,7 @@ There's also an article about Tiny Hat here: [The Register - Tiny Hat puts old P
 
 The supported platforms right now are:
 
-* i486 (32-bit x86 without SSE2)
+* i486 (32-bit x86 without SSE or SSE2)
 * i686 (32-bit x86 with SSE2)
 * x86_64 (64-bit x86 without AVX2)
 * x86_64_v3 (64-bit x86 with AVX2)
