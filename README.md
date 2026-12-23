@@ -48,8 +48,8 @@ The goals for this distro are:
 * To be possible to use on a 32-bit or 64-bit x86 machine with little ram and disk space, for:
   * Retro gaming (ScummVM, DosBox-X and ZSNES).
   * Playing whichever DOS games are on the first harddrive, after booting from an USB stick.
-  * Creating graphics / pixel art (LibreSprite).
-  * Creating music / tracking (Fast Tracker II / ft2-clone).
+  * Creating graphics / pixel art (LibreSprite, Grafx2).
+  * Creating music / tracking (Fast Tracker II /ft2-clone, Protracker 2 / pt2-clone, Furnace, Impulse Tracker / schismtracker, littlegptracker).
   * Programming in C with SDL3 and/or Raylib and/or fluidsynth, with tab completion in Orbiton.
   * Programming in [Brim](https://github.com/xyproto/brim), a dialect of C with slices, `defer`, `or` and run-time bounds checks, with Robot Fight, a small SDL3 game with FluidSynth music, as the example in `~/bprojects`.
   * Debugging with gdb and Orbiton.
