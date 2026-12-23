@@ -1,8 +1,8 @@
 diff --git a/render.c b/render.c
-index c389bcf..193f3f9 100644
+index c389bcf..504193c 100644
 --- a/render.c
 +++ b/render.c
-@@ -1694,6 +1694,80 @@ first_row_y(const struct render *render)
+@@ -1694,6 +1694,82 @@ first_row_y(const struct render *render)
              render->message_height);
  }
  
@@ -66,14 +66,16 @@ index c389bcf..193f3f9 100644
 +
 +bool
 +render_scrollbar_page(const struct render *render, int width, int px, int py,
-+                      const struct matches *matches, size_t *page)
++                      const struct matches *matches, bool dragging, size_t *page)
 +{
 +    int x, y, w, h;
 +    size_t pages;
 +
 +    if (!scrollbar_box(render, width, matches, &x, &y, &w, &h, &pages))
 +        return false;
-+    if (px < x || px >= x + w || py < y || py >= y + h)
++    if (dragging)
++        py = py < y ? y : py >= y + h ? y + h - 1 : py;
++    else if (px < x || px >= x + w || py < y || py >= y + h)
 +        return false;
 +
 +    *page = min((size_t)(py - y) * pages / h, pages - 1);
@@ -83,7 +85,7 @@ index c389bcf..193f3f9 100644
  static void
  render_match_entry_background(const struct render *render,
                                int idx, int row_count,
-@@ -1920,6 +1994,8 @@ render_match_list(struct render *render, struct buffer *buf,
+@@ -1920,6 +1996,8 @@ render_match_list(struct render *render, struct buffer *buf,
  
      if (render_icons)
          mtx_unlock(render->icon_lock);
@@ -93,7 +95,7 @@ index c389bcf..193f3f9 100644
  
  /* THREAD */
 diff --git a/render.h b/render.h
-index db23230..8e9fb98 100644
+index db23230..0d185d1 100644
 --- a/render.h
 +++ b/render.h
 @@ -43,6 +43,9 @@ void render_match_list(
@@ -102,33 +104,83 @@ index db23230..8e9fb98 100644
  
 +bool render_scrollbar_page(
 +    const struct render *render, int width, int x, int y,
-+    const struct matches *matches, size_t *page);
++    const struct matches *matches, bool dragging, size_t *page);
  ssize_t render_get_row_num(
      const struct render *render, int window_width, int x, int y,
      const struct matches *matches);
 diff --git a/wayland.c b/wayland.c
-index b1163a0..523e66a 100644
+index 7158a67..1790a09 100644
 --- a/wayland.c
 +++ b/wayland.c
-@@ -1233,7 +1233,20 @@ wl_pointer_button(void *data, struct wl_pointer *wl_pointer,
+@@ -1231,6 +1231,27 @@ wl_pointer_leave(void *data, struct wl_pointer *wl_pointer,
+     seat->pointer.serial = serial;
+ }
+ 
++static bool
++scrollbar_to_pointer(struct seat *seat, bool dragging)
++{
++    struct wayland *wayl = seat->wayl;
++    size_t page;
++    if (!render_scrollbar_page(
++            wayl->render, wayl->width, seat->pointer.x, seat->pointer.y,
++            wayl->matches, dragging, &page))
++        return false;
++
++    const size_t per_page = matches_max_matches_per_page(wayl->matches);
++    const size_t total = matches_get_total_count(wayl->matches);
++    size_t idx = page * per_page + matches_get_match_index(wayl->matches);
++    if (idx >= total)
++        idx = total - 1;
++    if (matches_get_page(wayl->matches) != page &&
++        matches_selected_set(wayl->matches, idx))
++        wayl_refresh(wayl);
++    return true;
++}
++
+ static void
+ wl_pointer_motion(void *data, struct wl_pointer *wl_pointer,
+                   uint32_t time, wl_fixed_t surface_x, wl_fixed_t surface_y)
+@@ -1248,6 +1269,11 @@ wl_pointer_motion(void *data, struct wl_pointer *wl_pointer,
+     seat->pointer.x = round(seat->wayl->scale * x);
+     seat->pointer.y = round(seat->wayl->scale * y);
+ 
++    if (seat->pointer.dragging_scrollbar) {
++        scrollbar_to_pointer(seat, true);
++        return;
++    }
++
+     if (old_x != 0 && old_y != 0 &&
+         (old_x != seat->pointer.x || old_y != seat->pointer.y))
+         select_hovered_match(seat, false);
+@@ -1262,8 +1288,18 @@ wl_pointer_button(void *data, struct wl_pointer *wl_pointer,
+     if (!wayl->enable_mouse)
          return;
  
++    if (state == WL_POINTER_BUTTON_STATE_PRESSED) {
++        if (button == BTN_LEFT && scrollbar_to_pointer(seat, false))
++            seat->pointer.dragging_scrollbar = true;
++        return;
++    }
++
      if (state == WL_POINTER_BUTTON_STATE_RELEASED) {
 -        if (button == BTN_LEFT) {
-+        size_t page;
-+        if (button == BTN_LEFT && render_scrollbar_page(
-+                wayl->render, wayl->width, seat->pointer.x, seat->pointer.y,
-+                wayl->matches, &page)) {
-+            const size_t per_page = matches_max_matches_per_page(wayl->matches);
-+            const size_t total = matches_get_total_count(wayl->matches);
-+            size_t idx = page * per_page + matches_get_match_index(wayl->matches);
-+            if (idx >= total)
-+                idx = total - 1;
-+            if (matches_selected_set(wayl->matches, idx))
-+                wayl_refresh(wayl);
++        if (button == BTN_LEFT && seat->pointer.dragging_scrollbar) {
++            seat->pointer.dragging_scrollbar = false;
 +        }
 +
 +        else if (button == BTN_LEFT) {
              ssize_t clicked_row = render_get_row_num(
                  wayl->render, wayl->width, seat->pointer.x, seat->pointer.y,
                  wayl->matches);
+diff --git a/wayland.h b/wayland.h
+index b37c29f..efac0d6 100644
+--- a/wayland.h
++++ b/wayland.h
+@@ -60,6 +60,7 @@ struct seat {
+ 
+         bool discrete_used;
+         double accumulated_scroll;
++        bool dragging_scrollbar;
+     } pointer;
+ 
+     struct wl_touch *wl_touch;
