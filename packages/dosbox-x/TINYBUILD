@@ -1,5 +1,5 @@
 pkgname = dosbox-x
-pkgver = 2026.11.28.r1.g2432af2e
+pkgver = 2026.12.23
 pkgrel = 1
 pkgdesc = 'DOS emulator, Tiny Hat fork using SDL3'
 arch = i486 i686 x86_64 x86_64_v3 aarch64
@@ -9,18 +9,17 @@ license = GPL-2.0-or-later
 options = sstrip
 makedepends_build = elfkickers
 depends = sdl3 libglvnd fluidsynth libslirp libpng zlib alsa-lib ncurses duktape freetype2
-makedepends = autoconf automake git
-_commit = 2432af2e1b9f3d56f6aefe76d951b9c190c7c864
-source = "git+https://github.com/xyproto/dosbox-x.git#commit=$_commit"
-sha256sums = 4d97117f4f288034cba39560c07bf2da4f7a9dca9b6cc35185fa2830691af25c
+makedepends = autoconf automake
+source = "dosbox-x-$pkgver.tar.gz::https://github.com/xyproto/dosbox-x/archive/refs/tags/$pkgver.tar.gz"
+sha256sums = 5e457eaf18085db88389e23f12c397f7606bb862fd453c15b88b6319a15f71b6
 
 prepare {
-    cd dosbox-x
+    cd dosbox-x-$pkgver
     ./autogen.sh
 }
 
 build {
-    cd dosbox-x
+    cd dosbox-x-$pkgver
     contains $CARCH i486 i686 && export LDFLAGS = "$LDFLAGS -no-pie"
     ./configure --prefix=/usr --enable-sdl3 --enable-opengl --disable-x11 --enable-core-inline \
         --disable-debug --disable-avcodec --enable-libfluidsynth --enable-libslirp \
@@ -29,7 +28,7 @@ build {
 }
 
 package {
-    cd dosbox-x
+    cd dosbox-x-$pkgver
     make install DESTDIR="$pkgdir"
     rm -f "$pkgdir/usr/share/dosbox-x/SarasaGothicFixed.ttf"
     rm -f "$pkgdir/usr/share/applications/com.dosbox_x.DOSBox-X.desktop"

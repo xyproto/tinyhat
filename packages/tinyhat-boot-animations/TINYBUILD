@@ -1,8 +1,7 @@
 # The Boot Animations gallery from tinyhat-bootsplash: a GTK 4 program for choosing and previewing the boot and
 # shutdown animations. The splash itself is packages/tinyhat-splash
 pkgname = tinyhat-boot-animations
-pkgver = 1.0.2.r1.g018ff5e
-_commit = 018ff5e819d6510557ab4e7f492054e0a8d42fc2
+pkgver = 1.0.4
 pkgrel = 1
 pkgdesc = 'Tiny Hat Boot Animations gallery, for choosing and previewing boot and shutdown animations'
 arch = i486 i686 x86_64 x86_64_v3 aarch64
@@ -10,11 +9,11 @@ url = https://github.com/xyproto/tinyhat-bootsplash
 license = BSD-3-Clause
 depends = glibc gtk4 tinyhat-splash
 makedepends_host = gtk4
-source = "tinyhat-bootsplash-$_commit.tar.gz::https://github.com/xyproto/tinyhat-bootsplash/archive/$_commit.tar.gz"
-sha256sums = cbe45ea33a776fe05058eaa5a8302b4c4c1953ac268c919147509d6659aaa83b
+source = "tinyhat-bootsplash-$pkgver.tar.gz::https://github.com/xyproto/tinyhat-bootsplash/archive/refs/tags/v$pkgver.tar.gz"
+sha256sums = e912c550986a4747f4b53a6327aa0c37ea161f0a3dcbb36b0a83bbfa4343476b
 
 build {
-    cd tinyhat-bootsplash-$_commit
+    cd tinyhat-bootsplash-$pkgver
     # The theme colours come from the environment, as #rrggbb
     local hat = $(string replace -r '^#' '' -- "$TINYHAT_THEME_HAT_COLOR")
     local highlight = $(string replace -r '^#' '' -- "$TINYHAT_THEME_HAT_HIGHLIGHT_COLOR")
@@ -22,7 +21,7 @@ build {
 }
 
 package {
-    cd tinyhat-bootsplash-$_commit
+    cd tinyhat-bootsplash-$pkgver
     install -Dm755 tinyhat-boot-animations "$pkgdir"/usr/bin/tinyhat-boot-animations
     install -Dm644 LICENSE "$pkgdir"/usr/share/licenses/$pkgname/LICENSE
 }
