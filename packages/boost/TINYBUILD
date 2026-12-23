@@ -3,7 +3,7 @@
 pkgbase = boost
 pkgname = boost boost-libs
 pkgver = 1.93.0
-pkgrel = 1
+pkgrel = 2
 pkgdesc = 'Free peer-reviewed portable C++ source libraries'
 arch = i486 i686 x86_64 x86_64_v3 aarch64
 url = https://www.boost.org/
@@ -30,7 +30,7 @@ build {
     cd $_srcname
     env CXX=$CXX_FOR_BUILD CXXFLAGS= LDFLAGS= ./bootstrap.sh --with-toolset=gcc --without-icu --without-libraries=python,mpi,graph_parallel
     if defined cross[1] {
-        sed -i "s|^    using gcc ;|    using gcc : : $CXX ;|" project-config.jam
+        sed -i -E "s|^( *)using gcc *;|\1using gcc : : $CXX ;|" project-config.jam
         grep -qF "using gcc : : $CXX ;" project-config.jam
     }
     install -dm755 "$srcdir"/fakeinstall/share/boostbook
