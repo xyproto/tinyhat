@@ -368,6 +368,8 @@ def main():
     ap.add_argument("--no-bump", action="store_true", help="only report new upstream releases of Tiny Hat TINYBUILDs")
     ap.add_argument("--no-lock", action="store_true", help="do not refresh the prebuilt package locks")
     args = ap.parse_args()
+    if os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "FREEZE")):
+        sys.exit("autoupdate: FREEZE exists, so upstream versions are frozen (remove FREEZE to update)")
     only = set(args.packages)
     report = {k: [] for k in ("arch", "bumped", "prepare", "held", "manual", "failed", "repackaged", "upstream", "lock")}
     try:

@@ -294,8 +294,15 @@ scripts/sumcheck.sh > build/log/sumcheck.log 2>&1 || { tail -n 20 build/log/sumc
 
 relock_aarch64() {
 	[ ${#arm_variants[@]} -gt 0 ] || return 0
-	step "locking the aarch64 build environment to what the Arch Linux ARM mirrors have now"
 	local try
+	if [ -e FREEZE ]; then
+		step "FREEZE exists: fetching the locked aarch64 build environment"
+		make -s lock-aarch64 &&
+			python3 scripts/distro.py lockfile buildroot-aarch64 build/buildroot-aarch64.lock &&
+			python3 scripts/pkg.py fetch build/buildroot-aarch64.lock vendor/pkg-aarch64 aarch64 && return 0
+		echo "build.sh: the Arch Linux ARM mirrors no longer have the locked versions, so the aarch64 build environment is relocked despite FREEZE" >&2
+	fi
+	step "locking the aarch64 build environment to what the Arch Linux ARM mirrors have now"
 	for try in 1 2; do
 		REFRESH=1 make -s lock-aarch64 &&
 			python3 scripts/distro.py lockfile buildroot-aarch64 build/buildroot-aarch64.lock &&

@@ -74,7 +74,12 @@ if [ -n "$bumped" ]; then
 	fi
 fi
 
-REFRESH=1 ${MAKE:-make} lock lock-x86_64 lock-aarch64
+if [ -e FREEZE ]; then
+	echo "up.sh: FREEZE exists, so the prebuilt package locks are kept at their versions" >&2
+	${MAKE:-make} lock lock-x86_64 lock-aarch64
+else
+	REFRESH=1 ${MAKE:-make} lock lock-x86_64 lock-aarch64
+fi
 scripts/sumcheck.sh
 mkdir -p build
 git rev-parse HEAD > build/.up-commit
