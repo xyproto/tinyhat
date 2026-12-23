@@ -7,12 +7,12 @@ name=${name##*/}
 top=$(dirname "$(dirname "$(readlink -f "$0")")")
 try() {
   rm -f "$out"
-  curl -qgb "" -fL --retry 4 --retry-delay 10 --retry-all-errors --connect-timeout 20 --speed-limit 1 --speed-time 60 -o "$out" "$1"
+  curl -qgb "" -fL --no-progress-meter --retry 4 --retry-delay 10 --retry-all-errors --connect-timeout 20 --speed-limit 1 --speed-time 60 -o "$out" "$1"
   rc=$?
   [ $rc -eq 35 ] || return $rc
   echo "fetch.sh: TLS handshake with $1 failed, trying again with TLS 1.2" >&2
   rm -f "$out"
-  curl -qgb "" -fL --tls-max 1.2 --retry 2 --retry-delay 10 --retry-all-errors --connect-timeout 20 --speed-limit 1 --speed-time 60 -o "$out" "$1"
+  curl -qgb "" -fL --no-progress-meter --tls-max 1.2 --retry 2 --retry-delay 10 --retry-all-errors --connect-timeout 20 --speed-limit 1 --speed-time 60 -o "$out" "$1"
 }
 for m in ${TINYHAT_SOURCE_MIRROR-}; do
   try "${m%/}/$name" && exit 0

@@ -368,9 +368,16 @@ def main():
     ap.add_argument("--no-bump", action="store_true", help="only report new upstream releases of Tiny Hat TINYBUILDs")
     ap.add_argument("--no-lock", action="store_true", help="do not refresh the prebuilt package locks")
     args = ap.parse_args()
-    if os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "FREEZE")):
-        sys.exit("autoupdate: FREEZE exists, so upstream versions are frozen (remove FREEZE to update)")
     only = set(args.packages)
+    if os.path.exists(os.path.join(TOP, "FREEZE")):
+        ours = {d for d in os.listdir(os.path.join(TOP, "packages"))
+                if os.path.exists(os.path.join(TOP, "packages", d, "TINYBUILD"))
+                and "github.com/xyproto/" in open(os.path.join(TOP, "packages", d, "TINYBUILD")).read()}
+        only = (only & ours) if only else ours
+        if not only:
+            sys.exit("autoupdate: FREEZE exists, so only xyproto projects are updated, and none were asked for")
+        log(f"FREEZE exists: only the {len(only)} xyproto projects are checked (remove FREEZE to update the rest)")
+        args.no_arch = args.no_lock = True
     report = {k: [] for k in ("arch", "bumped", "prepare", "held", "manual", "failed", "repackaged", "upstream", "lock")}
     try:
         STATE.append(image_state())
