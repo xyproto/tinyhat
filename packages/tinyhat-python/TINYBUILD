@@ -1,6 +1,6 @@
 pkgname = tinyhat-python
 pkgver = 3.15.3
-pkgrel = 1
+pkgrel = 2
 _pybasever = $(string replace -r '\.[^.]*$' '' -- $pkgver)
 pkgdesc = 'The latest Python release, for learning Python and turtle graphics'
 arch = i486 i686 x86_64 x86_64_v3 aarch64
@@ -41,8 +41,8 @@ build {
     if string match -q -- '*-gcc' $CC {
         mkdir -p build-native
         cd build-native {
-            env CC=$CC_FOR_BUILD CFLAGS= CPPFLAGS= LDFLAGS= ../Python-$pkgver/configure $opts
-            make
+            env -u CONFIG_SITE -u PKG_CONFIG_SYSROOT_DIR -u PKG_CONFIG_LIBDIR CC=$CC_FOR_BUILD CFLAGS= CPPFLAGS= LDFLAGS= ../Python-$pkgver/configure $opts
+            env -u CONFIG_SITE -u PKG_CONFIG_SYSROOT_DIR -u PKG_CONFIG_LIBDIR CC=$CC_FOR_BUILD CFLAGS= CPPFLAGS= LDFLAGS= make
         }
         cross = --with-build-python=$srcdir/build-native/python ac_cv_file__dev_ptmx=yes ac_cv_file__dev_ptc=no
     }
