@@ -4,6 +4,8 @@ bindir=/usr/local/bin
 appdir=/usr/local/share/applications
 marker='exec /usr/bin/tinyhat-alpine'
 stamp=$root/var/lib/tinyhat-provides
+share=/usr/share/tinyhat/alpine
+mirror=https://dl-cdn.alpinelinux.org/alpine/edge
 
 usage() {
 	echo "usage: tinyhat-alpine COMMAND [ARG]...   run an Alpine program" >&2
@@ -102,8 +104,52 @@ candy() {
 
 base=" alpine-baselayout alpine-keys alpine-release apk-tools ca-certificates-bundle tinyhat-provides "
 
+bootstrap() {
+	local new=/usr/lib/alpine.new arch d rc=0 v
+	[ -s "$root/lib/apk/db/installed" ] && return 0
+	arch=$(cat "$share/arch") || return 1
+	echo "Tiny Hat: installing Alpine Linux edge in $root..." >&2
+	rm -rf -- /usr/lib/alpine.new
+	mkdir -p "$new" || return 1
+	d=$(mktemp -d /tmp/tinyhat-alpine.XXXXXX) || return 1
+	mkdir -p "$d/files/bin"
+	ln -s /usr/lib/tinyhat-host/bin/bash "$d/files/bin/sh"
+	/usr/lib/tinyhat-alpine/apk mkpkg --info name:tinyhat-provides --info version:0-r0 --info arch:noarch \
+		--info provider-priority:1 --info 'description:Commands that Tiny Hat provides' --info license:BSD-3-Clause \
+		--info 'provides:/bin/sh cmd:sh' --files "$d/files" --output "$d/tinyhat-provides.apk" &&
+		/usr/lib/tinyhat-alpine/apk --root "$new" --initdb --arch "$arch" --no-scripts --no-network --allow-untrusted \
+			--force-non-repository --quiet add "$d/tinyhat-provides.apk" &&
+		/usr/lib/tinyhat-alpine/apk --root "$new" --arch "$arch" --no-scripts --keys-dir "$share/keys" \
+			--repository "$mirror/main" add ${base/ tinyhat-provides / } || rc=1
+	rm -rf -- "$d"
+	if [ $rc != 0 ]; then
+		echo "tinyhat-alpine: could not install Alpine Linux from $mirror (is the network up?)" >&2
+		rm -rf -- /usr/lib/alpine.new
+		return 1
+	fi
+	printf '' >"$new/var/log/apk.log"
+	printf '%s\n' $base '!busybox-binsh' >"$new/etc/apk/world"
+	printf '%s\n' "$mirror/main" "$mirror/community" "$mirror/testing" >"$new/etc/apk/repositories"
+	echo "$arch" >"$new/etc/apk/arch"
+	echo /usr/lib/tinyhat-host/lib >"$new/etc/ld.so.conf"
+	install -Dm644 "$share/09-tinyhat-host-fonts.conf" "$new/etc/fonts/conf.d/09-tinyhat-host-fonts.conf"
+	for v in gtk-3.0 gtk-4.0; do
+		mkdir -p "$new/etc/xdg/tinyhat/$v"
+		printf '[Settings]\ngtk-application-prefer-dark-theme=1\n' >"$new/etc/xdg/tinyhat/$v/settings.ini"
+	done
+	mkdir -p "$new/usr/lib/tinyhat-host" "$new/home" "$new/media" "$new/run" "$new/tmp"
+	for v in resolv.conf hosts localtime machine-id; do
+		[ -e "$new/etc/$v" ] || : >"$new/etc/$v"
+	done
+	if [ -e "$root" ]; then
+		rmdir "$root" 2>/dev/null || mv "$root" "$root.old.$(date +%s)" || return 1
+	fi
+	mv "$new" "$root"
+}
+
 setup() {
 	local now provides v d t p pkgs rc
+	bootstrap || return 1
 	run /usr/lib/tinyhat-host/bin/ldconfig -C /etc/ld.so.cache -f /etc/ld.so.conf || return 1
 	pkgs=$(hostpkgs)
 	now=$(current)

@@ -2,13 +2,13 @@ VERSION := 1.0.12
 
 UNAME := $(shell uname -s)
 
-.PHONY: help all img iso ova up sumcheck tinybuildcheck $(PLATFORMS) $(addsuffix _iso,$(PLATFORMS)) 486 686 64 64v3 arm64 dist dist_nosign dist86 dist86_nosign dist_full dist_full_nosign sign package check scriptcheck bump-patch bump-minor bump-major release verify packages cross orbiton aarch64packages x86_64packages fetch sources licenses lock lock-aarch64 lock-x86_64 lock-check autoupdate latest import srcinfo icons alpine-pins abicheck test compilers patchcheck sourcecheck fuzzelcheck tinyshellcheck run boottest qemutest $(addprefix boottest-,$(PLATFORMS)) status cleantest cleanchroot clean distclean FORCE
+.PHONY: help all img iso ova up sumcheck tinybuildcheck $(PLATFORMS) $(addsuffix _iso,$(PLATFORMS)) 486 686 64 64v3 arm64 dist dist_nosign dist86 dist86_nosign dist_full dist_full_nosign sign package check scriptcheck bump-patch bump-minor bump-major release verify packages cross orbiton aarch64packages x86_64packages fetch sources licenses lock lock-aarch64 lock-x86_64 lock-check autoupdate latest import srcinfo icons abicheck test compilers patchcheck sourcecheck fuzzelcheck tinyshellcheck run boottest qemutest $(addprefix boottest-,$(PLATFORMS)) status cleantest cleanchroot clean distclean FORCE
 
 ifeq ($(UNAME),Darwin)
 include mac/mac.mk
 else
 ifeq ($(MAKELEVEL),0)
-TOOL_GOALS := autoupdate latest import srcinfo icons alpine-pins abicheck lock lock-aarch64 lock-x86_64 lock-check sumcheck tinyshellcheck sourcecheck
+TOOL_GOALS := autoupdate latest import srcinfo icons abicheck lock lock-aarch64 lock-x86_64 lock-check sumcheck tinyshellcheck sourcecheck
 CHECK_GOALS := $(filter-out help status clean distclean cleantest cleanchroot,$(or $(MAKECMDGOALS),help))
 ifneq ($(CHECK_GOALS),)
 HOST_DEPS := bash git python rust
@@ -116,7 +116,6 @@ help:
 	$(call target,orbiton,"$(B)/tinyhat-orbiton.img with only GRUB$(comma) Linux and Orbiton$(comma) from those packages")
 	$(call target,sumcheck,"check the checksums of the files in the package directories")
 	$(call target,icons,"draw the Tiny Hat icon theme of tinyhat-desktop (packages/tinyhat-desktop/mkicons.py)")
-	$(call target,alpine-pins,"update the pinned Alpine packages of tinyhat-alpine")
 	$(call target,abicheck,"check that our libraries export what Arch's do (ARCH=x86_64 or aarch64)")
 	$(call target,lock,"update distro.lock")
 	$(call target,lock-check,"check that distro.lock is up to date")
@@ -249,9 +248,6 @@ tinybuildcheck:
 
 icons:
 	python3 packages/tinyhat-desktop/mkicons.py packages/tinyhat-desktop/root/usr/share/icons/tinyhat
-
-alpine-pins:
-	scripts/alpine-pins.sh
 
 abicheck:
 	scripts/abicheck.sh $(or $(ARCH),x86_64)
