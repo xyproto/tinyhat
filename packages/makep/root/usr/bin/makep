@@ -289,6 +289,10 @@ makep_load {
     $tinyshell -n $tinybuild || die "$tinybuild has syntax errors"
     global startdir = $package_dir
     global srcdir = $startdir/src
+    if test $fetchonly -eq 1 {
+        mkdir -p $srcdest
+        global srcdir = "$(mktemp -d $srcdest/.fetch-XXXXXX)" || die 'could not make a temporary directory'
+    }
     global pkgdir = ''
     global cross = 0
 }
@@ -403,6 +407,7 @@ makep_run {
         exit 0
     }
     if test $fetchonly -eq 1 {
+        rm -rf -- $srcdir
         exit 0
     }
     run_step prepare
@@ -1016,6 +1021,9 @@ fetch_git {
         check_sums $name $i $archive
         rm -f $archive
     }
+    if test $fetchonly -eq 1 {
+        return
+    }
     git clone -q -s -- $mirror $srcdir/$name || die "could not check out $name"
     git -C $srcdir/$name checkout -q --force -B makep "$ref^{commit}" -- || die "could not check out $ref in $name"
 }
@@ -1072,6 +1080,9 @@ fetch_sources {
             }
         }
         check_sums $name $i $file
+        if test $fetchonly -eq 1 {
+            continue
+        }
         ln -sf -- $file $srcdir/$name
         if ! makep_has $name $noextract && string match -q -r -- '\.(tar(\.(gz|bz2|xz|zst|lz|lz4|lzma|Z))?|tgz|tbz2?|txz|tzst|zip|7z)$' $name {
             bsdtar -xf $file -C $srcdir || die "could not extract $name"

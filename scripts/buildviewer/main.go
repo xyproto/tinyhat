@@ -935,9 +935,9 @@ func rel(p string) string {
 	return p
 }
 
-// isFailfast tells if a process is scripts/failfast.sh, run as a script or with bash
-func isFailfast(a []string) bool {
-	return len(a) > 1 && (filepath.Base(a[0]) == "bash" || filepath.Base(a[0]) == "sh") && filepath.Base(a[1]) == "failfast.sh"
+// isKeepgoing tells if a process is scripts/keepgoing.sh, run as a script or with bash
+func isKeepgoing(a []string) bool {
+	return len(a) > 1 && (filepath.Base(a[0]) == "bash" || filepath.Base(a[0]) == "sh") && filepath.Base(a[1]) == "keepgoing.sh"
 }
 
 func stepFor(a []string) string {
@@ -1141,7 +1141,7 @@ func (s *sampler) sample() *snapshot {
 	jobLog, jobLogAt := "", 0.0
 	for _, p := range procs {
 		a := p.argv
-		if (a[0] == "make" && !slices.Contains(a, "-q") && !slices.Contains(a, "-n")) || isFailfast(a) {
+		if (a[0] == "make" && !slices.Contains(a, "-q") && !slices.Contains(a, "-n")) || isKeepgoing(a) {
 			if t := s.procStart(p.pid); start == 0 || t < start {
 				start = t
 			}
@@ -1179,7 +1179,7 @@ func (s *sampler) sample() *snapshot {
 				steps[step] = secs
 			}
 		}
-		if isFailfast(a) {
+		if isKeepgoing(a) {
 			if t := fdTarget(p.pid, 1); t != "" && !slices.Contains(logFiles, t) {
 				logFiles = append(logFiles, t)
 			}
@@ -1402,7 +1402,7 @@ func (s *sampler) sample() *snapshot {
 	snap.Info = s.ccache + "     " + disk
 
 	if len(logFiles) == 0 {
-		// The newest make run log (scripts/failfast.sh)
+		// The newest make run log (scripts/keepgoing.sh)
 		newestLog := 0.0
 		if es, err := os.ReadDir(filepath.Join(bdir, "log")); err == nil {
 			for _, e := range es {
@@ -1429,7 +1429,7 @@ func (s *sampler) sample() *snapshot {
 	}
 	snap.LogName = strings.Join(names, ", ")
 	for _, l := range snap.Logs {
-		if strings.Contains(l, "failfast.sh: stopping") || strings.Contains(l, "*** ") {
+		if strings.Contains(l, "keepgoing.sh: FAILED") || strings.Contains(l, "*** ") {
 			snap.Failed = true
 		}
 	}

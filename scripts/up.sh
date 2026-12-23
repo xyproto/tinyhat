@@ -81,6 +81,15 @@ else
 	REFRESH=1 ${MAKE:-make} lock lock-x86_64 lock-aarch64
 fi
 scripts/sumcheck.sh
+if [ -n "$bumped" ] && [ "${UPBUILD:-1}" != 0 ]; then
+	failed=
+	for b in $bumped; do
+		grep -q "^build build/pkg/x86_64/$b: " build/pkgs.ninja 2>/dev/null || { scripts/plan.sh > /dev/null && grep -q "^build build/pkg/x86_64/$b: " build/pkgs.ninja; } || continue
+		echo "up.sh: building $b for x86_64 (UPBUILD=0 skips this)"
+		scripts/rebuild.sh x86_64 "$b" > /dev/null 2>&1 || failed="$failed $b"
+	done
+	[ -z "$failed" ] || echo "up.sh: these bumped packages do not build for x86_64:$failed (see build/log/x86_64-NAME.log)" >&2
+fi
 mkdir -p build
 git rev-parse HEAD > build/.up-commit
 git status --short -- packages distro.lock

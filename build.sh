@@ -166,7 +166,7 @@ remote_make() {
 	cpus=$(ssh -o ConnectTimeout=20 build nproc) || die "cannot reach the build server (ssh build)"
 	ssh build "tmux has-session -t 0 2>/dev/null || tmux new-session -d -s 0; tmux kill-window -t 0:dist 2>/dev/null; \
 		tmux new-window -d -t 0: -n dist \"cd ~/packagetest/tree && export PATH=\\\$HOME/bin:\\\$PATH SOURCE_DATE_EPOCH=$SOURCE_DATE_EPOCH \
-		TINYHAT_VERSION=$version TINYHAT_FAST_COMPRESSION=$TINYHAT_FAST_COMPRESSION KEEP_SOURCES=1; nice -n 10 scripts/failfast.sh PKG_JOBS=4 PKG_MAKE_JOBS=$cpus PKG_LOAD=$cpus \
+		TINYHAT_VERSION=$version TINYHAT_FAST_COMPRESSION=$TINYHAT_FAST_COMPRESSION; nice -n 10 scripts/keepgoing.sh PKG_JOBS=4 PKG_MAKE_JOBS=$cpus PKG_LOAD=$cpus \
 		PKG_CARGO_JOBS=8 -j4 $*; echo DISTDONE rc=\\\$?; exec bash\"" || die "could not start the build on the server"
 	local out last= now
 	while :; do
@@ -187,7 +187,7 @@ remote_make() {
 	case $out in
 	*"rc=0"*) echo "  done" ;;
 	*)
-		ssh build 'cd ~/packagetest/tree; m=$(ls -t build/log/make-*.log | head -1); grep -E "^failfast.sh: FAILED" "$m" | tail -1 | cut -c1-240;
+		ssh build 'cd ~/packagetest/tree; m=$(ls -t build/log/make-*.log | head -1); grep -E "^keepgoing.sh: FAILED" "$m" | cut -c1-240;
 			p=$(grep -oE "see build/log/[^ )]+" "$m" | tail -1 | cut -c5-);
 			if [ -z "$p" ] || [ ! -f "$p" ]; then echo "--- end of $m:"; grep -avE "^build_planner.py: (image|buildroot)-|^ninja: |^Created symlink" "$m" | tail -14 | cut -c1-240; exit 0; fi;
 			echo "--- last errors in $p:"; grep -aE "error|Error [0-9]|No rule|undefined reference|cannot stat|No such file|mismatch|checks failed|has the build path" "$p" |
@@ -202,7 +202,7 @@ server_gb() {
 }
 
 server_stop() {
-	ssh -o ConnectTimeout=20 build 'for p in $(pgrep -u "$(id -u)" -f "scripts/failfast.sh|ninja -f build/pkgs.ninja"); do
+	ssh -o ConnectTimeout=20 build 'for p in $(pgrep -u "$(id -u)" -f "scripts/keepgoing.sh|ninja -f build/pkgs.ninja"); do
 			g=$(ps -o pgid= -p "$p" | tr -d " "); [ -n "$g" ] && [ "$g" -gt 1 ] && kill -TERM -- "-$g"; done
 		tmux kill-window -t 0:dist 2>/dev/null; sleep 5
 		[ ! -d packagetest/tree ] || { cd packagetest/tree && { [ ! -d build ] || scripts/userns.sh rm -rf "$HOME/packagetest/tree/build"; }; cd && rm -rf "$HOME/packagetest/tree"; }'
@@ -314,6 +314,8 @@ relock_aarch64() {
 if [ "$where" = local ]; then
 	relock_aarch64
 	prune_cache
+	step "fetching and verifying the sources of all packages"
+	scripts/prefetch.sh || echo "build.sh: some sources could not be fetched; those packages fail, the rest builds"
 	if [ "$distcc" = 1 ]; then
 		step "compile on the build server too"
 		if scripts/distcc.sh start; then
@@ -330,7 +332,7 @@ if [ "$where" = local ]; then
 		fi
 	fi
 	step "make ${x86_targets[*]} ${arm_targets[*]} $dist"
-	make "${x86_targets[@]}" "${arm_targets[@]}" $dist || die "make failed"
+	scripts/keepgoing.sh "${x86_targets[@]}" "${arm_targets[@]}" $dist || die "make failed (the failed package builds are listed above)"
 else
 	ssh -o ConnectTimeout=20 build true || die "cannot reach the build server (ssh build)"
 	if [ "$force" = 0 ] && server_busy; then

@@ -35,8 +35,7 @@ DISK_SIZE ?= 20G
 
 # Disk space and memory while building: how many packages build at once (one per 8 GB of memory, at least 1),
 # how many compile jobs each of them may run (all cores, held back by the load limit PKG_LOAD so that packages
-# building at the same time share the cores), the ccache size, and whether downloaded package sources and the
-# kernel build tree are kept after building (KEEP_SOURCES=1).
+# building at the same time share the cores) and the ccache size.
 ifeq ($(origin PKG_JOBS),undefined)
 PKG_JOBS := $(shell awk '/^MemTotal:/ { n = int($$2 / 1048576 / 8 + 0.25); print (n < 1 ? 1 : n) }' /proc/meminfo)
 endif
@@ -49,7 +48,6 @@ PKG_LOAD ?= $(shell nproc)
 PKG_CARGO_JOBS ?= $(shell n=$$(( $$(nproc) / $(PKG_JOBS) )); echo $$(( n < 1 ? 1 : n )))
 export PKG_JOBS PKG_MAKE_JOBS PKG_LOAD PKG_CARGO_JOBS
 export CCACHE_MAXSIZE ?= 30G
-export KEEP_SOURCES ?= 0
 SB_KEYS ?= $(HOME)/.local/share/tinyhat/secureboot
 
 ifeq (,$(findstring -j,$(MAKEFLAGS)))

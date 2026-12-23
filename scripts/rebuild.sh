@@ -27,7 +27,7 @@ export TINYHAT_VERSION=$(sed -n 's/^VERSION := //p' Makefile)
 export PKG_JOBS=${PKG_JOBS:-$(awk '/^MemTotal:/ { n = int($2 / 1048576 / 8 + 0.25); print (n < 1 ? 1 : n) }' /proc/meminfo)}
 export PKG_MAKE_JOBS=${PKG_MAKE_JOBS:-$cpus} PKG_LOAD=${PKG_LOAD:-$cpus}
 export PKG_CARGO_JOBS=${PKG_CARGO_JOBS:-$(( cpus / PKG_JOBS > 0 ? cpus / PKG_JOBS : 1 ))}
-export CCACHE_MAXSIZE=${CCACHE_MAXSIZE:-30G} KEEP_SOURCES=${KEEP_SOURCES:-0}
+export CCACHE_MAXSIZE=${CCACHE_MAXSIZE:-30G}
 if [ -z "${TINYHAT_DISTCC+x}" ] && compgen -G "build/distcc/sock/*.sock" > /dev/null; then
 	export TINYHAT_DISTCC=1
 fi

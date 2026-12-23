@@ -241,6 +241,11 @@ keydeps=$(
 
 # What the build depends on, and so what its cache key is made of: the build options, the theme, the files in the
 # package directory (the TINYBUILD without its nvchecker settings), the makep configuration, and the packages it is built with
+flavour=tinyhat
+! grep -qE '^flags = arch$' "$dir/TINYBUILD" || flavour=arch
+oneflavour() {
+  awk -v fl="FLAVOUR=$flavour" '/^FLAVOUR=/ { inb = 1; keep = ($0 == fl) } /^(PACKAGER|OPTIONS)=/ { inb = 0 } !inb || keep'
+}
 noclang=
 if grep -qE '^\s*options = !clang$' "$dir/.SRCINFO" 2> /dev/null; then
   noclang=1
@@ -256,7 +261,7 @@ inputs=$({
       sha256sum "$f"
     fi
   done)
-  env -i PATH="$PATH" MAKEP_CONF="$top/packages/makep/root/etc/makep.conf" "$top/scripts/tinyshell.sh" "$top/packages/makep/root/usr/bin/makep" --print-config -a "$arch"
+  env -i PATH="$PATH" MAKEP_CONF="$top/packages/makep/root/etc/makep.conf" "$top/scripts/tinyshell.sh" "$top/packages/makep/root/usr/bin/makep" --print-config -a "$arch" | oneflavour
   if [ -z "$noclang" ] && [ "$seed" = "$top/build/buildroot" ] && [ -f "$seed/usr/bin/i486-pc-linux-gnu-clang.cfg" ]; then
     echo "clang $(cat "$seed"/usr/bin/i486-pc-linux-gnu-clang*.cfg | sha256sum | cut -d' ' -f1)"
   fi
@@ -281,7 +286,7 @@ share() {
 }
 recorded() {
   [ -f "$cache.inputs" ] || return 1
-  [ "$(printf '%s\n' "$inputs" | grep -v '\.pkg\.tar\.zst$')" = "$(grep -v '\.pkg\.tar\.zst$' "$cache.inputs" | { if [ -n "$noclang" ]; then grep -v '^clang '; else cat; fi; })" ] || return 1
+  [ "$(printf '%s\n' "$inputs" | grep -v '\.pkg\.tar\.zst$')" = "$(grep -v '\.pkg\.tar\.zst$' "$cache.inputs" | oneflavour | grep -Ev '^tool (git|subversion|mercurial|breezy|bzr|fossil|curl|wget)=' | { if [ -n "$noclang" ]; then grep -v '^clang '; else cat; fi; })" ] || return 1
   ! printf '%s\n' "$inputs" | grep '\.pkg\.tar\.zst$' | grep -qvxF -f "$cache.inputs"
 }
 if [ -z "$nobuild" ] && [ -f "$cache" ] && { [ "$(head -n1 "$cache")" = "$key" ] || recorded; }; then
@@ -579,15 +584,6 @@ if [ -z "$nobuild" ]; then
   mv "$cache.tmp" "$cache"
   result=built
   share || true
-  # Remove the downloaded sources that only this package uses, unless another arch of it is building
-  if [ "${KEEP_SOURCES:-0}" != 1 ] && [ -z "$(find "$top/build/chroot" -maxdepth 1 \( -name "i486-$base" -o -name "i686-$base" -o -name "x32-$base" -o -name "aarch64-$base" -o -name "x86_64-$base" -o -name "x86_64_v3-$base" -o -name "boot-$base" -o -name "cross-$base" -o -name "cross-aarch64-$base" \) ! -path "$work")" ]; then
-    exec 8> "$top/vendor/src/.lock"
-    flock 8
-    python3 "$top/scripts/pkg.py" prunable "$dir" | while IFS= read -r f; do
-      rm -rf "$top/vendor/src/$f"
-    done
-    exec 8>&-
-  fi
 fi
 }
 main "$@"; exit

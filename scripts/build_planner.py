@@ -462,6 +462,9 @@ def name_bases(infos):
     return out
 
 
+FETCH_TOOLS = {"git", "subversion", "mercurial", "breezy", "bzr", "fossil", "curl", "wget"}
+
+
 def tool_versions(info, kind, deps, lockname):
     """NAME=VERSION for what the TINYBUILD names (makedepends and depends) that comes from the build environment
     (lockname in distro.lock) and not from the builds it depends on: a new version there rebuilds the package."""
@@ -469,7 +472,7 @@ def tool_versions(info, kind, deps, lockname):
     built = {d.split("/", 1)[1] for d in deps}
     out = set()
     for name in all_deps(info):
-        if name in info["pkgnames"] or NAME_BASE.get(kind, {}).get(name) in built:
+        if name in info["pkgnames"] or name in FETCH_TOOLS or NAME_BASE.get(kind, {}).get(name) in built:
             continue
         if name in env:
             out.add(f"{name}={env[name]}")
@@ -541,6 +544,26 @@ def drop_unbuildable(groups):
     return {g: [k for k in keys if k in BUILDS] for g, keys in groups.items()}
 
 
+def measured_minutes():
+    """How long each package build took the last time it ran (build/.ninja_log), by build key and by package
+    directory, in minutes."""
+    by_key, by_base = {}, {}
+    try:
+        with open(os.path.join(TOP, "build", ".ninja_log")) as f:
+            for line in f:
+                p = line.rstrip("\n").split("\t")
+                if len(p) < 4 or not p[3].startswith("build/pkg/") or p[3].startswith(("build/pkg/group/", "build/pkg/weight/")):
+                    continue
+                key = p[3][len("build/pkg/"):]
+                by_key[key] = (int(p[1]) - int(p[0])) / 60000
+    except (OSError, ValueError):
+        return {}, {}
+    for key, m in by_key.items():
+        base = key.split("/", 1)[-1]
+        by_base[base] = max(by_base.get(base, 0), m)
+    return by_key, by_base
+
+
 def write_plan(groups, extra):
     """build/plan.json (the plan as data, for the tools) and build/pkgs.ninja (the package builds, run by ninja through
     the Makefile), each written only when it changed."""
@@ -565,6 +588,12 @@ def write_plan(groups, extra):
            "  description = $name (from $in)",
            "  restat = 1",
            "",
+           "# Ninja starts the builds with the longest chain of builds after them first: a chain of these after a build",
+           "# that took long the last time (one per 10 minutes) starts it earlier",
+           "rule weight",
+           "  command = touch $out",
+           "  description = $out",
+           "",
            "rule group",
            "  command = cat $in > $out.new && { cmp -s $out.new $out && rm -f $out.new || mv -f $out.new $out; }",
            "  description = $out",
@@ -583,8 +612,23 @@ def write_plan(groups, extra):
                 f"  name = {b['name']}",
                 "  args = " + " ".join(args).replace("$", "$$"),
                 f"  pool = {'heavy' if b['heavy'] else 'build'}", ""]
+    by_key, by_base = measured_minutes()
+    weights = {}
+    for key in sorted(BUILDS):
+        if BUILDS[key]["mode"] == "cross":
+            continue
+        minutes = by_key.get(key, by_base.get(key.split("/", 1)[-1], 0))
+        prev = f"build/pkg/{key}"
+        for i in range(1, min(int(minutes // 10), 30) + 1):
+            w = f"build/pkg/weight/{key}.{i}"
+            out += [f"build {w}: weight {prev}", ""]
+            prev = w
+        if prev != f"build/pkg/{key}":
+            weights[key] = prev
     for g in sorted(groups):
-        out += [f"build build/pkg/group/{g}: group " + " ".join(f"build/pkg/{k}" for k in sorted(groups[g])), ""]
+        order = " ".join(weights[k] for k in sorted(groups[g]) if k in weights)
+        out += [f"build build/pkg/group/{g}: group " + " ".join(f"build/pkg/{k}" for k in sorted(groups[g])) +
+                (f" || {order}" if order else ""), ""]
     out += ["include build/vars.ninja", "include build/images.ninja", ""]
     distro.write_if_changed(NINJA, "\n".join(out))
 
@@ -653,8 +697,10 @@ def images_ninja(groups):
     for name, p in plats.items():
         arch, kpkg = p["arch"], p["kernel"]
         group = f"rootfs-{arch}" if p["build_env"] == "i486" else arch
+        own = pkg.like_bases(arch)
+        karch = arch if own is None or kpkg in own else pkg.LIKE[arch]
         missing = [x for x in (f"group {group}" if group not in groups else "",
-                               f"{arch}/{kpkg}" if f"{arch}/{kpkg}" not in BUILDS else "") if x]
+                               f"{karch}/{kpkg}" if f"{karch}/{kpkg}" not in BUILDS else "") if x]
         if missing:
             print(f"build_planner.py: platform {name}: no " + " and no ".join(missing) + " yet, leaving its image out")
             continue
@@ -681,7 +727,10 @@ def images_ninja(groups):
               "scripts/mkinitramfs.sh", "scripts/mkinitramfs.sh build/initramfs-aarch64.img aarch64")
     out.append('mkrootfs = TINYHAT_VERSION="$version" scripts/userns.sh scripts/mkrootfs.sh\n')
     for name, p in ready.items():
-        arch, kpkg, kbuild = p["arch"], p["kernel"], f"build/pkg/{p['arch']}/{p['kernel']}"
+        arch, kpkg = p["arch"], p["kernel"]
+        own = pkg.like_bases(arch)
+        karch = arch if own is None or kpkg in own else pkg.LIKE[arch]
+        kbuild = f"build/pkg/{karch}/{kpkg}"
         fam = "x86" if name in x86 else "arm"
         img = f"build/tinyhat-{name}"
         lock, rootfs, rootimg = f"build/rootfs-{name}.lock", f"build/rootfs-{name}", f"build/root-{name}.sfs"
@@ -694,10 +743,10 @@ def images_ninja(groups):
                   f"build/repo {arch} {kpkg}")
         else:
             variant = {"efi-aa64": " uefi", "rpi": " rpi"}.get(p["boot"][0], "")
-            deps = f"build/pkg/group/{arch} distro.lock"
+            deps = f"build/pkg/group/{arch} distro.lock" + (f" build/pkg/group/{pkg.LIKE[arch]}" if arch in pkg.LIKE else "")
             build(lock, "check", deps, f"python3 scripts/pkg.py archrepo {arch} build/repo-{arch} {lock}{variant} && "
-                  f"python3 scripts/pkg.py addpkg {lock} build/repo-{arch} {arch} {kpkg}")
-        build(kernel, "run", f"{kbuild} scripts/kernelpkg.sh", f"scripts/kernelpkg.sh {arch} {kernel} {kpkg}")
+                  f"python3 scripts/pkg.py addpkg {lock} build/repo-{arch} {karch} {kpkg}")
+        build(kernel, "run", f"{kbuild} scripts/kernelpkg.sh", f"scripts/kernelpkg.sh {karch} {kernel} {kpkg}")
         if fam == "x86":
             libdeps = f"{boot} build/pkg/i486/tinyhat-mountroot build/pkg/i486/tinyhat-splash build/pkg/i486/licenses"
             libdeps += " build/pkg/i486/grub-efi64" if efi64 else ""
@@ -896,8 +945,10 @@ def cmd_mk():
 def arch_rules(arch, by_base, prefs):
     """Rules for the package directories that "make lock-ARCH" decided to build for another architecture ([build-ARCH] in
     distro.lock). Each one gets the other packages built for that architecture that it needs. An architecture in
-    pkg.LIKE (x86_64_v3) builds what the one it is like decided, with that one's dependencies, minus pkg.NOT_LIKE."""
+    pkg.LIKE (x86_64_v3) builds only the package directories marked for it in distro.toml (x86_64_v3 = true), against
+    the builds of the one it is like for the rest."""
     like = pkg.LIKE.get(arch, arch)
+    own_bases = pkg.like_bases(arch)
     built = [by_base[b] for b in sorted(distro.lock().get(f"build-{like}", {}))
              if b in by_base and b not in pkg.NOT_LIKE.get(arch, ())]
     here = package_index(built, arches=())
@@ -922,11 +973,14 @@ def arch_rules(arch, by_base, prefs):
     stamps = []
     NAME_BASE[arch] = name_bases(built)
     for info in built:
+        if own_bases is not None and info["base"] not in own_bases:
+            continue
         deps = plans[info["base"]][0]
         target = stamp(arch, info["base"])
         stamps.append(target)
-        rule(target, info, [stamp(arch, names[d]["base"]) for d in deps],
-             ["--arch", arch, info["dir"]] + [f"{arch}/{d}" for d in deps], f"{arch}-{info['base']}", f"buildroot-{like}")
+        on = {d: arch if own_bases is None or names[d]["base"] in own_bases else like for d in deps}
+        rule(target, info, [stamp(on[d], names[d]["base"]) for d in deps],
+             ["--arch", arch, info["dir"]] + [f"{on[d]}/{d}" for d in deps], f"{arch}-{info['base']}", f"buildroot-{like}")
     return stamps
 
 

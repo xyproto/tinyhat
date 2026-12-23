@@ -570,6 +570,14 @@ NOT_LIKE = {"x86_64_v3": ("i486-cross", "aarch64-cross")}
 VARIANTS = ("uefi", "rpi")
 
 
+def like_bases(arch):
+    """The package directories that ARCH (one in LIKE) builds itself, marked ARCH = true in distro.toml; the other
+    packages come from the architecture it is like. None for the other architectures."""
+    if arch not in LIKE:
+        return None
+    return {b for b, t in distro.tables().items() if t.get(arch)}
+
+
 def seed_versions(arch):
     """The versions of the packages in the chroot seed of arch, as locked in distro.lock."""
     return {n: e.get("version") for n, e in distro.lock().get(SEEDS.get(arch, ""), {}).items()
@@ -770,17 +778,43 @@ def cmd_sums(srcinfo):
             print("|".join([kind, source_name(v)] + [s[i] if i < len(s) else "" for s in sums]))
 
 
-def cmd_prunable(pkgdir):
-    """Print the downloaded sources of one package that no other package or distro.toml [sources] uses."""
-    pkgdir = os.path.abspath(pkgdir)
-    mine = srcdest_names(os.path.join(pkgdir, ".SRCINFO"))
-    others = set(distro.section("sources"))
-    for d in os.listdir(os.path.join(TOP, "packages")):
+def all_srcinfos():
+    for d in sorted(os.listdir(os.path.join(TOP, "packages"))):
         info = os.path.join(TOP, "packages", d, ".SRCINFO")
-        if os.path.join(TOP, "packages", d) != pkgdir and os.path.exists(info):
-            others |= srcdest_names(info)
-    for name in sorted(mine - others):
-        if name and "/" not in name and name not in (".", ".."):
+        if os.path.exists(info):
+            yield os.path.join(TOP, "packages", d), info
+
+
+def cmd_fetchgroups(*dirs):
+    """Print the package directories DIRS in groups, one group per line: the ones that share a downloaded source are
+    in the same group, so that fetching the groups at the same time never downloads one file twice at once."""
+    parent = {}
+
+    def find(x):
+        while parent.setdefault(x, x) != x:
+            parent[x] = parent[parent[x]]
+            x = parent[x]
+        return x
+
+    for d in dirs:
+        find(("dir", d))
+        info = os.path.join(TOP, d, ".SRCINFO")
+        for name in srcdest_names(info) if os.path.exists(info) else ():
+            parent[find(("src", name))] = find(("dir", d))
+    groups = {}
+    for d in dirs:
+        groups.setdefault(find(("dir", d)), []).append(d)
+    for g in sorted(groups.values(), key=lambda g: (-len(g), g)):
+        print(" ".join(g))
+
+
+def cmd_unreferenced(srcdest):
+    """Print what SRCDEST has that no .SRCINFO and no distro.toml [sources] uses (and leftovers of makep --fetch)."""
+    used = set(distro.section("sources"))
+    for _, info in all_srcinfos():
+        used |= srcdest_names(info)
+    for name in sorted(os.listdir(srcdest)):
+        if name.startswith(".fetch-") or not name.startswith(".") and name not in used:
             print(name)
 
 
@@ -838,10 +872,12 @@ def cmd_archrepo(arch, repodir, lockfile, variant=None):
         p = {"repo": e["repo"], "name": e["name"], "version": e["version"], "filename": e["file"], "sha256": e["sha256"]}
         fetch_pkg(p, repodir, like)
         sel.append(p)
-    built = arch_files(os.path.join(TOP, "build", "repo"), arch)
+    own = like_bases(arch)
+    files = {a: arch_files(os.path.join(TOP, "build", "repo"), a) for a in {arch, like}}
     for base, names in distro.lock().get(f"build-{like}", {}).items():
         if base in NOT_LIKE.get(arch, ()):
             continue
+        built = files[arch if own is None or base in own else like]
         for name in names:
             if name not in built:
                 die(f"{name} ({arch}) has not been built")
@@ -993,8 +1029,10 @@ def main():
         cmd_addpkg(*args)
     elif cmd == "source":
         cmd_source(*args)
-    elif cmd == "prunable":
-        cmd_prunable(*args)
+    elif cmd == "fetchgroups":
+        cmd_fetchgroups(*args)
+    elif cmd == "unreferenced":
+        cmd_unreferenced(*args)
     elif cmd == "keep":
         cmd_keep(*args)
     elif cmd == "extract":
