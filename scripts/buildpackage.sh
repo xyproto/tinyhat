@@ -247,6 +247,7 @@ keydeps=$(
 # package directory (the TINYBUILD without its nvchecker settings), the makep configuration, and the packages it is built with
 flavour=tinyhat
 ! grep -qE '^flags = arch$' "$dir/TINYBUILD" || flavour=arch
+fetchtools='^tool (git|subversion|mercurial|breezy|bzr|fossil|curl|wget)='
 oneflavour() {
   awk -v fl="FLAVOUR=$flavour" '/^FLAVOUR=/ { inb = 1; keep = ($0 == fl) } /^(PACKAGER|OPTIONS)=/ { inb = 0 } !inb || keep'
 }
@@ -290,7 +291,7 @@ share() {
 }
 recorded() {
   [ -f "$cache.inputs" ] || return 1
-  [ "$(printf '%s\n' "$inputs" | grep -v '\.pkg\.tar\.zst$')" = "$(grep -v '\.pkg\.tar\.zst$' "$cache.inputs" | oneflavour | grep -Ev '^tool (git|subversion|mercurial|breezy|bzr|fossil|curl|wget)=' | { if [ -n "$noclang" ]; then grep -v '^clang '; else cat; fi; })" ] || return 1
+  [ "$(printf '%s\n' "$inputs" | grep -v '\.pkg\.tar\.zst$')" = "$(grep -v '\.pkg\.tar\.zst$' "$cache.inputs" | oneflavour | grep -Ev "$fetchtools" | { if [ -n "$noclang" ]; then grep -v '^clang '; else cat; fi; })" ] || return 1
   ! printf '%s\n' "$inputs" | grep '\.pkg\.tar\.zst$' | grep -qvxF -f "$cache.inputs"
 }
 if [ -z "$nobuild" ] && [ -f "$cache" ] && { [ "$(head -n1 "$cache")" = "$key" ] || recorded; }; then
@@ -343,7 +344,7 @@ fi
 if [ -z "$nobuild" ]; then
   if [ -f "$cache.inputs" ]; then
     echo "$base ($arch): building, since these inputs changed (- before, + now):"
-    printf '%s\n' "$inputs" | diff "$cache.inputs" - | grep '^[<>]' | sed 's/^</  -/; s/^>/  +/' || true
+    printf '%s\n' "$inputs" | diff <(oneflavour < "$cache.inputs" | grep -Ev "$fetchtools") - | grep '^[<>]' | sed 's/^</  -/; s/^>/  +/' || true
   elif [ -f "$cache" ]; then
     echo "$base ($arch): building (the last build did not record its inputs)"
   else
@@ -442,7 +443,7 @@ bwrap_run() {
     ${hostenv:+--ro-bind "$hostenv" /host} \
     --dev /dev --proc /proc --tmpfs /tmp \
     --ro-bind /etc/resolv.conf /etc/resolv.conf \
-    --unshare-all --hostname tinyhat-build --clearenv \
+    --unshare-all --die-with-parent --hostname tinyhat-build --clearenv \
     --setenv PATH "$path" \
     ${libpath:+--setenv LD_LIBRARY_PATH $libpath} \
     --setenv LANG C.UTF-8 \
