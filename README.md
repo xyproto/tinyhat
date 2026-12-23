@@ -158,6 +158,10 @@ Select "Install Firefox" from the application menu.
 
 The licenses are generated during the build (`make licenses` writes them to `build/licenses`). In Tiny Hat they are in `/usr/share/licenses/tinyhat`, and each release includes them as `tinyhat-licenses-<version>.tar.gz`.
 
+### Contributing to Tiny Hat
+
+See [CONTRIBUTING.md](CONTRIBUTING.md).
+
 ### General
 
 * Version: 1.0.12
