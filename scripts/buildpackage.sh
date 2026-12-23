@@ -90,6 +90,10 @@ finish() {
     cp "$cache" "$stamp.new"
     if cmp -s "$stamp.new" "$stamp"; then rm -f "$stamp.new"; else mv -f "$stamp.new" "$stamp"; fi
   fi
+  if [ "$rc" = 0 ] && [ "$result" = built ] && [ -n "$stamp" ] && [[ $stamp == *build/pkg/* ]]; then
+    mkdir -p "$top/build/duration/$(dirname "${stamp#*build/pkg/}")"
+    echo $(($(date +%s) - started)) > "$top/build/duration/${stamp#*build/pkg/}"
+  fi
   case $rc in
     0) setstate "$result" ;;
     129 | 130 | 143) setstate stopped ;;

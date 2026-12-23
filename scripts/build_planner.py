@@ -230,7 +230,7 @@ def auto_local(info, env, idx, prefs, versions, cross_names=frozenset(), image=f
     """The packages that the i486 build of INFO needs from other builds (hard), and the ones that it should be built
     after when they are newer than the build environment's (soft)."""
     hard, soft = [], []
-    for dep in all_deps(info):
+    for dep in build_deps(info):
         envname = env.resolve(dep, prefs)
         localname = idx["i486"].resolve(dep, prefs)
         if envname is None and localname is None and dep not in HOST_PACKAGES \
@@ -249,7 +249,7 @@ def auto_local(info, env, idx, prefs, versions, cross_names=frozenset(), image=f
             soft.append(localname)
     pkgs = idx["i486"][0]
     bases = {pkgs[n]["base"] for n in hard}
-    for dep in all_deps(info):
+    for dep in build_deps(info):
         name = idx["i486"].resolve(dep, prefs)
         if name in pkgs and pkgs[name]["base"] in bases and name not in info["pkgnames"] and name not in hard:
             hard.append(name)
@@ -384,6 +384,12 @@ def all_deps(info, arch=None):
     for name in info["pkgnames"]:
         deps += info["depends"].get(name, [])
     return deps
+
+
+def build_deps(info):
+    if info["pkgnames"] and all(info["arch"][n] == ["any"] for n in info["pkgnames"]):
+        return list(info["makedepends"])
+    return all_deps(info)
 
 
 def base_arches(info):
@@ -545,8 +551,8 @@ def drop_unbuildable(groups):
 
 
 def measured_minutes():
-    """How long each package build took the last time it ran (build/.ninja_log), by build key and by package
-    directory, in minutes."""
+    """How long each package build took the last time it was built (build/duration, written by buildpackage.sh, or else
+    build/.ninja_log, where a cache hit replaces the build), by build key and by package directory, in minutes."""
     by_key, by_base = {}, {}
     try:
         with open(os.path.join(TOP, "build", ".ninja_log")) as f:
@@ -557,7 +563,15 @@ def measured_minutes():
                 key = p[3][len("build/pkg/"):]
                 by_key[key] = (int(p[1]) - int(p[0])) / 60000
     except (OSError, ValueError):
-        return {}, {}
+        pass
+    root = os.path.join(TOP, "build", "duration")
+    for d, _, files in os.walk(root):
+        for f in files:
+            try:
+                with open(os.path.join(d, f)) as fh:
+                    by_key[os.path.relpath(os.path.join(d, f), root)] = int(fh.read().strip()) / 60
+            except (OSError, ValueError):
+                pass
     for key, m in by_key.items():
         base = key.split("/", 1)[-1]
         by_base[base] = max(by_base.get(base, 0), m)
