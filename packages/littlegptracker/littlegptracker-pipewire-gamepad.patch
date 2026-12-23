@@ -1,0 +1,602 @@
+diff -ruN a/projects/Makefile b/projects/Makefile
+--- a/projects/Makefile
++++ b/projects/Makefile
+@@ -321,6 +321,7 @@
+ 
+ SDLAUDIOFILES := \
+ 					SDLAudioDriver.o \
++					PWAudioDriver.o \
+ 	SDLAudio.o
+ 
+ DEBFILES := $(DBFILES) $(RTAUDIOFILES) $(RTMIDIFILES) $(JACKFILES)
+diff -ruN a/projects/Makefile.X64 b/projects/Makefile.X64
+--- a/projects/Makefile.X64
++++ b/projects/Makefile.X64
+@@ -9,6 +9,7 @@
+ 	-D__LINUX_ALSASEQ__ \
+         -DSDL2 \
+         -DSDLAUDIO \
++        -DPIPEWIRE \
+         -DRTMIDI \
+         -D_FEAT_MIDI_MULTITHREAD
+ 
+@@ -16,13 +17,15 @@
+ ALSA_LIBS := $(shell pkg-config alsa --libs)
+ SDL_CFLAGS := $(shell pkg-config sdl3 --cflags)
+ SDL_LIBS := $(shell pkg-config sdl3 --libs)
++PW_CFLAGS := $(shell pkg-config libpipewire-0.3 --cflags)
++PW_LIBS := $(shell pkg-config libpipewire-0.3 --libs)
+ 
+ # optimization
+ OPT_FLAGS := -O2
+-INCLUDES := $(ALSA_CFLAGS) $(SDL_CFLAGS) -I$(PWD)/../sources
++INCLUDES := $(ALSA_CFLAGS) $(SDL_CFLAGS) $(PW_CFLAGS) -I$(PWD)/../sources
+ CFLAGS := $(OPT_FLAGS) $(EXTRA_CFLAGS) $(DEFINES) $(INCLUDES) -Wall
+ CXXFLAGS := $(CFLAGS) -std=gnu++11
+-LIBS := $(ALSA_LIBS) $(SDL_LIBS)
++LIBS := $(ALSA_LIBS) $(SDL_LIBS) $(PW_LIBS)
+ OUTPUT := ../lgpt
+ EXTENSION := x64
+ 
+diff -ruN a/sources/Adapters/SDL2/Audio/PWAudioDriver.cpp b/sources/Adapters/SDL2/Audio/PWAudioDriver.cpp
+--- a/sources/Adapters/SDL2/Audio/PWAudioDriver.cpp
++++ b/sources/Adapters/SDL2/Audio/PWAudioDriver.cpp
+@@ -0,0 +1,212 @@
++#include "PWAudioDriver.h"
++#include "Services/Midi/MidiService.h"
++#include "System/Console/Trace.h"
++#include "System/System/System.h"
++#include <pipewire/pipewire.h>
++#include <spa/param/audio/format-utils.h>
++#include <string.h>
++
++PWAudioDriverThread::PWAudioDriverThread(PWAudioDriver *driver) {
++	semaphore_=SysSemaphore::Create(0,4) ;
++	driver_=driver ;
++}
++
++bool PWAudioDriverThread::Execute() {
++	while (!shouldTerminate()) {
++		semaphore_->Wait() ;
++		driver_->OnNewBufferNeeded() ;
++	}
++	SysSemaphore *semaphore=semaphore_ ;
++	semaphore_=0 ;
++	delete semaphore ;
++	return true ;
++}
++
++void PWAudioDriverThread::Notify() {
++	if (semaphore_) semaphore_->Post() ;
++}
++
++void PWAudioDriverThread::RequestTermination() {
++	SysThread::RequestTermination() ;
++	semaphore_->Post() ;
++	SDL_Delay(10) ;
++}
++
++static void on_process(void *userdata) {
++	((PWAudioDriver *)userdata)->Process() ;
++}
++
++static const struct pw_stream_events stream_events = {
++	.version = PW_VERSION_STREAM_EVENTS,
++	.process = on_process,
++} ;
++
++PWAudioDriver::PWAudioDriver(AudioSettings &settings):AudioDriver(settings),
++	mainBuffer_(0),miniBlank_(0),bufferPos_(0),bufferSize_(0),thread_(0),startTime_(0),loop_(0),stream_(0) {
++	isPlaying_=false ;
++}
++
++PWAudioDriver::~PWAudioDriver() {
++}
++
++bool PWAudioDriver::Available() {
++	const char *driver=SDL_getenv("SDL_AUDIO_DRIVER") ;
++	if (driver&&*driver&&!strstr(driver,"pipewire")) return false ;
++	pw_init(NULL,NULL) ;
++	struct pw_main_loop *loop=pw_main_loop_new(NULL) ;
++	if (!loop) return false ;
++	struct pw_context *context=pw_context_new(pw_main_loop_get_loop(loop),NULL,0) ;
++	bool ok=false ;
++	if (context) {
++		struct pw_core *core=pw_context_connect(context,NULL,0) ;
++		if (core) {
++			ok=true ;
++			pw_core_disconnect(core) ;
++		}
++		pw_context_destroy(context) ;
++	}
++	pw_main_loop_destroy(loop) ;
++	return ok ;
++}
++
++bool PWAudioDriver::InitDriver() {
++	fragSize_=settings_.bufferSize_*4 ;
++	mainBuffer_=(char *)SYS_MALLOC(fragSize_+SOUND_BUFFER_MAX) ;
++	miniBlank_=(char *)SYS_MALLOC(fragSize_) ;
++	SYS_MEMSET(miniBlank_,0,fragSize_) ;
++
++	pw_init(NULL,NULL) ;
++	loop_=pw_thread_loop_new("lgpt-audio",NULL) ;
++	if (!loop_) return false ;
++	char latency[32] ;
++	snprintf(latency,sizeof(latency),"%d/44100",settings_.bufferSize_) ;
++	struct pw_properties *props=pw_properties_new(
++		PW_KEY_MEDIA_TYPE,"Audio",
++		PW_KEY_MEDIA_CATEGORY,"Playback",
++		PW_KEY_MEDIA_ROLE,"Music",
++		PW_KEY_APP_NAME,"LittleGPTracker",
++		PW_KEY_NODE_NAME,"LittleGPTracker",
++		PW_KEY_NODE_LATENCY,latency,
++		NULL) ;
++	stream_=pw_stream_new_simple(pw_thread_loop_get_loop(loop_),"LittleGPTracker",props,&stream_events,this) ;
++	if (!stream_) return false ;
++
++	uint8_t buffer[1024] ;
++	struct spa_pod_builder b=SPA_POD_BUILDER_INIT(buffer,sizeof(buffer)) ;
++	struct spa_audio_info_raw info ;
++	memset(&info,0,sizeof(info)) ;
++	info.format=SPA_AUDIO_FORMAT_S16 ;
++	info.rate=44100 ;
++	info.channels=2 ;
++	info.position[0]=SPA_AUDIO_CHANNEL_FL ;
++	info.position[1]=SPA_AUDIO_CHANNEL_FR ;
++	const struct spa_pod *params[1] ;
++	params[0]=spa_format_audio_raw_build(&b,SPA_PARAM_EnumFormat,&info) ;
++	if (pw_stream_connect(stream_,PW_DIRECTION_OUTPUT,PW_ID_ANY,
++		(enum pw_stream_flags)(PW_STREAM_FLAG_AUTOCONNECT|PW_STREAM_FLAG_MAP_BUFFERS|PW_STREAM_FLAG_INACTIVE),
++		params,1)<0) {
++		Trace::Error("Couldn't connect the PipeWire stream") ;
++		return false ;
++	}
++	if (pw_thread_loop_start(loop_)<0) return false ;
++	Trace::Log("AUDIO","PipeWire stream opened with %d samples",settings_.bufferSize_) ;
++	return true ;
++}
++
++void PWAudioDriver::CloseDriver() {
++	if (loop_) pw_thread_loop_stop(loop_) ;
++	if (stream_) {
++		pw_stream_destroy(stream_) ;
++		stream_=0 ;
++	}
++	if (loop_) {
++		pw_thread_loop_destroy(loop_) ;
++		loop_=0 ;
++	}
++	if (miniBlank_) {
++		SYS_FREE(miniBlank_) ;
++		miniBlank_=0 ;
++	}
++	if (mainBuffer_) {
++		SYS_FREE(mainBuffer_) ;
++		mainBuffer_=0 ;
++	}
++}
++
++bool PWAudioDriver::StartDriver() {
++	thread_=new PWAudioDriverThread(this) ;
++	thread_->Start() ;
++	bufferPos_=0 ;
++	bufferSize_=0 ;
++	for (int i=0;i<settings_.preBufferCount_;i++) {
++		AddBuffer((short *)miniBlank_,fragSize_/4) ;
++#ifndef _FEAT_MIDI_MULTITHREAD
++		MidiService::GetInstance()->AdvancePlayQueue() ;
++#endif
++	}
++	if (settings_.preBufferCount_==0) thread_->Notify() ;
++	pw_thread_loop_lock(loop_) ;
++	pw_stream_set_active(stream_,true) ;
++	pw_thread_loop_unlock(loop_) ;
++	startTime_=SDL_GetTicks() ;
++	return true ;
++}
++
++void PWAudioDriver::StopDriver() {
++	if (loop_&&stream_) {
++		pw_thread_loop_lock(loop_) ;
++		pw_stream_set_active(stream_,false) ;
++		pw_thread_loop_unlock(loop_) ;
++	}
++	if (thread_) {
++		thread_->RequestTermination() ;
++		SysThread *thread=thread_ ;
++		thread_=0 ;
++		delete thread ;
++	}
++}
++
++double PWAudioDriver::GetStreamTime() {
++	return (SDL_GetTicks()-startTime_)/1000.0 ;
++}
++
++void PWAudioDriver::Process() {
++	struct pw_buffer *b=pw_stream_dequeue_buffer(stream_) ;
++	if (!b) return ;
++	struct spa_data *d=&b->buffer->datas[0] ;
++	if (!d->data) {
++		pw_stream_queue_buffer(stream_,b) ;
++		return ;
++	}
++	int frames=d->maxsize/4 ;
++	if (b->requested&&(int)b->requested<frames) frames=b->requested ;
++	if (frames>fragSize_/4) frames=fragSize_/4 ;
++	fill((char *)d->data,frames*4) ;
++	d->chunk->offset=0 ;
++	d->chunk->stride=4 ;
++	d->chunk->size=frames*4 ;
++	pw_stream_queue_buffer(stream_,b) ;
++}
++
++void PWAudioDriver::fill(char *out,int len) {
++	while (bufferSize_-bufferPos_<len) {
++		memmove(mainBuffer_,mainBuffer_+bufferPos_,bufferSize_-bufferPos_) ;
++		if (pool_[poolPlayPosition_].buffer_==0) {
++			SYS_MEMCPY(mainBuffer_+bufferSize_-bufferPos_,miniBlank_,len) ;
++			bufferSize_=bufferSize_-bufferPos_+len ;
++			bufferPos_=0 ;
++		} else {
++			memcpy(mainBuffer_+bufferSize_-bufferPos_,pool_[poolPlayPosition_].buffer_,pool_[poolPlayPosition_].size_) ;
++			MidiService::GetInstance()->Flush() ;
++			bufferSize_=bufferSize_-bufferPos_+pool_[poolPlayPosition_].size_ ;
++			bufferPos_=0 ;
++			SYS_FREE(pool_[poolPlayPosition_].buffer_) ;
++			pool_[poolPlayPosition_].buffer_=0 ;
++			poolPlayPosition_=(poolPlayPosition_+1)%SOUND_BUFFER_COUNT ;
++			if (thread_) thread_->Notify() ;
++		}
++	}
++	SYS_MEMCPY(out,mainBuffer_+bufferPos_,len) ;
++	onAudioBufferTick() ;
++	bufferPos_+=len ;
++}
+diff -ruN a/sources/Adapters/SDL2/Audio/PWAudioDriver.h b/sources/Adapters/SDL2/Audio/PWAudioDriver.h
+--- a/sources/Adapters/SDL2/Audio/PWAudioDriver.h
++++ b/sources/Adapters/SDL2/Audio/PWAudioDriver.h
+@@ -0,0 +1,52 @@
++#ifndef _PW_AUDIO_DRIVER_H_
++#define _PW_AUDIO_DRIVER_H_
++
++#include "Services/Audio/AudioDriver.h"
++#include "System/Process/Process.h"
++#include <SDL3/SDL.h>
++
++struct pw_thread_loop ;
++struct pw_stream ;
++
++class PWAudioDriver ;
++
++class PWAudioDriverThread: public SysThread {
++public:
++	PWAudioDriverThread(PWAudioDriver *driver) ;
++	virtual ~PWAudioDriverThread() {} ;
++	virtual bool Execute() ;
++	virtual void RequestTermination() ;
++	void Notify() ;
++private:
++	PWAudioDriver *driver_ ;
++	SysSemaphore *semaphore_ ;
++} ;
++
++class PWAudioDriver:public AudioDriver {
++public:
++	PWAudioDriver(AudioSettings &settings) ;
++	virtual ~PWAudioDriver() ;
++	static bool Available() ;
++	virtual bool InitDriver() ;
++	virtual void CloseDriver() ;
++	virtual bool StartDriver() ;
++	virtual void StopDriver() ;
++	virtual int GetPlayedBufferPercentage() { return 0 ; } ;
++	virtual int GetSampleRate() { return 44100 ; } ;
++	virtual bool Interlaced() { return true ; } ;
++	virtual double GetStreamTime() ;
++	void Process() ;
++private:
++	void fill(char *out,int len) ;
++	int fragSize_ ;
++	char *mainBuffer_ ;
++	char *miniBlank_ ;
++	int bufferPos_ ;
++	int bufferSize_ ;
++	PWAudioDriverThread *thread_ ;
++	Uint64 startTime_ ;
++	pw_thread_loop *loop_ ;
++	pw_stream *stream_ ;
++} ;
++
++#endif
+diff -ruN a/sources/Adapters/SDL2/Audio/SDLAudio.cpp b/sources/Adapters/SDL2/Audio/SDLAudio.cpp
+--- a/sources/Adapters/SDL2/Audio/SDLAudio.cpp
++++ b/sources/Adapters/SDL2/Audio/SDLAudio.cpp
+@@ -1,6 +1,9 @@
+ 
+ #include "SDLAudio.h"
+ #include "SDLAudioDriver.h"
++#ifdef PIPEWIRE
++#include "PWAudioDriver.h"
++#endif
+ #include "Services/Audio/AudioOutDriver.h"
+ 
+ SDLAudio::SDLAudio(AudioSettings &hints):Audio(hints) {
+@@ -18,7 +21,13 @@
+ 	settings.preBufferCount_=GetAudioPreBufferCount() ;
+ 
+ 
+-   SDLAudioDriver *drv=new SDLAudioDriver(settings) ;
++   AudioDriver *drv ;
++#ifdef PIPEWIRE
++   if (PWAudioDriver::Available())
++     drv=new PWAudioDriver(settings) ;
++   else
++#endif
++     drv=new SDLAudioDriver(settings) ;
+    AudioOut *out=new AudioOutDriver(*drv) ;
+    Insert(out) ;
+ } ;
+diff -ruN a/sources/Adapters/SDL2/GUI/SDLEventManager.cpp b/sources/Adapters/SDL2/GUI/SDLEventManager.cpp
+--- a/sources/Adapters/SDL2/GUI/SDLEventManager.cpp
++++ b/sources/Adapters/SDL2/GUI/SDLEventManager.cpp
+@@ -20,7 +20,7 @@
+ {
+ 	EventManager::Init() ;
+ 
+-	if (!SDL_Init(SDL_INIT_VIDEO|SDL_INIT_JOYSTICK))
++	if (!SDL_Init(SDL_INIT_VIDEO|SDL_INIT_JOYSTICK|SDL_INIT_GAMEPAD))
+   {
+ 		return false;
+ 	}
+@@ -31,9 +31,11 @@
+ 
+ 	int joyCount=0 ;
+ 	SDL_JoystickID *joyIDs=SDL_GetJoysticks(&joyCount) ;
+-	joyCount=(joyCount>MAX_JOY_COUNT)?MAX_JOY_COUNT:joyCount ;
+ 
+ 	keyboardCS_=new KeyboardControllerSource("keyboard") ;
++	padCS_=new ButtonControllerSource("gamepad") ;
++	for (int i=0;i<MAX_PAD_COUNT;i++) pad_[i]=0 ;
++	for (int i=0;i<4;i++) stickDir_[i]=false ;
+ 	const char *dumpIt=Config::GetInstance()->GetValue("DUMPEVENT") ;
+ 	if ((dumpIt)&&(!strcmp(dumpIt,"YES")))
+   {
+@@ -49,11 +51,14 @@
+ 		hatCS_[i]=0 ;
+ 	}
+ 
+-	for (int i=0;i<joyCount;i++)
++	int opened=0 ;
++	for (int j=0;j<joyCount;j++)
+   {
++		if (SDL_IsGamepad(joyIDs[j])) continue ;
++		int i=opened++ ;
+ 		char sourceName[128] ;
+-		joystick_[i]=SDL_OpenJoystick(joyIDs[i]) ;
+-		joyID_[i]=joyIDs[i] ;
++		joystick_[i]=SDL_OpenJoystick(joyIDs[j]) ;
++		joyID_[i]=joyIDs[j] ;
+     Trace::Log("EVENT","joystick[%d]=%p",i,joystick_[i]) ;
+ 		Trace::Log("EVENT","Number of axis:%d",SDL_GetNumJoystickAxes(joystick_[i])) ;
+ 		Trace::Log("EVENT","Number of buttons:%d",SDL_GetNumJoystickButtons(joystick_[i])) ;
+@@ -79,6 +84,36 @@
+ 	return -1 ;
+ }
+ 
++void SDLEventManager::padButton(int button,bool down)
++{
++	if ((button>=0)&&(button<MAX_BUTTON)) padCS_->SetButton(button,down) ;
++}
++
++void SDLEventManager::padAxis(SDL_GamepadAxis axis,Sint16 value)
++{
++	int neg,pos ;
++	if (axis==SDL_GAMEPAD_AXIS_LEFTX) {
++		neg=0 ; pos=1 ;
++	} else if (axis==SDL_GAMEPAD_AXIS_LEFTY) {
++		neg=2 ; pos=3 ;
++	} else {
++		return ;
++	}
++	static const int buttons[4]={SDL_GAMEPAD_BUTTON_DPAD_LEFT,SDL_GAMEPAD_BUTTON_DPAD_RIGHT,SDL_GAMEPAD_BUTTON_DPAD_UP,SDL_GAMEPAD_BUTTON_DPAD_DOWN} ;
++	bool want[2]={stickDir_[neg],stickDir_[pos]} ;
++	int dir[2]={neg,pos} ;
++	want[0]=stickDir_[neg]?(value<-8000):(value<-16000) ;
++	want[1]=stickDir_[pos]?(value>8000):(value>16000) ;
++	for (int k=0;k<2;k++)
++	{
++		if (want[k]!=stickDir_[dir[k]])
++		{
++			stickDir_[dir[k]]=want[k] ;
++			padButton(buttons[dir[k]],want[k]) ;
++		}
++	}
++}
++
+ int SDLEventManager::MainLoop()
+ {
+ 	GUIWindow *appWindow=Application::GetInstance()->GetWindow() ;
+@@ -103,6 +138,11 @@
+ 			}
+ 			switch (event.type) {
+ 				case SDL_EVENT_KEY_DOWN:
++					if (((event.key.scancode==SDL_SCANCODE_RETURN)||(event.key.scancode==SDL_SCANCODE_KP_ENTER))&&(event.key.mod&SDL_KMOD_ALT))
++					{
++						if (!event.key.repeat) sdlWindow->ToggleFullscreen() ;
++						break ;
++					}
+ 					if (dumpEvent_)
+           {
+                         Trace::Log("EVENT","key(%s:%d):%d",SDL_GetScancodeName(event.key.scancode),event.key.scancode,1) ;
+@@ -119,6 +159,42 @@
+ 					break ;
+ 
+ 
++				case SDL_EVENT_GAMEPAD_ADDED:
++					if (!SDL_GetGamepadFromID(event.gdevice.which))
++					{
++						for (int i=0;i<MAX_PAD_COUNT;i++)
++						{
++							if (!pad_[i])
++							{
++								pad_[i]=SDL_OpenGamepad(event.gdevice.which) ;
++								Trace::Log("EVENT","gamepad[%d]=%s",i,pad_[i]?SDL_GetGamepadName(pad_[i]):"?") ;
++								break ;
++							}
++						}
++					}
++					break ;
++				case SDL_EVENT_GAMEPAD_REMOVED:
++					for (int i=0;i<MAX_PAD_COUNT;i++)
++					{
++						if ((pad_[i])&&(SDL_GetGamepadID(pad_[i])==event.gdevice.which))
++						{
++							SDL_CloseGamepad(pad_[i]) ;
++							pad_[i]=0 ;
++						}
++					}
++					for (int b=0;b<MAX_BUTTON;b++) padButton(b,false) ;
++					for (int i=0;i<4;i++) stickDir_[i]=false ;
++					break ;
++				case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
++				case SDL_EVENT_GAMEPAD_BUTTON_UP:
++					if (dumpEvent_) {
++						Trace::Log("EVENT","pad:%d=%d",event.gbutton.button,event.gbutton.down) ;
++					}
++					padButton(event.gbutton.button,event.gbutton.down) ;
++					break ;
++				case SDL_EVENT_GAMEPAD_AXIS_MOTION:
++					padAxis((SDL_GamepadAxis)event.gaxis.axis,event.gaxis.value) ;
++					break ;
+ 				case SDL_EVENT_JOYSTICK_BUTTON_DOWN:
+ 					if (joy>=0) buttonCS_[joy]->SetButton(event.jbutton.button,true) ;
+ 					break ;
+diff -ruN a/sources/Adapters/SDL2/GUI/SDLEventManager.h b/sources/Adapters/SDL2/GUI/SDLEventManager.h
+--- a/sources/Adapters/SDL2/GUI/SDLEventManager.h
++++ b/sources/Adapters/SDL2/GUI/SDLEventManager.h
+@@ -11,6 +11,7 @@
+ #include "UIFramework/SimpleBaseClasses/EventManager.h"
+ 
+ #define MAX_JOY_COUNT 4
++#define MAX_PAD_COUNT 4
+ 
+ 
+ 
+@@ -27,6 +28,11 @@
+ 	static bool finished_ ;
+ 	static bool dumpEvent_ ;
+ 	int joyIndex(SDL_JoystickID id) ;
++	void padButton(int button,bool down) ;
++	void padAxis(SDL_GamepadAxis axis,Sint16 value) ;
++	SDL_Gamepad *pad_[MAX_PAD_COUNT] ;
++	ButtonControllerSource *padCS_ ;
++	bool stickDir_[4] ;
+ 	SDL_Joystick *joystick_[MAX_JOY_COUNT];
+ 	SDL_JoystickID joyID_[MAX_JOY_COUNT];
+ 	ButtonControllerSource *buttonCS_[MAX_JOY_COUNT] ;
+diff -ruN a/sources/Adapters/SDL2/GUI/SDLGUIWindowImp.cpp b/sources/Adapters/SDL2/GUI/SDLGUIWindowImp.cpp
+--- a/sources/Adapters/SDL2/GUI/SDLGUIWindowImp.cpp
++++ b/sources/Adapters/SDL2/GUI/SDLGUIWindowImp.cpp
+@@ -518,9 +518,35 @@
+ 
+ void SDLGUIWindowImp::ProcessExpose() 
+ {
+-    // Expose and resize events will cause a new surface to be needed.
+     surface_ = SDL_GetWindowSurface(window_);
+-    _window->Update() ;
++    if (!surface_) return ;
++    if (!framebuffer_)
++    {
++        int mult=MIN(surface_->w/appWidth,surface_->h/appHeight) ;
++        if (mult<1) mult=1 ;
++        if ((mult!=mult_)&&(cacheFonts_))
++        {
++            mult_=mult ;
++            for (int i=0;i<FONT_COUNT;i++)
++            {
++                if (fonts[i]) SDL_DestroySurface(fonts[i]) ;
++                fonts[i]=0 ;
++            }
++            prepareFullFonts() ;
++        }
++        screenRect_._bottomRight._x=surface_->w ;
++        screenRect_._bottomRight._y=surface_->h ;
++        appAnchorX_=(surface_->w-appWidth*mult_)/2 ;
++        appAnchorY_=(surface_->h-appHeight*mult_)/2 ;
++        SDL_FillSurfaceRect(surface_,NULL,backgroundColor_) ;
++        updateCount_=MAX_OVERLAYS ;
++    }
++    _window->Repaint() ;
++}
++
++void SDLGUIWindowImp::ToggleFullscreen()
++{
++    SDL_SetWindowFullscreen(window_,!(SDL_GetWindowFlags(window_)&SDL_WINDOW_FULLSCREEN)) ;
+ }
+ 
+ void SDLGUIWindowImp::ProcessQuit()
+diff -ruN a/sources/Adapters/SDL2/GUI/SDLGUIWindowImp.h b/sources/Adapters/SDL2/GUI/SDLGUIWindowImp.h
+--- a/sources/Adapters/SDL2/GUI/SDLGUIWindowImp.h
++++ b/sources/Adapters/SDL2/GUI/SDLGUIWindowImp.h
+@@ -39,6 +39,7 @@
+ 
+ public: // Added functionality
+ 	void ProcessExpose() ;
++	void ToggleFullscreen() ;
+ 	void ProcessQuit() ;
+ 	void ProcessUserEvent(SDL_Event &event) ;
+ protected:
+diff -ruN a/sources/Application/AppWindow.cpp b/sources/Application/AppWindow.cpp
+--- a/sources/Application/AppWindow.cpp
++++ b/sources/Application/AppWindow.cpp
+@@ -428,6 +428,14 @@
+ 
+ void AppWindow::SetDirty() { _isDirty = true; };
+ 
++void AppWindow::Repaint() {
++    {
++        SysMutexLocker locker(drawMutex_);
++        memset(_preScreenProp, 0xFF, 1200);
++    }
++    Flush();
++};
++
+ bool AppWindow::onEvent(GUIEvent &event) {
+ 
+     // We need to tell the app to quit once we're out of the
+diff -ruN a/sources/Application/AppWindow.h b/sources/Application/AppWindow.h
+--- a/sources/Application/AppWindow.h
++++ b/sources/Application/AppWindow.h
+@@ -34,6 +34,7 @@
+     virtual void ClearRect(GUIRect &rect);
+     virtual void SetColor(ColorDefinition cd);
+     void SetDirty();
++    virtual void Repaint();
+ 
+   protected: // GUIWindow implementation
+     virtual bool onEvent(GUIEvent &event);
+diff -ruN a/sources/Application/Mixer/MixerService.cpp b/sources/Application/Mixer/MixerService.cpp
+--- a/sources/Application/Mixer/MixerService.cpp
++++ b/sources/Application/Mixer/MixerService.cpp
+@@ -186,7 +186,7 @@
+ 			break ;
+ 		case MSM_FILERT:
+ 		case MSM_FILE:
+-			out_->EnableRendering(enable) ;
++			if (out_) out_->EnableRendering(enable) ;
+ 			break ;
+ 		case MSM_FILESPLITRT:
+ 		case MSM_FILESPLIT:
+diff -ruN a/sources/UIFramework/SimpleBaseClasses/GUIWindow.h b/sources/UIFramework/SimpleBaseClasses/GUIWindow.h
+--- a/sources/UIFramework/SimpleBaseClasses/GUIWindow.h
++++ b/sources/UIFramework/SimpleBaseClasses/GUIWindow.h
+@@ -38,6 +38,7 @@
+ 	virtual void DrawString(const char *string,GUIPoint &pos,GUITextProperties &props,bool overlay=false);
+ 	virtual GUIRect GetRect() ;
+ 	virtual void Invalidate() ;
++	virtual void Repaint() { Update() ; } ;
+ 	virtual void Flush() ;
+ 	virtual void Lock() ;
+ 	virtual void Unlock() ;

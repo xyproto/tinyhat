@@ -7,6 +7,14 @@ main() {
 		[ "$n" -ge 1 ] || n=1
 	fi
 	mkdir -p "$HOME/lgpt" && cd "$HOME/lgpt" || exit 1
+	[ -e samplelib ] || [ -L samplelib ] || ln -s /usr/share/littlegptracker/samplelib samplelib
+	for d in /usr/share/littlegptracker/demos/lgpt_*; do
+		[ -d "$d" ] || continue
+		name=${d##*/}
+		grep -qxF "$name" .demos 2>/dev/null && continue
+		[ -e "$name" ] || cp -R "$d" "$name"
+		printf '%s\n' "$name" >> .demos
+	done
 	exec /usr/lib/littlegptracker/lgpt "-SCREENMULT=$n" "$@"
 }
 main "$@"; exit

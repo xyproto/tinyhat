@@ -1,29 +1,38 @@
 pkgname = littlegptracker
 pkgver = 1.5.0
-pkgrel = 2
-pkgdesc = 'Sample-based music tracker in the style of LSDj, SDL3 port'
+pkgrel = 3
+pkgdesc = 'Sample-based music tracker in the style of LSDj, SDL3 port with PipeWire audio and gamepad support'
 arch = i486 i686 x86_64 x86_64_v3 aarch64
 url = https://github.com/djdiskmachine/LittleGPTracker
 nvchecker = source=github github=djdiskmachine/LittleGPTracker use_latest_release=true
 license = GPL-3.0-or-later BSD-3-Clause
-depends = alsa-lib glibc libgcc libstdc++ sdl3
-makedepends = alsa-lib sdl3
+depends = alsa-lib glibc libgcc libpipewire libstdc++ sdl3 tinyhat-samples
+makedepends = alsa-lib libpipewire sdl3
 source = (
     "$pkgname-$pkgver.tar.gz::https://github.com/djdiskmachine/LittleGPTracker/archive/refs/tags/$pkgver.tar.gz"
     littlegptracker-sdl3.patch
+    littlegptracker-pipewire-gamepad.patch
+    mapping.xml
+    sunrise.dat
+    night-drive.dat
     lgpt
     littlegptracker.desktop
 )
 sha256sums = (
     0989e43e21d3953e98ba6010e971b0f4e887ca54fd891b40828254f2db14dd27
     4121e4410b75b8c18c0d982245a76786123bbc37df858389f80e496138a69a99
-    003e62c09ead975efeefc1cde114191312614a8fe445fd6a56b9a839a839fb65
+    a2f738c92c26e8947d20ac95c9a3eeee2553807f973166fd4d64713141e52260
+    5c09641d0815f5a8e16d0a3dc1dfc72bc042f75936f72a0b16f7feda0b18df09
+    e7824c670501d67fa338acd927c1f4b2d5edd149a1ec17e8c9c1dcf0ba1ae54f
+    706572f55e9988d2e80eb2cd897d3567e5036f3ee917435c49a0f8c885ee0e18
+    d44f5aff06b36de3c42a66275435aafb3e19ad9d47538cbbe8e38a08edcfc066
     5160404bc5409eed960a104ea89ac2c15149212ca583fdbaa2eed172377b8eb6
 )
 
 prepare {
     cd LittleGPTracker-$pkgver
     patch -Np1 -i ../littlegptracker-sdl3.patch
+    patch -Np1 -i ../littlegptracker-pipewire-gamepad.patch
 }
 
 build {
@@ -34,9 +43,31 @@ build {
 package {
     cd LittleGPTracker-$pkgver
     install -Dm755 projects/lgpt.x64 "$pkgdir/usr/lib/littlegptracker/lgpt"
-    install -Dm644 projects/resources/X64/mapping.xml "$pkgdir/usr/lib/littlegptracker/mapping.xml"
+    install -Dm644 "$srcdir/mapping.xml" "$pkgdir/usr/lib/littlegptracker/mapping.xml"
     grep -v DUMPEVENT projects/resources/X64/config.xml > "$pkgdir/usr/lib/littlegptracker/config.xml"
     install -Dm755 "$srcdir/lgpt" "$pkgdir/usr/bin/lgpt"
+    local share = /usr/share/littlegptracker
+    local chip = /usr/share/tinyhat/samples/chiptune
+    local names = hihat kick noise pulse12 pulse25 saw snare square triangle
+    install -d "$pkgdir$share/samplelib/chiptune"
+    for s in $names {
+        ln -s "$chip/"$(string upper $s)".WAV" "$pkgdir$share/samplelib/chiptune/$s.wav"
+    }
+    install -Dm644 "$srcdir/sunrise.dat" "$pkgdir$share/demos/lgpt_Tiny-Hat-Sunrise/lgptsav.dat"
+    install -Dm644 "$srcdir/night-drive.dat" "$pkgdir$share/demos/lgpt_Tiny-Hat-Night-Drive/lgptsav.dat"
+    for d in Sunrise Night-Drive {
+        install -d "$pkgdir$share/demos/lgpt_Tiny-Hat-$d/samples"
+        for s in $names {
+            ln -s "$chip/"$(string upper $s)".WAV" "$pkgdir$share/demos/lgpt_Tiny-Hat-$d/samples/$s.wav"
+        }
+    }
+    local ba = "$pkgdir$share/demos/lgpt_BA0BAB_D1BBB5"
+    install -Dm644 "$srcdir/ba0bab-lgptsav.dat" "$ba/lgptsav.dat"
+    install -Dm644 "$srcdir/ba0bab-guiro-girl.wav" "$ba/samples/guiro girl.wav"
+    install -Dm644 "$srcdir/ba0bab-garage-drum-loop.wav" "$ba/samples/looperman-garage-drum-loop.wav"
+    install -Dm644 "$srcdir/ba0bab-robosocks-garage-drums.wav" "$ba/samples/looperman-robosocks-garage-drums.wav"
+    install -Dm644 "$srcdir/ba0bab-modwub.wav" "$ba/samples/modwub.wav"
+    install -Dm644 "$srcdir/ba0bab-nineh-pwm.wav" "$ba/samples/nineh-pwm.wav"
     install -Dm644 "$srcdir/littlegptracker.desktop" "$pkgdir/usr/share/applications/littlegptracker.desktop"
     install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
 }
