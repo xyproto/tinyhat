@@ -1,6 +1,6 @@
 pkgname = littlegptracker
 pkgver = 1.5.0
-pkgrel = 3
+pkgrel = 4
 pkgdesc = 'Sample-based music tracker in the style of LSDj, SDL3 port with PipeWire audio and gamepad support'
 arch = i486 i686 x86_64 x86_64_v3 aarch64
 url = https://github.com/djdiskmachine/LittleGPTracker
@@ -8,6 +8,7 @@ nvchecker = source=github github=djdiskmachine/LittleGPTracker use_latest_releas
 license = GPL-3.0-or-later BSD-3-Clause
 depends = alsa-lib glibc libgcc libpipewire libstdc++ sdl3 tinyhat-samples
 makedepends = alsa-lib libpipewire sdl3
+_res = https://raw.githubusercontent.com/djdiskmachine/lgpt-resources/9624b43f80e7063ea2649322141af46b4a29be68/lgpt_BA0BAB_D1BBB5
 source = (
     "$pkgname-$pkgver.tar.gz::https://github.com/djdiskmachine/LittleGPTracker/archive/refs/tags/$pkgver.tar.gz"
     littlegptracker-sdl3.patch
@@ -15,6 +16,12 @@ source = (
     mapping.xml
     sunrise.dat
     night-drive.dat
+    "ba0bab-lgptsav.dat::$_res/lgptsav.dat"
+    "ba0bab-guiro-girl.wav::$_res/samples/guiro%20girl.wav"
+    "ba0bab-garage-drum-loop.wav::$_res/samples/looperman-garage-drum-loop.wav"
+    "ba0bab-robosocks-garage-drums.wav::$_res/samples/looperman-robosocks-garage-drums.wav"
+    "ba0bab-modwub.wav::$_res/samples/modwub.wav"
+    "ba0bab-nineh-pwm.wav::$_res/samples/nineh-pwm.wav"
     lgpt
     littlegptracker.desktop
 )
@@ -25,6 +32,12 @@ sha256sums = (
     5c09641d0815f5a8e16d0a3dc1dfc72bc042f75936f72a0b16f7feda0b18df09
     e7824c670501d67fa338acd927c1f4b2d5edd149a1ec17e8c9c1dcf0ba1ae54f
     706572f55e9988d2e80eb2cd897d3567e5036f3ee917435c49a0f8c885ee0e18
+    64203317cd3e9ed611786381d3b36de6eea66c8924ac0285f63effe5ce160e64
+    1bb518e36a525ad9cc8f9da42c22e21f46ce3b9583ee7425ad2cb8f8d2181d7c
+    6747f93dbbb750fd2520c8b1c531bed73207da007bb0ba8f0ee924e498d39579
+    2737d9b3ddfc405b9a6d90041c41cf77a0003c85a27e61f45b83348d0810e4c8
+    7854ed7753dce9285426e5b404306b7baca8d3d73f8ca91a5aa258e31a8ae8d8
+    a5c18981c7ab86bf96ff89f483164e7f534e69a121b5b70fe08e9b361c193e95
     d44f5aff06b36de3c42a66275435aafb3e19ad9d47538cbbe8e38a08edcfc066
     5160404bc5409eed960a104ea89ac2c15149212ca583fdbaa2eed172377b8eb6
 )
