@@ -564,6 +564,21 @@ def measured_minutes():
     return by_key, by_base
 
 
+def weight_chains():
+    """For each build that took 10 minutes or more the last time: the chain of weight steps after it (one per 10
+    minutes), so that ninja, which starts the builds with the longest chains after them first, starts it early."""
+    by_key, by_base = measured_minutes()
+    chains = {}
+    for key in sorted(BUILDS):
+        if BUILDS[key]["mode"] == "cross":
+            continue
+        minutes = by_key.get(key, by_base.get(key.split("/", 1)[-1], 0))
+        n = min(int(minutes // 10), 30)
+        if n:
+            chains[key] = [f"build/pkg/weight/{key}.{i}" for i in range(1, n + 1)]
+    return chains
+
+
 def write_plan(groups, extra):
     """build/plan.json (the plan as data, for the tools) and build/pkgs.ninja (the package builds, run by ninja through
     the Makefile), each written only when it changed."""
@@ -612,19 +627,13 @@ def write_plan(groups, extra):
                 f"  name = {b['name']}",
                 "  args = " + " ".join(args).replace("$", "$$"),
                 f"  pool = {'heavy' if b['heavy'] else 'build'}", ""]
-    by_key, by_base = measured_minutes()
     weights = {}
-    for key in sorted(BUILDS):
-        if BUILDS[key]["mode"] == "cross":
-            continue
-        minutes = by_key.get(key, by_base.get(key.split("/", 1)[-1], 0))
+    for key, chain in weight_chains().items():
         prev = f"build/pkg/{key}"
-        for i in range(1, min(int(minutes // 10), 30) + 1):
-            w = f"build/pkg/weight/{key}.{i}"
+        for w in chain:
             out += [f"build {w}: weight {prev}", ""]
             prev = w
-        if prev != f"build/pkg/{key}":
-            weights[key] = prev
+        weights[key] = prev
     for g in sorted(groups):
         order = " ".join(weights[k] for k in sorted(groups[g]) if k in weights)
         out += [f"build build/pkg/group/{g}: group " + " ".join(f"build/pkg/{k}" for k in sorted(groups[g])) +
@@ -732,7 +741,11 @@ def images_ninja(groups):
     def image_group(target, arch, skip):
         keys = [k for g in [arch] + ([pkg.LIKE[arch]] if arch in pkg.LIKE else []) for k in groups.get(g, [])
                 if k.split("/", 1)[1] not in skip or k.split("/", 1)[0] != arch]
-        out.extend([f"build {target}: group " + " ".join(f"build/pkg/{k}" for k in sorted(keys)), ""])
+        order = " ".join(chains[k][-1] for k in sorted(keys) if k in chains)
+        out.extend([f"build {target}: group " + " ".join(f"build/pkg/{k}" for k in sorted(keys)) +
+                    (f" || {order}" if order else ""), ""])
+
+    chains = weight_chains()
 
     def image_skip(name, p):
         return set().union(*[board(q) for n, q in plats.items() if q["arch"] == p["arch"] and n != name]) - board(p)
