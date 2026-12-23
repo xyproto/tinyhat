@@ -164,9 +164,10 @@ static void strip_escapes(char *s)
 	*out = '\0';
 }
 
-static void wifi(char *out, size_t size)
+static void wifi(char *out, size_t size, char *ip, size_t ipsize)
 {
 	*out = '\0';
+	*ip = '\0';
 	if (!running("iwd"))
 		return;
 	glob_t g;
@@ -184,7 +185,11 @@ static void wifi(char *out, size_t size)
 			if (key) {
 				snprintf(out, size, "%s", key + strlen("Connected network"));
 				trim(out);
-				break;
+			}
+			key = strstr(line, "IPv4 address");
+			if (key) {
+				snprintf(ip, ipsize, "%s", key + strlen("IPv4 address"));
+				trim(ip);
 			}
 		}
 	}
@@ -461,9 +466,10 @@ static void status(char *line, size_t size, const char *rundir, bool cachedvolum
 		snprintf(item, sizeof item, "K %s", addr);
 		add(line, size, *addr ? item : "K");
 	}
-	wifi(text, sizeof text);
+	char ip[64];
+	wifi(text, sizeof text, ip, sizeof ip);
 	if (*text) {
-		snprintf(item, sizeof item, "W %s", text);
+		snprintf(item, sizeof item, "W %d %s %s", online() ? 2 : 1, *ip ? ip : "-", text);
 		add(line, size, item);
 	} else if (wifi_hardware() && !online()) {
 		add(line, size, "W");
