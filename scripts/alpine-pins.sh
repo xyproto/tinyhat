@@ -73,6 +73,6 @@ skip && /^sha256sums = / { skip = 0 }
 cp -- "$work/TINYBUILD" "$dir/TINYBUILD"
 "$top/scripts/tinyshell.sh" "$top/packages/makep/root/usr/bin/makep" -C "$dir" -s "$top/vendor/src" --updsums
 python3 "$top/scripts/srcinfo.py" "$dir"
-echo "alpine-pins: Alpine edge $release"
+echo "alpine-pins: Alpine ${mirror##*/} $release"
 }
 main "$@"; exit
