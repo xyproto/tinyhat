@@ -1,0 +1,52 @@
+pkgname = weststar-browser
+pkgver = 1.0.3
+pkgrel = 1
+pkgdesc = 'Small web browser on SDL3, with an engine and a toolbar of its own'
+arch = i486 i686 x86_64 aarch64
+url = https://github.com/nordstjernen-web/weststar-sdl-browser
+nvchecker = source=git git=https://github.com/nordstjernen-web/weststar-sdl-browser.git
+license = GPL-3.0-or-later
+depends = (
+    brotli curl fontconfig freetype2 fribidi glibc harfbuzz hicolor-icon-theme libpsl libseccomp libthai libvorbis
+    openssl opus sdl3 sqlite zlib zstd
+)
+makedepends = git meson python
+options += network
+source = "$pkgname-$pkgver.tar.gz::https://github.com/nordstjernen-web/weststar-sdl-browser/archive/refs/tags/$pkgver.tar.gz"
+sha256sums = 0eeb947aaf104c619184c38f66c3f0157614fdedc6a7a7eddd2d2cece0086c83
+flags = arch
+_options = ()
+
+# A 486 is too slow for video and WebGL, and needs libatomic for 64-bit atomics
+match $CARCH {
+    i486 {
+        depends += libatomic
+        _options = -Dav1=disabled -Dvp9=disabled -Dwebgl=disabled
+    }
+    * {
+        depends += dav1d glslang libepoxy libvpx opusfile
+    }
+}
+
+prepare {
+    # Pinned to a commit or a checksum in subprojects/*.wrap
+    cd weststar-sdl-browser-$pkgver
+    meson subprojects download lexbor quickjs-ng wamr wuffs
+}
+
+build {
+    flags CFLAGS replace -O2 -O3
+    # The quickjs-ng package lacks patches that Weststar needs
+    meson setup --prefix=/usr --wrap-mode=nodownload --force-fallback-for=quickjs-ng -Db_lto=false -Davif=disabled \
+        -Dh264=disabled -Dpdfjs=disabled -Dspellcheck=disabled $_options -Dbuild_date=$(date -u -d @$SOURCE_DATE_EPOCH +%F) \
+        weststar-sdl-browser-$pkgver build
+    meson compile -C build
+}
+
+package {
+    meson install -C build --destdir "$pkgdir" --skip-subprojects
+    # Without this, SDL loads Mesa and LLVM only to copy the finished picture to Wayland: 179 MB of memory, not 88 MB
+    sed -i 's/^Exec=weststar/Exec=env SDL_FRAMEBUFFER_ACCELERATION=software weststar/' \
+        "$pkgdir/usr/share/applications/org.weststar.SdlBrowser.desktop"
+    install -Dm644 -t "$pkgdir/usr/share/licenses/$pkgname" weststar-sdl-browser-$pkgver/{LICENSE,THIRD-PARTY-LICENSES.md}
+}

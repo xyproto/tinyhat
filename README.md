@@ -154,6 +154,10 @@ This `README.md` file, design choices and package selection is human made. AI to
 
 Select "Install Firefox" from the application menu.
 
+### Installing Northstar or Weststar
+
+Select "Install Northstar" or "Install Weststar" from the application menu. They are small web browsers with their own engine, for GTK4 and SDL3, and are built from source.
+
 ### Licenses
 
 The licenses are generated during the build (`make licenses` writes them to `build/licenses`). In Tiny Hat they are in `/usr/share/licenses/tinyhat`, and each release includes them as `tinyhat-licenses-<version>.tar.gz`.

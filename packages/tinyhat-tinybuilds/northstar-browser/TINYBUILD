@@ -1,0 +1,48 @@
+pkgname = northstar-browser
+pkgver = 1.0.34
+pkgrel = 1
+pkgdesc = 'Minimalist web browser with an original engine, written in C with a GTK 4 interface'
+arch = i486 i686 x86_64 aarch64
+url = https://nordstjernen.org/northstar-browser/
+nvchecker = source=git git=https://github.com/nordstjernen-web/northstar-web-browser.git
+license = GPL-3.0-or-later
+depends = (
+    brotli cairo curl fontconfig freetype2 fribidi glib2 glibc gtk4 harfbuzz hicolor-icon-theme libpsl libseccomp libthai
+    libvorbis openssl opus sdl3 sqlite zlib zstd
+)
+makedepends = git meson python
+options += network
+source = "$pkgname-$pkgver.tar.gz::https://github.com/nordstjernen-web/northstar-web-browser/archive/refs/tags/$pkgver.tar.gz"
+sha256sums = 3282fc1e1d5c5268d1536931410083fac6414ee6d8d515b4c555cbe69cf57cd7
+flags = arch
+_options = ()
+
+# A 486 is too slow for video and WebGL, and needs libatomic for 64-bit atomics
+match $CARCH {
+    i486 {
+        depends += libatomic
+        _options = -Dav1=disabled -Dvp9=disabled -Dwebgl=disabled
+    }
+    * {
+        depends += dav1d glslang libepoxy libvpx opusfile
+    }
+}
+
+prepare {
+    # Pinned to a commit or a checksum in subprojects/*.wrap
+    cd northstar-web-browser-$pkgver
+    meson subprojects download lexbor quickjs wamr wuffs
+}
+
+build {
+    flags CFLAGS replace -O2 -O3
+    meson setup --prefix=/usr --wrap-mode=nodownload -Db_lto=false -Davif=disabled -Dgstreamer=disabled \
+        -Dh264=disabled -Dpdfjs=disabled $_options -Dbuild_date=$(date -u -d @$SOURCE_DATE_EPOCH +%F) \
+        northstar-web-browser-$pkgver build
+    meson compile -C build
+}
+
+package {
+    meson install -C build --destdir "$pkgdir" --skip-subprojects
+    install -Dm644 -t "$pkgdir/usr/share/licenses/$pkgname" northstar-web-browser-$pkgver/{LICENSE,THIRD-PARTY-LICENSES.md}
+}

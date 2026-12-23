@@ -1,0 +1,17 @@
+#!/bin/sh
+case $1 in
+northstar) name=Northstar ;;
+weststar) name=Weststar ;;
+*) echo "usage: ${0##*/} northstar|weststar" >&2; exit 2 ;;
+esac
+[ "$2" = --run ] || exec foot -T "Install $name" "$0" "$1" --run
+. /usr/lib/tinyhat/installer
+if grep -qE '^VARIANT_ID="?i486"?$' /etc/os-release; then
+    echo 'On a real 486 this takes days. It is better to build the package on a faster computer.'
+fi
+printf 'This builds the %s web browser from source on this computer.\nIt takes from a minute to much longer, depending on the CPU.\n' "$name"
+th_prepare
+th_space $((400 * 1048576))
+th_install "$1-browser"
+printf '\n%s is installed. Start %s from the menu.\nPress Enter to close.\n' "$name" "$name"
+read -r _
