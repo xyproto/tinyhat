@@ -857,7 +857,7 @@ def cmd_fetch(lockfile, pkgdir, arch):
         fetch_pkg(p, pkgdir, arch)
 
 
-def cmd_archrepo(arch, repodir, lockfile, variant=None):
+def cmd_archrepo(arch, repodir, lockfile, *rest):
     """Fill repodir with the prebuilt packages of [image-ARCH] and the packages built for ARCH ([build-ARCH] in
     distro.lock), and write the lock file for the root file system of that image, with only the packages that
     the image packages need, since [build-ARCH] also holds what is only needed for building.
@@ -865,6 +865,9 @@ def cmd_archrepo(arch, repodir, lockfile, variant=None):
     [image-ARCH] can list packages for one variant of the image under a variant key (VARIANTS). The lock holds
     the packages of all variants; with a variant, the root file system keeps only what the shared packages and
     that variant's packages need."""
+    skip = {b for r in rest if r.startswith("--skip=") for b in r[len("--skip="):].split(",") if b}
+    rest = [r for r in rest if not r.startswith("--skip=")]
+    variant = rest[0] if rest else None
     os.makedirs(repodir, exist_ok=True)
     like = LIKE.get(arch, arch)
     sel = []
@@ -875,7 +878,7 @@ def cmd_archrepo(arch, repodir, lockfile, variant=None):
     own = like_bases(arch)
     files = {a: arch_files(os.path.join(TOP, "build", "repo"), a) for a in {arch, like}}
     for base, names in distro.lock().get(f"build-{like}", {}).items():
-        if base in NOT_LIKE.get(arch, ()):
+        if base in NOT_LIKE.get(arch, ()) or base in skip:
             continue
         built = files[arch if own is None or base in own else like]
         for name in names:

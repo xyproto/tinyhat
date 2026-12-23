@@ -722,8 +722,27 @@ def images_ninja(groups):
             bases.append(base)
         deps = " ".join(f"build/pkg/i486/{b}" for b in dict.fromkeys(bases))
         build("build/initramfs.img", "run", f"{deps} scripts/mkinitramfs.sh", "scripts/mkinitramfs.sh build/initramfs.img")
+    def board(q):
+        a = q["arch"]
+        return {b for b in (q["kernel"], f"u-boot-{q['_name']}") if f"{a}/{b}" in BUILDS}
+
+    for n, q in plats.items():
+        q["_name"] = n
+
+    def image_group(target, arch, skip):
+        keys = [k for g in [arch] + ([pkg.LIKE[arch]] if arch in pkg.LIKE else []) for k in groups.get(g, [])
+                if k.split("/", 1)[1] not in skip or k.split("/", 1)[0] != arch]
+        out.extend([f"build {target}: group " + " ".join(f"build/pkg/{k}" for k in sorted(keys)), ""])
+
+    def image_skip(name, p):
+        return set().union(*[board(q) for n, q in plats.items() if q["arch"] == p["arch"] and n != name]) - board(p)
+
     if arm:
-        build("build/initramfs-aarch64.img", "run", "build/rootfs-aarch64.lock build/pkg/aarch64/tinyhat-mountroot "
+        common = set().union(*[board(plats[n]) for n in arm])
+        image_group("build/pkg/group/image-common-aarch64", "aarch64", common)
+        build("build/rootfs-aarch64-common.lock", "check", "build/pkg/group/image-common-aarch64 distro.lock",
+              f"python3 scripts/pkg.py archrepo aarch64 build/repo-aarch64 build/rootfs-aarch64-common.lock --skip={','.join(sorted(common))}")
+        build("build/initramfs-aarch64.img", "run", "build/rootfs-aarch64-common.lock build/pkg/aarch64/tinyhat-mountroot "
               "scripts/mkinitramfs.sh", "scripts/mkinitramfs.sh build/initramfs-aarch64.img aarch64")
     out.append('mkrootfs = TINYHAT_VERSION="$version" scripts/userns.sh scripts/mkrootfs.sh\n')
     for name, p in ready.items():
@@ -743,8 +762,11 @@ def images_ninja(groups):
                   f"build/repo {arch} {kpkg}")
         else:
             variant = {"efi-aa64": " uefi", "rpi": " rpi"}.get(p["boot"][0], "")
-            deps = f"build/pkg/group/{arch} distro.lock" + (f" build/pkg/group/{pkg.LIKE[arch]}" if arch in pkg.LIKE else "")
-            build(lock, "check", deps, f"python3 scripts/pkg.py archrepo {arch} build/repo-{arch} {lock}{variant} && "
+            skip = image_skip(name, p)
+            image_group(f"build/pkg/group/image-{name}", arch, skip)
+            skiparg = f" --skip={','.join(sorted(skip))}" if skip else ""
+            build(lock, "check", f"build/pkg/group/image-{name} distro.lock",
+                  f"python3 scripts/pkg.py archrepo {arch} build/repo-{arch} {lock}{variant}{skiparg} && "
                   f"python3 scripts/pkg.py addpkg {lock} build/repo-{arch} {karch} {kpkg}")
         build(kernel, "run", f"{kbuild} scripts/kernelpkg.sh", f"scripts/kernelpkg.sh {karch} {kernel} {kpkg}")
         if fam == "x86":
