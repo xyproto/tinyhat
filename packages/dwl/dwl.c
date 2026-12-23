@@ -2727,7 +2727,7 @@ buttonpress(struct wl_listener *listener, void *data)
 				}
 				if (selmon->wifix1 > selmon->wifix0 && cx >= selmon->wifix0 && cx < selmon->wifix1
 						&& (event->button == BTN_LEFT || event->button == BTN_RIGHT)) {
-					spawn(&(Arg){.v = (const char *[]){ "tinyhat-wifi", event->button == BTN_RIGHT ? "--more" : NULL, NULL }});
+					spawn(&(Arg){.v = (const char *[]){ "tinyhat-wifi", event->button == BTN_RIGHT ? NULL : "--tui", NULL }});
 					return;
 				}
 				if (event->button == BTN_LEFT && selmon->fanx1 > selmon->fanx0 && cx >= selmon->fanx0 && cx < selmon->fanx1) {
@@ -3985,7 +3985,11 @@ iconpixel(int kind, int arg, double x, double y)
 		d = hypot(dx, dy);
 		if (d < 0.1)
 			return arg ? fg : 0x565f89ff;
-		return dy > 0 && fabs(dx) <= dy * 1.05 && (fabs(d - 0.42) < 0.075 || fabs(d - 0.74) < 0.075) ? (arg ? fg : 0x565f89ff) : 0;
+		if (!(dy > 0 && fabs(dx) <= dy * 1.05))
+			return 0;
+		if (fabs(d - 0.42) < 0.075)
+			return arg ? fg : 0x565f89ff;
+		return fabs(d - 0.74) < 0.075 ? (arg >= 2 ? fg : 0x565f89ff) : 0;
 	case 'S':
 		dx = x - 0.5;
 		dy = y - 0.5;
@@ -4468,16 +4472,21 @@ statusitems(Monitor *m, int x, char *s, int draw)
 			if (draw && kind == 'W')
 				m->wifix0 = x;
 			if (draw)
-				drawicon(m, x, kind, kind == 'F' ? text[0] : kind == 'W' ? *text != '\0' : atoi(text));
+				drawicon(m, x, kind, kind == 'F' ? text[0] : atoi(text));
 			if (draw && m->ntips < (int)LENGTH(m->tips)) {
 				char *t = m->tips[m->ntips];
 				switch (kind) {
-				case 'W':
-					if (*text)
-						snprintf(t, sizeof(m->tips[0]), "Wi-Fi: %s (click for networks, right click for more)", text);
+				case 'W': {
+					char ip[64] = "";
+					int n = 0;
+					if (*text && sscanf(text, "%*d %63s %n", ip, &n) == 1 && n > 0 && text[n])
+						snprintf(t, sizeof(m->tips[0]), "Connected to %s (%s)%s", text + n,
+								strcmp(ip, "-") ? ip : "no address yet",
+								atoi(text) == 2 ? "" : ", no internet access");
 					else
-						snprintf(t, sizeof(m->tips[0]), "Wi-Fi: not connected (click to connect)");
+						snprintf(t, sizeof(m->tips[0]), "Not connected");
 					break;
+				}
 				case 'V': snprintf(t, sizeof(m->tips[0]), "%s volume (right click to configure)", text); break;
 				case 'M': snprintf(t, sizeof(m->tips[0]), "%s volume, muted (right click to configure)", text); break;
 				case 'B': snprintf(t, sizeof(m->tips[0]), "Battery %s", text); break;
