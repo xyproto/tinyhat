@@ -1,30 +1,31 @@
 pkgname = shared-mime-info
 pkgver = 2.5.1
-pkgrel = 2
+pkgrel = 3
 pkgdesc = 'Freedesktop.org Shared MIME Info'
 arch = i486 i686 x86_64 x86_64_v3 aarch64
 license = GPL-2.0-or-later
 depends = libxml2 glib2 glibc libstdc++ libgcc
 # No HTML specification (xmlto, docbook-xsl)
-makedepends = gettext meson
+makedepends = gettext git meson
 # https://gitlab.freedesktop.org/xdg/shared-mime-info
 url = https://www.freedesktop.org/wiki/Specifications/shared-mime-info-spec/
 nvchecker = source=git git=https://gitlab.freedesktop.org/xdg/shared-mime-info.git
 flags = arch
+_commit = fd8ab89c20093f1bfba8fa9e302ba584fffd0fd7
 source = (
-    "https://gitlab.freedesktop.org/xdg/shared-mime-info/-/archive/$pkgver/shared-mime-info-$pkgver.tar.bz2"
+    "git+https://gitlab.freedesktop.org/xdg/shared-mime-info.git#commit=$_commit"
     update-mime-database.hook
     $pkgname-remove-cache.hook
 )
 sha256sums = (
-    b75b420da9b0be9a3d99b1bee6ed87957b56ab54583ac1a97fbd0dc98ddddb25
+    57b637a80f49ac890ba841c8e7d0adff3e235a5c97efe19bceb82510e6b950fe
     f08efbcbac9d2bd18a805b8dcf3ed06d7763b97eca5935aa64d65593774b6501
     e67071897ecc61bae05a66874dedfb31d64f28f36e9fcf84bacc6e4dbd23636c
 )
 options = '!makeflags'
 
 build {
-    arch-meson $pkgname-$pkgver build \
+    arch-meson $pkgname build \
         -D update-mimedb=false \
         -D build-tests=false \
         -D build-spec=false
