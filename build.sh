@@ -324,8 +324,10 @@ if [ "$where" = local ]; then
 		else
 			echo "build.sh: distcc could not start, compiling here only"
 		fi
-		step "make compilers"
-		make compilers || die "make compilers failed"
+		compilers=compilers
+		[ ${#x86_targets[@]} -gt 0 ] || [ -n "$dist" ] || compilers=compilers_arm
+		step "make $compilers"
+		make "$compilers" || die "make $compilers failed"
 		if [ "${TINYHAT_DISTCC-}" = 1 ] && ! scripts/distcc.sh start; then
 			echo "build.sh: distcc could not restart with the new compilers, compiling here only"
 			unset TINYHAT_DISTCC

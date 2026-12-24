@@ -2,7 +2,7 @@ VERSION := 1.0.12
 
 UNAME := $(shell uname -s)
 
-.PHONY: help all img iso ova up sumcheck tinybuildcheck $(PLATFORMS) $(addsuffix _iso,$(PLATFORMS)) 486 686 64 64v3 arm64 dist dist_nosign dist86 dist86_nosign dist_full dist_full_nosign sign package check scriptcheck bump-patch bump-minor bump-major release verify packages cross orbiton aarch64packages x86_64packages fetch sources licenses lock lock-aarch64 lock-x86_64 lock-check autoupdate latest import srcinfo icons abicheck test compilers patchcheck sourcecheck fuzzelcheck tinyshellcheck run boottest qemutest $(addprefix boottest-,$(PLATFORMS)) status cleantest cleanchroot clean distclean FORCE
+.PHONY: help all img iso ova up sumcheck tinybuildcheck $(PLATFORMS) $(addsuffix _iso,$(PLATFORMS)) 486 686 64 64v3 arm64 dist dist_nosign dist86 dist86_nosign dist_full dist_full_nosign sign package check scriptcheck bump-patch bump-minor bump-major release verify packages cross orbiton aarch64packages x86_64packages fetch sources licenses lock lock-aarch64 lock-x86_64 lock-check autoupdate latest import srcinfo icons abicheck test compilers compilers_arm patchcheck sourcecheck fuzzelcheck tinyshellcheck run boottest qemutest $(addprefix boottest-,$(PLATFORMS)) status cleantest cleanchroot clean distclean FORCE
 
 ifeq ($(UNAME),Darwin)
 include mac/mac.mk
@@ -254,6 +254,9 @@ abicheck:
 
 compilers: $(NINJA_DEPS)
 	$(NINJA) $(B)/.buildroot $(B)/.buildroot-x86_64 $(B)/.buildroot-aarch64 $(B)/pkg/x86_64/i486-cross $(B)/pkg/x86_64/aarch64-cross
+
+compilers_arm: $(NINJA_DEPS)
+	$(NINJA) $(B)/.buildroot-x86_64 $(B)/.buildroot-aarch64 $(B)/pkg/x86_64/aarch64-cross
 
 patchcheck: $(NINJA_DEPS)
 	$(NINJA) $(B)/.buildroot-x86_64 $(B)/.buildroot-aarch64
