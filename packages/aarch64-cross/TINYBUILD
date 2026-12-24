@@ -1,6 +1,6 @@
 pkgname = aarch64-cross
 pkgver = 16.2.0
-pkgrel = 1
+pkgrel = 3
 pkgdesc = 'Cross toolchain from x86_64 to aarch64 (binutils, gcc and a bootstrap glibc), to build Tiny Hat for aarch64 without emulation'
 arch = x86_64
 url = https://gcc.gnu.org/
@@ -112,4 +112,8 @@ package {
         cp -a $f "$pkgdir$_sysroot"/usr/lib/
     }
     rm -rf "$pkgdir"/usr/share/{info,man,locale,doc} "$pkgdir"/usr/lib/bfd-plugins
+    for d in clang clang++ {
+        ln -s $d "$pkgdir"/usr/bin/$_t-$d
+        printf '%s\n' --sysroot=$_sysroot --gcc-install-dir=/usr/lib/gcc/$_t/$pkgver > "$pkgdir"/usr/bin/$_t-$d.cfg
+    }
 }

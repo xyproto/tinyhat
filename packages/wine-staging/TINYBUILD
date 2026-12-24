@@ -1,6 +1,6 @@
 pkgname = wine-staging
 pkgver = 11.23
-pkgrel = 5
+pkgrel = 6
 pkgdesc = 'A compatibility layer for running Windows programs (with the Wine Staging patches)'
 arch = i486 i686 x86_64 x86_64_v3 aarch64
 url = https://wine-staging.com
@@ -96,7 +96,7 @@ build {
                 make __tooldeps__
                 make nls/locale.nls
             }
-            _conf += --host=$CHOST --with-wine-tools=../tools --enable-archs=aarch64,i386 --enable-tools PKG_CONFIG=pkg-config
+            _conf += --host=$CHOST --with-wine-tools=../tools --enable-archs=aarch64,i386,x86_64 --enable-tools PKG_CONFIG=pkg-config
             _crossld = ''
         }
         i486 {
@@ -125,4 +125,7 @@ package {
     install -m644 "$srcdir/30-win32-aliases.conf" "$pkgdir/usr/share/fontconfig/conf.avail"
     ln -s ../conf.avail/30-win32-aliases.conf "$pkgdir/usr/share/fontconfig/conf.default/30-win32-aliases.conf"
     install -Dm644 "$srcdir/wine-binfmt.conf" "$pkgdir/usr/lib/binfmt.d/wine.conf"
+    if test $CARCH = aarch64 {
+        find "$pkgdir"/usr/lib/wine/x86_64-windows -type f ! -name '*.a' -delete
+    }
 }

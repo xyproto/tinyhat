@@ -44,8 +44,8 @@ _grafx2_make {
 build {
     CFLAGS += -O3
     local cross = ()
-    if string match -q -- '*-gcc' $CC {
-        cross = CC=$CC "AR=$CC-ar rcu" RANLIB=$CC-ranlib
+    if test -n "$crossprefix" {
+        cross = CC=$CC AR=$crossprefix"ar rcu" RANLIB=$crossprefix"ranlib"
     }
     make -C lua-$_lua/src liblua.a MYCFLAGS="$CFLAGS -DLUA_USE_LINUX" $cross
     cd grafX2-$_commit/src
@@ -55,7 +55,7 @@ build {
 package {
     cd grafX2-$_commit/src
     local cross = ()
-    string match -q -- '*-gcc' $CC && cross = CC=$CC
+    test -n "$crossprefix" && cross = CC=$CC
     _grafx2_make PREFIX=/usr DESTDIR="$pkgdir" install $cross
     ln -sf grafx2-sdl3 "$pkgdir/usr/bin/grafx2"
     for f in $pkgdir/usr/share/applications/*.desktop {

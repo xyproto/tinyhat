@@ -12,12 +12,12 @@ sha256sums = 8dfa14d7832a7171ab00c70b84cbede7a775ed22e325413e280e9256238e94e0
 
 build {
     cd cc65-$_commit
-    if string match -q -- '*-gcc' $CC {
+    if test -n "$crossprefix" {
         rm -rf ../native
         cp -a . ../native
         env CFLAGS=-O2 LDFLAGS= make -C ../native PREFIX=/usr CC=$CC_FOR_BUILD AR=ar bin
         make -C ../native PREFIX=/usr CC65_HOME=.. lib
-        make PREFIX=/usr CROSS_COMPILE=$(string replace -r -- 'gcc$' '' $CC) EXE_SUFFIX= bin
+        make PREFIX=/usr CROSS_COMPILE=$crossprefix EXE_SUFFIX= bin
         return
     }
     make PREFIX=/usr bin

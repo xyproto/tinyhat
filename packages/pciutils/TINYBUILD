@@ -16,8 +16,8 @@ b2sums = 634c114f928f37e11054c424d0745f8aaa236a342a62e3fae59519619f5d7a1e9f60bb0
 flags = arch
 
 _cross {
-    string match -q -- '*-gcc' $CC || return 0
-    echo CROSS_COMPILE=$(string replace -r -- 'gcc$' '' $CC)
+    test -n "$crossprefix" || return 0
+    echo CROSS_COMPILE=$crossprefix
     echo HOST=$CARCH-linux
 }
 

@@ -32,7 +32,7 @@ _tools {
     echo CC=$CC
     echo BUILD_CC=$CC_FOR_BUILD
     test -f "$(_sysroot)/usr/include/security/pam_modules.h" && echo PAM_CAP=yes || echo PAM_CAP=no
-    string match -q -- '*-gcc' $CC && echo CROSS_COMPILE=$(string replace -r -- 'gcc$' '' $CC)
+    test -n "$crossprefix" && echo CROSS_COMPILE=$crossprefix
 }
 
 prepare {

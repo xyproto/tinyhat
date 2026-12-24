@@ -20,7 +20,7 @@ prepare {
 build {
     cd qemacs-$_commit
     local cross = --cc=$CC
-    string match -q -- '*-gcc' $CC && cross = --cross-prefix=$(string replace -r -- 'gcc$' '' $CC) --cc=gcc
+    test -n "$crossprefix" && cross = --cross-prefix=$crossprefix --cc=$(string replace -- $crossprefix '' $CC)
     ./configure --prefix=/usr $cross --host-cc=$CC_FOR_BUILD --disable-x11 --disable-xv --disable-xshm --disable-xrender --disable-html --disable-png --disable-ffmpeg --disable-plugins
     make HOST_CC=$CC_FOR_BUILD
 }

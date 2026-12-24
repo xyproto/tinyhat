@@ -157,7 +157,7 @@ main {
     if test $check -eq 1 {
         local known = ()
         local v = ()
-        local run = CBUILD CHOST CC CXX CC_FOR_BUILD CXX_FOR_BUILD STRIP CPPFLAGS SOURCE_DATE_EPOCH pkgbase builddir
+        local run = CBUILD CHOST CC CXX CC_FOR_BUILD CXX_FOR_BUILD STRIP crossprefix CPPFLAGS SOURCE_DATE_EPOCH pkgbase builddir
         source $tinybuild > /dev/null
         local opts = ()
         if defined options {
@@ -740,6 +740,7 @@ setup_build {
     }
     global export STRIP = strip
     global cross = 0
+    global crossprefix = ''
     if test $CHOST != "$CBUILD" {
         global export CFLAGS_FOR_BUILD = -O2
         global export CXXFLAGS_FOR_BUILD = -O2
@@ -759,6 +760,17 @@ setup_build {
         }
         CC = $prefix-gcc
         CXX = $prefix-g++
+        crossprefix = $prefix-
+        CC_FOR_BUILD = cc
+        CXX_FOR_BUILD = c++
+        if option clang && command -v $prefix-clang > /dev/null {
+            CC = $prefix-clang
+            CXX = $prefix-clang++
+            if command -v clang > /dev/null {
+                CC_FOR_BUILD = clang
+                CXX_FOR_BUILD = clang++
+            }
+        }
         STRIP = $prefix-strip
         for tool in AR:ar NM:nm RANLIB:ranlib OBJCOPY:objcopy OBJDUMP:objdump LD:ld READELF:readelf {
             set -g -x "$(string split -m1 -f1 -- : $tool)" $prefix-"$(string split -m1 -f2 -- : $tool)"
@@ -800,7 +812,7 @@ setup_build {
         }
         global export GOOS = linux
         global export CGO_ENABLED = 1
-        echo "makep: cross-building for $CHOST on $CBUILD with $prefix-gcc"
+        echo "makep: cross-building for $CHOST on $CBUILD with $CC"
     }
 
     if ! defined SOURCE_DATE_EPOCH {

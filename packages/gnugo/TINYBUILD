@@ -29,7 +29,7 @@ build {
     cd $pkgname-$pkgver
     CFLAGS += -fcommon  # https://wiki.gentoo.org/wiki/Gcc_10_porting_notes/fno_common
     local cross = 0
-    string match -q -- '*-gcc' $CC && cross = 1
+    test -n "$crossprefix" && cross = 1
     if test $cross = 1 {
         rm -rf ../native
         cp -a . ../native

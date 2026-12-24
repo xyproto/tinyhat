@@ -38,7 +38,7 @@ build {
     cd pvsneslib-$_commit
     flags CFLAGS CXXFLAGS add -O3
     local export PVSNESLIB_HOME = $PWD
-    if ! string match -q -- '*-gcc' $CC {
+    if ! test -n "$crossprefix" {
         env CFLAGS=-O2 CXXFLAGS=-O2 make compiler
         make tools
         env CFLAGS=-O2 CXXFLAGS=-O2 make -j1 pvsneslib

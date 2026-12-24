@@ -14,7 +14,7 @@ flags = arch
 prepare {
     for tool in ebfc elfls elftoc infect objres rebind sstrip {
         sed -i -e "s|^CFLAGS *=.*|CFLAGS = -O2 -I ../elfrw $CFLAGS -Wl,-z,relro,-z,now|" \
-            -e "s|^LDFLAGS *=.*|LDFLAGS = $LDFLAGS -z,relro,-z,now|" ELFKickers/$tool/Makefile
+            -e "s|^LDFLAGS *=.*|LDFLAGS = $LDFLAGS|" ELFKickers/$tool/Makefile
     }
 }
 

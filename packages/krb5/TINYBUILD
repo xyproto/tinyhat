@@ -54,7 +54,7 @@ build {
     CFLAGS += -fPIC -fno-strict-aliasing -fstack-protector-all -std=gnu17
     local export WARN_CFLAGS = ''
     local cross = ()
-    string match -q -- '*-gcc' $CC && cross = krb5_cv_attr_constructor_destructor=yes,yes ac_cv_func_regcomp=yes ac_cv_printf_positional=yes
+    test -n "$crossprefix" && cross = krb5_cv_attr_constructor_destructor=yes,yes ac_cv_func_regcomp=yes ac_cv_printf_positional=yes
     ./configure --prefix=/usr $cross \
         --sbindir=/usr/bin \
         --sysconfdir=/etc \

@@ -29,13 +29,13 @@ prepare {
 
 build {
     cd tinycc
-    if string match -q -- '*-gcc' $CC {
+    if test -n "$crossprefix" {
         env AR=ar ./configure --prefix=/usr --docdir=/usr/share/doc/tcc --disable-static \
-            --cross-prefix=$(string replace -r -- 'gcc$' '' $CC) --cc=gcc --cpu=$CARCH
+            --cross-prefix=$crossprefix --cc=$(string replace -- $crossprefix '' $CC) --cpu=$CARCH
         sed -i /CONFIG_TRIPLET/d config.h
         ! grep -q CONFIG_TRIPLET config.h
         make CC=$CC_FOR_BUILD c2str.exe
-        make $CARCH-libtcc1-usegcc=yes arm64-libtcc1-usegcc=yes
+        make $CARCH-libtcc1-usegcc=yes arm64-libtcc1-usegcc=yes BFLAGS=
         return
     }
     ./configure --prefix=/usr --docdir=/usr/share/doc/tcc --disable-static

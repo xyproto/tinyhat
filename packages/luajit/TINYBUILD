@@ -39,7 +39,7 @@ build {
     local ccopt = ()
     # No SSE in the C code on i686 (LuaJIT's Makefile has -msse -mfpmath=sse for x86)
     test $CARCH = i486 && ccopt = CCOPT_x86=-march=i486
-    string match -q -- '*-gcc' $CC && ccopt += CROSS=$(string replace -r -- 'gcc$' '' $CC) HOST_CC=$CC_FOR_BUILD CFLAGS= LDFLAGS= TARGET_CFLAGS="$CFLAGS" TARGET_LDFLAGS="$LDFLAGS"
+    test -n "$crossprefix" && ccopt += CROSS=$crossprefix HOST_CC=$CC_FOR_BUILD CFLAGS= LDFLAGS= TARGET_CFLAGS="$CFLAGS" TARGET_LDFLAGS="$LDFLAGS"
     make amalg PREFIX=/usr BUILDMODE=dynamic TARGET_STRIP=" @:" $ccopt
 }
 

@@ -107,7 +107,7 @@ _x = 'libx11|libxcb|libxext|libxrandr|libxshmfence|libxxf86vm|xcb-util-keysyms|x
 
 prepare {
     cd mesa-$_pkgver
-    if string match -q -- '*-gcc' $CC {
+    if test -n "$crossprefix" {
         sed -i "s/method : host_machine.system() == 'windows' ? 'auto' : 'config-tool',/method : 'cmake',/" meson.build
         grep -q "^  method : 'cmake',\$" meson.build
     }

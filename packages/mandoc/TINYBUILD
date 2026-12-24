@@ -40,7 +40,7 @@ build {
     cd "$_archive"
     # apply CFLAGS and LDFLAGS from the build configuration
     printf '%s\n' "CC="$(_shquote $CC) "CFLAGS="$(_shquote $CFLAGS) "LDFLAGS="$(_shquote $LDFLAGS) >> configure.local
-    if string match -q -- '*-gcc' $CC {
+    if test -n "$crossprefix" {
         sed -i 's|^\tif \./test-${1} 1>&3 2>&3; then$|\tif true; then|' configure
         grep -qP '^\tif true; then$' configure
         printf '%s\n' HAVE_REWB_BSD=0 HAVE_REWB_SYSV=1 >> configure.local

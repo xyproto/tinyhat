@@ -40,7 +40,7 @@ _libs {
 
 build {
     cd z88dk
-    if string match -q -- '*-gcc' $CC {
+    if test -n "$crossprefix" {
         rm -rf ../native
         cp -a . ../native
         env CFLAGS=-O2 CXXFLAGS=-O2 LDFLAGS= make -C ../native CC=$CC_FOR_BUILD CXX=$CXX_FOR_BUILD $_nativebins

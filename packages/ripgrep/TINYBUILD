@@ -30,7 +30,7 @@ prepare {
 build {
     cd $pkgname-$pkgver
     cargo build --release --frozen --features pcre2
-    if string match -q -- '*-gcc' $CC {
+    if test -n "$crossprefix" {
         env CARGO_HOST_BUILD=1 cargo build --release --frozen --target-dir target-host
     }
 }

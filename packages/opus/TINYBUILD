@@ -1,7 +1,7 @@
 pkgbase = opus
 pkgname = opus
 pkgver = 1.6.1
-pkgrel = 1
+pkgrel = 2
 pkgdesc = 'Totally open, royalty-free, highly versatile audio codec'
 url = https://www.opus-codec.org/
 nvchecker = source=git git=https://gitlab.xiph.org/xiph/opus.git prefix=v
@@ -26,9 +26,9 @@ build {
         -D asm=disabled -D
         custom-modes=true -D
         docs=disabled -D
-        deep-plc=enabled -D
-        dred=enabled -D
-        osce=enabled
+        deep-plc=disabled -D
+        dred=disabled -D
+        osce=disabled
     )
     arch-meson opus build $meson_options
     meson compile -C build

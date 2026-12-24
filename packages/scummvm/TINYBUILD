@@ -1,6 +1,6 @@
 pkgname = scummvm
 pkgver = 2026.4.0
-pkgrel = 8
+pkgrel = 9
 pkgdesc = 'Engine for classic adventure games'
 arch = i486 i686 x86_64 x86_64_v3 aarch64
 url = https://www.scummvm.org/
@@ -59,6 +59,6 @@ package {
     cd scummvm-$pkgver
     make install DESTDIR="$pkgdir"
     rm -f "$pkgdir/usr/share/applications/org.scummvm.scummvm.desktop"
-    rm "$pkgdir/usr/share/scummvm/fonts-cjk.dat"
+    rm "$pkgdir/usr/share/scummvm/fonts-cjk.dat" "$pkgdir/usr/share/scummvm/fonts-imgui.dat"
     install -Dm644 COPYING COPYRIGHT AUTHORS LICENSES/* -t "$pkgdir/usr/share/licenses/$pkgname/"
 }

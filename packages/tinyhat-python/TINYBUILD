@@ -38,7 +38,7 @@ build {
         --with-tzpath=/usr/share/zoneinfo
     )
     local cross = ()
-    if string match -q -- '*-gcc' $CC {
+    if test -n "$crossprefix" {
         mkdir -p build-native
         cd build-native {
             env -u CONFIG_SITE -u PKG_CONFIG_SYSROOT_DIR -u PKG_CONFIG_LIBDIR CC=$CC_FOR_BUILD CFLAGS= CPPFLAGS= LDFLAGS= ../Python-$pkgver/configure $opts

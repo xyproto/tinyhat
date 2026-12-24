@@ -77,7 +77,7 @@ build {
     make -O
     # Pregenerated locales: localedef does not work under fakeroot in package()
     local localedef = ()
-    string match -q -- '*-gcc' $CC && localedef = "LOCALEDEF=I18NPATH=. LC_ALL=C localedef"
+    test -n "$crossprefix" && localedef = "LOCALEDEF=I18NPATH=. LC_ALL=C localedef"
     local only = ()
     defined TINYHAT_CROSS[1] && only = "SUPPORTED-LOCALES=C.UTF-8/UTF-8 en_US.UTF-8/UTF-8"
     make -C "$srcdir"/glibc/localedata objdir="$srcdir"/glibc-build DESTDIR="$srcdir"/locales $localedef $only install-locale-files

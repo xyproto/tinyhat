@@ -73,7 +73,7 @@ build {
     # No x86_64-pep target: it belongs in a cross binutils for EFI binaries (https://bugs.archlinux.org/task/42540).
     # --enable-cet=no: no Control Flow instructions (endbr32/endbr64).
     local pgo = --enable-pgo-build=lto
-    string match -q -- '*-gcc' $CC && pgo = ()
+    test -n "$crossprefix" && pgo = ()
     string match -q -- '*clang' $CC && pgo = ()
     "$srcdir"/binutils-gdb/configure \
         --prefix=/usr \
@@ -131,6 +131,8 @@ check {
 
 package {
     cd binutils-build
+    # install PIC version of libiberty
+    install -m644 libiberty/pic/libiberty.a libiberty/libiberty.a
     make DESTDIR="$pkgdir" MAKEINFO=true tooldir=/usr install
 
     # Files that clash with gdb (from archlinux32)
@@ -142,9 +144,6 @@ package {
         "$pkgdir"/usr/lib/libinproctrace.so \
         "$pkgdir"/usr/share/gdb/{guile,syscalls,system-gdbinit} \
         $gdbfiles
-
-    # install PIC version of libiberty
-    install -m644 libiberty/pic/libiberty.a "$pkgdir"/usr/lib
 
     # Remove unwanted files
     local unwanted = "$pkgdir"/usr/share/man/man1/{dlltool,windres,windmc}*

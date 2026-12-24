@@ -3,7 +3,7 @@
 pkgbase = boost
 pkgname = boost boost-libs
 pkgver = 1.93.0
-pkgrel = 2
+pkgrel = 3
 pkgdesc = 'Free peer-reviewed portable C++ source libraries'
 arch = i486 i686 x86_64 x86_64_v3 aarch64
 url = https://www.boost.org/
@@ -19,7 +19,7 @@ flags = arch
 build {
     local JOBS = $(string match -r -- '^-j *[0-9]+$' $MAKEFLAGS)
     local cross = ()
-    string match -q -- '*-gcc' $CC && cross = architecture=arm address-model=64 abi=aapcs binary-format=elf target-os=linux boost.stacktrace.addr2line=on
+    test $CHOST != "$CBUILD" && cross = architecture=arm address-model=64 abi=aapcs binary-format=elf target-os=linux boost.stacktrace.addr2line=on
     if ! defined cross[1] {
         cd $_srcname/tools/build {
             ./bootstrap.sh --cxxflags="$CXXFLAGS $LDFLAGS -DBOOST_STACKTRACE_LIBCXX_RUNTIME_MAY_CAUSE_MEMORY_LEAK"
@@ -29,13 +29,11 @@ build {
     }
     cd $_srcname
     env CXX=$CXX_FOR_BUILD CXXFLAGS= LDFLAGS= ./bootstrap.sh --with-toolset=gcc --without-icu --without-libraries=python,mpi,graph_parallel
-    if defined cross[1] {
-        sed -i -E "s|^( *)using gcc *;|\1using gcc : : $CXX ;|" project-config.jam
-        grep -qF "using gcc : : $CXX ;" project-config.jam
-    }
+    sed -i -E "s|^( *)using gcc *;|\1using clang : : $CXX : <triple>none ;|" project-config.jam
+    grep -qF "using clang : : $CXX : <triple>none ;" project-config.jam
     install -dm755 "$srcdir"/fakeinstall/share/boostbook
     cp -a tools/boostbook/{xsl,dtd} "$srcdir"/fakeinstall/share/boostbook/
-    ./b2 install variant=release debug-symbols=on threading=multi runtime-link=shared link=shared,static toolset=gcc $cross cxxstd=23 cflags="$CPPFLAGS $CFLAGS -fPIC -O3 -ffat-lto-objects -DBOOST_STACKTRACE_LIBCXX_RUNTIME_MAY_CAUSE_MEMORY_LEAK" cxxflags="$CPPFLAGS $CXXFLAGS -fPIC -O3 -ffat-lto-objects -DBOOST_STACKTRACE_LIBCXX_RUNTIME_MAY_CAUSE_MEMORY_LEAK" linkflags="$LDFLAGS" --layout=system $JOBS --prefix="$srcdir"/fakeinstall
+    ./b2 install variant=release debug-symbols=on threading=multi runtime-link=shared link=shared,static toolset=clang $cross cxxstd=23 cflags="$CPPFLAGS $CFLAGS -fPIC -O3 -ffat-lto-objects -DBOOST_STACKTRACE_LIBCXX_RUNTIME_MAY_CAUSE_MEMORY_LEAK" cxxflags="$CPPFLAGS $CXXFLAGS -fPIC -O3 -ffat-lto-objects -DBOOST_STACKTRACE_LIBCXX_RUNTIME_MAY_CAUSE_MEMORY_LEAK" linkflags="$LDFLAGS" --layout=system $JOBS --prefix="$srcdir"/fakeinstall
 }
 
 package_boost {
