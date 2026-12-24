@@ -562,29 +562,29 @@ static int run_cmd(char *const argv[], char *const envp[], const char *input, ch
 	return WIFEXITED(status) ? WEXITSTATUS(status) : -1;
 }
 
-static void grow_dos(const char *d, long long start)
+static long long grow_dos(const char *d, long long start)
 {
 	unsigned char mbr[16], bs[512];
 	if (!read_at(d, 446, mbr, 16) || mbr[4] != 0x0e)
-		return;
+		return start;
 	long long pstart = le32(mbr + 8), psize = le32(mbr + 12), grown = psize + 32 * 2048;
 	if (pstart + psize != start || !read_at(d, pstart * 512, bs, 512) || memcmp(bs + 54, "FAT16", 5))
-		return;
+		return start;
 	unsigned bps = bs[11] | bs[12] << 8, spc = bs[13], reserved = bs[14] | bs[15] << 8, fats = bs[16];
 	unsigned roots = ((bs[17] | bs[18] << 8) * 32 + 511) / 512, spf = bs[22] | bs[23] << 8;
 	long long total = bs[19] | bs[20] << 8;
 	if (!total)
 		total = le32(bs + 32);
 	if (bps != 512 || !spc || total != psize)
-		return;
+		return start;
 	long long clusters = (grown - reserved - (long long)fats * spf - roots) / spc;
 	if (clusters + 2 > (long long)spf * 256 || clusters > 65524)
-		return;
+		return start;
 	char layout[64];
 	snprintf(layout, sizeof layout, "%lld,%lld,e\n", pstart, grown);
 	char *resize[] = { "/usr/bin/sfdisk", "-N", "1", "--no-reread", "-q", (char *)d, NULL };
 	if (run_cmd(resize, NULL, layout, NULL, 0, 0) != 0)
-		return;
+		return start;
 	char *upd[] = { "/usr/bin/partx", "-u", (char *)d, NULL };
 	run_cmd(upd, NULL, NULL, NULL, 0, 0);
 	bs[19] = bs[20] = 0;
@@ -596,6 +596,7 @@ static void grow_dos(const char *d, long long start)
 			fsync(fd);
 		close(fd);
 	}
+	return start + 32 * 2048;
 }
 
 // make_data makes the THDATA partition for persistence on a Tiny Hat stick: partition 3, on the rest of the drive,
@@ -628,8 +629,9 @@ static const char *make_data(void)
 		if (sectors / 2048 < 64)
 			return "less than 64 MiB free";
 		if (sectors / 2048 >= 64 + 32)
-			grow_dos(d, start);
-		char layout[64] = ",,L\n";
+			start = grow_dos(d, start);
+		char layout[64];
+		snprintf(layout, sizeof layout, "%lld,,L\n", start);
 		char *append[] = { "/usr/bin/sfdisk", "--append", "--no-reread", "-q", d, NULL };
 		if (run_cmd(append, NULL, layout, NULL, 0, 0) != 0)
 			return "sfdisk failed";
