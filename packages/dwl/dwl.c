@@ -932,6 +932,19 @@ tomlstr(toml_datum_t t, const char *key)
 	return d.type == TOML_STRING ? strdup(d.u.s) : NULL;
 }
 
+static int
+ismodel(const char *name)
+{
+	char model[128] = "";
+	FILE *f = fopen("/proc/device-tree/model", "r");
+	if (!f)
+		return 0;
+	if (!fgets(model, sizeof(model), f))
+		model[0] = '\0';
+	fclose(f);
+	return !strcmp(model, name);
+}
+
 static void
 confreplace(char **dst, toml_datum_t t, const char *key)
 {
@@ -1308,9 +1321,15 @@ confparse(Conf *c, const char *path, char *err, size_t errlen)
 		c->npadhelp = 0;
 		for (int i = 0; i < list.u.arr.size; i++) {
 			toml_datum_t t = list.u.arr.elem[i], sep;
-			char *button, *desc, *line = NULL;
+			char *button, *desc, *line = NULL, *model;
 			if (t.type != TOML_TABLE)
 				continue;
+			if ((model = tomlstr(t, "model"))) {
+				int other = !ismodel(model);
+				free(model);
+				if (other)
+					continue;
+			}
 			sep = toml_get(t, "separator");
 			button = tomlstr(t, "button");
 			desc = tomlstr(t, "description");
