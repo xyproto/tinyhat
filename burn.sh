@@ -21,15 +21,16 @@ else
     64v3) EDITION=x86_64_v3 ;;
     arm64) EDITION=aarch64 ;;
   esac
-  case $EDITION in
-    i486 | i686 | x86_64 | x86_64_v3 | aarch64 | rpi3 | rpi4 | rpi5) NAME=tinyhat-$EDITION ;;
-    *) fail "unknown platform $EDITION (use i486, i686, x86_64, x86_64_v3, aarch64, rpi3, rpi4, rpi5 or the path of an .img or .img.gz file)" ;;
+  PLATFORMS=$(python3 scripts/distro.py platforms | tr '\n' ' ')
+  case " $PLATFORMS" in
+    *" $EDITION "*) NAME=tinyhat-$EDITION ;;
+    *) fail "unknown platform $EDITION (use one of $PLATFORMS or the path of an .img or .img.gz file)" ;;
   esac
   IMG=build/$NAME.img
   [ -f "$IMG" ] || IMG=$(ls build/dist/$NAME-[0-9]*.img.gz 2>/dev/null | sort -V | tail -n 1)
   [ -f "$IMG" ] || fail "neither build/$NAME.img nor build/dist/$NAME-VERSION.img.gz was found"
-  if [ "$DRIVE" = sdN ] && [ "${EDITION#rpi}" != "$EDITION" ] && [ -b /dev/mmcblk0 ]; then
-    DRIVE=mmcblk0
+  if [ "$DRIVE" = sdN ] && [ -b /dev/mmcblk0 ]; then
+    case $EDITION in rpi* | rg351v) DRIVE=mmcblk0 ;; esac
   fi
 fi
 
