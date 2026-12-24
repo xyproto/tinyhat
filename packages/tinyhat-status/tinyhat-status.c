@@ -463,8 +463,8 @@ static void status(char *line, size_t size, const char *rundir, bool cachedvolum
 		add(line, size, item);
 	}
 	if (ssh) {
-		snprintf(item, sizeof item, "K %s", addr);
-		add(line, size, *addr ? item : "K");
+		snprintf(item, sizeof item, "K %d %s", *addr && online(), *addr ? addr : "localhost");
+		add(line, size, item);
 	}
 	char ip[64];
 	wifi(text, sizeof text, ip, sizeof ip);

@@ -1,0 +1,77 @@
+--- a/tinyhat-onscreen.c	2026-12-24 12:08:33.158927315 +0100
++++ b/tinyhat-onscreen.c	2026-12-24 12:08:33.195167678 +0100
+@@ -219,7 +219,7 @@
+ static int left_down, right_down, middle_down, chord_role = -1, chord_used;
+ static uint64_t chord_at;
+ static double speed_ramp, scroll_acc;
+-static int shoulder_boost[2];
++static int shoulder_slow[2];
+ static uint64_t shoulder_at[2];
+ static uint64_t repeat_at;
+ static int repeat_dir = -1;
+@@ -1361,7 +1361,7 @@
+ 
+ static void rearm(void) {
+   int ms = motion_wanted()     ? TICK_MS
+-           : hotplug_pumps > 0 ? 500
++           : hotplug_pumps > 0 ? 100
+            : need_polling()    ? 33
+                                : 0;
+   struct itimerspec it = {0};
+@@ -1445,13 +1445,13 @@
+   double dx = (dpad[3] - dpad[2]) + shape(lx),
+          dy = (dpad[1] - dpad[0]) + shape(ly);
+   if (dx != 0 || dy != 0) {
+-    int boost = 0;
++    int slow = 0;
+     for (int i = 0; i < 2; i++)
+       if (shoulder_down[i])
+-        boost = shoulder_boost[i] = 1;
++        slow = shoulder_slow[i] = 1;
+     speed_ramp = speed_ramp < 1 ? speed_ramp + TICK_MS / 700.0 : 1;
+-    double v = boost ? 3 + 19 * speed_ramp * speed_ramp
+-                     : 0.5 + 1.5 * speed_ramp;
++    double v = slow ? 0.5 + 1.5 * speed_ramp
++                    : 3 + 19 * speed_ramp * speed_ramp;
+     zwlr_virtual_pointer_v1_motion(vpointer, (uint32_t)now_ms(),
+                                    wl_fixed_from_double(dx * v),
+                                    wl_fixed_from_double(dy * v));
+@@ -1461,7 +1461,7 @@
+   }
+   uint64_t t = now_ms();
+   for (int i = 0; i < 2; i++)
+-    if (shoulder_down[i] && !shoulder_boost[i] && !shoulder_key(i) &&
++    if (shoulder_down[i] && !shoulder_slow[i] && !shoulder_key(i) &&
+         t >= shoulder_at[i]) {
+       shoulder_at[i] = t + 90;
+       scroll_steps(i ? 1 : -1);
+@@ -1481,9 +1481,9 @@
+ 
+ static void shoulder(int i, int down) {
+   if (down && !shoulder_down[i]) {
+-    shoulder_boost[i] = 0;
++    shoulder_slow[i] = 0;
+     shoulder_at[i] = now_ms() + 350;
+-  } else if (!down && shoulder_down[i] && !shoulder_boost[i] &&
++  } else if (!down && shoulder_down[i] && !shoulder_slow[i] &&
+              !shoulder_key(i) &&
+              now_ms() < shoulder_at[i] && pointer_allowed() && vpointer) {
+     scroll_steps(i ? 1 : -1);
+@@ -1988,7 +1988,7 @@
+         if (e->len && !strcmp(e->name, "tinyhat-focus"))
+           read_focus();
+       } else {
+-        hotplug_pumps = 4;
++        hotplug_pumps = 20;
+       }
+       p += sizeof *e + e->len;
+     }
+@@ -2048,7 +2048,7 @@
+   notify_fd = inotify_init1(IN_NONBLOCK | IN_CLOEXEC);
+   inotify_add_watch(notify_fd, "/dev/input", IN_CREATE | IN_DELETE | IN_ATTRIB);
+   runtime_wd = inotify_add_watch(notify_fd, rt, IN_MOVED_TO | IN_CLOSE_WRITE);
+-  hotplug_pumps = 10;
++  hotplug_pumps = 50;
+   pump();
+   keypad_scan();
+   rearm();

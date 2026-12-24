@@ -8,4 +8,6 @@ fi
 tinyhat-root --why "Starting the SSH server." sh -c 'systemctl start dropbear.service && tinyhat-firewall open 22' || exec tinyhat-notice "The SSH server could not be started" 6
 tinyhat-status --refresh
 addr=$(tinyhat-addr)
-tinyhat-notice "SSH server running: ssh $(id -un)@${addr:-this-computer}"
+offline=
+[ -n "$addr" ] && [ -n "$(ip route show default)$(ip -6 route show default)" ] || offline=" (offline)"
+tinyhat-notice "SSH server running: ssh $(id -un)@${addr:-localhost}$offline"

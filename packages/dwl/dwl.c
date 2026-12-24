@@ -816,6 +816,7 @@ static struct {
 } pads[8];
 static void handheldupdate(void);
 static int padbuttons(const char *namepath);
+static int padcheck(void);
 static void padinit(void);
 static void inputseen(int kind);
 
@@ -1998,9 +1999,16 @@ static int
 padwatch(int fd, unsigned int mask, void *data)
 {
 	char buf[4096] __attribute__((aligned(__alignof__(struct inotify_event))));
+	static int shown = -1;
+	int pad;
+
 	while (read(fd, buf, sizeof(buf)) > 0);
 	padscan();
 	handheldupdate();
+	if ((pad = padcheck()) != shown) {
+		shown = pad;
+		drawbars();
+	}
 	return 0;
 }
 
@@ -2008,7 +2016,7 @@ static void
 padinit(void)
 {
 	if ((padwatchfd = inotify_init1(IN_NONBLOCK | IN_CLOEXEC)) >= 0) {
-		inotify_add_watch(padwatchfd, "/dev/input", IN_CREATE | IN_ATTRIB);
+		inotify_add_watch(padwatchfd, "/dev/input", IN_CREATE | IN_ATTRIB | IN_DELETE);
 		wl_event_loop_add_fd(event_loop, padwatchfd, WL_EVENT_READABLE, padwatch, NULL);
 	}
 	padscan();
@@ -3744,6 +3752,8 @@ destroykeyboardgroup(struct wl_listener *listener, void *data)
 	wl_list_remove(&group->modifiers.link);
 	wl_list_remove(&group->destroy.link);
 	wlr_keyboard_group_destroy(group->wlr_group);
+	if (group != kb_group && !seat->keyboard_state.keyboard)
+		wlr_seat_set_keyboard(seat, &kb_group->wlr_group->keyboard);
 	free(group);
 }
 
@@ -4000,6 +4010,8 @@ iconpixel(int kind, int arg, double x, double y)
 			return fg;
 		return 0;
 	case 'K':
+		if (!arg && (d = segdist(x, y, 0.2, 0.97, 1.1, 0.03)) < 0.1)
+			return d < 0.05 ? fg : 0;
 		if (x >= 0.04 && x < 1.26 && y >= 0.12 && y < 0.88 && !(x >= 0.11 && x < 1.19 && y >= 0.19 && y < 0.81))
 			return fg;
 		if (segdist(x, y, 0.28, 0.33, 0.52, 0.5) < 0.05 || segdist(x, y, 0.52, 0.5, 0.28, 0.67) < 0.05)
@@ -4241,6 +4253,18 @@ havepad(void)
 }
 
 static int
+padcheck(void)
+{
+	static int hadpad;
+	int pad = havepad(), any = pad || havekeypad();
+
+	if (any && !hadpad)
+		spawn(&(Arg){.v = (const char *[]){ "tinyhat-onscreen", NULL }});
+	hadpad = any;
+	return pad;
+}
+
+static int
 sepw(Monitor *m)
 {
 	return MAX(1, m->b.height / 14);
@@ -4426,13 +4450,8 @@ static int
 statusitems(Monitor *m, int x, char *s, int draw)
 {
 	int gap = icongap(m), space = drwl_font_getwidth(m->drw, " ");
-	static int hadpad;
-	int launched = !nlaunchers(m), sep = 0, pad = havepad();
+	int launched = !nlaunchers(m), sep = 0, pad = padcheck();
 	char *item = s, *next;
-
-	if ((pad || havekeypad()) && !hadpad)
-		spawn(&(Arg){.v = (const char *[]){ "tinyhat-onscreen", NULL }});
-	hadpad = pad || havekeypad();
 
 	for (int first = 1; item && *item; item = next, first = 0) {
 		const char *text;
@@ -4492,12 +4511,12 @@ statusitems(Monitor *m, int x, char *s, int draw)
 				case 'B': snprintf(t, sizeof(m->tips[0]), "Battery %s", text); break;
 				case 'C': snprintf(t, sizeof(m->tips[0]), "Battery %s, charging", text); break;
 				case 'H': snprintf(t, sizeof(m->tips[0]), "The computer is too hot"); break;
-				case 'K':
-					if (*text)
-						snprintf(t, sizeof(m->tips[0]), "The SSH server is running (%s, right click to stop it)", text);
-					else
-						snprintf(t, sizeof(m->tips[0]), "The SSH server is running (right click to stop it)");
+				case 'K': {
+					const char *addr = strchr(text, ' ');
+					snprintf(t, sizeof(m->tips[0]), "The SSH server is running at %s, right click to stop it%s",
+							addr ? addr + 1 : "localhost", atoi(text) ? "" : " (offline)");
 					break;
+				}
 				case 'F': snprintf(t, sizeof(m->tips[0]), "Fan: %s (click to change)", text); break;
 				case 'T':
 					if (atoi(text) <= 0)
