@@ -229,6 +229,8 @@ pkgdeps=$(
   lookup x86_64 $want_x86_64
   lookup x86_64_v3 $want_x86_64_v3
 )
+pkgdeps=$(printf '%s\n' "$pkgdeps" | awk '{ n = $0; sub(/.*\//, "", n); sub(/(-[^-]*){3}$/, "", n) }
+  !(n in file) { order[++c] = n } { file[n] = $0 } END { for (i = 1; i <= c; i++) print file[order[i]] }')
 x32deps="$(lookup x32 $want_x32) $(lookup boot $want_boot)"
 sysdeps=$(lookup sysroot $want_sysroot)
 keydeps=$(
