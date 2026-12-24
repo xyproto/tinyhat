@@ -1,0 +1,274 @@
+--- a/tinyhat-onscreen.c	2026-12-24 14:59:20.741922157 +0100
++++ b/tinyhat-onscreen.c	2026-12-24 14:59:20.745922173 +0100
+@@ -36,7 +36,8 @@
+   ACT_LAYOUT = -5,
+   ACT_BREAK = -6,
+   LATCH_CTRL = -7,
+-  LATCH_CBM = -8
++  LATCH_CBM = -8,
++  ACT_MENU = -9
+ };
+ 
+ #define SYM(c) (0x1000 + (c))
+@@ -56,6 +57,7 @@
+   int fd;
+   char path[256];
+   SDL_GamepadButton role[NROLES];
++  int handheld, trigger[2];
+ } pad;
+ 
+ typedef struct {
+@@ -94,7 +96,8 @@
+                                     {"Upper left", "", WIN_TILE_LEFT},
+                                     {"Title bars", "", WIN_TITLEBARS}};
+ 
+-static const keydef row_game[] = {{ACT_BACK, 4}, {ACT_CLOSE, 4}};
++static const keydef row_game[] = {
++    {ACT_BACK, 4}, {ACT_MENU, 4}, {ACT_CLOSE, 4}};
+ static const keydef row_sym[] = {
+     {SYM('@'), 0.78},  {SYM('"'), 0.78}, {SYM('#'), 0.78}, {SYM('$'), 0.78},
+     {SYM('%'), 0.78},  {SYM('&'), 0.78}, {SYM('*'), 0.78}, {SYM('|'), 0.78},
+@@ -219,7 +222,7 @@
+ static int left_down, right_down, middle_down, chord_role = -1, chord_used;
+ static uint64_t chord_at;
+ static double speed_ramp, scroll_acc;
+-static int shoulder_boost[2];
++static int shoulder_slow[2];
+ static uint64_t shoulder_at[2];
+ static uint64_t repeat_at;
+ static int repeat_dir = -1;
+@@ -320,6 +323,9 @@
+   case ACT_BACK:
+     snprintf(out, size, "Back to game");
+     return;
++  case ACT_MENU:
++    snprintf(out, size, "Action menu");
++    return;
+   case ACT_CLOSE:
+     snprintf(out, size, "Close game");
+     return;
+@@ -966,14 +972,27 @@
+   }
+ }
+ 
+-static void open_window_menu(void) {
++static void load_window_items(void) {
+   window_menu = 1;
+   nitems = (int)SDL_arraysize(window_items);
+   memcpy(items, window_items, sizeof window_items);
+   menu_sel = -1;
++}
++
++static void open_window_menu(void) {
++  load_window_items();
+   draw();
+ }
+ 
++static void handheld_hotkey(int m1, int m2, int code) {
++  if (mode != IDLE) {
++    close_overlay();
++    wl_display_roundtrip(dpy);
++  }
++  hotkey(m1, m2, 0, code);
++  wl_display_flush(dpy);
++}
++
+ static void close_game(void) {
+   close_overlay();
+   wl_display_roundtrip(dpy);
+@@ -989,6 +1008,10 @@
+   case ACT_BACK:
+     close_overlay();
+     return;
++  case ACT_MENU:
++    load_window_items();
++    open_overlay(MENU);
++    return;
+   case ACT_CLOSE:
+     close_game();
+     return;
+@@ -1361,7 +1384,7 @@
+ 
+ static void rearm(void) {
+   int ms = motion_wanted()     ? TICK_MS
+-           : hotplug_pumps > 0 ? 500
++           : hotplug_pumps > 0 ? 100
+            : need_polling()    ? 33
+                                : 0;
+   struct itimerspec it = {0};
+@@ -1445,13 +1468,13 @@
+   double dx = (dpad[3] - dpad[2]) + shape(lx),
+          dy = (dpad[1] - dpad[0]) + shape(ly);
+   if (dx != 0 || dy != 0) {
+-    int boost = 0;
++    int slow = 0;
+     for (int i = 0; i < 2; i++)
+       if (shoulder_down[i])
+-        boost = shoulder_boost[i] = 1;
++        slow = shoulder_slow[i] = 1;
+     speed_ramp = speed_ramp < 1 ? speed_ramp + TICK_MS / 700.0 : 1;
+-    double v = boost ? 3 + 19 * speed_ramp * speed_ramp
+-                     : 0.5 + 1.5 * speed_ramp;
++    double v = slow ? 0.5 + 1.5 * speed_ramp
++                    : 3 + 19 * speed_ramp * speed_ramp;
+     zwlr_virtual_pointer_v1_motion(vpointer, (uint32_t)now_ms(),
+                                    wl_fixed_from_double(dx * v),
+                                    wl_fixed_from_double(dy * v));
+@@ -1461,7 +1484,7 @@
+   }
+   uint64_t t = now_ms();
+   for (int i = 0; i < 2; i++)
+-    if (shoulder_down[i] && !shoulder_boost[i] && !shoulder_key(i) &&
++    if (shoulder_down[i] && !shoulder_slow[i] && !shoulder_key(i) &&
+         t >= shoulder_at[i]) {
+       shoulder_at[i] = t + 90;
+       scroll_steps(i ? 1 : -1);
+@@ -1481,9 +1504,9 @@
+ 
+ static void shoulder(int i, int down) {
+   if (down && !shoulder_down[i]) {
+-    shoulder_boost[i] = 0;
++    shoulder_slow[i] = 0;
+     shoulder_at[i] = now_ms() + 350;
+-  } else if (!down && shoulder_down[i] && !shoulder_boost[i] &&
++  } else if (!down && shoulder_down[i] && !shoulder_slow[i] &&
+              !shoulder_key(i) &&
+              now_ms() < shoulder_at[i] && pointer_allowed() && vpointer) {
+     scroll_steps(i ? 1 : -1);
+@@ -1498,6 +1521,17 @@
+   return NULL;
+ }
+ 
++static void release_buttons(void) {
++  if (left_down)
++    pointer_button(BTN_LEFT, left_down = 0);
++  if (right_down)
++    pointer_button(BTN_RIGHT, right_down = 0);
++  if (middle_down)
++    pointer_button(BTN_MIDDLE, middle_down = 0);
++  chord_role = -1;
++  chord_used = 0;
++}
++
+ static void pad_added(SDL_JoystickID id) {
+   if (npads >= MAXPADS || find_pad(id))
+     return;
+@@ -1509,6 +1543,8 @@
+   p->gp = gp;
+   p->id = id;
+   p->fd = -1;
++  p->handheld = SDL_GetGamepadVendor(gp) == 0x1209 &&
++                SDL_GetGamepadProduct(gp) == 0x3100;
+   const char *path = SDL_GetGamepadPath(gp);
+   if (path) {
+     snprintf(p->path, sizeof p->path, "%s", path);
+@@ -1561,10 +1597,7 @@
+     lx = ly = rx = ry = 0;
+     start_down = back_down = combo = 0;
+     shoulder_down[0] = shoulder_down[1] = 0;
+-    if (left_down)
+-      pointer_button(BTN_LEFT, left_down = 0);
+-    if (right_down)
+-      pointer_button(BTN_RIGHT, right_down = 0);
++    release_buttons();
+     if (mode != IDLE)
+       close_overlay();
+     wl_display_flush(dpy);
+@@ -1740,8 +1773,14 @@
+   default:
+     break;
+   }
++  if (p->handheld && b == SDL_GAMEPAD_BUTTON_GUIDE) {
++    if (down)
++      handheld_hotkey(KEY_LEFTALT, KEY_LEFTSHIFT, KEY_F);
++    return;
++  }
+   if (down && start_down && back_down) {
+     combo = 1;
++    release_buttons();
+     if (mode == KEYS)
+       close_overlay();
+     else
+@@ -1802,12 +1841,16 @@
+     else if ((role == RB || b == SDL_GAMEPAD_BUTTON_START) && menu_sel >= 0) {
+       item it = items[menu_sel];
+       close_overlay();
+-      if (it.act) {
++      if (it.act == WIN_CLOSE && game_keys) {
++        close_game();
++      } else if (it.act) {
+         wl_display_roundtrip(dpy);
+         window_action(it.act);
+         wl_display_flush(dpy);
+       } else
+         launch(it.exec);
++    } else if (role == RA && game_keys) {
++      close_overlay();
+     } else if ((role == RA || role == RY) && window_menu) {
+       load_items();
+       menu_sel = -1;
+@@ -1852,6 +1895,7 @@
+   if (app_owns_pad())
+     return;
+   if (role == RY) {
++    game_keys = 0;
+     load_items();
+     menu_sel = -1;
+     open_overlay(MENU);
+@@ -1860,7 +1904,7 @@
+   }
+ }
+ 
+-static void axis(SDL_GamepadAxis a, Sint16 value) {
++static void axis(pad *p, SDL_GamepadAxis a, Sint16 value) {
+   float v = value / 32767.0f;
+   switch (a) {
+   case SDL_GAMEPAD_AXIS_LEFTX:
+@@ -1875,6 +1919,14 @@
+   case SDL_GAMEPAD_AXIS_RIGHTY:
+     ry = v;
+     break;
++  case SDL_GAMEPAD_AXIS_LEFT_TRIGGER:
++  case SDL_GAMEPAD_AXIS_RIGHT_TRIGGER: {
++    int i = a == SDL_GAMEPAD_AXIS_RIGHT_TRIGGER, down = v > 0.5f;
++    if (p->handheld && down && !p->trigger[i])
++      handheld_hotkey(KEY_LEFTALT, i ? 0 : KEY_LEFTSHIFT, KEY_TAB);
++    p->trigger[i] = down;
++    return;
++  }
+   default:
+     return;
+   }
+@@ -1916,9 +1968,12 @@
+         button(p, (SDL_GamepadButton)e.gbutton.button, e.gbutton.down);
+       break;
+     }
+-    case SDL_EVENT_GAMEPAD_AXIS_MOTION:
+-      axis((SDL_GamepadAxis)e.gaxis.axis, e.gaxis.value);
++    case SDL_EVENT_GAMEPAD_AXIS_MOTION: {
++      pad *p = find_pad(e.gaxis.which);
++      if (p)
++        axis(p, (SDL_GamepadAxis)e.gaxis.axis, e.gaxis.value);
+       break;
++    }
+     default:
+       break;
+     }
+@@ -1988,7 +2043,7 @@
+         if (e->len && !strcmp(e->name, "tinyhat-focus"))
+           read_focus();
+       } else {
+-        hotplug_pumps = 4;
++        hotplug_pumps = 20;
+       }
+       p += sizeof *e + e->len;
+     }
+@@ -2048,7 +2103,7 @@
+   notify_fd = inotify_init1(IN_NONBLOCK | IN_CLOEXEC);
+   inotify_add_watch(notify_fd, "/dev/input", IN_CREATE | IN_DELETE | IN_ATTRIB);
+   runtime_wd = inotify_add_watch(notify_fd, rt, IN_MOVED_TO | IN_CLOSE_WRITE);
+-  hotplug_pumps = 10;
++  hotplug_pumps = 50;
+   pump();
+   keypad_scan();
+   rearm();
