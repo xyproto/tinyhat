@@ -2,6 +2,7 @@
 
 ### For 1.0.13
 
+- [ ] Drop the Broadcom Wi-Fi firmware for the rg351v image (rg351v uses MediaTek MT7601U).
 - [ ] Make 32-bit Windows programs that import `api-ms-win-crt-*` (UCRT) start on aarch64 with `tinywine`.
 - [ ] Add support for RG351v. Remove PCIe support and PC hardware support from its kernel (NVMe, SATA, HDA and PCI sound,
       ACPI, vmwgfx, PCI Ethernet), and the Broadcom firmware if the device does not need it.
