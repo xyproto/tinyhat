@@ -6161,7 +6161,7 @@ barzoom(Monitor *m)
 	struct wlr_output *o = m->wlr_output;
 	double dpi = physdpi(o, o->width, o->height);
 	if (dpi > 0)
-		return dpi / o->scale >= 144 ? 2 : 1;
+		return dpi / o->scale >= 144 && MAX(o->width, o->height) / o->scale >= 1024 ? 2 : 1;
 	return o->width / o->scale > 2560 ? 2 : 1;
 }
 

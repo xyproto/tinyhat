@@ -1,0 +1,11 @@
+--- a/arch/arm/lib/crt0_64.S
++++ b/arch/arm/lib/crt0_64.S
+@@ -90,7 +90,7 @@
+ 	mov	x18, x0
+ 	bl	board_init_f_init_reserve
+ 
+-#if defined(CONFIG_DEBUG_UART) && CONFIG_IS_ENABLED(SERIAL)
++#if defined(CONFIG_DEBUG_UART) && defined(CONFIG_XPL_BUILD) && CONFIG_IS_ENABLED(SERIAL)
+ 	bl	debug_uart_init
+ #endif
+ 

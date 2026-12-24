@@ -1,0 +1,49 @@
+--- a/wayland.c
++++ b/wayland.c
+@@ -1986,9 +1986,25 @@
+     return tll_front(wayl->monitors).subpixel;
+ }
+ 
++static const struct monitor *
++current_monitor(const struct wayland *wayl)
++{
++    return wayl->monitor != NULL
++        ? wayl->monitor
++        : (tll_length(wayl->monitors) > 0
++           ? &tll_front(wayl->monitors)
++           : NULL);
++}
++
+ static bool
+ size_font_using_dpi(const struct wayland *wayl)
+ {
++    const struct monitor *cur = current_monitor(wayl);
++    if (wayl->conf->dpi_aware == DPI_AWARE_AUTO && cur != NULL &&
++        cur->dim.px_real.width > 0 &&
++        cur->dim.px_real.width < 1024 && cur->dim.px_real.height < 1024)
++        return false;
++
+     switch (wayl->conf->dpi_aware) {
+     case DPI_AWARE_NO: return false;
+     case DPI_AWARE_YES: return true;
+@@ -2087,6 +2103,20 @@
+         wayl->render, font, font_bold, new_scale, new_dpi,
+         wayl->font_is_sized_by_dpi, &wayl->width, &wayl->height);
+ 
++    const struct monitor *cur = current_monitor(wayl);
++    if (ret && cur != NULL && cur->dim.px_scaled.height > 0) {
++        struct config *conf = (struct config *)wayl->conf;
++        const int available = cur->dim.px_scaled.height * new_scale * 14 / 15;
++        const uint32_t lines = conf->lines;
++
++        while (wayl->height > available && conf->lines > 1) {
++            conf->lines--;
++            render_resized(wayl->render, &wayl->width, &wayl->height);
++        }
++        if (conf->lines != lines && wayl->matches != NULL)
++            matches_max_matches_per_page_set(wayl->matches, conf->lines);
++    }
++
+     if (wayl->font_reloaded.cb != NULL)
+         wayl->font_reloaded.cb(wayl, font, wayl->font_reloaded.data);
+ 

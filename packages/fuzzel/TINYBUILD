@@ -1,6 +1,6 @@
 pkgname = fuzzel
 pkgver = 1.15.1
-pkgrel = 2
+pkgrel = 3
 pkgdesc = 'Application launcher for Wayland'
 arch = i486 i686 x86_64 x86_64_v3 aarch64
 url = https://codeberg.org/dnkl/fuzzel
@@ -18,6 +18,7 @@ source = (
     fuzzel.ini
     scrollbar.patch
     icon-contexts.patch
+    small-screen.patch
 )
 sha256sums = (
     c3ac956fc8dc1056d3db3a670efa2bbd9cb6be229f43fa3ca64d52f7445072af
@@ -26,6 +27,7 @@ sha256sums = (
     a7c84ee9374a4f3b11fd76e5aca0dab400b9d42ee3213c6692d2a6d11be80fc1
     255d411a97b2065a9b57146a49674b0f9c53fea12cab2649fe94aeba8d99e7f9
     7daff528e9cc08acee40c45104bed9899868ef1a4628e093cd567ff6f8ece078
+    0b9b2699146e0aa8baafbc2f70c8bf3e68cb9a61747204044d5a73e95cd882f8
 )
 
 prepare {
@@ -34,6 +36,7 @@ prepare {
     patch -Np1 -i ../font-low-dpi.patch
     patch -Np1 -i ../scrollbar.patch
     patch -Np1 -i ../icon-contexts.patch
+    patch -Np1 -i ../small-screen.patch
 }
 
 build {
