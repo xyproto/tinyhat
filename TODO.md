@@ -4,8 +4,8 @@
 
 - [ ] Drop the Broadcom Wi-Fi firmware for the rg351v image (rg351v uses MediaTek MT7601U).
 - [ ] Make 32-bit Windows programs that import `api-ms-win-crt-*` (UCRT) start on aarch64 with `tinywine`.
-- [ ] Add support for RG351v. Remove PCIe support and PC hardware support from its kernel (NVMe, SATA, HDA and PCI sound,
-      ACPI, vmwgfx, PCI Ethernet), and the Broadcom firmware if the device does not need it.
+- [ ] Remove PCIe support and PC hardware support from the rg351v kernel (NVMe, SATA, HDA and PCI sound, ACPI, vmwgfx,
+      PCI Ethernet).
 - [ ] Add the Ultima engines and data files back to ScummVM.
 - [ ] Build Algernon with gccgo and `-Os`, to save space. It may need patches, or some parts left out.
 - [ ] Build the Windows code in Wine with clang instead of mingw gcc, then test games on all platforms.
@@ -15,22 +15,30 @@
       in AppDefaults): winewayland only needs a `pGetWindowStyleMasks` like `X11DRV_GetWindowStyleMasks` (top-level
       windows with WS_CAPTION, not tool or layered windows). dwl tabs are off by default, so dwl must then give
       these windows a title tab with a close button, or they lose their only title bar.
+- [ ] Battery: sleep or hibernate at low power, let the red LED on the rg351v blink instead of just being on, and warn and
+      power off in the console modes too (`tinyhat-status` does it for the desktop).
+- [ ] Add m8c (Dirtywave M8 frontend, needs libserialport). Upstream already uses SDL3 and toggles fullscreen at
+      `alt-enter`. Check that the audio goes through PipeWire.
+- [ ] Build gcc for i686 with `--disable-bootstrap`, like for i486. The images only ship its libraries, and the LTO
+      bootstrap takes about 3.5 hours.
+- [ ] Lock the build directory of each package in `buildpackage.sh`, so that `rebuild.sh` waits when a full build is
+      building the same package, instead of both failing.
 - [ ] Reduce the memory use, disk use and boot speed further.
 - [ ] Make `alt-shift-w` quit programs in the console modes too (dwl closes every window with it, and console fish
       exits on it): make Orbiton quit on ESC W (xyproto/vt key parsing) and check SDL KMSDRM programs started from
       the console.
-- [ ] Support JPEG XL everywhere: viewing, thumbnails and saving in every image-capable program (gdk-pixbuf loader for
-      GTK4 apps like tinyhat-view and Tiny Hat Files, imlib2's jxl loader, SDL3_image, TinySurf/NetSurfy, LibreSprite,
-      GrafX2, raylib), with `.jxl` file associations. libjxl (and highway) are packaged but denied in the image today
-      (distro.toml `[deny] image` and the imlib2 `jxl.so` exclude); weigh the size and RAM cost on i486 first.
 
 ### For 1.0.14
 
-- [ ] Add full support for Chinese, including the Asian fonts for ScummVM (38 MB).
 - [ ] Add a creative hub web page, where users can browse, run, vote for and share
       programs for SNES, C64, TIC80 etc, with a C+GTK4 application for browsing,
       downloading and running them. Perhaps using an existing page like [itch.io](https://itch.io)?
       OpenGameArt? github?
+- [ ] Support JPEG XL everywhere: viewing, thumbnails and saving in every image-capable program (gdk-pixbuf loader for
+      GTK4 apps like tinyhat-view and Tiny Hat Files, imlib2's jxl loader, SDL3_image, TinySurf/NetSurfy, LibreSprite,
+      GrafX2, raylib), with `.jxl` file associations. libjxl (and highway) are packaged but denied in the image today
+      (distro.toml `[deny] image` and the imlib2 `jxl.so` exclude); weigh the size and RAM cost on i486 first.
+- [ ] Add full support for more languages, like Chinese (including the Asian fonts for ScummVM, 38 MB).
 - [ ] Make the CHIP-8 example run when booting into Orbiton directly, where it now shows only a mouse pointer.
 - [ ] Split out all custom Tiny Hat programs into one or more separate repos.
 
