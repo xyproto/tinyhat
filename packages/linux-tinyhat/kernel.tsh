@@ -110,6 +110,9 @@ build {
             } else {
                 frags += ../$_variant.fragment
             }
+            if contains -- $_variant rpi3 rpi4 rg351v {
+                frags += ../nopciewifi.fragment
+            }
             targets = Image modules $(_dtbs)
         }
     }

@@ -19,7 +19,7 @@ pkgname = (
     linux-firmware-ti
 )
 pkgver = 20261124
-pkgrel = 2
+pkgrel = 3
 pkgdesc = 'Firmware files for Linux'
 url = https://gitlab.com/kernel-firmware/linux-firmware
 nvchecker = source=git git=https://gitlab.com/kernel-firmware/linux-firmware.git
@@ -117,7 +117,7 @@ package_linux-firmware-other {
     pkgdesc = "$pkgdesc - Unsorted firmware for various devices"
 
     local fwdir = "$pkgdir/usr/lib/firmware"
-    ZSTD_CLEVEL=19 ZSTD_NBTHREADS=$(nproc) make -C $pkgbase FIRMWAREDIR="$fwdir" install-zst
+    XZ_OPT=--lzma2=preset=9e,dict=4MiB make -C $pkgbase FIRMWAREDIR="$fwdir" NUM_JOBS=$(nproc) install-xz
 
     # split
     _pick amd-ucode "$fwdir"/amd-ucode
