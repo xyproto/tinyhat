@@ -372,6 +372,71 @@ static bool charging(void)
 	return yes;
 }
 
+static void led(bool red)
+{
+	static int last = -1;
+	char out[8];
+	if (last == red || access("/sys/class/leds/red:charging/brightness", F_OK))
+		return;
+	last = red;
+	char *argv[] = { "doas", "-n", "sh", "-c", red ? "echo 1 > /sys/class/leds/red:charging/brightness"
+			: "echo 0 > /sys/class/leds/red:charging/brightness", nullptr };
+	run(out, sizeof out, argv);
+}
+
+static void notice(const char *text, const char *seconds)
+{
+	char out[8];
+	char *argv[] = { "tinyhat-notice", (char *)text, (char *)seconds, nullptr };
+	run(out, sizeof out, argv);
+}
+
+enum { LOW = 10, VERYLOW = 5, EMPTY = 2, EMPTYSECS = 60 };
+
+// Warn at 10% and 5%, and power off when the battery has been at 2% for a minute. A battery that never reported more
+// than that is broken or misread, and does not power off the machine.
+static void lowbattery(int cap, bool discharging)
+{
+	static int warned = 101;
+	static bool healthy;
+	static time_t emptysince;
+	struct timespec now;
+	char text[96], out[8];
+	if (!discharging) {
+		if (warned <= LOW)
+			notice("The charger is connected", "5");
+		warned = 101;
+		emptysince = 0;
+		led(false);
+		return;
+	}
+	led(cap <= LOW);
+	healthy |= cap > EMPTY;
+	if (cap > EMPTY)
+		emptysince = 0;
+	if (cap <= VERYLOW && warned > VERYLOW) {
+		warned = VERYLOW;
+		snprintf(text, sizeof text, "The battery is almost empty (%d%%), save your work and connect a charger", cap);
+		if (cap > EMPTY || !healthy)
+			notice(text, "60");
+	} else if (cap <= LOW && warned > LOW) {
+		warned = LOW;
+		snprintf(text, sizeof text, "The battery is low (%d%%), please connect a charger", cap);
+		notice(text, "20");
+	}
+	if (cap > EMPTY || !healthy)
+		return;
+	clock_gettime(CLOCK_MONOTONIC, &now);
+	if (!emptysince) {
+		emptysince = now.tv_sec;
+		notice("The battery is empty, powering off in one minute", "60");
+	} else if (now.tv_sec - emptysince >= EMPTYSECS) {
+		char *argv[] = { "poweroff", nullptr };
+		emptysince = now.tv_sec;
+		run(out, sizeof out, argv);
+	}
+}
+
 // True when a temperature sensor is at 90 °C, or within 10 °C of its critical temperature
 static bool hot(void)
 {
@@ -478,15 +543,22 @@ static void status(char *line, size_t size, const char *rundir, bool cachedvolum
 	auto nbat = batteries(names);
 	if (nbat > 0) {
 		auto plugged = charging();
+		int most = -1;
+		bool discharging = false;
 		for (int i = 0; i < nbat; i++) {
 			char path[600];
 			int cap;
+			discharging |= supplyattr(names[i], "status", text, sizeof text) && !strcmp(text, "Discharging");
 			snprintf(path, sizeof path, "/sys/class/power_supply/%s/capacity", names[i]);
 			if (readint(path, &cap)) {
 				snprintf(item, sizeof item, "%c %d%%", plugged ? 'C' : 'B', cap);
 				add(line, size, item);
+				if (cap > most)
+					most = cap;
 			}
 		}
+		if (most >= 0)
+			lowbattery(most, discharging && !plugged);
 	}
 	if (running("tinyhat-fand") && hasfans()) {
 		auto f = fopen("/var/lib/tinyhat-fan/mode", "r");
