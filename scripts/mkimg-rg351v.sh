@@ -12,7 +12,7 @@ kernel=$4
 work=$top/build/img/$(basename "$out" .img)
 boot_mib=64
 lead_mib=16
-pkg() { python3 "$top/scripts/pkg.py" repofile "$top/build/repo-aarch64" aarch64 "$1"; }
+pkg() { python3 "$top/scripts/pkg.py" repofile "$top/build/repo" aarch64 "$1"; }
 rm -rf "$work"
 mkdir -p "$work/root/tinyhat" "$work/boot/extlinux" "$work/u-boot"
 bsdtar -xf "$(pkg u-boot-rg351v)" -C "$work/u-boot" usr/lib/u-boot/rg351v/u-boot-rockchip.bin

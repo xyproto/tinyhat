@@ -825,19 +825,19 @@ def images_ninja(groups):
             cmd = (f"TINYHAT_VERSION=\"$version\" TINYHAT_ARCH={arch} scripts/mkimg.sh {img}.img {kernel} build/initramfs.img {rootimg}"
                    + (" efi64 $sb_keys" if efi64 else ""))
         elif "rpi" in p["boot"]:
-            deps = (f"{kernel} build/initramfs-aarch64.img {rootimg} build/.buildroot build/.buildroot-x86_64 "
+            deps = (f"{kernel} build/initramfs-aarch64.img {rootimg} build/.buildroot-x86_64 "
                     "build/pkg/x86_64/mtools build/pkg/i486/tinyhat-freedos build/version scripts/mkimg-rpi.sh "
                     "scripts/mkbootfat.sh scripts/mkdisk.sh scripts/xfsnormalize.py config/rpi/config.txt config/rpi/cmdline.txt")
             cmd = f"TINYHAT_VERSION=\"$version\" scripts/mkimg-rpi.sh {img}.img build/initramfs-aarch64.img {rootimg} {kernel}"
         elif "rockchip" in p["boot"]:
-            deps = (f"{kernel} build/initramfs-aarch64.img {rootimg} build/.buildroot build/.buildroot-x86_64 "
+            deps = (f"{kernel} build/initramfs-aarch64.img {rootimg} build/.buildroot-x86_64 "
                     f"build/pkg/x86_64/mtools build/pkg/aarch64/u-boot-{name} build/version scripts/mkimg-{name}.sh "
                     f"scripts/mkbootfat.sh scripts/mkdisk.sh scripts/xfsnormalize.py config/{name}/extlinux.conf")
             cmd = f"TINYHAT_VERSION=\"$version\" scripts/mkimg-{name}.sh {img}.img build/initramfs-aarch64.img {rootimg} {kernel}"
         else:
-            deps = (f"{kernel} build/initramfs-aarch64.img {rootimg} build/.buildroot build/.buildroot-aarch64 "
-                    "build/.buildroot-x86_64 build/pkg/x86_64/mtools build/pkg/i486/grub build/pkg/aarch64/grub "
-                    "build/pkg/i486/kbd build/pkg/i486/tinyhat-freedos build/version scripts/mkimg-aarch64.sh "
+            deps = (f"{kernel} build/initramfs-aarch64.img {rootimg} build/.buildroot-aarch64 "
+                    "build/.buildroot-x86_64 build/pkg/x86_64/mtools build/pkg/aarch64/grub "
+                    "build/pkg/aarch64/kbd build/pkg/i486/tinyhat-freedos build/version scripts/mkimg-aarch64.sh "
                     "scripts/mkbootfat.sh scripts/mkdisk.sh scripts/xfsnormalize.py scripts/mkgrubtheme.py config/grub.cfg "
                     "config/grub-early.cfg")
             cmd = f"TINYHAT_VERSION=\"$version\" scripts/mkimg-aarch64.sh {img}.img build/initramfs-aarch64.img {rootimg} {kernel}"
@@ -1144,6 +1144,13 @@ def cmd_lock_arch(arch, check=False):
     # The tools that the i486 cross builds run (like metatar and mtools), when no prebuilt package has them
     host = cross_tools(by_base) if arch == "x86_64" else []
     todo += build_tools(host)
+    if arch == "x86_64":
+        _, wanted = cross_bases(by_base, aarch64_roots(), "aarch64")
+        for b in sorted(wanted | {"licenses"}):
+            info = by_base[b]
+            if b not in built and info["pkgnames"] and all(info["arch"][n] == ["any"] for n in info["pkgnames"]):
+                built[b] = list(info["pkgnames"])
+                todo.append(b)
     while todo:
         todo += build_tools(all_deps(by_base[todo.pop()], arch))
     built = {b: sorted(names) for b, names in sorted(built.items())}

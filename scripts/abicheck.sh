@@ -27,6 +27,9 @@ mkdir -p "$work/results"
 rm -f "$work/failed"
 exec 9> "$work/.lock"
 flock 9
+export TINYHAT_ARCH_DBS=$work/db
+mkdir -p "$TINYHAT_ARCH_DBS"
+find "$TINYHAT_ARCH_DBS" -name '*.db' -mmin +720 -delete
 report=$work/report.txt
 [ -z "$lock" ] || report=$work/report-$(basename "$lock" .lock).txt
 : > "$report"

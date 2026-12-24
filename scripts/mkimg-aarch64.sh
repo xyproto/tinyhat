@@ -10,16 +10,15 @@ initrd=$2
 rootimg=$3
 kernel=$4
 work=$top/build/img/$(basename "$out" .img)
-br=$top/build/buildroot
+br=$top/build/buildroot-x86_64
 efi_modules="fat part_msdos part_gpt xfs search search_label normal linux echo test sleep reboot halt configfile efi_gop font gfxterm gfxmenu png loadenv smbios regexp"
-host() { python3 "$top/scripts/pkg.py" repofile "$top/build/repo" i486 "$1"; }
+pkg() { python3 "$top/scripts/pkg.py" repofile "$top/build/repo" aarch64 "$1"; }
 rm -rf "$work"
-mkdir -p "$work/root/boot/grub" "$work/root/tinyhat" "$work/grub" "$work/grubarm" "$work/kbd"
+mkdir -p "$work/root/boot/grub" "$work/root/tinyhat" "$work/grubarm" "$work/kbd"
 cp "$kernel" "$work/root/boot/vmlinuz"
 cp "$initrd" "$work/root/boot/initramfs.img"
-bsdtar -xf "$(host grub)" -C "$work/grub" usr/bin/grub-mkimage usr/bin/grub-script-check
-bsdtar -xf "$(python3 "$top/scripts/pkg.py" repofile "$top/build/repo" aarch64 grub)" -C "$work/grubarm" usr/lib/grub/arm64-efi
-bsdtar -xf "$(host kbd)" -C "$work/kbd" usr/share/kbd/consolefonts/default8x16.psfu.gz
+bsdtar -xf "$(pkg grub)" -C "$work/grubarm" usr/lib/grub/arm64-efi
+bsdtar -xf "$(pkg kbd)" -C "$work/kbd" usr/share/kbd/consolefonts/default8x16.psfu.gz
 cp "$top/config/grub.cfg" "$work/root/boot/grub/grub.cfg"
 echo "set tinyhat_arch=aarch64" > "$work/root/boot/grub/arch.cfg"
 cp "$rootimg" "$work/root/tinyhat/root.sfs"
@@ -28,7 +27,7 @@ theme=$work/root/boot/grub/themes/tinyhat
 python3 "$top/scripts/mkgrubtheme.py" "$theme" "$work/kbd/usr/share/kbd/consolefonts/default8x16.psfu.gz"
 # grub-mkfont from the x86_64 build environment, as in mkimg.sh
 for size in 16 32; do
-  "$top/scripts/inbuildroot.sh" "$top/build/buildroot-x86_64" --bind "$work" /img \
+  "$top/scripts/inbuildroot.sh" "$br" --bind "$work" /img \
     /usr/bin/grub-mkfont -s "$size" -o "/img/root/boot/grub/themes/tinyhat/vga-$size.pf2" "/img/root/boot/grub/themes/tinyhat/vga-$size.bdf"
   rm -f "$theme/vga-$size.bdf"
 done
@@ -37,10 +36,10 @@ mkdir -p "$work/efi/EFI/BOOT" "$work/efi/tinyhat"
   echo "# GRUB Environment Block"
   head -c $((1024 - 25)) /dev/zero | tr '\0' '#'
 } > "$work/efi/tinyhat/grubenv"
-"$top/scripts/inbuildroot.sh" "$br" --bind "$work" /img /img/grub/usr/bin/grub-script-check /img/root/boot/grub/grub.cfg
+"$top/scripts/inbuildroot.sh" "$br" --bind "$work" /img /usr/bin/grub-script-check /img/root/boot/grub/grub.cfg
 "$top/scripts/inbuildroot.sh" "$br" --bind "$work" /img \
-  /img/grub/usr/bin/grub-mkimage -d /img/grubarm/usr/lib/grub/arm64-efi -O arm64-efi -o /img/efi/EFI/BOOT/BOOTAA64.EFI -c /img/early.cfg -p /boot/grub $efi_modules
-rm -rf "$work/grub" "$work/grubarm" "$work/kbd"
+  /usr/bin/grub-mkimage -d /img/grubarm/usr/lib/grub/arm64-efi -O arm64-efi -o /img/efi/EFI/BOOT/BOOTAA64.EFI -c /img/early.cfg -p /boot/grub $efi_modules
+rm -rf "$work/grubarm" "$work/kbd"
 find "$work" -exec touch -h -d "@$SOURCE_DATE_EPOCH" {} +
 esp_mib=$("$top/scripts/mkbootfat.sh" "$work/esp.img" grow "$work/efi")
 rm -f "$out.tmp"

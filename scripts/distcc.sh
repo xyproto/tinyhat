@@ -141,7 +141,7 @@ tree_i486() {
 	local t=$d/i486
 	links "$top/build/buildroot" "$t"
 	collect "$t" "$top/build/buildroot" -- $(compilers "$top/build/buildroot") etc/ld.so.cache \
-		$(cd "$top/build/buildroot" && ls usr/bin/*.cfg 2> /dev/null) 2> >(grep -Ev 'needs lib(LLVM|clang-cpp)|has no host/' >&2)
+		$(cd "$top/build/buildroot" && ls usr/bin/*.cfg usr/lib/gcc/*/*/crtbegin.o 2> /dev/null) 2> >(grep -Ev 'needs lib(LLVM|clang-cpp)|has no host/' >&2)
 	mkdir -p "$t/host"
 	links "$top/build/buildroot-x86_64" "$t/host"
 	collect "$t/host" "$top/build/buildroot-x86_64" -- usr/lib/ld-linux-x86-64.so.2 $(find "$t" -path "$t/host" -prune -o -type f -print |

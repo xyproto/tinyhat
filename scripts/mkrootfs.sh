@@ -63,7 +63,7 @@ case $mode in
     done
     for p in $(python3 scripts/distro.py packages image strip_unneeded); do
       for f in "$root"/$p; do
-        [ ! -e "$f" ] || scripts/x86_64-tool.sh "$strip" --strip-unneeded "$f"
+        [ ! -f "$f" ] || [ -L "$f" ] || scripts/x86_64-tool.sh "$strip" --strip-unneeded "$f"
       done
     done
 

@@ -535,12 +535,13 @@ def arch_db(arch):
     if arch in _ARCH_DB:
         return _ARCH_DB[arch]
     src = ARCH_SOURCES[arch]
-    os.makedirs(src["dbdir"], exist_ok=True)
+    dbdir = os.path.join(os.environ["TINYHAT_ARCH_DBS"], arch) if "TINYHAT_ARCH_DBS" in os.environ else src["dbdir"]
+    os.makedirs(dbdir, exist_ok=True)
     for repo in src["repos"]:
-        path = os.path.join(src["dbdir"], f"{repo}.db")
+        path = os.path.join(dbdir, f"{repo}.db")
         if os.environ.get("REFRESH") or not os.path.exists(path):
             download_any([f"{repo_url(arch, m, repo)}/{repo}.db" for m in src["mirrors"]], path)
-    idx = load_db(src["dbdir"], src["repos"])
+    idx = load_db(dbdir, src["repos"])
     if "any_from" in src:
         other = arch_db(src["any_from"])
         for name, p in other.pkgs.items():

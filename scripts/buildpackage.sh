@@ -270,6 +270,9 @@ inputs=$({
   if [ -z "$noclang" ] && [ "$seed" = "$top/build/buildroot" ] && [ -f "$seed/usr/bin/i486-pc-linux-gnu-clang.cfg" ]; then
     echo "clang $(cat "$seed"/usr/bin/i486-pc-linux-gnu-clang*.cfg | sha256sum | cut -d' ' -f1)"
   fi
+  if [ -z "$noclang" ] && [ -n "$cross" ] && [ "$arch" = aarch64 ]; then
+    echo "clang $(grep -F -- '--gcc-install-dir=' "$top/packages/aarch64-cross/TINYBUILD" | sha256sum | cut -d' ' -f1)"
+  fi
   if [ "$seed" = "$top/build/buildroot" ] && grep -qE '^\s*makedepends(_[a-z0-9]+)? = (rust|cargo)$' "$dir/.SRCINFO" 2> /dev/null; then
     echo "rust $(cat "$top/scripts/rust32/cargo" "$top/scripts/rust32/i386-unknown-linux-gnu.json" | sha256sum | cut -d' ' -f1)"
   fi
@@ -503,8 +506,9 @@ if [ "$tc" = i486-tinyhat-linux-gnu ] || [ "$tc" = aarch64-unknown-linux-gnu ]; 
   [ "$tc" != i486-tinyhat-linux-gnu ] || ln -sfn "$s/usr/lib/ld-linux.so.2" /usr/lib/ld-linux.so.2
   # The cross compiler through ccache by its full name too, as the ccache package does for the native one
   if [ -x /usr/bin/ccache ] && [ -d /usr/lib/ccache/bin ]; then
-    for c in gcc g++ c++; do
-      ln -sfn /usr/bin/ccache "/usr/lib/ccache/bin/$tc-$c"
+    for c in gcc g++ c++ clang clang++; do
+      [ ! -e "/usr/bin/$tc-$c" ] || ln -sfn /usr/bin/ccache "/usr/lib/ccache/bin/$tc-$c"
+      [ ! -e "/usr/bin/$tc-$c.cfg" ] || ln -sfn "/usr/bin/$tc-$c.cfg" "/usr/lib/ccache/bin/$tc-$c.cfg"
     done
   fi
 fi

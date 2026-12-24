@@ -22,14 +22,33 @@ def executable(path):
         e = "<" if little else ">"
         etype = struct.unpack_from(e + "H", head, 16)[0]
         if bits64:
-            phoff, = struct.unpack_from(e + "Q", head, 32)
-            phentsize, phnum = struct.unpack_from(e + "HH", head, 54)
+            phoff, shoff = struct.unpack_from(e + "QQ", head, 32)
+            phentsize, phnum, shentsize, shnum = struct.unpack_from(e + "HHHH", head, 54)
+            segment = lambda t, i: struct.unpack_from(e + "IIQQQQ", t, i * phentsize)
         else:
-            phoff, = struct.unpack_from(e + "I", head, 28)
-            phentsize, phnum = struct.unpack_from(e + "HH", head, 42)
+            phoff, shoff = struct.unpack_from(e + "II", head, 28)
+            phentsize, phnum, shentsize, shnum = struct.unpack_from(e + "HHHH", head, 42)
+            segment = lambda t, i: struct.unpack_from(e + "IIIIII", t, i * phentsize)
         f.seek(phoff)
         table = f.read(phentsize * phnum)
-    types = [struct.unpack_from(e + "I", table, i * phentsize)[0] for i in range(phnum)]
+        f.seek(shoff)
+        sections = f.read(shentsize * shnum) if shoff else b""
+        size = os.fstat(f.fileno()).st_size
+    segments = [segment(table, i) for i in range(phnum)]
+    types = [s[0] for s in segments]
+    offset = 2 if bits64 else 1
+    ends = [shoff + shentsize * shnum] + [s[offset] + s[offset + 3] for s in segments]
+    for i in range(len(sections) // shentsize if shentsize else 0):
+        if bits64:
+            stype, = struct.unpack_from(e + "I", sections, i * shentsize + 4)
+            soff, ssize = struct.unpack_from(e + "QQ", sections, i * shentsize + 24)
+        else:
+            stype, = struct.unpack_from(e + "I", sections, i * shentsize + 4)
+            soff, ssize = struct.unpack_from(e + "II", sections, i * shentsize + 16)
+        if stype != 8:
+            ends.append(soff + ssize)
+    if size > max(ends):
+        return False
     return etype == 2 or (etype == 3 and 3 in types)
 
 
