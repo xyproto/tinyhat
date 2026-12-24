@@ -14,6 +14,8 @@ declare -gA owners=(
     [xe]="xe"
     [cirrus]="snd-hda-scodec-cs35l41* snd-hda-scodec-cs35l56*"
     ["intel/sof*"]="snd-sof"
+    [bnx2]="bnx2"
+    [bnx2x]="bnx2x"
     [ath10k]="ath10k_core"
     [ath11k]="ath11k"
     [ath12k]="ath12k"
@@ -59,7 +61,8 @@ if [ -d "$i915dir" ] && [ ${#i915mods[@]} -gt 0 ]; then
     declare -A keepfile=()
     for path in "$i915dir"/*; do
         f=${path##*/}
-        if [ -n "${keep[${f%.zst}]:-}" ]; then
+        n=${f%.zst}
+        if [ -n "${keep[${n%.xz}]:-}" ]; then
             keepfile[$f]=1
             [ -L "$path" ] && t=$(realpath "$path") && keepfile[${t##*/}]=1
         fi
