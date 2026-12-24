@@ -2,27 +2,38 @@ pkgname = u-boot-rg351v
 pkgver = 2026.10
 _tfa = 2.16.0
 _dtc = 8f48565e5cfedc74d3f7512f1e0188e9d85dc1de
-pkgrel = 3
+pkgrel = 8
+_rkbin = 3e288fe814e059dd06833495f845cab04ac20a5c
+_ddr = rk3326_ddr_333MHz_v2.12.bin
+_bl31 = rk3326_bl31_v1.37.elf
 pkgdesc = 'U-Boot with TF-A for the Anbernic RG351V, written to the start of its SD card'
 arch = aarch64
 url = https://u-boot.org
 nvchecker = source=github github=u-boot/u-boot prefix=v use_max_tag=true 'include_regex=v[0-9]{4}\.[0-9]{2}'
-license = GPL-2.0-or-later BSD-3-Clause
+license = GPL-2.0-or-later BSD-3-Clause LicenseRef-rkbin
 makedepends_build = bc bison flex swig python python-pyelftools python-setuptools
 options = '!debug' '!strip'
 source = (
     "u-boot-$pkgver.tar.gz::https://github.com/u-boot/u-boot/archive/refs/tags/v$pkgver.tar.gz"
     "tf-a-$_tfa.tar.gz::https://github.com/ARM-software/arm-trusted-firmware/archive/refs/tags/v$_tfa.tar.gz"
     "dtc-$_dtc.tar.gz::https://github.com/dgibson/dtc/archive/$_dtc.tar.gz"
+    "$_ddr::https://github.com/rockchip-linux/rkbin/raw/$_rkbin/bin/rk33/$_ddr"
+    "$_bl31::https://github.com/rockchip-linux/rkbin/raw/$_rkbin/bin/rk33/$_bl31"
+    "rkbin-LICENSE::https://github.com/rockchip-linux/rkbin/raw/$_rkbin/LICENSE"
     rk3326-anbernic-rg351v-u-boot.dtsi
     rg351v.config
+    led-stages.patch
 )
 sha256sums = (
     f943a88389c8fd70a6b0d061a88267465e143c7ca6ea2b75837ab20f5b60c739
     c6b64929bc41877f657699f054cb3ead81c546a1221b691e448e506665eec9dd
     ff810e48bffc138fe2ff2e76e7bce0b6830046730ec16acefdd1549c31356a18
-    edd710cb8ee11498a4331c8427e294afe6277cab75bcfef6c00bf2414289ecea
-    98c883f78c139c9d69d2c2fbf1e13f740762c49ec8c09019aba4ac9b931b61f2
+    285a87e760a3586953f637b6de0fe80745b0ecf455dfb052bc3ecfc8b756cb7e
+    1174a89ad30b7e4fb21d3f3794f23946f659c45de8e0414c9dbf717199f43b7b
+    d2765124a2c24d71aba3cbc6cdd6975a5a297821264eb6c26378a4c16cd16e92
+    59f2b9a4cb89b39d34ed7306a2c56ee106c533235bcaf12cc0eda504d48e0584
+    2b708dc3eaa98213ebb806a7271f040a32ad6a7bed8363f1f6254d3bc7226092
+    860e6a078221063a0173f5796e58ed6701148b1cc6f2747be76fca2dd1374fae
 )
 
 _hostenv {
@@ -40,13 +51,15 @@ build {
     ln -s $srcdir/dtc-$_dtc contrib/dtc
     make PLAT=px30 DEBUG=0 bl31
     cd ../u-boot-$pkgver
+    patch -Np1 -i ../led-stages.patch
     cp ../rk3326-anbernic-rg351v-u-boot.dtsi arch/arm/dts/
     make odroid-go2_defconfig
     ./scripts/kconfig/merge_config.sh -m -O . .config ../rg351v.config
     make olddefconfig
     grep -qx 'CONFIG_TARGET_EVB_PX30=y' .config
     grep -qx 'CONFIG_DEFAULT_DEVICE_TREE="rockchip/rk3326-anbernic-rg351v"' .config
-    make BL31=$srcdir/arm-trusted-firmware-$_tfa/build/px30/release/bl31/bl31.elf
+    grep -qx 'CONFIG_ROCKCHIP_EXTERNAL_TPL=y' .config
+    make ROCKCHIP_TPL=$srcdir/$_ddr BL31=$srcdir/$_bl31
 }
 
 package {
@@ -54,4 +67,5 @@ package {
     install -Dm644 u-boot-rockchip.bin -t $pkgdir/usr/lib/u-boot/rg351v/
     install -Dm644 Licenses/gpl-2.0.txt -t $pkgdir/usr/share/licenses/$pkgname/
     install -Dm644 ../arm-trusted-firmware-$_tfa/docs/license.rst $pkgdir/usr/share/licenses/$pkgname/LICENSE.tf-a
+    install -Dm644 ../rkbin-LICENSE $pkgdir/usr/share/licenses/$pkgname/LICENSE.rkbin
 }

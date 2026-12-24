@@ -1,0 +1,107 @@
+diff -ru a/arch/arm/cpu/armv8/start.S b/arch/arm/cpu/armv8/start.S
+--- a/arch/arm/cpu/armv8/start.S	2026-12-24 12:25:47.517987627 +0100
++++ b/arch/arm/cpu/armv8/start.S	2026-12-24 12:25:47.553087214 +0100
+@@ -53,6 +53,12 @@
+ 	.quad	__bss_end - _start
+ 
+ reset:
++#ifndef CONFIG_XPL_BUILD
++	movz	x9, #0xff26, lsl #16
++	mov	w10, #0x2000
++	str	w10, [x9]
++	str	w10, [x9, #4]
++#endif
+ 	/* Allow the board to save important registers */
+ 	b	save_boot_params
+ .globl	save_boot_params_ret
+diff -ru a/arch/arm/lib/crt0_64.S b/arch/arm/lib/crt0_64.S
+--- a/arch/arm/lib/crt0_64.S	2026-12-24 12:27:55.266211146 +0100
++++ b/arch/arm/lib/crt0_64.S	2026-12-24 12:29:15.526440878 +0100
+@@ -90,7 +90,7 @@
+ 	mov	x18, x0
+ 	bl	board_init_f_init_reserve
+ 
+-#if defined(CONFIG_DEBUG_UART) && CONFIG_IS_ENABLED(SERIAL)
++#if defined(CONFIG_DEBUG_UART) && defined(CONFIG_XPL_BUILD) && CONFIG_IS_ENABLED(SERIAL)
+ 	bl	debug_uart_init
+ #endif
+ 
+diff -ru a/arch/arm/mach-rockchip/px30/px30.c b/arch/arm/mach-rockchip/px30/px30.c
+--- a/arch/arm/mach-rockchip/px30/px30.c	2026-12-24 11:32:03.220548957 +0100
++++ b/arch/arm/mach-rockchip/px30/px30.c	2026-12-24 11:32:03.375631748 +0100
+@@ -20,6 +20,7 @@
+ #include <asm/arch-rockchip/cru_px30.h>
+ #include <dt-bindings/clock/px30-cru.h>
+ #include <linux/bitfield.h>
++#include <linux/delay.h>
+ 
+ const char * const boot_devices[BROM_LAST_BOOTSOURCE + 1] = {
+ 	[BROM_BOOTSOURCE_EMMC] = "/mmc@ff390000",
+@@ -245,6 +246,13 @@
+ 
+ int arch_cpu_init(void)
+ {
++#ifndef CONFIG_XPL_BUILD
++	for (int i = 0; i < 10; i++) {
++		writel(i & 1 ? BIT(13) : 0, 0xff260000);
++		writel(readl(0xff260004) | BIT(13), 0xff260004);
++		mdelay(200);
++	}
++#endif
+ 	static struct px30_grf * const grf = (void *)GRF_BASE;
+ 	static struct px30_cru * const cru = (void *)CRU_BASE;
+ 	u32 __maybe_unused val;
+diff -ru a/arch/arm/mach-rockchip/spl.c b/arch/arm/mach-rockchip/spl.c
+--- a/arch/arm/mach-rockchip/spl.c	2026-12-24 11:32:03.212548950 +0100
++++ b/arch/arm/mach-rockchip/spl.c	2026-12-24 11:32:03.374052932 +0100
+@@ -107,10 +107,17 @@
+ 	return 0;
+ }
+ 
++static inline void rg351v_led(int red)
++{
++	writel(red ? BIT(13) : 0, 0xff260000);
++	writel(readl(0xff260004) | BIT(13), 0xff260004);
++}
++
+ void board_init_f(ulong dummy)
+ {
+ 	int ret;
+ 
++	rg351v_led(1);
+ 	board_early_init_f();
+ 
+ 	ret = spl_early_init();
+@@ -147,6 +154,7 @@
+ 
+ void spl_board_prepare_for_boot(void)
+ {
++	rg351v_led(0);
+ 	if (!IS_ENABLED(CONFIG_ARM64) || CONFIG_IS_ENABLED(SYS_DCACHE_OFF))
+ 		return;
+ 
+diff -ru a/common/board_f.c b/common/board_f.c
+--- a/common/board_f.c	2026-12-24 11:55:20.676142312 +0100
++++ b/common/board_f.c	2026-12-24 11:55:20.794766464 +0100
+@@ -1072,6 +1072,10 @@
+ 
+ void board_init_f(ulong boot_flags)
+ {
++#ifndef CONFIG_XPL_BUILD
++	*(volatile u32 *)0xff260000 = 1 << 13;
++	*(volatile u32 *)0xff260004 |= 1 << 13;
++#endif
+ 	struct board_f boardf;
+ 
+ 	gd->flags = boot_flags;
+diff -ru a/common/spl/spl_atf.c b/common/spl/spl_atf.c
+--- a/common/spl/spl_atf.c	2026-12-24 12:25:47.515987623 +0100
++++ b/common/spl/spl_atf.c	2026-12-24 12:25:47.552754802 +0100
+@@ -206,6 +206,7 @@
+ 	if (!CONFIG_IS_ENABLED(SYS_DCACHE_OFF))
+ 		dcache_disable();
+ 
++	*(volatile u32 *)0xff260004 &= ~(1 << 13);
+ 	atf_entry(bl31_params, (void *)fdt_addr);
+ }
+ 
