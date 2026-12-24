@@ -17,6 +17,10 @@
       these windows a title tab with a close button, or they lose their only title bar.
 - [ ] Battery: sleep or hibernate at low power, let the red LED on the rg351v blink instead of just being on, and warn and
       power off in the console modes too (`tinyhat-status` does it for the desktop).
+- [ ] Add a `rpi2w_gpi1` edition: Raspberry Pi Zero 2 W in a Retroflag GPi Case 1, based on rpi3. Needs the DPI screen
+      (240x320, rotated to 320x240), PWM sound on GPIO 18 and 19, the power switch and a button map. Make the bar, the
+      menus and the on-screen keyboard fit 320x240. See `tsoliman/Retroflag-GPi-case` and
+      `Ri306/Retroflag-GPi-Case-Audio-Fix` on GitHub.
 - [ ] Add m8c (Dirtywave M8 frontend, needs libserialport). Upstream already uses SDL3 and toggles fullscreen at
       `alt-enter`. Check that the audio goes through PipeWire.
 - [ ] Build gcc for i686 with `--disable-bootstrap`, like for i486. The images only ship its libraries, and the LTO
