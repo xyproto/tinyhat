@@ -1,0 +1,273 @@
+--- a/arch/arm64/boot/dts/rockchip/rk3326-anbernic-rg351v.dts	2026-12-24 15:00:04.154097204 +0100
++++ b/arch/arm64/boot/dts/rockchip/rk3326-anbernic-rg351v.dts	2026-12-24 22:20:19.622094414 +0100
+@@ -7,8 +7,28 @@
+ 	model = "Anbernic RG351V";
+ 	compatible = "anbernic,rg351v", "rockchip,rk3326";
+ 
++	battery: battery {
++		compatible = "simple-battery";
++		charge-full-design-microamp-hours = <3500000>;
++		charge-term-current-microamp = <350000>;
++		constant-charge-current-max-microamp = <2000000>;
++		constant-charge-voltage-max-microvolt = <4200000>;
++		factory-internal-resistance-micro-ohms = <180000>;
++		voltage-max-design-microvolt = <4100000>;
++		voltage-min-design-microvolt = <3500000>;
++		ocv-capacity-celsius = <20>;
++		ocv-capacity-table-0 = <4046950 100>, <4001920 95>, <3967900 90>, <3919950 85>,
++				       <3888450 80>, <3861850 75>, <3831540 70>, <3799130 65>,
++				       <3768190 60>, <3745650 55>, <3726610 50>, <3711630 45>,
++				       <3696720 40>, <3685660 35>, <3674950 30>, <3663050 25>,
++				       <3649470 20>, <3635260 15>, <3616920 10>, <3592440 5>,
++				       <3574170 0>;
++	};
++
+ 	gpio_keys_vol: gpio-keys-vol {
+ 		compatible = "gpio-keys";
++		pinctrl-0 = <&vol_keys>;
++		pinctrl-names = "default";
+ 		autorepeat;
+ 
+ 		button-vol-down {
+@@ -23,6 +43,16 @@
+ 			linux,code = <KEY_VOLUMEUP>;
+ 		};
+ 	};
++
++	rk817-sound {
++		pinctrl-0 = <&hp_det>;
++		pinctrl-names = "default";
++		simple-audio-card,hp-det-gpios = <&gpio2 RK_PC6 GPIO_ACTIVE_LOW>;
++	};
++};
++
++&hp_det {
++	rockchip,pins = <2 RK_PC6 RK_FUNC_GPIO &pcfg_pull_up>;
+ };
+ 
+ &internal_display {
+@@ -34,6 +64,22 @@
+ 	vccio1-supply = <&vccio_sd>;
+ };
+ 
++&pinctrl {
++	keys {
++		vol_keys: vol-keys {
++			rockchip,pins = <2 RK_PA0 RK_FUNC_GPIO &pcfg_pull_up>,
++					<2 RK_PA1 RK_FUNC_GPIO &pcfg_pull_up>;
++		};
++	};
++};
++
++&rk817 {
++	charger {
++		monitored-battery = <&battery>;
++		rockchip,no-current-sense;
++	};
++};
++
+ &vcc_sd {
+ 	regulator-max-microvolt = <3000000>;
+ 	regulator-min-microvolt = <1800000>;
+--- a/drivers/power/supply/rk817_charger.c	2026-12-24 22:19:49.071633088 +0100
++++ b/drivers/power/supply/rk817_charger.c	2026-12-24 22:20:19.619649448 +0100
+@@ -106,6 +106,11 @@
+ 
+ 	/* Work queue to periodically update values. */
+ 	struct delayed_work work;
++
++	/* For boards without a current sense resistor. */
++	bool voltage_only;
++	int volt_filtered_uv;
++	struct power_supply_battery_info *bat_info;
+ };
+ 
+ /* ADC coefficients extracted from BSP kernel */
+@@ -332,11 +337,73 @@
+ 	return 0;
+ }
+ 
++/*
++ * Without a current sense resistor the columb counter does not count, so the
++ * state of charge is derived from the filtered battery voltage, corrected for
++ * a typical drop under load or rise under charge. While running on the battery
++ * it only rises, and while plugged in it only falls, when it was off by more
++ * than 5%. The charger settings are left alone.
++ */
++static void rk817_read_voltage(struct rk817_charger *charger)
++{
++	int reg, uv, soc;
++	u8 bulk_reg[2];
++
++	if (regmap_read(charger->rk808->regmap, RK817_SYS_STS, &reg))
++		return;
++	charger->plugged_in = !!(reg & RK817_PLUG_IN_STS);
++
++	if (regmap_read(charger->rk808->regmap, RK817_PMIC_CHRG_STS, &reg))
++		return;
++	charger->battery_present = !!(reg & RK817_BAT_EXS);
++	charger->charge_status = (reg >> 4) & 0x07;
++
++	if (regmap_bulk_read(charger->rk808->regmap, RK817_GAS_GAUGE_BAT_VOL_H,
++			     bulk_reg, 2))
++		return;
++	uv = charger->voltage_k * get_unaligned_be16(bulk_reg) +
++	     1000 * charger->voltage_b;
++	if (uv < 2700000 || uv > 4450000)
++		return;
++	charger->volt_avg_uv = uv;
++
++	uv += charger->plugged_in ? -100000 : 60000;
++	if (!charger->volt_filtered_uv) {
++		charger->volt_filtered_uv = uv;
++		charger->soc = -1;
++	}
++	charger->volt_filtered_uv += (uv - charger->volt_filtered_uv) / 8;
++
++	soc = power_supply_batinfo_ocv2cap(charger->bat_info,
++					   charger->volt_filtered_uv, 20);
++	if (soc < 0)
++		return;
++	soc = clamp(soc, 0, 100) * 1000;
++	if (charger->plugged_in) {
++		if (charger->charge_status == CHARGE_FINISH)
++			soc = 100000;
++		else
++			soc = min(soc, 99000);
++		if (soc > charger->soc || soc < charger->soc - 5000)
++			charger->soc = soc;
++	} else if (charger->soc < 0 || soc < charger->soc ||
++		   soc > charger->soc + 5000) {
++		charger->soc = soc;
++	}
++	charger->charge_now_uah = charger->soc / 100 * charger->fcc_mah / 1000 *
++				  1000;
++}
++
+ static void rk817_read_props(struct rk817_charger *charger)
+ {
+ 	int tmp, reg;
+ 	u8 bulk_reg[4];
+ 
++	if (charger->voltage_only) {
++		rk817_read_voltage(charger);
++		return;
++	}
++
+ 	/*
+ 	 * Recalibrate voltage and current readings if we need to BSP does both
+ 	 * on CUR_CALIB_UPD, ignoring VOL_CALIB_UPD. Curiously enough, both
+@@ -445,7 +512,8 @@
+ 		val->intval = charger->battery_present;
+ 		break;
+ 	case POWER_SUPPLY_PROP_STATUS:
+-		if (charger->cur_avg_ua < 0) {
++		if (charger->voltage_only ? !charger->plugged_in :
++					    charger->cur_avg_ua < 0) {
+ 			val->intval = POWER_SUPPLY_STATUS_DISCHARGING;
+ 			break;
+ 		}
+@@ -506,6 +574,8 @@
+ 		val->intval = charger->bat_voltage_min_design_uv;
+ 		break;
+ 	case POWER_SUPPLY_PROP_CAPACITY:
++		if (charger->voltage_only && !charger->volt_filtered_uv)
++			return -ENODATA;
+ 		/* Add 500 so that values like 99999 are 100% not 99%. */
+ 		val->intval = (charger->soc + 500) / 1000;
+ 		if (val->intval > 100)
+@@ -517,12 +587,18 @@
+ 		val->intval = charger->volt_avg_uv;
+ 		break;
+ 	case POWER_SUPPLY_PROP_CURRENT_AVG:
++		if (charger->voltage_only)
++			return -ENODATA;
+ 		val->intval = charger->cur_avg_ua;
+ 		break;
+ 	case POWER_SUPPLY_PROP_CONSTANT_CHARGE_CURRENT_MAX:
++		if (charger->voltage_only)
++			return -ENODATA;
+ 		val->intval = charger->max_chg_cur_ua;
+ 		break;
+ 	case POWER_SUPPLY_PROP_CONSTANT_CHARGE_VOLTAGE_MAX:
++		if (charger->voltage_only)
++			return -ENODATA;
+ 		val->intval = charger->max_chg_volt_uv;
+ 		break;
+ 	case POWER_SUPPLY_PROP_VOLTAGE_MAX_DESIGN:
+@@ -553,6 +629,8 @@
+ 		val->intval = 3800000;
+ 		break;
+ 	case POWER_SUPPLY_PROP_VOLTAGE_AVG:
++		if (charger->voltage_only)
++			return -ENODATA;
+ 		val->intval = charger->charger_input_volt_avg_uv;
+ 		break;
+ 	/*
+@@ -599,6 +677,11 @@
+ 	power_supply_changed(charger->bat_ps);
+ 	power_supply_changed(charger->chg_ps);
+ 
++	if (charger->voltage_only) {
++		rk817_read_props(charger);
++		return IRQ_HANDLED;
++	}
++
+ 	/*
+ 	 * For some reason the bits of RK817_PMIC_CHRG_IN reset whenever the
+ 	 * power cord is unplugged. This was not documented in the BSP kernel
+@@ -634,7 +717,7 @@
+ 
+ 	switch (prop) {
+ 	case POWER_SUPPLY_PROP_CHARGE_FULL:
+-		if ((val->intval < 500000) ||
++		if (charger->voltage_only || (val->intval < 500000) ||
+ 			(val->intval > charger->bat_charge_full_design_uah))
+ 			return -EINVAL;
+ 		charger->fcc_mah = val->intval / 1000;
+@@ -1090,6 +1173,13 @@
+ 	pscfg.drv_data = charger;
+ 	pscfg.fwnode = &node->fwnode;
+ 
++	charger->voltage_only =
++		of_property_read_bool(node, "rockchip,no-current-sense");
++	if (charger->voltage_only) {
++		charger->res_div = 1;
++		goto register_supplies;
++	}
++
+ 	/*
+ 	 * Get sample resistor value. Note only values of 10000 or 20000
+ 	 * microohms are allowed. Schematic for my test implementation (an
+@@ -1131,6 +1221,7 @@
+ 
+ 	charger->sleep_filter_current_ua = of_value;
+ 
++register_supplies:
+ 	charger->bat_ps = devm_power_supply_register(&pdev->dev,
+ 						     &rk817_bat_desc, &pscfg);
+ 	if (IS_ERR(charger->bat_ps))
+@@ -1164,6 +1255,15 @@
+ 	charger->bat_voltage_min_design_uv = bat_info->voltage_min_design_uv;
+ 	charger->bat_voltage_max_design_uv = bat_info->voltage_max_design_uv;
+ 
++	if (charger->voltage_only) {
++		charger->bat_info = bat_info;
++		charger->fcc_mah = bat_info->charge_full_design_uah / 1000;
++		regmap_write(rk808->regmap, RK817_GAS_GAUGE_ADC_CONFIG0, 0xfc);
++		regmap_write(rk808->regmap, RK817_GAS_GAUGE_GG_CON, 0x04);
++		rk817_bat_calib_vol(charger);
++		goto request_irqs;
++	}
++
+ 	/*
+ 	 * Has to run after power_supply_get_battery_info as it depends on some
+ 	 * values discovered from that routine.
+@@ -1174,6 +1274,7 @@
+ 
+ 	power_supply_put_battery_info(charger->bat_ps, bat_info);
+ 
++request_irqs:
+ 	plugin_irq = platform_get_irq(pdev, 0);
+ 	if (plugin_irq < 0)
+ 		return plugin_irq;

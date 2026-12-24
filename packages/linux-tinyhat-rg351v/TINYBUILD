@@ -1,7 +1,7 @@
 pkgname = linux-tinyhat-rg351v
 _variant = rg351v
 source $here/kernel.tsh
-pkgrel = 2
+pkgrel = 4
 pkgdesc = 'The Tiny Hat Linux kernel for the Anbernic RG351V handheld, its modules and the xpadneo driver'
 arch = aarch64
 url = https://www.kernel.org/
@@ -20,6 +20,7 @@ source = (
     sched.patch
     kswapd.patch
     slab_tiny.patch
+    rg351v.patch
     slab_tiny.fragment
     kcheck.py
 )
@@ -34,6 +35,14 @@ sha256sums = (
     1c5c8d973ac13445076b0a47db6e28111de7de3e8fb3f6dd8a67547b8abcb717
     990976d428f3bd918fe870beea31ddb4266e77c445156cf1739fcfa30af8f537
     abd3654b2b6eccd7f055b702951448b78687545876cbc520e08daddcb4af0802
+    b7176eb74a99cb0c21425786a2fe6f1be72c7d608f698f4585b4fb5ece688f48
     fdf0ad43ded0e3e12875172d69058d7b46df28ccf5c100655a50e51464a34878
     32c42d976b23768445c9d05f7826dd8ac9d31ff1275881206d5416bfd56d636a
 )
+
+prepare {
+    cd linux-$_kver
+    for p in panic sched kswapd slab_tiny rg351v {
+        patch -Np1 -i ../$p.patch
+    }
+}
