@@ -1,16 +1,27 @@
 --- a/tinyhat-onscreen.c	2026-12-24 14:59:20.741922157 +0100
-+++ b/tinyhat-onscreen.c	2026-12-24 14:59:20.745922173 +0100
-@@ -36,7 +36,8 @@
++++ b/tinyhat-onscreen.c	2026-12-24 22:34:25.748289457 +0100
+@@ -36,7 +36,10 @@
    ACT_LAYOUT = -5,
    ACT_BREAK = -6,
    LATCH_CTRL = -7,
 -  LATCH_CBM = -8
 +  LATCH_CBM = -8,
-+  ACT_MENU = -9
++  ACT_MENU = -9,
++  LATCH_ALT = -10,
++  LATCH_SUPER = -11
  };
  
  #define SYM(c) (0x1000 + (c))
-@@ -56,6 +57,7 @@
+@@ -47,6 +50,8 @@
+ #define CAP_H 44
+ #define CAP_GAP 6
+ #define PAD_EDGE 10
++#define BAR_W 24
++#define THUMB_H 40
+ #define DEADZONE 0.22
+ #define TICK_MS 16
+ 
+@@ -56,6 +61,7 @@
    int fd;
    char path[256];
    SDL_GamepadButton role[NROLES];
@@ -18,7 +29,7 @@
  } pad;
  
  typedef struct {
-@@ -94,7 +96,8 @@
+@@ -94,7 +100,8 @@
                                      {"Upper left", "", WIN_TILE_LEFT},
                                      {"Title bars", "", WIN_TITLEBARS}};
  
@@ -28,7 +39,63 @@
  static const keydef row_sym[] = {
      {SYM('@'), 0.78},  {SYM('"'), 0.78}, {SYM('#'), 0.78}, {SYM('$'), 0.78},
      {SYM('%'), 0.78},  {SYM('&'), 0.78}, {SYM('*'), 0.78}, {SYM('|'), 0.78},
-@@ -219,7 +222,7 @@
+@@ -126,11 +133,21 @@
+     {KEY_LEFTSHIFT, 1.4}, {KEY_102ND, 1}, {KEY_Z, 1},   {KEY_X, 1},
+     {KEY_C, 1},           {KEY_V, 1},     {KEY_B, 1},   {KEY_N, 1},
+     {KEY_M, 1},           {KEY_COMMA, 1}, {KEY_DOT, 1}, {KEY_SLASH, 1}};
++static const keydef row3_prog[] = {
++    {KEY_LEFTSHIFT, 1.4}, {KEY_102ND, 1}, {KEY_Z, 1},   {KEY_X, 1},
++    {KEY_C, 1},           {KEY_V, 1},     {KEY_B, 1},   {KEY_N, 1},
++    {KEY_M, 1},           {KEY_COMMA, 1}, {KEY_DOT, 1}, {KEY_SLASH, 1},
++    {LATCH_CTRL, 1.2},    {LATCH_ALT, 1}};
++static const keydef row4_normal[] = {
++    {LATCH_CTRL, 1.3}, {LATCH_SUPER, 1.3}, {LATCH_ALT, 1.3},
++    {ACT_LAYOUT, 2.4}, {KEY_SPACE, 4.3},   {KEY_LEFT, 1},
++    {KEY_UP, 1},       {KEY_DOWN, 1},      {KEY_RIGHT, 1}};
+ static const keydef row4[] = {{ACT_LAYOUT, 2.6}, {KEY_SPACE, 6},
+                               {KEY_LEFT, 1},     {KEY_UP, 1},
+                               {KEY_DOWN, 1},     {KEY_RIGHT, 1}};
+-static const keydef row4_prog[] = {{ACT_LAYOUT, 2.6}, {ACT_CTRLSPACE, 2.4},
+-                                   {KEY_SPACE, 3.6},  {ACT_CTRLSPACE2, 2.6},
++static const keydef row4_prog[] = {{ACT_LAYOUT, 2.4}, {LATCH_SUPER, 1.3},
++                                   {ACT_CTRLSPACE, 2}, {KEY_SPACE, 2.7},
++                                   {ACT_CTRLSPACE2, 2.2},
+                                    {KEY_LEFT, 1},     {KEY_UP, 1},
+                                    {KEY_DOWN, 1},     {KEY_RIGHT, 1}};
+ static const keydef row_zx0[] = {{KEY_1, 1}, {KEY_2, 1}, {KEY_3, 1}, {KEY_4, 1},
+@@ -152,9 +169,9 @@
+ 
+ #define ROW(r) {r, SDL_arraysize(r)}
+ static const rowdef rows_normal[] = {ROW(row_game), ROW(row0), ROW(row1),
+-                                     ROW(row2),     ROW(row3), ROW(row4)};
++                                     ROW(row2),     ROW(row3), ROW(row4_normal)};
+ static const rowdef rows_prog[] = {ROW(row_game), ROW(row_sym), ROW(row0),
+-                                   ROW(row1),     ROW(row2),    ROW(row3),
++                                   ROW(row1),     ROW(row2),    ROW(row3_prog),
+                                    ROW(row4_prog)};
+ static const rowdef rows_c64[] = {ROW(row_game), ROW(row_c64), ROW(row0),
+                                   ROW(row1),     ROW(row2),    ROW(row3),
+@@ -173,6 +190,9 @@
+     {"zx", "ZX Spectrum", rows_zx, SDL_arraysize(rows_zx)},
+ };
+ static int layout;
++static double opacity = 0.8;
++static int opacity_changed, bar_drag;
++static double pointer_x, pointer_y;
+ 
+ static void layout_load(void);
+ 
+@@ -195,7 +215,8 @@
+ static struct zwlr_layer_surface_v1 *layer_surface;
+ static int surf_w, surf_h, surf_scale = 1, configured;
+ 
+-static int mode = IDLE, game_keys, shift_latched, ctrl_latched, cbm_latched;
++static int mode = IDLE, game_keys, shift_latched, ctrl_latched, cbm_latched,
++    alt_latched, super_latched;
+ static int key_row, key_col;
+ static item items[MAXITEMS];
+ static int nitems, menu_sel = -1, window_menu;
+@@ -219,7 +240,7 @@
  static int left_down, right_down, middle_down, chord_role = -1, chord_used;
  static uint64_t chord_at;
  static double speed_ramp, scroll_acc;
@@ -37,17 +104,170 @@
  static uint64_t shoulder_at[2];
  static uint64_t repeat_at;
  static int repeat_dir = -1;
-@@ -320,6 +323,9 @@
+@@ -232,6 +253,9 @@
+ static int extra_key[SDL_GAMEPAD_BUTTON_COUNT];
+ static uint64_t pad_use_checked;
+ static int pad_use_cached;
++enum { KEEP, CLOSING, TAKEN };
++static int control;
++static uint64_t control_until;
+ 
+ static uint64_t now_ms(void) {
+   struct timespec ts;
+@@ -320,6 +344,18 @@
    case ACT_BACK:
      snprintf(out, size, "Back to game");
      return;
 +  case ACT_MENU:
 +    snprintf(out, size, "Action menu");
 +    return;
++  case LATCH_CTRL:
++    snprintf(out, size, "Ctrl");
++    return;
++  case LATCH_ALT:
++    snprintf(out, size, "Alt");
++    return;
++  case LATCH_SUPER:
++    snprintf(out, size, "Super");
++    return;
    case ACT_CLOSE:
      snprintf(out, size, "Close game");
      return;
-@@ -966,14 +972,27 @@
+@@ -482,7 +518,7 @@
+ }
+ 
+ static double key_unit(void) {
+-  double unit = (surf_w - 2.0 * PAD_EDGE) / 15.6;
++  double unit = ((surf_w - BAR_W) - 2.0 * PAD_EDGE) / 15.6;
+   return unit > 64 ? 64 : unit;
+ }
+ 
+@@ -494,15 +530,33 @@
+ }
+ 
+ static double key_x(int r, int c, double unit) {
+-  double x = (surf_w - row_width(r, unit)) / 2;
++  double x = (surf_w - BAR_W - row_width(r, unit)) / 2;
+   for (int i = 0; i < c; i++)
+     x += key_at(r, i)->w * unit;
+   return x;
+ }
+ 
++static void draw_bar(cairo_t *cr) {
++  double x = surf_w - BAR_W - 1, top = PAD_EDGE + 16,
++         h = surf_h - 2 * top, y = top + (1 - opacity) / 0.85 * (h - THUMB_H);
++  rounded(cr, x - 5, 2, BAR_W + 4, surf_h - 4, 8);
++  cairo_set_source_rgba(cr, 0.06, 0.22, 0.22, 0.95);
++  cairo_fill(cr);
++  cairo_rectangle(cr, x + 4, top, 8, h);
++  cairo_set_source_rgba(cr, 0.07, 0.39, 0.37, 1);
++  cairo_fill(cr);
++  cairo_rectangle(cr, x + 4, y, 8, THUMB_H);
++  cairo_set_source_rgba(cr, 0.16, 0.72, 0.69, 1);
++  cairo_fill(cr);
++  cairo_set_source_rgba(cr, 1, 1, 1, 1);
++  text_centered(cr, "R", x + 8, PAD_EDGE + 5, 12, 1);
++  text_centered(cr, "L", x + 8, surf_h - PAD_EDGE - 5, 12, 1);
++}
++
+ static void draw_keys(cairo_t *cr) {
++  cairo_push_group(cr);
+   double unit = key_unit();
+-  rounded(cr, 2, 0, surf_w - 4, surf_h, 14);
++  rounded(cr, 2, 0, surf_w - BAR_W - 10, surf_h, 14);
+   cairo_set_source_rgba(cr, 0.08, 0.08, 0.10, 0.92);
+   cairo_fill(cr);
+   for (int i = 0; i < nrows(); i++) {
+@@ -517,7 +571,9 @@
+         cairo_set_source_rgba(cr, 0.86, 0.24, 0.31, 0.95);
+       else if ((k->code == KEY_LEFTSHIFT && shift_latched) ||
+                (k->code == LATCH_CTRL && ctrl_latched) ||
+-               (k->code == LATCH_CBM && cbm_latched))
++               (k->code == LATCH_CBM && cbm_latched) ||
++               (k->code == LATCH_ALT && alt_latched) ||
++               (k->code == LATCH_SUPER && super_latched))
+         cairo_set_source_rgba(cr, 1, 1, 1, 0.35);
+       else
+         cairo_set_source_rgba(cr, 1, 1, 1, k->code < 0 ? 0.24 : 0.15);
+@@ -538,6 +594,9 @@
+                     k->code < 0);
+     }
+   }
++  cairo_pop_group_to_source(cr);
++  cairo_paint_with_alpha(cr, opacity);
++  draw_bar(cr);
+ }
+ 
+ static void draw(void) {
+@@ -644,7 +703,58 @@
+     .preferred_buffer_transform = surface_transform,
+ };
+ 
++static void opacity_path(char *path, size_t size) {
++  const char *cfg = getenv("XDG_CONFIG_HOME"), *home = getenv("HOME");
++  if (cfg && *cfg)
++    snprintf(path, size, "%s/tinyhat/onscreen-opacity", cfg);
++  else
++    snprintf(path, size, "%s/.config/tinyhat/onscreen-opacity",
++             home ? home : "");
++}
++
++static void set_opacity(double v) {
++  v = v < 0.15 ? 0.15 : v > 1 ? 1 : v;
++  if (v == opacity)
++    return;
++  opacity = v;
++  opacity_changed = 1;
++  draw();
++}
++
++static void opacity_load(void) {
++  char path[512];
++  int percent;
++  opacity_path(path, sizeof path);
++  FILE *f = fopen(path, "r");
++  if (!f)
++    return;
++  if (fscanf(f, "%d", &percent) == 1 && percent >= 15 && percent <= 100)
++    opacity = percent / 100.0;
++  fclose(f);
++}
++
++static void opacity_save(void) {
++  char path[512];
++  if (!opacity_changed)
++    return;
++  opacity_changed = 0;
++  opacity_path(path, sizeof path);
++  char *slash = strrchr(path, '/');
++  if (slash) {
++    *slash = '\0';
++    mkdir(path, 0755);
++    *slash = '/';
++  }
++  FILE *f = fopen(path, "w");
++  if (f) {
++    fprintf(f, "%d\n", (int)lround(opacity * 100));
++    fclose(f);
++  }
++}
++
+ static void close_overlay(void) {
++  opacity_save();
++  bar_drag = 0;
+   if (layer_surface)
+     zwlr_layer_surface_v1_destroy(layer_surface);
+   if (surface)
+@@ -653,7 +763,7 @@
+   surface = NULL;
+   configured = 0;
+   mode = IDLE;
+-  shift_latched = ctrl_latched = cbm_latched = 0;
++  shift_latched = ctrl_latched = cbm_latched = alt_latched = super_latched = 0;
+   repeat_dir = -1;
+ }
+ 
+@@ -966,16 +1076,32 @@
    }
  }
  
@@ -73,10 +293,15 @@
 +  wl_display_flush(dpy);
 +}
 +
++static void take_control(void);
++
  static void close_game(void) {
    close_overlay();
++  take_control();
    wl_display_roundtrip(dpy);
-@@ -989,6 +1008,10 @@
+   hotkey(KEY_LEFTALT, KEY_LEFTSHIFT, 0, KEY_W);
+   wl_display_flush(dpy);
+@@ -989,6 +1115,10 @@
    case ACT_BACK:
      close_overlay();
      return;
@@ -87,7 +312,87 @@
    case ACT_CLOSE:
      close_game();
      return;
-@@ -1361,7 +1384,7 @@
+@@ -999,7 +1129,7 @@
+   case ACT_LAYOUT:
+     layout = (layout + 1) % (int)SDL_arraysize(layouts);
+     layout_save();
+-    shift_latched = ctrl_latched = cbm_latched = 0;
++    shift_latched = ctrl_latched = cbm_latched = alt_latched = super_latched = 0;
+     key_row = layouts[layout].n - 1;
+     key_col = 0;
+     open_overlay(KEYS);
+@@ -1008,6 +1138,14 @@
+     ctrl_latched = !ctrl_latched;
+     draw();
+     return;
++  case LATCH_ALT:
++    alt_latched = !alt_latched;
++    draw();
++    return;
++  case LATCH_SUPER:
++    super_latched = !super_latched;
++    draw();
++    return;
+   case LATCH_CBM:
+     cbm_latched = !cbm_latched;
+     draw();
+@@ -1022,6 +1160,10 @@
+   }
+   if (ctrl_latched)
+     send_key(KEY_LEFTCTRL, 1);
++  if (alt_latched)
++    send_key(KEY_LEFTALT, 1);
++  if (super_latched)
++    send_key(KEY_LEFTMETA, 1);
+   if (cbm_latched)
+     send_key(KEY_TAB, 1);
+   if (k->code == ACT_BREAK)
+@@ -1032,10 +1174,15 @@
+     tap_key(k->code, shift_latched);
+   if (cbm_latched)
+     send_key(KEY_TAB, 0);
++  if (super_latched)
++    send_key(KEY_LEFTMETA, 0);
++  if (alt_latched)
++    send_key(KEY_LEFTALT, 0);
+   if (ctrl_latched)
+     send_key(KEY_LEFTCTRL, 0);
+-  if (shift_latched || ctrl_latched || cbm_latched) {
+-    shift_latched = ctrl_latched = cbm_latched = 0;
++  if (shift_latched || ctrl_latched || cbm_latched || alt_latched ||
++      super_latched) {
++    shift_latched = ctrl_latched = cbm_latched = alt_latched = super_latched = 0;
+     draw();
+   }
+ }
+@@ -1146,6 +1293,8 @@
+     return 0;
+   if (focus_game)
+     return 1;
++  if (control == TAKEN)
++    return 0;
+   uint64_t t = now_ms();
+   if (pad_use_checked && t - pad_use_checked < 2000)
+     return pad_use_cached;
+@@ -1324,6 +1473,7 @@
+     fclose(f);
+   }
+   if (pid != focus_pid) {
++    control = control == CLOSING && now_ms() < control_until ? TAKEN : KEEP;
+     pad_use_checked = 0;
+     padkeys_release();
+     focus_padkeys = pid > 0 && env_padkeys(pid);
+@@ -1346,7 +1496,8 @@
+       fabsf(lx) > DEADZONE || fabsf(ly) > DEADZONE || fabsf(ry) > DEADZONE;
+   int held = dpad[0] || dpad[1] || dpad[2] || dpad[3];
+   if (mode == KEYS)
+-    return held || fabsf(lx) > 0.5f || fabsf(ly) > 0.5f;
++    return held || shoulder_down[0] || shoulder_down[1] ||
++           fabsf(lx) > 0.5f || fabsf(ly) > 0.5f;
+   if (mode == MENU)
+     return 0;
+   return held || sticks;
+@@ -1361,7 +1512,7 @@
  
  static void rearm(void) {
    int ms = motion_wanted()     ? TICK_MS
@@ -96,7 +401,19 @@
             : need_polling()    ? 33
                                 : 0;
    struct itimerspec it = {0};
-@@ -1445,13 +1468,13 @@
+@@ -1428,6 +1579,11 @@
+   if (mode == KEYS) {
+     int dir = held_dir();
+     uint64_t t = now_ms();
++    for (int i = 0; i < 2; i++)
++      if (shoulder_down[i] && t >= shoulder_at[i]) {
++        shoulder_at[i] = t + 40;
++        set_opacity(opacity + (i ? 0.03 : -0.03));
++      }
+     if (dir < 0) {
+       repeat_dir = -1;
+     } else if (dir != repeat_dir) {
+@@ -1445,13 +1601,13 @@
    double dx = (dpad[3] - dpad[2]) + shape(lx),
           dy = (dpad[1] - dpad[0]) + shape(ly);
    if (dx != 0 || dy != 0) {
@@ -114,7 +431,7 @@
      zwlr_virtual_pointer_v1_motion(vpointer, (uint32_t)now_ms(),
                                     wl_fixed_from_double(dx * v),
                                     wl_fixed_from_double(dy * v));
-@@ -1461,7 +1484,7 @@
+@@ -1461,7 +1617,7 @@
    }
    uint64_t t = now_ms();
    for (int i = 0; i < 2; i++)
@@ -123,9 +440,19 @@
          t >= shoulder_at[i]) {
        shoulder_at[i] = t + 90;
        scroll_steps(i ? 1 : -1);
-@@ -1481,9 +1504,9 @@
+@@ -1480,10 +1636,19 @@
+ }
  
  static void shoulder(int i, int down) {
++  if (mode == KEYS) {
++    if (down && !shoulder_down[i]) {
++      set_opacity(opacity + (i ? 0.1 : -0.1));
++      shoulder_at[i] = now_ms() + 300;
++      shoulder_slow[i] = 1;
++    }
++    shoulder_down[i] = down;
++    return;
++  }
    if (down && !shoulder_down[i]) {
 -    shoulder_boost[i] = 0;
 +    shoulder_slow[i] = 0;
@@ -135,7 +462,7 @@
               !shoulder_key(i) &&
               now_ms() < shoulder_at[i] && pointer_allowed() && vpointer) {
      scroll_steps(i ? 1 : -1);
-@@ -1498,6 +1521,17 @@
+@@ -1498,6 +1663,29 @@
    return NULL;
  }
  
@@ -150,10 +477,22 @@
 +  chord_used = 0;
 +}
 +
++static void take_control(void) {
++  release_buttons();
++  padkeys_release();
++  memset(dpad, 0, sizeof dpad);
++  memset(shoulder_down, 0, sizeof shoulder_down);
++  lx = ly = rx = ry = 0;
++  speed_ramp = scroll_acc = 0;
++  pad_use_checked = 0;
++  control = CLOSING;
++  control_until = now_ms() + 5000;
++}
++
  static void pad_added(SDL_JoystickID id) {
    if (npads >= MAXPADS || find_pad(id))
      return;
-@@ -1509,6 +1543,8 @@
+@@ -1509,6 +1697,8 @@
    p->gp = gp;
    p->id = id;
    p->fd = -1;
@@ -162,7 +501,7 @@
    const char *path = SDL_GetGamepadPath(gp);
    if (path) {
      snprintf(p->path, sizeof p->path, "%s", path);
-@@ -1561,10 +1597,7 @@
+@@ -1561,10 +1751,7 @@
      lx = ly = rx = ry = 0;
      start_down = back_down = combo = 0;
      shoulder_down[0] = shoulder_down[1] = 0;
@@ -174,11 +513,11 @@
      if (mode != IDLE)
        close_overlay();
      wl_display_flush(dpy);
-@@ -1740,8 +1773,14 @@
+@@ -1740,8 +1927,14 @@
    default:
      break;
    }
-+  if (p->handheld && b == SDL_GAMEPAD_BUTTON_GUIDE) {
++  if (p->handheld && b == SDL_GAMEPAD_BUTTON_MISC1) {
 +    if (down)
 +      handheld_hotkey(KEY_LEFTALT, KEY_LEFTSHIFT, KEY_F);
 +    return;
@@ -189,7 +528,7 @@
      if (mode == KEYS)
        close_overlay();
      else
-@@ -1802,12 +1841,16 @@
+@@ -1802,12 +1995,18 @@
      else if ((role == RB || b == SDL_GAMEPAD_BUTTON_START) && menu_sel >= 0) {
        item it = items[menu_sel];
        close_overlay();
@@ -197,6 +536,8 @@
 +      if (it.act == WIN_CLOSE && game_keys) {
 +        close_game();
 +      } else if (it.act) {
++        if (it.act == WIN_CLOSE)
++          take_control();
          wl_display_roundtrip(dpy);
          window_action(it.act);
          wl_display_flush(dpy);
@@ -207,7 +548,7 @@
      } else if ((role == RA || role == RY) && window_menu) {
        load_items();
        menu_sel = -1;
-@@ -1852,6 +1895,7 @@
+@@ -1852,6 +2051,7 @@
    if (app_owns_pad())
      return;
    if (role == RY) {
@@ -215,7 +556,7 @@
      load_items();
      menu_sel = -1;
      open_overlay(MENU);
-@@ -1860,7 +1904,7 @@
+@@ -1860,7 +2060,7 @@
    }
  }
  
@@ -224,7 +565,7 @@
    float v = value / 32767.0f;
    switch (a) {
    case SDL_GAMEPAD_AXIS_LEFTX:
-@@ -1875,6 +1919,14 @@
+@@ -1875,6 +2075,14 @@
    case SDL_GAMEPAD_AXIS_RIGHTY:
      ry = v;
      break;
@@ -239,7 +580,7 @@
    default:
      return;
    }
-@@ -1916,9 +1968,12 @@
+@@ -1916,9 +2124,12 @@
          button(p, (SDL_GamepadButton)e.gbutton.button, e.gbutton.down);
        break;
      }
@@ -254,7 +595,95 @@
      default:
        break;
      }
-@@ -1988,7 +2043,7 @@
+@@ -1958,6 +2169,87 @@
+ static const struct wl_registry_listener registry_listener = {
+     .global = registry_global, .global_remove = registry_remove};
+ 
++static void bar_to_pointer(void) {
++  double top = PAD_EDGE + 16, h = surf_h - 2 * top;
++  set_opacity(1 - 0.85 * (pointer_y - top - THUMB_H / 2.0) / (h - THUMB_H));
++}
++
++static void pointer_enter(void *data, struct wl_pointer *ptr, uint32_t serial,
++                          struct wl_surface *s, wl_fixed_t x, wl_fixed_t y) {
++  (void)data;
++  (void)ptr;
++  (void)serial;
++  (void)s;
++  pointer_x = wl_fixed_to_double(x);
++  pointer_y = wl_fixed_to_double(y);
++}
++
++static void pointer_leave(void *data, struct wl_pointer *ptr, uint32_t serial,
++                          struct wl_surface *s) {
++  (void)data;
++  (void)ptr;
++  (void)serial;
++  (void)s;
++  bar_drag = 0;
++}
++
++static void pointer_motion(void *data, struct wl_pointer *ptr, uint32_t time,
++                           wl_fixed_t x, wl_fixed_t y) {
++  (void)data;
++  (void)ptr;
++  (void)time;
++  pointer_x = wl_fixed_to_double(x);
++  pointer_y = wl_fixed_to_double(y);
++  if (bar_drag && mode == KEYS)
++    bar_to_pointer();
++}
++
++static void pointer_press(void *data, struct wl_pointer *ptr, uint32_t serial,
++                          uint32_t time, uint32_t button, uint32_t state) {
++  (void)data;
++  (void)ptr;
++  (void)serial;
++  (void)time;
++  if (button != BTN_LEFT)
++    return;
++  bar_drag = state == WL_POINTER_BUTTON_STATE_PRESSED && mode == KEYS &&
++             pointer_x >= surf_w - BAR_W - 6;
++  if (bar_drag)
++    bar_to_pointer();
++}
++
++static void pointer_axis(void *data, struct wl_pointer *ptr, uint32_t time,
++                         uint32_t axis, wl_fixed_t value) {
++  (void)data;
++  (void)ptr;
++  (void)time;
++  if (axis == WL_POINTER_AXIS_VERTICAL_SCROLL && mode == KEYS)
++    set_opacity(opacity - wl_fixed_to_double(value) / 300);
++}
++
++static const struct wl_pointer_listener pointer_listener = {
++    .enter = pointer_enter,
++    .leave = pointer_leave,
++    .motion = pointer_motion,
++    .button = pointer_press,
++    .axis = pointer_axis,
++};
++
++static void seat_capabilities(void *data, struct wl_seat *st, uint32_t caps) {
++  static struct wl_pointer *ptr;
++  (void)data;
++  if (caps & WL_SEAT_CAPABILITY_POINTER && !ptr) {
++    ptr = wl_seat_get_pointer(st);
++    wl_pointer_add_listener(ptr, &pointer_listener, NULL);
++  } else if (!(caps & WL_SEAT_CAPABILITY_POINTER) && ptr) {
++    wl_pointer_destroy(ptr);
++    ptr = NULL;
++  }
++}
++
++static const struct wl_seat_listener seat_listener = {.capabilities =
++                                                          seat_capabilities};
++
+ static void setup_keyboard(void) {
+   if (!keyboard_mgr || !seat || !keymap)
+     return;
+@@ -1988,7 +2280,7 @@
          if (e->len && !strcmp(e->name, "tinyhat-focus"))
            read_focus();
        } else {
@@ -263,7 +692,16 @@
        }
        p += sizeof *e + e->len;
      }
-@@ -2048,7 +2103,7 @@
+@@ -2031,6 +2323,8 @@
+                     "virtual pointer or virtual keyboard support\n");
+     return 1;
+   }
++  wl_seat_add_listener(seat, &seat_listener, NULL);
++  opacity_load();
+   xkb = xkb_context_new(XKB_CONTEXT_NO_FLAGS);
+   keymap_load();
+   vpointer =
+@@ -2048,7 +2342,7 @@
    notify_fd = inotify_init1(IN_NONBLOCK | IN_CLOEXEC);
    inotify_add_watch(notify_fd, "/dev/input", IN_CREATE | IN_DELETE | IN_ATTRIB);
    runtime_wd = inotify_add_watch(notify_fd, rt, IN_MOVED_TO | IN_CLOSE_WRITE);
