@@ -3,7 +3,11 @@
 ### For 1.0.13
 
 - [ ] Make 32-bit Windows programs that import `api-ms-win-crt-*` (UCRT) start on aarch64 with `tinywine`.
-- [ ] Add support for RG351v.
+- [ ] Add support for RG351v. Remove PCIe support and PC hardware support from its kernel (NVMe, SATA, HDA and PCI sound,
+      ACPI, vmwgfx, PCI Ethernet), and the Broadcom firmware if the device does not need it.
+- [ ] Add the Ultima engines and data files back to ScummVM.
+- [ ] Build Algernon with gccgo and `-Os`, to save space. It may need patches, or some parts left out.
+- [ ] Build the Windows code in Wine with clang instead of mingw gcc, then test games on all platforms.
 - [ ] Let dwl decorate Wine windows. Patch winewayland to hide the Wine-drawn caption and border (keeping menu bars),
       like winex11's `Decorated` mode, with a registry switch to get the Wine caption back. win32u already does the
       work (`get_visible_rect`, `decorated_mode` from `HKCU\Software\Wine\X11 Driver` "Decorated", also per app
@@ -21,6 +25,7 @@
 
 ### For 1.0.14
 
+- [ ] Add full support for Chinese, including the Asian fonts for ScummVM (38 MB).
 - [ ] Add a creative hub web page, where users can browse, run, vote for and share
       programs for SNES, C64, TIC80 etc, with a C+GTK4 application for browsing,
       downloading and running them. Perhaps using an existing page like [itch.io](https://itch.io)?
@@ -37,6 +42,8 @@
 
 ### Issues that should be fixed, packaged and/or reported upsteam
 
+- [ ] Move `run-dir.patch` to tinyhat-bootsplash and tag a new version.
+- [ ] Let the ZSNES Makefile use `$SYSROOT` when cross-compiling with clang, which has no `-print-sysroot`.
 - [ ] Report all issues found in Arch Linux packages, as part of creating Tiny Hat, upstream.
 - [ ] python-pyxel with thin LTO on i586 without SSE fails in LLVM (Rust 1.99.1) with "Do not know how to split this
       operator's operand!"; the TINYBUILD sets CARGO_PROFILE_RELEASE_LTO=false. Reduce it to a small test case and
