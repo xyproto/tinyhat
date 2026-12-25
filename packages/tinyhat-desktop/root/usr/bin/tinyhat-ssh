@@ -1,9 +1,40 @@
 #!/bin/sh
+default_password() {
+	printf 'tinyhat\0' | unix_chkpwd "$(id -un)" nullok 2>/dev/null
+}
+at_boot() {
+	[ -f /var/lib/tinyhat/ssh-at-boot ] || systemctl -q is-enabled dropbear.service 2>/dev/null
+}
+if [ "${1-}" = --at-boot ]; then
+	if at_boot; then
+		tinyhat-root --why "Not starting the SSH server at boot." sh -c 'rm -f /var/lib/tinyhat/ssh-at-boot && systemctl disable dropbear.service && tinyhat-firewall deny 22 && { ! systemctl -q is-active dropbear.service || tinyhat-firewall open 22; }' >/dev/null 2>&1 ||
+			exec tinyhat-notice "The SSH server still starts at boot" 6
+		tinyhat-status --refresh
+		exec tinyhat-notice "The SSH server does not start at boot" 6
+	fi
+	if [ "$(findmnt -no FSTYPE /)" = overlay ] && ! mountpoint -q /persist; then
+		exec tinyhat-notice "Nothing is saved on this system, so the SSH server can not start at boot" 8
+	fi
+	if default_password; then
+		tinyhat-password --why "The SSH server will start at every boot, and then
+everyone on the network can try to log in.
+
+Please choose a new password first.
+The current password is: tinyhat"
+		! default_password || exec tinyhat-notice "The SSH server does not start at boot, since the password is still the default" 8
+	fi
+	tinyhat-root --why "Starting the SSH server at boot." sh -c 'systemctl enable dropbear.service && tinyhat-firewall allow 22 && : >/var/lib/tinyhat/ssh-at-boot' >/dev/null 2>&1 ||
+		exec tinyhat-notice "Could not make the SSH server start at boot" 6
+	tinyhat-status --refresh
+	exec tinyhat-notice "The SSH server starts at boot" 6
+fi
 if systemctl -q is-active dropbear.service; then
 	tinyhat-root --why "Stopping the SSH server." sh -c 'systemctl stop dropbear.service; tinyhat-firewall close 22' || exec tinyhat-notice "The SSH server is still running" 6
 	tinyhat-status --refresh
-	tinyhat-notice "SSH server stopped" 6
-	exit 0
+	if at_boot; then
+		exec tinyhat-notice "SSH server stopped, but it starts at the next boot" 6
+	fi
+	exec tinyhat-notice "SSH server stopped" 6
 fi
 tinyhat-root --why "Starting the SSH server." sh -c 'systemctl start dropbear.service && tinyhat-firewall open 22' || exec tinyhat-notice "The SSH server could not be started" 6
 tinyhat-status --refresh

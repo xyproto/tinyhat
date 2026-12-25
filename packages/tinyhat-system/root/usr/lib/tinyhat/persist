@@ -408,3 +408,6 @@ if [ -f /persist/login-required ]; then
     : >/etc/tinyhat/login-required
 fi
 /usr/lib/tinyhat/doas-policy || msg "could not update /etc/doas.conf"
+if [ -f /var/lib/tinyhat/ssh-at-boot ]; then
+    systemctl start --no-block dropbear.service
+fi
