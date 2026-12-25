@@ -42,7 +42,8 @@ mountpoint -q "$dir" && dir=/media/${name}_${dev##*/}
 what="USB stick"
 case ${dev##*/}:$(readlink -f "/sys/class/block/${dev##*/}") in
 sr*) what=CD ;;
-*/usb* | */mmc*) ;;
+*/mmc*) what="SD card" ;;
+*/usb*) ;;
 *) what="Hard disk" ;;
 esac
 if [ "$host" = 1 ]; then
