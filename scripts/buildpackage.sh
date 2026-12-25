@@ -59,6 +59,21 @@ while :; do
 done
 dir=$(readlink -f "$1")
 shift
+base=${dir##*/}
+work=$top/build/chroot/$arch-$base
+[ -z "$cross" ] || work=$top/build/chroot/cross-$base
+[ -z "$cross" ] || [ "$arch" = i486 ] || work=$top/build/chroot/cross-$arch-$base
+[ -z "$bootstrap" ] || work=$top/build/chroot/boot-$base
+while :; do
+  mkdir -p "$work"
+  { exec 6< "$work"; } 2> /dev/null || continue
+  if ! flock -n 6; then
+    echo "$base ($arch): waiting for another build of the same package" >&2
+    flock 6
+  fi
+  [ ! "$work" -ef /proc/self/fd/6 ] || break
+done
+ownwork=1
 started=$(date +%s)
 result=failed
 setstate() {
@@ -102,19 +117,14 @@ finish() {
 }
 trap 'finish $?' EXIT
 trap 'exit 143' TERM INT HUP
-base=${dir##*/}
 [ -f "$dir/TINYBUILD" ] || { echo "$0: no TINYBUILD in $dir" >&2; exit 1; }
 themeenv=$(python3 "$top/scripts/distro.py" theme-env "$base")
 seed=$top/build/buildroot
 repo=$top/build/repo
 boot=$top/build/bootstrap
 dest=$repo
-work=$top/build/chroot/$arch-$base
-[ -z "$cross" ] || work=$top/build/chroot/cross-$base
-[ -z "$cross" ] || [ "$arch" = i486 ] || work=$top/build/chroot/cross-$arch-$base
 if [ -n "$bootstrap" ]; then
   dest=$boot
-  work=$top/build/chroot/boot-$base
 fi
 epoch=${SOURCE_DATE_EPOCH:?is not set; make, build.sh and scripts/rebuild.sh set it}
 tc=x86_64-pc-linux-gnux32
@@ -374,8 +384,7 @@ if [ -n "$crosscc" ] && { [ ! -x "$top/build/cross-cc/launch" ] || [ "$top/scrip
 fi
 
 chmod -R u+rwX "$work" 2> /dev/null || true
-rm -rf "$work"
-ownwork=1
+find "$work" -mindepth 1 -delete
 mkdir -p "$work/upper" "$work/ovl" "$work/pkg"
 cp -rL "$dir" "$work/pkg/$base"
 
@@ -409,7 +418,7 @@ if [ "${TINYHAT_DISTCC:-0}" = 1 ]; then
     flock 7
     if f=$(stale); then
       echo "$base ($arch): $f is newer than the compilers on the distcc server, copying them there again"
-      if ! "$top/scripts/distcc.sh" start > "$top/build/distcc/refresh.log" 2>&1; then
+      if ! "$top/scripts/distcc.sh" start > "$top/build/distcc/refresh.log" 2>&1 6<&-; then
         echo "$base ($arch): compiling here, distcc could not restart (build/distcc/refresh.log)"
         distcc=
       fi
@@ -426,7 +435,7 @@ fi
 sandbox() {
   tries=0
   while :; do
-    if bwrap_run "$@" 9>&2 2> "$work/bwrap.err"; then
+    if bwrap_run "$@" 9>&2 2> "$work/bwrap.err" 6<&-; then
       return 0
     else
       rc=$?

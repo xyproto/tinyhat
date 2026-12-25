@@ -17,10 +17,6 @@ block=$(awk -v t="build $out:" 'index($0, t) == 1 { on = 1; next } on && /^  / {
 [ -n "$block" ] || { echo "rebuild.sh: build/pkgs.ninja has no build $out" >&2; exit 1; }
 name=$(printf '%s\n' "$block" | sed -n 's/^  name = //p')
 args=$(printf '%s\n' "$block" | sed -n 's/^  args = //p')
-if pgrep -f -- "--name $name " > /dev/null; then
-	echo "rebuild.sh: $name is being built right now" >&2
-	exit 1
-fi
 cpus=$(nproc)
 export SOURCE_DATE_EPOCH=${SOURCE_DATE_EPOCH:-$(git log -1 --format=%ct)}
 export TINYHAT_VERSION=$(sed -n 's/^VERSION := //p' Makefile)
