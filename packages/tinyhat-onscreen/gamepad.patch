@@ -1,5 +1,5 @@
 --- a/tinyhat-onscreen.c	2026-12-24 14:59:20.741922157 +0100
-+++ b/tinyhat-onscreen.c	2026-12-24 22:34:25.748289457 +0100
++++ b/tinyhat-onscreen.c	2026-12-25 10:25:46.413824308 +0100
 @@ -36,7 +36,10 @@
    ACT_LAYOUT = -5,
    ACT_BREAK = -6,
@@ -75,7 +75,7 @@
                                     ROW(row4_prog)};
  static const rowdef rows_c64[] = {ROW(row_game), ROW(row_c64), ROW(row0),
                                    ROW(row1),     ROW(row2),    ROW(row3),
-@@ -173,6 +190,9 @@
+@@ -173,11 +190,14 @@
      {"zx", "ZX Spectrum", rows_zx, SDL_arraysize(rows_zx)},
  };
  static int layout;
@@ -85,6 +85,12 @@
  
  static void layout_load(void);
  
+ static const char *default_items[] = {
+-    "tinysurf",         "tinyhat-dosbox", "tinyhat-play",  "tinyhat-mgba",
++    "tinysurf",         "tinyhat-dosbox", "tinyhat-play",  "littlegptracker",
+     "tinyhat-terminal", "tinyhat-files",  "tinyhat-games", "tinyhat-editor"};
+ 
+ static struct wl_display *dpy;
 @@ -195,7 +215,8 @@
  static struct zwlr_layer_surface_v1 *layer_surface;
  static int surf_w, surf_h, surf_scale = 1, configured;
@@ -108,7 +114,7 @@
  static int extra_key[SDL_GAMEPAD_BUTTON_COUNT];
  static uint64_t pad_use_checked;
  static int pad_use_cached;
-+enum { KEEP, CLOSING, TAKEN };
++enum { KEEP, CLOSING, TAKEN, SWITCHING, SWITCHED };
 +static int control;
 +static uint64_t control_until;
  
@@ -267,7 +273,13 @@
    repeat_dir = -1;
  }
  
-@@ -966,16 +1076,32 @@
+@@ -961,21 +1071,37 @@
+     hotkey(KEY_LEFTALT, KEY_LEFTSHIFT, 0, KEY_W);
+     break;
+   case WIN_TITLEBARS:
+-    hotkey(KEY_LEFTMETA, KEY_LEFTSHIFT, 0, KEY_T);
++    hotkey(KEY_LEFTALT, KEY_LEFTSHIFT, 0, KEY_T);
+     break;
    }
  }
  
@@ -365,7 +377,16 @@
      draw();
    }
  }
-@@ -1146,6 +1293,8 @@
+@@ -1137,6 +1284,8 @@
+   return found;
+ }
+ 
++static int env_has(int pid, const char *var);
++
+ static int owns_pad(int pid) {
+   return is_wine(pid) || maps_sdl(pid) || fds_use_pad(pid);
+ }
+@@ -1146,6 +1295,8 @@
      return 0;
    if (focus_game)
      return 1;
@@ -374,15 +395,48 @@
    uint64_t t = now_ms();
    if (pad_use_checked && t - pad_use_checked < 2000)
      return pad_use_cached;
-@@ -1324,6 +1473,7 @@
+@@ -1189,13 +1340,14 @@
+   }
+   pad_use_cached = 0;
+   for (int i = 0; i < n && !pad_use_cached; i++)
+-    if (mark[i])
++    if (mark[i] && (pids[i] == focus_pid ||
++                    (control != SWITCHED && !env_has(pids[i], "TINYHAT_GAME=1"))))
+       pad_use_cached = owns_pad(pids[i]);
+   pad_use_checked = t;
+   return pad_use_cached;
+ }
+ 
+-static int env_padkeys(int pid) {
++static int env_has(int pid, const char *var) {
+   char path[64];
+   snprintf(path, sizeof path, "/proc/%d/environ", pid);
+   FILE *f = fopen(path, "r");
+@@ -1206,7 +1358,7 @@
+   fclose(f);
+   buf[n] = '\0';
+   for (size_t i = 0; i < n; i += strlen(buf + i) + 1)
+-    if (!strcmp(buf + i, "TINYHAT_PAD=keys"))
++    if (!strcmp(buf + i, var))
+       return 1;
+   return 0;
+ }
+@@ -1324,9 +1476,13 @@
      fclose(f);
    }
    if (pid != focus_pid) {
-+    control = control == CLOSING && now_ms() < control_until ? TAKEN : KEEP;
++    control = now_ms() >= control_until ? KEEP
++              : control == CLOSING      ? TAKEN
++              : control == SWITCHING    ? SWITCHED
++                                        : KEEP;
      pad_use_checked = 0;
      padkeys_release();
-     focus_padkeys = pid > 0 && env_padkeys(pid);
-@@ -1346,7 +1496,8 @@
+-    focus_padkeys = pid > 0 && env_padkeys(pid);
++    focus_padkeys = pid > 0 && env_has(pid, "TINYHAT_PAD=keys");
+     env_extra_keys(pid);
+   }
+   focus_pid = pid;
+@@ -1346,7 +1502,8 @@
        fabsf(lx) > DEADZONE || fabsf(ly) > DEADZONE || fabsf(ry) > DEADZONE;
    int held = dpad[0] || dpad[1] || dpad[2] || dpad[3];
    if (mode == KEYS)
@@ -392,7 +446,7 @@
    if (mode == MENU)
      return 0;
    return held || sticks;
-@@ -1361,7 +1512,7 @@
+@@ -1361,7 +1518,7 @@
  
  static void rearm(void) {
    int ms = motion_wanted()     ? TICK_MS
@@ -401,7 +455,7 @@
             : need_polling()    ? 33
                                 : 0;
    struct itimerspec it = {0};
-@@ -1428,6 +1579,11 @@
+@@ -1428,6 +1585,11 @@
    if (mode == KEYS) {
      int dir = held_dir();
      uint64_t t = now_ms();
@@ -413,7 +467,7 @@
      if (dir < 0) {
        repeat_dir = -1;
      } else if (dir != repeat_dir) {
-@@ -1445,13 +1601,13 @@
+@@ -1445,13 +1607,13 @@
    double dx = (dpad[3] - dpad[2]) + shape(lx),
           dy = (dpad[1] - dpad[0]) + shape(ly);
    if (dx != 0 || dy != 0) {
@@ -431,7 +485,7 @@
      zwlr_virtual_pointer_v1_motion(vpointer, (uint32_t)now_ms(),
                                     wl_fixed_from_double(dx * v),
                                     wl_fixed_from_double(dy * v));
-@@ -1461,7 +1617,7 @@
+@@ -1461,7 +1623,7 @@
    }
    uint64_t t = now_ms();
    for (int i = 0; i < 2; i++)
@@ -440,7 +494,7 @@
          t >= shoulder_at[i]) {
        shoulder_at[i] = t + 90;
        scroll_steps(i ? 1 : -1);
-@@ -1480,10 +1636,19 @@
+@@ -1480,10 +1642,19 @@
  }
  
  static void shoulder(int i, int down) {
@@ -462,7 +516,7 @@
               !shoulder_key(i) &&
               now_ms() < shoulder_at[i] && pointer_allowed() && vpointer) {
      scroll_steps(i ? 1 : -1);
-@@ -1498,6 +1663,29 @@
+@@ -1498,6 +1669,29 @@
    return NULL;
  }
  
@@ -492,7 +546,7 @@
  static void pad_added(SDL_JoystickID id) {
    if (npads >= MAXPADS || find_pad(id))
      return;
-@@ -1509,6 +1697,8 @@
+@@ -1509,6 +1703,8 @@
    p->gp = gp;
    p->id = id;
    p->fd = -1;
@@ -501,7 +555,7 @@
    const char *path = SDL_GetGamepadPath(gp);
    if (path) {
      snprintf(p->path, sizeof p->path, "%s", path);
-@@ -1561,10 +1751,7 @@
+@@ -1561,10 +1757,7 @@
      lx = ly = rx = ry = 0;
      start_down = back_down = combo = 0;
      shoulder_down[0] = shoulder_down[1] = 0;
@@ -513,7 +567,7 @@
      if (mode != IDLE)
        close_overlay();
      wl_display_flush(dpy);
-@@ -1740,8 +1927,14 @@
+@@ -1740,8 +1933,14 @@
    default:
      break;
    }
@@ -528,7 +582,7 @@
      if (mode == KEYS)
        close_overlay();
      else
-@@ -1802,12 +1995,18 @@
+@@ -1802,12 +2001,18 @@
      else if ((role == RB || b == SDL_GAMEPAD_BUTTON_START) && menu_sel >= 0) {
        item it = items[menu_sel];
        close_overlay();
@@ -548,7 +602,7 @@
      } else if ((role == RA || role == RY) && window_menu) {
        load_items();
        menu_sel = -1;
-@@ -1852,6 +2051,7 @@
+@@ -1852,6 +2057,7 @@
    if (app_owns_pad())
      return;
    if (role == RY) {
@@ -556,7 +610,7 @@
      load_items();
      menu_sel = -1;
      open_overlay(MENU);
-@@ -1860,7 +2060,7 @@
+@@ -1860,7 +2066,7 @@
    }
  }
  
@@ -565,22 +619,25 @@
    float v = value / 32767.0f;
    switch (a) {
    case SDL_GAMEPAD_AXIS_LEFTX:
-@@ -1875,6 +2075,14 @@
+@@ -1875,6 +2081,17 @@
    case SDL_GAMEPAD_AXIS_RIGHTY:
      ry = v;
      break;
 +  case SDL_GAMEPAD_AXIS_LEFT_TRIGGER:
 +  case SDL_GAMEPAD_AXIS_RIGHT_TRIGGER: {
 +    int i = a == SDL_GAMEPAD_AXIS_RIGHT_TRIGGER, down = v > 0.5f;
-+    if (p->handheld && down && !p->trigger[i])
++    if (p->handheld && down && !p->trigger[i]) {
++      take_control();
++      control = SWITCHING;
 +      handheld_hotkey(KEY_LEFTALT, i ? 0 : KEY_LEFTSHIFT, KEY_TAB);
++    }
 +    p->trigger[i] = down;
 +    return;
 +  }
    default:
      return;
    }
-@@ -1916,9 +2124,12 @@
+@@ -1916,9 +2133,12 @@
          button(p, (SDL_GamepadButton)e.gbutton.button, e.gbutton.down);
        break;
      }
@@ -595,7 +652,7 @@
      default:
        break;
      }
-@@ -1958,6 +2169,87 @@
+@@ -1958,6 +2178,87 @@
  static const struct wl_registry_listener registry_listener = {
      .global = registry_global, .global_remove = registry_remove};
  
@@ -683,7 +740,7 @@
  static void setup_keyboard(void) {
    if (!keyboard_mgr || !seat || !keymap)
      return;
-@@ -1988,7 +2280,7 @@
+@@ -1988,7 +2289,7 @@
          if (e->len && !strcmp(e->name, "tinyhat-focus"))
            read_focus();
        } else {
@@ -692,7 +749,7 @@
        }
        p += sizeof *e + e->len;
      }
-@@ -2031,6 +2323,8 @@
+@@ -2031,6 +2332,8 @@
                      "virtual pointer or virtual keyboard support\n");
      return 1;
    }
@@ -701,7 +758,7 @@
    xkb = xkb_context_new(XKB_CONTEXT_NO_FLAGS);
    keymap_load();
    vpointer =
-@@ -2048,7 +2342,7 @@
+@@ -2048,7 +2351,7 @@
    notify_fd = inotify_init1(IN_NONBLOCK | IN_CLOEXEC);
    inotify_add_watch(notify_fd, "/dev/input", IN_CREATE | IN_DELETE | IN_ATTRIB);
    runtime_wd = inotify_add_watch(notify_fd, rt, IN_MOVED_TO | IN_CLOSE_WRITE);
