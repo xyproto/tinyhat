@@ -255,7 +255,7 @@ def main():
             if not os.path.exists(sock):
                 continue
             monitor(sock, f"screendump {shot}")
-            if k in PI_MACHINE and os.path.exists(serial) and re.search(r"Started .*Session \S+ of User", open(serial, errors="replace").read()):
+            if k in PI_MACHINE and os.path.exists(serial) and re.search(r"Started .*(Session \S+ of User|Tiny Hat desktop)", open(serial, errors="replace").read()):
                 ok = True
                 up = int(time.time() - start)
                 break
@@ -305,7 +305,7 @@ def main():
         if os.path.exists(f) and shutil.which("magick"):
             subprocess.run(["magick", f, f[:-4] + ".png"])
     if ok:
-        reached = "the autologin session" if k in PI_MACHINE else "the serial login prompt" if login_only else "the desktop"
+        reached = "the start of the desktop session" if k in PI_MACHINE else "the serial login prompt" if login_only else "the desktop"
         print(f"qemutest: {label} reached {reached} in {up} s (screenshot and serial log in build/qmt)")
         if k == "rpi3":
             log = open(serial, errors="replace").read()
