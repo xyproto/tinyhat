@@ -3318,6 +3318,85 @@ static void pick_start_dir(const char *filename)
 	g_free(cwd);
 }
 
+static const char *msg_text = "", *msg_ok, *msg_cancel, *msg_extra;
+static gboolean msg_question;
+
+static void on_message_ok(GtkButton *b, gpointer data)
+{
+	(void)b;
+	(void)data;
+	pick_status = 0;
+	gtk_window_destroy(GTK_WINDOW(win));
+}
+
+static void on_message_extra(GtkButton *b, gpointer data)
+{
+	(void)b;
+	(void)data;
+	puts(msg_extra);
+	gtk_window_destroy(GTK_WINDOW(win));
+}
+
+static void on_message(GApplication *app, gpointer data)
+{
+	(void)data;
+	win = gtk_application_window_new(GTK_APPLICATION(app));
+	gtk_window_set_title(GTK_WINDOW(win), pick_title);
+	gtk_window_set_resizable(GTK_WINDOW(win), FALSE);
+	auto box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 20);
+	gtk_widget_set_margin_top(box, 20);
+	gtk_widget_set_margin_bottom(box, 16);
+	gtk_widget_set_margin_start(box, 20);
+	gtk_widget_set_margin_end(box, 20);
+	gtk_window_set_child(GTK_WINDOW(win), box);
+	auto label = gtk_label_new(msg_text);
+	gtk_label_set_wrap(GTK_LABEL(label), TRUE);
+	gtk_label_set_xalign(GTK_LABEL(label), 0);
+	gtk_label_set_max_width_chars(GTK_LABEL(label), 56);
+	gtk_box_append(GTK_BOX(box), label);
+	GtkWidget *ok;
+	if (msg_question) {
+		auto cancel = button_row(box, msg_cancel ? msg_cancel : "_No", msg_ok ? msg_ok : "_Yes", &ok);
+		g_signal_connect_swapped(cancel, "clicked", G_CALLBACK(gtk_window_destroy), win);
+		if (msg_extra) {
+			auto extra = gtk_button_new_with_label(msg_extra);
+			g_signal_connect(extra, "clicked", G_CALLBACK(on_message_extra), NULL);
+			gtk_box_insert_child_after(GTK_BOX(gtk_widget_get_parent(cancel)), extra, cancel);
+		}
+	} else {
+		ok = button_row(box, msg_ok ? msg_ok : "_OK", NULL, NULL);
+	}
+	g_signal_connect(ok, "clicked", G_CALLBACK(on_message_ok), NULL);
+	auto k = gtk_event_controller_key_new();
+	g_signal_connect(k, "key-pressed", G_CALLBACK(on_escape), win);
+	gtk_widget_add_controller(win, k);
+	gtk_window_set_default_widget(GTK_WINDOW(win), ok);
+	gtk_window_set_focus(GTK_WINDOW(win), ok);
+	gtk_window_present(GTK_WINDOW(win));
+}
+
+static int parse_message(int argc, char **argv)
+{
+	for (int i = 1; i < argc; i++) {
+		int r;
+		if (!strcmp(argv[i], "--question"))
+			msg_question = TRUE;
+		else if (strcmp(argv[i], "--info")) {
+			if (!((r = pick_value(argc, argv, &i, "--text", &msg_text)) || (r = pick_value(argc, argv, &i, "--title", &pick_title)) ||
+			      (r = pick_value(argc, argv, &i, "--ok-label", &msg_ok)) || (r = pick_value(argc, argv, &i, "--cancel-label", &msg_cancel)) ||
+			      (r = pick_value(argc, argv, &i, "--extra-button", &msg_extra)))) {
+				fprintf(stderr, "tinyhat-files: unsupported option for a message: %s\n", argv[i]);
+				return 2;
+			}
+			if (r < 0)
+				return 2;
+		}
+	}
+	if (!pick_title)
+		pick_title = msg_question ? "Question" : "Information";
+	return 0;
+}
+
 static int parse_picker(int argc, char **argv)
 {
 	const char *filename = NULL, *filter = NULL;
@@ -3359,11 +3438,12 @@ static int parse_picker(int argc, char **argv)
 
 int main(int argc, char **argv)
 {
-	for (int i = 1; i < argc; i++)
+	gboolean message = argc > 1 && (!strcmp(argv[1], "--info") || !strcmp(argv[1], "--question"));
+	for (int i = 1; i < argc && !message; i++)
 		if (!strcmp(argv[i], "--file-selection"))
 			picker = TRUE;
-	if (picker) {
-		int r = parse_picker(argc, argv);
+	if (picker || message) {
+		int r = message ? parse_message(argc, argv) : parse_picker(argc, argv);
 		if (r)
 			return r;
 		if (!gtk_init_check()) {
@@ -3372,10 +3452,10 @@ int main(int argc, char **argv)
 		}
 		argc = 1;
 	}
-	auto app = gtk_application_new("org.tinyhat.Files", picker ? G_APPLICATION_NON_UNIQUE : G_APPLICATION_NON_UNIQUE | G_APPLICATION_HANDLES_OPEN);
-	g_signal_connect(app, "activate", G_CALLBACK(on_activate_app), NULL);
+	auto app = gtk_application_new("org.tinyhat.Files", picker || message ? G_APPLICATION_NON_UNIQUE : G_APPLICATION_NON_UNIQUE | G_APPLICATION_HANDLES_OPEN);
+	g_signal_connect(app, "activate", message ? G_CALLBACK(on_message) : G_CALLBACK(on_activate_app), NULL);
 	g_signal_connect(app, "open", G_CALLBACK(on_open), NULL);
 	int status = g_application_run(G_APPLICATION(app), argc, argv);
 	g_object_unref(app);
-	return picker ? pick_status : status;
+	return picker || message ? pick_status : status;
 }

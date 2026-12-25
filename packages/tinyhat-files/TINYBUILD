@@ -1,13 +1,13 @@
 pkgname = tinyhat-files
 pkgver = 1
-pkgrel = 6
+pkgrel = 7
 pkgdesc = 'Tiny Hat File Manager'
 arch = i486 i686 x86_64 x86_64_v3 aarch64
 url = https://github.com/xyproto/tinyhat
 license = BSD-3-Clause
 depends = gtk4 libarchive tinyhat-extract
 source = tinyhat-files.c
-sha256sums = 623a7acecd15b000a77d7f99ae5b91a856b868d2825f00febf0275e0ba2f0665
+sha256sums = 22b07d8e0bf172f7d7c5443c45226d7707373e02f7eca2d2e61bbb106e1cbcd0
 
 build {
     $CC -std=c23 $CFLAGS $(pkg-config --cflags gtk4 | string split -n ' ') -o tinyhat-files tinyhat-files.c $LDFLAGS $(pkg-config --libs gtk4 | string split -n ' ')
