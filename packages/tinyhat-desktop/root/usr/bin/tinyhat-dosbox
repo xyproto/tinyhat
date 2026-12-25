@@ -149,6 +149,7 @@ if [ -n "$prog" ]; then
 		if [ -n "$setup" ]; then
 			session "$home:" "$cdline" "$(dos_cmd "$setup")" "exit"
 			TINYHAT_PAD=keys nice -n -5 dosbox-x "$@"
+			tinyhat-notice "Setup is done, starting $name" 5
 		fi
 	fi
 	cands=$name
@@ -181,6 +182,7 @@ if [ -n "$prog" ]; then
 		[ -e "$done_dir/DONE" ] && [ $(($(date +%s) - t)) -lt 8 ] || { rm -f "$done_dir/DONE"; exit 1; }
 	done && {
 		rm -f "$done_dir/DONE"
+		[ -z "${TINYHAT_DOS_ASK-}" ] || exit 3
 		session "$home:" "$cdline" "echo." "echo The game did not keep running. Type DIR to see its files, and a program name to start one." "echo."
 		exec nice -n -5 dosbox-x "$@"
 	}
