@@ -34,7 +34,7 @@ The supported platforms right now are:
 
 | Tiny Hat i686                                                                           | Tiny Hat x86_64                                                                             | Tiny Hat aarch64                                                                                 |
 |----------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------|
-| <img width="1280" height="800" alt="Tiny Hat 1.0.9 on i686" src="img/tinyhat-i686-1.0.9.png" /> | <img width="1280" height="800" alt="Tiny Hat 1.0.9 on x86_64" src="img/tinyhat-x86_64-1.0.9.png" /> | <img width="1280" height="800" alt="Tiny Hat 1.0.9 on ARM" src="img/tinyhat-aarch64-1.0.9.png" /> |
+| <img width="1280" height="800" alt="Tiny Hat 1.0.12 on i686" src="img/tinyhat-i686-1.0.12.png" /> | <img width="1280" height="800" alt="Tiny Hat 1.0.12 on x86_64" src="img/tinyhat-x86_64-1.0.12.png" /> | <img width="1280" height="800" alt="Tiny Hat 1.0.12 on ARM" src="img/tinyhat-aarch64-1.0.12.png" /> |
 
 
 ### Goals
@@ -163,5 +163,5 @@ See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ### General
 
-* Version: 1.0.12
+* Version: 1.0.13
 * License: BSD-3
