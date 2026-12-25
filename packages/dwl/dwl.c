@@ -112,7 +112,10 @@
 #define LISTEN(E, L, H)         wl_signal_add((E), ((L)->notify = (H), (L)))
 #define LISTEN_STATIC(E, H)     do { struct wl_listener *_l = ecalloc(1, sizeof(*_l)); _l->notify = (H); wl_signal_add((E), _l); } while (0)
 #define TEXTW(mon, text)        (drwl_font_getwidth(mon->drw, text) + mon->lrpad)
-#define MENUW(mon)              ((mon)->b.height * 3 / 2)
+#define SMALL(mon)              (MAX((mon)->m.width, (mon)->m.height) < 1000)
+#define MENUW(mon)              ((mon)->b.height * (SMALL(mon) ? 5 : 6) / 4)
+#define LAYOUTW(mon)            ((mon)->b.height * (SMALL(mon) ? 5 : 6) / 4)
+#define TAGW(mon, text)         (TEXTW(mon, text) - (SMALL(mon) ? (mon)->lrpad / 2 : 0))
 
 /* enums */
 enum { SchemeNorm, SchemeSel, SchemeUrg, SchemeTask, SchemeTaskSel, SchemeTaskHover, SchemeTaskMin, SchemeStatus }; /* color schemes */
@@ -2230,6 +2233,7 @@ arrangelayers(Monitor *m)
 		arrangelayer(m, &m->layers[i], &usable_area, 1);
 
 	if (!wlr_box_equal(&usable_area, &m->w)) {
+		static int wassmall;
 		const char *runtime = getenv("XDG_RUNTIME_DIR");
 		char path[PATH_MAX];
 		FILE *f;
@@ -2238,6 +2242,10 @@ arrangelayers(Monitor *m)
 				&& (f = fopen(path, "w"))) {
 			fprintf(f, "%d %d\n", m->w.width - 2 * (int)borderpx, m->w.height - 2 * (int)borderpx);
 			fclose(f);
+			if (SMALL(m) != wassmall) {
+				wassmall = SMALL(m);
+				spawn(&(Arg){.v = (const char *[]){ "tinyhat-status", "--volume", NULL }});
+			}
 		}
 		arrange(m);
 	}
@@ -2483,8 +2491,8 @@ axisnotify(struct wl_listener *listener, void *data)
 		int x = MENUW(m) + m->lrpad / 2;
 		size_t i;
 		for (i = 0; i < LENGTH(tags); i++)
-			x += TEXTW(m, tags[i]);
-		if (cx >= x && cx < x + m->b.height * 3 / 2) {
+			x += TAGW(m, tags[i]);
+		if (cx >= x && cx < x + LAYOUTW(m)) {
 			acc += event->delta;
 			if (fabs(acc) >= 10) {
 				acc = 0;
@@ -2665,7 +2673,7 @@ buttonpress(struct wl_listener *listener, void *data)
 			cx = (cursor->x - selmon->m.x) * selmon->wlr_output->scale;
 			x = MENUW(selmon) + selmon->lrpad / 2;
 			do
-				x += TEXTW(selmon, tags[i]);
+				x += TAGW(selmon, tags[i]);
 			while (cx >= x && ++i < LENGTH(tags));
 			if (cx < MENUW(selmon) + selmon->lrpad / 2) {
 				if (stickgone) {
@@ -2686,7 +2694,7 @@ buttonpress(struct wl_listener *listener, void *data)
 			} else if (i < LENGTH(tags)) {
 				click = ClkTagBar;
 				arg.ui = 1 << i;
-			} else if (cx < x + selmon->b.height * 3 / 2)
+			} else if (cx < x + LAYOUTW(selmon))
 				click = ClkLtSymbol;
 			else if (cx > selmon->b.width - statusw(selmon)) {
 				click = ClkStatus;
@@ -2740,8 +2748,9 @@ buttonpress(struct wl_listener *listener, void *data)
 					spawn(&(Arg){.v = (const char *[]){ "tinyhat-mixer", NULL }});
 					return;
 				}
-				if (event->button == BTN_RIGHT && selmon->sshx1 > selmon->sshx0 && cx >= selmon->sshx0 && cx < selmon->sshx1) {
-					spawn(&(Arg){.v = (const char *[]){ "tinyhat-ssh", NULL }});
+				if ((event->button == BTN_MIDDLE || event->button == BTN_RIGHT)
+						&& selmon->sshx1 > selmon->sshx0 && cx >= selmon->sshx0 && cx < selmon->sshx1) {
+					spawn(&(Arg){.v = (const char *[]){ "tinyhat-ssh", event->button == BTN_RIGHT ? "--at-boot" : NULL, NULL }});
 					return;
 				}
 				if (event->button == BTN_LEFT && selmon->btx1 > selmon->btx0 && cx >= selmon->btx0 && cx < selmon->btx1) {
@@ -4029,7 +4038,9 @@ iconpixel(int kind, int arg, double x, double y)
 			return fg;
 		return 0;
 	case 'K':
-		if (!arg && (d = segdist(x, y, 0.2, 0.97, 1.1, 0.03)) < 0.1)
+		if (arg & 2 && (d = hypot(x - 1.17, y - 0.16)) < 0.2)
+			return d < 0.13 ? 0x9ece6aff : 0;
+		if (!(arg & 1) && (d = segdist(x, y, 0.2, 0.97, 1.1, 0.03)) < 0.1)
 			return d < 0.05 ? fg : 0;
 		if (x >= 0.04 && x < 1.26 && y >= 0.12 && y < 0.88 && !(x >= 0.11 && x < 1.19 && y >= 0.19 && y < 0.81))
 			return fg;
@@ -4292,7 +4303,8 @@ sepw(Monitor *m)
 static int
 icongap(Monitor *m)
 {
-	return MAX(1, (int)drwl_font_getwidth(m->drw, "  ") - (lowdpi(m) ? 3 : 0));
+	int w = drwl_font_getwidth(m->drw, "  ");
+	return MAX(1, SMALL(m) ? w / 2 : w - (lowdpi(m) ? 3 : 0));
 }
 
 static int
@@ -4532,8 +4544,10 @@ statusitems(Monitor *m, int x, char *s, int draw)
 				case 'H': snprintf(t, sizeof(m->tips[0]), "The computer is too hot"); break;
 				case 'K': {
 					const char *addr = strchr(text, ' ');
-					snprintf(t, sizeof(m->tips[0]), "The SSH server is running at %s, right click to stop it%s",
-							addr ? addr + 1 : "localhost", atoi(text) ? "" : " (offline)");
+					snprintf(t, sizeof(m->tips[0]), "SSH server at %s%s, %s boot (middle click to stop, right click to %s)",
+							addr ? addr + 1 : "localhost", atoi(text) & 1 ? "" : " (offline)",
+							atoi(text) & 2 ? "starts at" : "not started at",
+							atoi(text) & 2 ? "not start at boot" : "start at boot");
 					break;
 				}
 				case 'F': snprintf(t, sizeof(m->tips[0]), "Fan: %s (click to change)", text); break;
@@ -6575,7 +6589,7 @@ drawbar(Monitor *m)
 	{
 		int tagw = 0;
 		for (i = 0; i < LENGTH(tags); i++)
-			tagw += TEXTW(m, tags[i]);
+			tagw += TAGW(m, tags[i]);
 		drwl_rect(m->drw, x, 0, tagw, m->b.height, 1, 1);
 		tagscheme[ColFg] = colors[SchemeNorm][ColFg];
 		tagscheme[ColBg] = colors[SchemeNorm][ColBg];
@@ -6586,7 +6600,7 @@ drawbar(Monitor *m)
 		}
 	}
 	for (i = 0; i < LENGTH(tags); i++) {
-		w = TEXTW(m, tags[i]);
+		w = TAGW(m, tags[i]);
 		if (m->tagset[m->seltags] & 1 << i && !(urg & 1 << i)) {
 			drawroundtag(m, x, w, tags[i]);
 			x += w;
@@ -6594,14 +6608,14 @@ drawbar(Monitor *m)
 		}
 		drwl_setscheme(m->drw, m->tagset[m->seltags] & 1 << i ? colors[SchemeSel]
 			: urg & 1 << i ? colors[SchemeNorm] : tagscheme);
-		drwl_text(m->drw, x, 0, w, m->b.height, m->lrpad / 2, tags[i], urg & 1 << i);
+		drwl_text(m->drw, x, 0, w, m->b.height, (w - (int)drwl_font_getwidth(m->drw, tags[i])) / 2, tags[i], urg & 1 << i);
 		if (occ & 1 << i)
 			drwl_rect(m->drw, x + boxs, boxs, boxw, boxw,
 				m == selmon && c && c->tags & 1 << i,
 				urg & 1 << i);
 		x += w;
 	}
-	w = m->b.height * 3 / 2;
+	w = LAYOUTW(m);
 	drawlayout(m, x, w);
 	x += w;
 
