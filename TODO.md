@@ -2,8 +2,6 @@
 
 ### For 1.0.13
 
-- [ ] Show only the time in the status bar on small screens.
-- [ ] Place the status icons closer together on small screens.
 - [ ] Show the full text of notices on small screens.
 - [ ] Build the display drivers into the rg351v kernel, so that the boot animation shows.
 - [ ] Remove drivers for PC hardware from the rg351v kernel.
@@ -17,18 +15,24 @@
 - [ ] Show tidy names in the ROM browser, and versions of the same game as one entry.
 - [ ] Offer to open the ROM browser when a card with games is inserted.
 - [ ] Add the m8c frontend for the Dirtywave M8.
+- [ ] Update mGBA to 0.11.0 and include the debugger.
 - [ ] Add the Ultima engines and data files back to ScummVM.
 - [ ] Let Orbiton save automatically in book mode.
-- [ ] Move the status messages at the bottom of Orbiton in book mode up by one line.
 - [ ] Let `Alt+Shift+W` quit programs in the console modes too.
+- [ ] Start the SSH server after a restart, when the restart was ordered over SSH.
 - [ ] Build gcc for i686 in one stage instead of three.
-- [ ] Lock the build directory of a package while it is being built.
+- [ ] Check the Arch compatibility once for all ARM images, since they share the same packages.
+- [ ] Compress the common part of the ARM images only once.
+- [ ] Let keyboard games use the gamepad, with sensible default keys.
+- [ ] Let users change which key a gamepad button sends, per game, from the Start+Select menu.
+- [ ] Add a small on screen keyboard with only numbers.
+- [ ] Let the arrow keys change the angle and speed in Ape Toss.
 
 ### For 1.0.14
 
 - [ ] Add a `rk3566` edition for the Anbernic RG353, RG503 and RG ARC.
 - [ ] Add a `rg351pm` edition for the Anbernic RG351P and RG351M.
-- [ ] Add a `rpi2w_gpi1` edition for the Raspberry Pi Zero 2 W in a GPi Case 1.
+- [ ] Add a `gpi1` edition for the Raspberry Pi Zero 2 W in a GPi Case 1.
 - [ ] Make the menus and the on screen keyboard fit 320x240.
 - [ ] Build the Windows code in Wine with clang.
 - [ ] Let dwl draw the title bars of Wine windows.
@@ -37,6 +41,10 @@
 - [ ] Support Chinese, including the fonts and ScummVM.
 - [ ] Show the CHIP 8 example when it is started from Orbiton without a desktop.
 - [ ] Find the three programs that use the most memory after boot, and trim them.
+
+### For 1.0.15
+
+- [ ] Make the `rpi3` edition start on the Raspberry Pi Zero 2 W and the Raspberry Pi 2 v1.2 too.
 
 ### For a future release
 
