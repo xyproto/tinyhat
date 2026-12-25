@@ -1,0 +1,46 @@
+--- a/src/terminal.c
++++ b/src/terminal.c
+@@ -997,6 +997,12 @@
+ 		ev->handled = true;
+ 		return;
+ 	}
++	if (ev->mods == (SHL_ALT_MASK | SHL_SHIFT_MASK) && ev->num_syms == 1 &&
++	    (ev->keysyms[0] == XKB_KEY_W || ev->keysyms[0] == XKB_KEY_w) &&
++	    kmscon_pty_hangup(term->pty, getenv("TINYHAT_ORBITON") != NULL)) {
++		ev->handled = true;
++		return;
++	}
+ 	if (conf_grab_matches(term->conf->grab_zoom_in, ev->mods, ev->num_syms, ev->keysyms)) {
+ 		ev->handled = true;
+ 		zoom_in(term);
+--- a/src/misc/pty.c
++++ b/src/misc/pty.c
+@@ -188,6 +188,18 @@
+ 	return ev_eloop_get_fd(pty->eloop);
+ }
+ 
++bool kmscon_pty_hangup(struct kmscon_pty *pty, bool shell_too)
++{
++	pid_t front;
++
++	if (!pty || pty->fd < 0)
++		return false;
++	front = tcgetpgrp(pty->fd);
++	if (front <= 1 || (!shell_too && front == tcgetsid(pty->fd)))
++		return false;
++	return !kill(-front, SIGHUP);
++}
++
+ void kmscon_pty_dispatch(struct kmscon_pty *pty)
+ {
+ 	if (!pty)
+--- a/src/misc/pty.h
++++ b/src/misc/pty.h
+@@ -59,6 +59,7 @@
+ 			bool backspace, bool oneshot);
+ 
+ int kmscon_pty_get_fd(struct kmscon_pty *pty);
++bool kmscon_pty_hangup(struct kmscon_pty *pty, bool shell_too);
+ void kmscon_pty_dispatch(struct kmscon_pty *pty);
+ 
+ int kmscon_pty_open(struct kmscon_pty *pty, unsigned short width, unsigned short height, bool drm);
