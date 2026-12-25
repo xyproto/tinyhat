@@ -339,9 +339,10 @@ verify:
 	@cd $(B)/dist && sha256sum --quiet -c SHA256SUMS
 	@echo "make verify: $(B)/dist is signed by a key that Tiny Hat trusts, and every checksum matches"
 
+GPG_KEY ?= 8A9BC5819C54FEB3DC2A9B48C32217F6F13FF192
 sign:
 	@test -f $(B)/dist/SHA256SUMS || { echo "make sign: no $(B)/dist/SHA256SUMS, run make dist86_nosign or dist_full_nosign first" >&2; exit 1; }
-	@gpg --batch --yes --armor --detach-sign $${GPG_KEY:+-u "$$GPG_KEY"} -o $(B)/dist/SHA256SUMS.asc $(B)/dist/SHA256SUMS
+	@gpg --batch --yes --armor --detach-sign -u "$(GPG_KEY)" -o $(B)/dist/SHA256SUMS.asc $(B)/dist/SHA256SUMS
 	@ls -l $(B)/dist/SHA256SUMS.asc
 
 fetch: sources
