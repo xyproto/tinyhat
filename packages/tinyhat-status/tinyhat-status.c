@@ -4,12 +4,16 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <glob.h>
+#include <linux/netlink.h>
+#include <linux/rtnetlink.h>
+#include <poll.h>
 #include <signal.h>
 #include <spawn.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/ioctl.h>
+#include <sys/signalfd.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
 #include <sys/wait.h>
@@ -22,7 +26,9 @@ extern char **environ;
 
 static char pidfile[512];
 
-static const char *clockformats[] = { "%Y-%m-%d %H:%M", "%H:%M", "%Y-%m-%d" };
+static const char *clockformats[] = { "%Y-%m-%d %H:%M", "%H:%M", "%Y-%m-%d", "%Y-%m-%d %-I:%M@", "%-I:%M@" };
+static const int clockcycle[] = { 0, 3, 1, 4, 2 };
+enum { CLOCKS = sizeof clockformats / sizeof *clockformats };
 
 static void clockpath(char *path, size_t size)
 {
@@ -33,24 +39,91 @@ static void clockpath(char *path, size_t size)
 		snprintf(path, size, "%s/.local/state/tinyhat/clock", getenv("HOME") ? getenv("HOME") : "/tmp");
 }
 
+static bool smallscreen(void)
+{
+	char path[600];
+	int w, h;
+	auto run = getenv("XDG_RUNTIME_DIR");
+	snprintf(path, sizeof path, "%s/tinyhat-usable", run ? run : "/tmp");
+	auto f = fopen(path, "r");
+	if (!f)
+		return false;
+	bool small = fscanf(f, "%d %d", &w, &h) == 2 && w > 0 && h > 0 && (w > h ? w : h) < 1000;
+	fclose(f);
+	return small;
+}
+
+static bool uses12h(const char *cc)
+{
+	static const char *const list[] = { "US", "CA", "AU", "NZ", "IN", "PK", "BD", "PH", "MY", "EG", "SA", "CO" };
+	for (size_t i = 0; i < sizeof list / sizeof *list; i++)
+		if (!strncmp(cc, list[i], 2))
+			return true;
+	return false;
+}
+
+static bool ampm(void)
+{
+	static char seen[256];
+	static bool result;
+	static const char *const vars[] = { "LC_ALL", "LC_TIME", "LANG" };
+	for (size_t i = 0; i < sizeof vars / sizeof *vars; i++) {
+		auto v = getenv(vars[i]);
+		auto cc = v && *v ? strchr(v, '_') : nullptr;
+		if (cc)
+			return uses12h(cc + 1);
+	}
+	char link[256] = "", line[512], cc[8], zone[128];
+	ssize_t n = readlink("/etc/localtime", link, sizeof link - 1);
+	link[n > 0 ? n : 0] = '\0';
+	auto name = strstr(link, "zoneinfo/");
+	if (name && *seen && !strcmp(seen, name))
+		return result;
+	auto f = name ? fopen("/usr/share/zoneinfo/zone.tab", "r") : nullptr;
+	if (f) {
+		bool found = false;
+		while (!found && fgets(line, sizeof line, f))
+			found = *line != '#' && sscanf(line, "%7s %*s %127s", cc, zone) == 2 && !strcmp(zone, name + 9);
+		fclose(f);
+		if (found) {
+			snprintf(seen, sizeof seen, "%s", name);
+			return result = uses12h(cc);
+		}
+	}
+	auto cfg = getenv("XDG_CONFIG_HOME"), home = getenv("HOME");
+	if (cfg && *cfg)
+		snprintf(line, sizeof line, "%s/tinyhat/keyboard", cfg);
+	else
+		snprintf(line, sizeof line, "%s/.config/tinyhat/keyboard", home ? home : "");
+	if (!(f = fopen(line, "r")))
+		return false;
+	bool us = fscanf(f, "%7s", cc) == 1 && !strcmp(cc, "us");
+	fclose(f);
+	return us;
+}
+
 static int clockmode(void)
 {
 	char path[600];
-	int mode = 0;
+	int mode = !smallscreen() ? 0 : ampm() ? 4 : 1;
+	int fallback = mode;
 	clockpath(path, sizeof path);
 	auto f = fopen(path, "r");
 	if (f) {
 		if (fscanf(f, "%d", &mode) != 1)
-			mode = 0;
+			mode = fallback;
 		fclose(f);
 	}
-	return mode >= 0 && mode < (int)(sizeof clockformats / sizeof *clockformats) ? mode : 0;
+	return mode >= 0 && mode < CLOCKS ? mode : fallback;
 }
 
 static void nextclockmode(void)
 {
 	char path[600];
-	int mode = (clockmode() + 1) % (int)(sizeof clockformats / sizeof *clockformats);
+	int mode = clockmode(), at = 0;
+	while (at < CLOCKS - 1 && clockcycle[at] != mode)
+		at++;
+	mode = clockcycle[(at + 1) % CLOCKS];
 	clockpath(path, sizeof path);
 	for (char *s = path + 1; (s = strchr(s, '/')); s++) {
 		*s = '\0';
@@ -528,7 +601,9 @@ static void status(char *line, size_t size, const char *rundir, bool cachedvolum
 		add(line, size, item);
 	}
 	if (ssh) {
-		snprintf(item, sizeof item, "K %d %s", *addr && online(), *addr ? addr : "localhost");
+		bool atboot = !access("/var/lib/tinyhat/ssh-at-boot", F_OK)
+			|| !access("/etc/systemd/system/multi-user.target.wants/dropbear.service", F_OK);
+		snprintf(item, sizeof item, "K %d %s", (*addr && online()) + 2 * atboot, *addr ? addr : "localhost");
 		add(line, size, item);
 	}
 	char ip[64];
@@ -586,7 +661,9 @@ static void status(char *line, size_t size, const char *rundir, bool cachedvolum
 	auto now = time(nullptr);
 	struct tm tm;
 	tzset();
-	strftime(text, sizeof text, clockformats[clockmode()], localtime_r(&now, &tm));
+	size_t len = strftime(text, sizeof text - 4, clockformats[clockmode()], localtime_r(&now, &tm));
+	if (len && text[len - 1] == '@')
+		strcpy(text + len - 1, tm.tm_hour < 12 ? " am" : " pm");
 	add(line, size, text);
 }
 
@@ -668,6 +745,14 @@ int main(int argc, char *argv[])
 	if (!access("/run/tinyhat/toram", F_OK) && !mounted("/persist"))
 		puts("live 1");
 
+	int sigfd = signalfd(-1, &set, SFD_NONBLOCK | SFD_CLOEXEC);
+	int netfd = socket(AF_NETLINK, SOCK_RAW | SOCK_NONBLOCK | SOCK_CLOEXEC, NETLINK_ROUTE);
+	struct sockaddr_nl nl = { .nl_family = AF_NETLINK, .nl_groups = RTMGRP_LINK | RTMGRP_IPV4_IFADDR | RTMGRP_IPV4_ROUTE };
+	if (netfd >= 0 && bind(netfd, (struct sockaddr *)&nl, sizeof nl)) {
+		close(netfd);
+		netfd = -1;
+	}
+
 	bool cachedvolume = false;
 	for (;;) {
 		char line[2048];
@@ -681,10 +766,21 @@ int main(int argc, char *argv[])
 			wait.tv_sec = left / 1000000000;
 			wait.tv_nsec = left % 1000000000;
 		}
-		int sig = sigtimedwait(&set, nullptr, &wait);
-		if (sig == SIGTERM || sig == SIGINT || sig == SIGHUP)
+		struct pollfd fds[] = { { .fd = sigfd, .events = POLLIN }, { .fd = netfd, .events = POLLIN } };
+		int ready = ppoll(fds, 2, &wait, nullptr);
+		struct signalfd_siginfo si = {};
+		if (ready > 0 && fds[0].revents && read(sigfd, &si, sizeof si) == sizeof si
+				&& (si.ssi_signo == SIGTERM || si.ssi_signo == SIGINT || si.ssi_signo == SIGHUP))
 			break;
-		cachedvolume = sig == SIGUSR2;
+		cachedvolume = si.ssi_signo == SIGUSR2;
+		if (ready > 0 && fds[1].revents) {
+			// A connection changes in several steps, so wait a little for the rest of them
+			char drain[8192];
+			nanosleep(&(struct timespec){ .tv_nsec = 400000000 }, nullptr);
+			while (recv(netfd, drain, sizeof drain, 0) > 0)
+				;
+			cachedvolume = si.ssi_signo != SIGUSR1;
+		}
 	}
 	unlink(pidfile);
 	return 0;
