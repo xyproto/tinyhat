@@ -769,6 +769,10 @@ def images_ninja(groups):
         image_group("build/pkg/group/image-common-aarch64", "aarch64", common)
         build("build/rootfs-aarch64-common.lock", "check", "build/pkg/group/image-common-aarch64 distro.lock",
               f"python3 scripts/pkg.py archrepo aarch64 build/repo-aarch64 build/rootfs-aarch64-common.lock --skip={','.join(sorted(common))}")
+        build("build/arch-incompatible-aarch64-common.txt", "run",
+              "build/rootfs-aarch64-common.lock scripts/abicheck.sh scripts/pkg.py",
+              "scripts/abicheck.sh aarch64 --list build/arch-incompatible-aarch64-common.txt --lock build/rootfs-aarch64-common.lock",
+              "Arch compatibility (ARM)")
         build("build/initramfs-aarch64.img", "run", "build/rootfs-aarch64-common.lock build/pkg/aarch64/tinyhat-mountroot "
               "scripts/mkinitramfs.sh", "scripts/mkinitramfs.sh build/initramfs-aarch64.img aarch64")
     out.append('mkrootfs = TINYHAT_VERSION="$version" scripts/userns.sh scripts/mkrootfs.sh\n')
@@ -811,8 +815,12 @@ def images_ninja(groups):
         incompat = ""
         if arch in ("x86_64", "x86_64_v3", "aarch64"):
             incompat = f" build/arch-incompatible-{name}.txt"
-            build(incompat[1:], "run", f"{lock} scripts/abicheck.sh scripts/pkg.py",
-                  f"scripts/abicheck.sh {arch} --list {incompat[1:]} --lock {lock}", f"Arch compatibility ({name})")
+            if name in arm:
+                build(incompat[1:], "run", "build/arch-incompatible-aarch64-common.txt",
+                      f"cp -f build/arch-incompatible-aarch64-common.txt {incompat[1:]}")
+            else:
+                build(incompat[1:], "run", f"{lock} scripts/abicheck.sh scripts/pkg.py",
+                      f"scripts/abicheck.sh {arch} --list {incompat[1:]} --lock {lock}", f"Arch compatibility ({name})")
         build(rootimg, "bytime" if fam == "arm" else "run", f"{base} build/compression.mode build/version build/theme.toml "
               f"{ROOT_CHECKS} {licstamp}{incompat}", f"$mkrootfs finalize {rootfs} {rootimg} {lock} {lic}")
         if fam == "x86":
