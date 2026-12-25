@@ -6310,8 +6310,9 @@ wallhelp(Monitor *m)
 	double s = m->wlr_output->scale, W = m->m.width * s, H = m->m.height * s;
 	double size = MAX(9, H / 72), pad = size, gap = size * 1.5, margin = size * 2, r = size * 0.8;
 	double w, pw, ph, x, y;
-	static const int tersizes[] = { 16, 14, 12 };
-	int lowres = lowdpi(m), ti = 0;
+	static const int tersizes[] = { 28, 24, 22, 20, 18, 16, 14, 12 };
+	int small = MAX(W, H) < 1024, lowres = small || lowdpi(m);
+	int ti = small && handheld > 0 && padhelpbuf ? 0 : 5;
 	const char *names[] = { lowres ? "Terminus" : "JetBrains Mono NL" };
 	char attrs[32];
 	uint32_t panel = wallmix(wallrgb, 0x16161e, 0xd0 / 255.0);
@@ -6332,7 +6333,7 @@ wallhelp(Monitor *m)
 	if (!ntext)
 		return;
 	if (lowres)
-		size = tersizes[0];
+		size = tersizes[ti];
 	for (;;) {
 		pad = size, gap = size * 1.5, margin = size * 2, r = size * 0.8;
 		snprintf(attrs, sizeof(attrs), "pixelsize=%d", (int)(size + 0.5));
@@ -7301,9 +7302,6 @@ altab(const Arg *arg)
 			return;
 		}
 		next = only;
-	} else if (sel && sel->isfullscreen && !client_has_children(sel)) {
-		setfullscreen(sel, 0);
-		next = sel;
 	} else if (!sel) {
 		wl_list_for_each(c, &clients, link) {
 			if (c->mon == selmon && (c->tags & selmon->tagset[selmon->seltags])) {
@@ -7332,11 +7330,19 @@ altab(const Arg *arg)
 	}
 	if (!next)
 		return;
+	if (sel && sel != next && sel->isfullscreen && !client_has_children(sel)) {
+		setfullscreen(sel, 0);
+		sel->wasfullscreen = 1;
+	}
 	if (next->isminimized) {
 		restoreclient(next);
 		arrange(selmon);
 	}
 	focusclient(next, 1);
+	if (next->wasfullscreen) {
+		next->wasfullscreen = 0;
+		setfullscreen(next, 1);
+	}
 	if (!next->isfullscreen && next->scene->node.parent != layers[LyrFS]) {
 		wlr_scene_node_reparent(&next->scene->node, layers[LyrFloat]);
 		wlr_scene_node_raise_to_top(&next->scene->node);
@@ -9971,8 +9977,10 @@ void
 togglefullscreen(const Arg *arg)
 {
 	Client *sel = focustop(selmon);
-	if (sel && !gamelocked(sel))
+	if (sel && !gamelocked(sel)) {
+		sel->wasfullscreen = 0;
 		setfullscreen(sel, !sel->isfullscreen);
+	}
 }
 
 void

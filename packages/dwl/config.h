@@ -257,7 +257,7 @@ static const Key keys[] = {
     { MODKEY,                    XKB_KEY_Right,       snapside,           {.i = WLR_DIRECTION_RIGHT} },
     { MODKEY,                    XKB_KEY_Up,          snapside,           {.i = WLR_DIRECTION_UP} },
     { MODKEY,                    XKB_KEY_Down,        snapside,           {.i = WLR_DIRECTION_DOWN} },
-    { MODKEY|WLR_MODIFIER_SHIFT, XKB_KEY_T,           toggletabs,       {0} },
+    { WLR_MODIFIER_ALT|WLR_MODIFIER_SHIFT, XKB_KEY_T, toggletabs,       {0} },
     { WLR_MODIFIER_CTRL|WLR_MODIFIER_ALT|WLR_MODIFIER_SHIFT, XKB_KEY_Left, tagstep, {.i = -1} },
     { WLR_MODIFIER_CTRL|WLR_MODIFIER_ALT|WLR_MODIFIER_SHIFT, XKB_KEY_Right, tagstep, {.i = +1} },
     { MODKEY,                    XKB_KEY_0,           view,             {.ui = ~0} },
