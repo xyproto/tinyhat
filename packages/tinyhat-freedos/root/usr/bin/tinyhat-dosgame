@@ -7,4 +7,5 @@ if [ ! -d "$dest" ]; then
 	cp -r "/usr/share/tinyhat/dos/GAMES/$dir" "$dest"
 	chmod -R u+w "$dest"
 fi
+export TINYHAT_PAD=keys TINYHAT_PAD_KEYS="south=space east=enter west=esc"
 exec tinyhat-dosbox -c "cd \\$dir" -c "$*" -c exit
