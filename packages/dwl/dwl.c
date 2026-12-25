@@ -5867,6 +5867,72 @@ tipupdate(void)
 	}
 }
 
+static struct wlr_scene_buffer *noticenode;
+static char noticeshown[128];
+static Monitor *noticemon;
+
+static void
+longnotice(Monitor *m, const char *text)
+{
+	enum { MaxLines = 5 };
+	char lines[MaxLines][128];
+	int n = 0, bw = 0, pad = m->lrpad / 2, maxw = m->b.width - 4 * pad, bh, x, y;
+	double s = m->wlr_output->scale;
+	uint32_t scheme[3] = { colors[SchemeNorm][ColFg], colors[SchemeNorm][ColBg], colors[SchemeNorm][ColBorder] };
+	WallBuffer *b;
+	Drwl d = { 0 };
+
+	if (noticenode && noticemon == m && !strcmp(text, noticeshown))
+		return;
+	if (noticenode) {
+		wlr_scene_node_destroy(&noticenode->node);
+		noticenode = NULL;
+		noticeshown[0] = '\0';
+	}
+	if (!text[0])
+		return;
+	for (const char *t = text; *t && n < MaxLines; n++) {
+		size_t len = 0;
+		for (size_t i = 0; ; i++) {
+			if (t[i] && t[i] != ' ')
+				continue;
+			snprintf(lines[n], sizeof(lines[n]), "%.*s", (int)i, t);
+			if (len && (int)drwl_font_getwidth(m->drw, lines[n]) > maxw)
+				break;
+			len = i;
+			if (!t[i])
+				break;
+		}
+		snprintf(lines[n], sizeof(lines[n]), "%.*s", (int)len, t);
+		bw = MAX(bw, (int)drwl_font_getwidth(m->drw, lines[n]));
+		t += len;
+		while (*t == ' ')
+			t++;
+	}
+	bw = MIN(bw + 2 * pad + 2, m->b.width);
+	bh = n * m->drw->font->height + 2 * pad + 2;
+	b = wallbuffer(bw, bh, 0);
+	d.font = m->drw->font;
+	drwl_setimage(&d, b->image);
+	drwl_setscheme(&d, scheme);
+	drwl_rect(&d, 0, 0, bw, bh, 1, 1);
+	drwl_setscheme(&d, (uint32_t[3]){ scheme[2], scheme[2], 0 });
+	drwl_rect(&d, 0, 0, bw, bh, 0, 0);
+	drwl_setscheme(&d, scheme);
+	for (int i = 0; i < n; i++)
+		drwl_text(&d, 1, 1 + pad + i * m->drw->font->height, bw - 2, m->drw->font->height, pad, lines[i], 0);
+	x = (m->b.width - bw) / 2;
+	y = topbar ? m->b.height : (int)(m->m.height * s) - m->b.height - bh;
+	noticenode = wlr_scene_buffer_create(layers[LyrOverlay], &b->base);
+	wlr_buffer_drop(&b->base);
+	if (!noticenode)
+		return;
+	wlr_scene_buffer_set_dest_size(noticenode, (int)(bw / s + 0.5), (int)(bh / s + 0.5));
+	wlr_scene_node_set_position(&noticenode->node, m->m.x + (int)(x / s), m->m.y + (int)(y / s));
+	snprintf(noticeshown, sizeof(noticeshown), "%s", text);
+	noticemon = m;
+}
+
 static struct {
 	struct wlr_scene_buffer *node;
 	struct wl_event_source *timer;
@@ -6556,8 +6622,11 @@ drawbar(Monitor *m)
 
 	if (m == selmon)
 		selmonsave(m);
-	if (!m->scene_buffer->node.enabled)
+	if (!m->scene_buffer->node.enabled) {
+		if (m == selmon)
+			longnotice(m, "");
 		return;
+	}
 	if (!(buf = bufmon(m)))
 		return;
 
@@ -6619,14 +6688,18 @@ drawbar(Monitor *m)
 	x += w;
 
 	if ((w = m->b.width - tw - x) > m->b.height) {
-		if (notice[0]) {
-			int nw = TEXTW(m, notice);
+		int nw = notice[0] ? TEXTW(m, notice) : 0;
+		if (m == selmon)
+			longnotice(m, nw > w ? notice : "");
+		if (nw && nw <= w) {
 			drwl_setscheme(m->drw, colors[SchemeNorm]);
 			drwl_text(m->drw, x, 0, w, m->b.height, nw < w ? (w - nw) / 2 + m->lrpad / 2 : m->lrpad / 2, notice, 0);
 		} else {
 			drawtasks(m, x, w);
 		}
 	} else {
+		if (m == selmon)
+			longnotice(m, notice);
 		m->ntasks = 0;
 	}
 
