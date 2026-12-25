@@ -9,6 +9,7 @@ ltg lv meh mk ml mr ms my nb-NO ne-NP nl nn-NO oc pa-IN pl pt-BR pt-PT rm ro ru 
 tg th tl tr trs uk ur uz vi wo xh zh-CN zh-TW "
 
 variant() {
+	[ "$(uname -m)" != aarch64 ] || { echo aarch64; return; }
 	sed -n 's/^VARIANT_ID=//p' /etc/os-release | tr -d '"'
 }
 
@@ -172,11 +173,12 @@ choices() {
 		add win32 "Firefox for Windows (32-bit), $wine" $((314 + w)) "$HOME"
 		add source "$src" 20480
 		;;
-	aarch64 | rpi*)
+	aarch64)
 		add linux "Firefox for Linux (ARM64) from mozilla.org" 510
 		add arch "Firefox from Arch Linux ARM ($compat)" 710
 		add alpine "$alpine" 620
 		add winarm64 "Firefox for Windows on ARM, $wine" $((339 + w)) "$HOME"
+		add win32 "Firefox for Windows (32-bit), $wine (slow)" $((314 + w)) "$HOME"
 		add source "$src" 20480
 		;;
 	esac
@@ -212,7 +214,7 @@ desktop() {
 }
 
 wine_firefox() {
-	local url=$1 label=$2 id=$3 exe tmp have env=env home=.wine
+	local url=$1 label=$2 id=$3 exe tmp have env=env home=.wine files='Program Files'
 	command -v wine >/dev/null || fail "Firefox for Windows needs Wine, and Wine is missing."
 	export WINEDEBUG=-all WINEPREFIX=${WINEPREFIX:-$HOME/.wine}
 	if [ "$WINEPREFIX" != "$HOME/.wine" ]; then
@@ -222,7 +224,8 @@ wine_firefox() {
 		env="env WINEPREFIX=$WINEPREFIX"
 		home=${WINEPREFIX#"$HOME"/}
 	fi
-	exe=$WINEPREFIX/drive_c/Program\ Files/Mozilla\ Firefox/firefox.exe
+	case $id:$(uname -m) in win32:x86_64 | win32:aarch64) files='Program Files (x86)' ;; esac
+	exe=$WINEPREFIX/drive_c/$files/Mozilla\ Firefox/firefox.exe
 	if [ ! -f "$exe" ] || [ "$id" = esr45 ]; then
 		th_network
 		have=$(free_bytes "$HOME")
@@ -239,10 +242,14 @@ wine_firefox() {
 		printf '\nInstalling Firefox...\n'
 		WINEDLLOVERRIDES="winemenubuilder.exe=d" wine "$tmp/setup.exe" /S >/dev/null 2>&1
 		wineserver -w
+		if [ ! -f "$exe" ] && [ "$files" != 'Program Files' ]; then
+			files='Program Files'
+			exe=$WINEPREFIX/drive_c/$files/Mozilla\ Firefox/firefox.exe
+		fi
 		[ -f "$exe" ] || fail "Could not install Firefox."
 	fi
 	desktop "$id" "Firefox ($label)" "Web browser ($label, running in Wine)" \
-		"$env"' WINEDEBUG=-all MOZ_DISABLE_CONTENT_SANDBOX=1 wine "C:\\\\Program Files\\\\Mozilla Firefox\\\\firefox.exe"' "$home"
+		"$env"' WINEDEBUG=-all MOZ_DISABLE_CONTENT_SANDBOX=1 wine "C:\\\\'"$files"'\\\\Mozilla Firefox\\\\firefox.exe"' "$home"
 }
 
 mozilla_linux() {
@@ -335,7 +342,7 @@ TinySurf is the web browser for this PC."
 	arch)
 		case $(variant) in
 		i486 | i686) package_firefox arch archlinux32 ;;
-		aarch64 | rpi*) package_firefox arch "Arch Linux ARM" ;;
+		aarch64) package_firefox arch "Arch Linux ARM" ;;
 		*) package_firefox arch "Arch Linux" ;;
 		esac
 		;;
