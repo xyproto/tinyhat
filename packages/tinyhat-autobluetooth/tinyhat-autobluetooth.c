@@ -669,12 +669,10 @@ static void draw(GtkDrawingArea *a, cairo_t *cr, int w, int h, gpointer data)
 	}
 }
 
-static gboolean tick(GtkWidget *wd, GdkFrameClock *clock, gpointer data)
+static gboolean tick(gpointer data)
 {
 	static gint64 last;
-	gint64 t = gdk_frame_clock_get_frame_time(clock);
-	if (last && t - last < 33000)
-		return G_SOURCE_CONTINUE;
+	gint64 t = g_get_monotonic_time();
 	double dt = last ? (t - last) / 1e6 : 0;
 	last = t;
 	now += dt;
@@ -687,7 +685,8 @@ static gboolean tick(GtkWidget *wd, GdkFrameClock *clock, gpointer data)
 		if (s->r < 0.12 || s->r > 1.4)
 			spark_reset(s, FALSE);
 	}
-	gtk_widget_queue_draw(wd);
+	if (area)
+		gtk_widget_queue_draw(area);
 	return G_SOURCE_CONTINUE;
 }
 
@@ -710,8 +709,9 @@ static void activate(GtkApplication *app, gpointer data)
 	gtk_window_set_title(GTK_WINDOW(win), "Connect Bluetooth devices");
 	gtk_window_set_default_size(GTK_WINDOW(win), 512, 384);
 	area = gtk_drawing_area_new();
+	g_object_add_weak_pointer(G_OBJECT(area), (gpointer *)&area);
 	gtk_drawing_area_set_draw_func(GTK_DRAWING_AREA(area), draw, NULL, NULL);
-	gtk_widget_add_tick_callback(area, tick, NULL, NULL);
+	g_timeout_add(80, tick, NULL);
 	gtk_window_set_child(GTK_WINDOW(win), area);
 	GtkEventController *keys = gtk_event_controller_key_new();
 	g_signal_connect(keys, "key-pressed", G_CALLBACK(on_key), NULL);
