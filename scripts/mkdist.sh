@@ -10,7 +10,7 @@ shift
 out=$top/build/dist
 tgz() {
   tar -C "$out/src" --sort=name --owner=0 --group=0 --numeric-owner --mtime="@$SOURCE_DATE_EPOCH" \
-    -cf - "$1" | gzip -n -9 > "$out/$1.tar.gz"
+    -cf - "$1" | pigz -n -9 > "$out/$1.tar.gz"
   rm -rf "$out/src"
 }
 mkdir -p "$out"
@@ -37,7 +37,7 @@ for img in "$@"; do
       ;;
   esac
   gz=${file%.img}-$ver.img.gz
-  gzip -n -c -9 "$img" > "$out/$gz"
+  pigz -n -c -9 "$img" > "$out/$gz"
   files="$files $gz"
 done
 

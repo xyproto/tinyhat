@@ -24,6 +24,19 @@ declare -gA owners=(
     ["mediatek/WIFI_MT7925*"]="mt7925-common"
     ["mediatek/WIFI_MT7922*"]="mt7921-common"
     ["mediatek/WIFI_MT7961*"]="mt7921-common"
+    ["mediatek/mt7615*"]="mt7615e"
+    ["mediatek/mt7622*"]="mt7615e"
+    ["mediatek/mt7915*"]="mt7915e"
+    ["mediatek/mt7916*"]="mt7915e"
+    ["mediatek/mt7925"]="mt7925-common btmtk"
+    ["mediatek/mt7927"]="mt7925e"
+    ["mediatek/mt7987*"]="mt7996e"
+    ["mediatek/sof*"]="snd-sof"
+    ["brcm/brcmfmac*"]="brcmfmac"
+    ["brcm/bcm43xx*"]="brcmsmac"
+    [cypress]="brcmfmac"
+    [tigon]="tg3"
+    ["wil6210*"]="wil6210"
 )
 
 size() {
@@ -42,10 +55,10 @@ for d in "${!owners[@]}"; do
         done
     done
     [ "$found" = 1 ] && continue
-    for path in "$fw"/$d; do
-        rm -rf "$path"
-        echo "fwprune.sh: removed ${path#"$root"/}, since no module in this image uses it"
-    done
+    paths=("$fw"/$d)
+    [ -e "${paths[0]-}" ] || continue
+    rm -rf "${paths[@]}"
+    echo "fwprune.sh: removed usr/lib/firmware/$d, since no module in this image uses it"
 done
 
 i915dir=$fw/i915

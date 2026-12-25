@@ -223,7 +223,7 @@ systemctl set-default multi-user.target
     else
       comp="-comp xz -Xbcj $bcj"
     fi
-    scripts/x86_64-tool.sh mksquashfs "$root" "$sfs" $comp -b 256K -noappend -quiet -no-progress \
+    flock "$(dirname "$sfs")" scripts/x86_64-tool.sh mksquashfs "$root" "$sfs" $comp -b 256K -noappend -quiet -no-progress \
       -xattrs-include '^security\.capability$' -pf "$sfs.caps" \
       -wildcards -e 'dev/*' 'proc/*' 'sys/*' 'run/*' 'tmp/*'
     rm -f "$sfs.caps"
