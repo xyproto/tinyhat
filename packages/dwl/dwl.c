@@ -115,7 +115,7 @@
 #define SMALL(mon)              (MAX((mon)->m.width, (mon)->m.height) < 1000)
 #define MENUW(mon)              ((mon)->b.height * (SMALL(mon) ? 5 : 6) / 4)
 #define LAYOUTW(mon)            ((mon)->b.height * (SMALL(mon) ? 5 : 6) / 4)
-#define TAGW(mon, text)         (TEXTW(mon, text) - (SMALL(mon) ? (mon)->lrpad / 2 : 0))
+#define TAGW(mon, text)         (SMALL(mon) ? MAX(TEXTW(mon, text) - (mon)->lrpad / 2, (int)(mon)->b.height * 3 / 4) : TEXTW(mon, text))
 
 /* enums */
 enum { SchemeNorm, SchemeSel, SchemeUrg, SchemeTask, SchemeTaskSel, SchemeTaskHover, SchemeTaskMin, SchemeStatus }; /* color schemes */
@@ -4544,10 +4544,9 @@ statusitems(Monitor *m, int x, char *s, int draw)
 				case 'H': snprintf(t, sizeof(m->tips[0]), "The computer is too hot"); break;
 				case 'K': {
 					const char *addr = strchr(text, ' ');
-					snprintf(t, sizeof(m->tips[0]), "SSH server at %s%s, %s boot (middle click to stop, right click to %s)",
+					snprintf(t, sizeof(m->tips[0]), "SSH at %s%s, %s at boot (middle click to stop, right click to toggle)",
 							addr ? addr + 1 : "localhost", atoi(text) & 1 ? "" : " (offline)",
-							atoi(text) & 2 ? "starts at" : "not started at",
-							atoi(text) & 2 ? "not start at boot" : "start at boot");
+							atoi(text) & 2 ? "on" : "off");
 					break;
 				}
 				case 'F': snprintf(t, sizeof(m->tips[0]), "Fan: %s (click to change)", text); break;
