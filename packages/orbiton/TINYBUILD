@@ -1,7 +1,7 @@
 pkgname = orbiton
 _commit = 0ac2352a3fde6b2513b39859186a57b7ffc31084
 pkgver = 2.75.1.r16.g0ac2352a
-pkgrel = 1
+pkgrel = 2
 pkgdesc = 'Editor and IDE'
 arch = i486 i686 x86_64 x86_64_v3 aarch64
 url = https://github.com/xyproto/orbiton/
@@ -12,8 +12,16 @@ makedepends_build = go-tinyhat
 options = '!buildflags'
 source = (
     "orbiton-$_commit.tar.gz::https://github.com/xyproto/orbiton/archive/$_commit.tar.gz"
+    bookmode-status.patch
 )
-sha256sums = af981af565de6c1b79cfb74a28ffbf2c66086f0d31814a92bf4da0955abb2038
+sha256sums = (
+    af981af565de6c1b79cfb74a28ffbf2c66086f0d31814a92bf4da0955abb2038
+    66e9c4cda3757589aef96b919870792815612d648e1c1c628beb147de2baae0a
+)
+
+prepare {
+    patch -d orbiton-$_commit -Np1 -i ../bookmode-status.patch
+}
 
 build {
     cd orbiton-$_commit/v2
