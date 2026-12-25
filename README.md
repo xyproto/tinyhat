@@ -12,9 +12,10 @@ It also uses a modern stack of libraries, with dwl / Wayland, SDL3 and GTK4.
 
 One possible use is to buy a cheap x86 machine for younger members of a family, to ~completely brain wash~ inspire them into getting into graphics programming and appreciating retro games, perhaps as a Christmas present.
 
-[Tiny Hat is now on DistroWatch!](https://distrowatch.com/table.php?distribution=tinyhat)
-
-There's also an article about Tiny Hat here: [The Register - Tiny Hat puts old PCs back in the game](https://www.theregister.com/os-platforms/2026/12/03/tiny-hat-puts-old-pcs-back-in-the-game/5313940)
+* There's an article about Tiny Hat here: [The Register - Tiny Hat puts old PCs back in the game](https://www.theregister.com/os-platforms/2026/12/03/tiny-hat-puts-old-pcs-back-in-the-game/5313940).
+* And one here, in Norwegian: [kode24](https://www.kode24.no/artikkel/nordmann-bak-linux-distroen-tiny-hat-veldig-godt-mottatt/281646).
+* Tiny Hat also reached the Hacker News front page the 24th of December 2026.
+* Tiny Hat is on [DistroWatch](https://distrowatch.com/table.php?distribution=tinyhat) too.
 
 ### Editions
 
