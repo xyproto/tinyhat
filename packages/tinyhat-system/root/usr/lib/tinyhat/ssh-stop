@@ -1,0 +1,5 @@
+#!/bin/sh
+systemctl list-jobs --no-legend 2>/dev/null | grep -q 'reboot\.target.*start' || exit 0
+if [ "$(pgrep -cx dropbear)" -gt 1 ] || ls /run/user/*/tinyhat-ssh-reboot >/dev/null 2>&1; then
+	: >/var/lib/tinyhat/ssh-once
+fi

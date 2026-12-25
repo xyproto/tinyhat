@@ -1,4 +1,5 @@
 #!/bin/sh
+[ -z "${SSH_CONNECTION-}" ] || true 2>/dev/null >"/run/user/$(id -u)/tinyhat-ssh-reboot"
 notice() {
 	for b in "${XDG_RUNTIME_DIR:-/nonexistent}/tinyhat-bar" /run/user/*/tinyhat-bar; do
 		[ -p "$b" ] && [ -w "$b" ] && timeout 1 sh -c 'printf "notice %s\\n" "$2" >"$1"' sh "$b" "$1"

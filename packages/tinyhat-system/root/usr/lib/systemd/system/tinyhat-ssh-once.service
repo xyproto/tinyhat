@@ -1,0 +1,13 @@
+[Unit]
+Description=Start the SSH server again after a restart that was ordered over SSH
+After=tinyhat-persist.service nftables.service
+ConditionPathExists=/var/lib/tinyhat/ssh-once
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/rm -f /var/lib/tinyhat/ssh-once
+ExecStart=/usr/bin/tinyhat-firewall open 22
+ExecStart=/usr/bin/systemctl start --no-block dropbear.service
+
+[Install]
+WantedBy=multi-user.target
