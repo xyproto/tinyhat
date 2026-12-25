@@ -1,6 +1,7 @@
 #!/bin/bash
 cachyos_mirror=https://mirror.cachyos.org/repo/x86_64_v3/cachyos-extra-v3
 cachyos_key=882DCFE48E2051D48E2562ABF3B607488DB35A47
+debian=https://deb.debian.org
 esr45=https://ftp.mozilla.org/pub/firefox/releases/45.9.0esr/win32/@LANG@/Firefox%20Setup%2045.9.0esr.exe
 bouncer='https://download.mozilla.org/?product=firefox-latest-ssl&lang=@LANG@&os='
 mozlangs=" ach af an ar ast az be bg bn bo bqi br brx bs ca ca-valencia cak ckb cs cy da de dsb el en-CA en-GB en-US eo es-AR es-CL
@@ -140,11 +141,16 @@ choices() {
 	local wine="in Wine" src="Build Firefox from source (installs development packages, takes hours)"
 	local compat="may replace or downgrade packages"
 	local alpine="Firefox from Alpine Linux (in its own root, system packages untouched)"
+	local deb="Firefox ESR for Linux from Debian (long term support version)"
 	local w
 	w=$(wineprefix_mib)
+	if low_memory && [ "$(variant)" != aarch64 ] && grep -qw sse2 /proc/cpuinfo; then
+		add esr45 "Firefox 45.9 ESR for Windows, $wine (2017, uses less memory, no security updates, many sites fail)" $((91 + w)) "$HOME"
+	fi
 	case $(variant) in
 	i486)
 		if grep -qw sse2 /proc/cpuinfo; then
+			add debian "$deb" 530
 			add alpine "$alpine" 670
 			add win32 "Firefox for Windows (32-bit), $wine" $((314 + w)) "$HOME"
 		else
@@ -152,6 +158,7 @@ choices() {
 		fi
 		;;
 	i686)
+		add debian "$deb" 530
 		add alpine "$alpine" 670
 		add win32 "Firefox for Windows (32-bit), $wine" $((314 + w)) "$HOME"
 		add arch "Firefox 114 from archlinux32 (from 2023, $compat)" 640
@@ -184,8 +191,27 @@ choices() {
 	esac
 }
 
+ram_mib() {
+	awk '/^MemTotal:/ { print int($2 / 1024) }' /proc/meminfo
+}
+
+low_memory() {
+	[ "$(ram_mib)" -lt 750 ]
+}
+
+memory_info() {
+	local older= answer
+	[ "$(variant)" = aarch64 ] || older=" An older version, such as Firefox 45, uses less memory."
+	answer=$(tinyhat-files --question --title "Firefox and memory" --text "This computer has $(size "$(ram_mib)") of memory, and recent versions of Firefox usually need more than 750 MB, so they are not likely to run well here.$older
+
+TinySurf is a small web browser that is already installed." --cancel-label "Cancel" --extra-button "Open TinySurf" --ok-label "Show Firefox versions") && return 0
+	[ "$answer" != "Open TinySurf" ] || exec tinysurf
+	exit 0
+}
+
 menu() {
 	local list n
+	! low_memory || memory_info
 	for _ in $(seq 20); do
 		pgrep -x -u "$(id -u)" fuzzel >/dev/null || break
 		sleep 0.1
@@ -287,6 +313,67 @@ alpine_firefox() {
 		desktop alpine "Firefox" "Web browser (from Alpine Linux)" "$(command -v firefox)" ".mozilla .cache/mozilla .config/mozilla"
 }
 
+debian_index() {
+	local url
+	for url in debian-security/dists/trixie-security debian/dists/trixie; do
+		curl -fsL --max-time 300 "$debian/$url/main/binary-i386/Packages.xz" | xz -dc |
+			awk -v base="$debian/${url%%/*}" '
+				$1 == "Package:" { name = $2 }
+				$1 == "Filename:" { file = $2 }
+				$1 == "SHA256:" { sum = $2 }
+				!NF { if (name) print name, base "/" file, sum; name = "" }
+				END { if (name) print name, base "/" file, sum }'
+		[ "${PIPESTATUS[*]}" = "0 0 0" ] || return 1
+	done
+}
+
+debian_unpack() {
+	local url sum
+	read -r url sum < <(awk -v n="$1" '$1 == n { print $2, $3; exit }' "$tmp/index")
+	[ -n "$url" ] || return 1
+	printf 'Downloading %s from Debian...\n' "$1"
+	curl -fL --max-time 1800 -o "$tmp/package.deb" "$url" && echo "$sum  $tmp/package.deb" | sha256sum -c --quiet &&
+		mkdir -p "$2" && bsdtar -xOf "$tmp/package.deb" 'data.tar.*' | bsdtar -xf - -C "$2"
+}
+
+debian_missing() {
+	LD_LIBRARY_PATH=$1/usr/lib/firefox-esr ldd "$1/usr/lib/firefox-esr/libxul.so" 2>/dev/null |
+		sed -n 's/^[[:space:]]*\([^ ]*\) => not found$/\1/p' | sort -u
+}
+
+debian_firefox() {
+	local tmp root lib name missing
+	th_prepare
+	th_space $((400 * 1048576)) gtk3
+	th_install gtk3
+	tmp=$(mktemp -d /var/tmp/tinyhat-firefox.XXXXXX) || fail "Could not make a temporary directory."
+	trap 'rm -rf "$tmp"' EXIT
+	root=$tmp/root
+	printf '\nLooking up Firefox at Debian...\n'
+	debian_index >"$tmp/index" || fail "Could not get the list of packages from Debian."
+	debian_unpack firefox-esr "$root" || fail "Could not download Firefox from Debian."
+	for lib in $(debian_missing "$root"); do
+		name=${lib%.so*}
+		case $lib in
+		*[0-9].so.*) name=$name-${lib##*.so.} ;;
+		*.so.*) name=$name${lib##*.so.} ;;
+		esac
+		name=${name,,}
+		debian_unpack "$name" "$tmp/lib" || debian_unpack "${name}t64" "$tmp/lib" || continue
+		cp -d "$tmp"/lib/usr/lib/i386-linux-gnu/*.so* "$root/usr/lib/firefox-esr/"
+	done
+	missing=$(debian_missing "$root")
+	[ -z "$missing" ] || printf '\nFirefox may not start, because these libraries are missing: %s\n' "$(echo $missing)"
+	printf '\nInstalling Firefox in /opt/firefox-debian...\n'
+	doas rm -rf /opt/firefox-debian.new || fail "Could not clean up /opt/firefox-debian.new."
+	doas mkdir -p /opt && doas cp -r "$root" /opt/firefox-debian.new && doas chmod 755 /opt/firefox-debian.new &&
+		doas rm -rf /opt/firefox-debian && doas mv /opt/firefox-debian.new /opt/firefox-debian ||
+		fail "Could not install Firefox in /opt/firefox-debian."
+	desktop debian "Firefox ESR" "Web browser (from Debian)" \
+		"env LD_LIBRARY_PATH=/opt/firefox-debian/usr/lib/firefox-esr /opt/firefox-debian/usr/lib/firefox-esr/firefox-esr" \
+		".mozilla .cache/mozilla .config/mozilla"
+}
+
 cachyos_firefox() {
 	local tmp file
 	th_prepare
@@ -309,25 +396,21 @@ source_firefox() {
 	printf '\nThis builds Firefox from source on this computer.\n'
 	printf 'It installs the development packages that are needed, needs about 20 GB of free space\n'
 	printf '(%s are free now) and several GB of memory, and can take many hours\n' "$(size "$(free_mib /)")"
-	printf '(pkg build shows an estimate first).\n'
+	printf '(tipi shows an estimate first).\n'
 	printf 'Build Firefox from source? [y/N] '
 	read -r answer
 	case $answer in y | Y | yes) ;; *) exit 0 ;; esac
 	th_prepare
-	pkg build firefox || fail "Could not build Firefox."
+	tipi build firefox || fail "Could not build Firefox."
 	desktop source "Firefox" "Web browser (built from source)" /usr/lib/firefox/firefox ".mozilla .cache/mozilla .config/mozilla"
 }
 
 run() {
-	local id=$1 ram
+	local id=$1
 	. /usr/lib/tinyhat/installer
 	lang=$(moz_lang)
 	sandbox=
 	case $id in *-bwrap) sandbox=1; id=${id%-bwrap} ;; esac
-	ram=$(awk '/^MemTotal:/ { print int($2 / 1024) }' /proc/meminfo)
-	[ "${ram:-0}" -ge 750 ] ||
-		fail "Firefox needs at least 750 MiB of memory (RAM), and this PC has $ram MiB, so Firefox can not run well on this PC.
-TinySurf is the web browser for this PC."
 	case $id in
 	win32) wine_firefox "${bouncer}win" "Windows, 32-bit" win32 ;;
 	win64) wine_firefox "${bouncer}win64" "Windows, 64-bit" win64 ;;
@@ -348,6 +431,7 @@ TinySurf is the web browser for this PC."
 		;;
 	cachyos) cachyos_firefox ;;
 	alpine) alpine_firefox ;;
+	debian) debian_firefox ;;
 	source) source_firefox ;;
 	*) fail "Unknown choice: $id" ;;
 	esac
