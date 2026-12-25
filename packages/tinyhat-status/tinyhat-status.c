@@ -12,6 +12,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/file.h>
 #include <sys/ioctl.h>
 #include <sys/signalfd.h>
 #include <sys/socket.h>
@@ -452,14 +453,36 @@ static void led(bool red)
 	if (last == red || access("/sys/class/leds/red:charging/brightness", F_OK))
 		return;
 	last = red;
-	char *argv[] = { "doas", "-n", "sh", "-c", red ? "echo 1 > /sys/class/leds/red:charging/brightness"
-			: "echo 0 > /sys/class/leds/red:charging/brightness", nullptr };
-	run(out, sizeof out, argv);
+	char *argv[] = { "doas", "-n", "sh", "-c", red
+			? "cd /sys/class/leds/red:charging && { echo timer >trigger && echo 300 >delay_on && echo 700 >delay_off || echo 1 >brightness; }"
+			: "cd /sys/class/leds/red:charging && { echo none >trigger; echo 0 >brightness; }", nullptr };
+	run(out, sizeof out, getuid() ? argv : argv + 2);
+}
+
+static bool consolemode;
+
+static void consolenotice(const char *text)
+{
+	glob_t g;
+	if (glob("/dev/pts/[0-9]*", 0, nullptr, &g))
+		return;
+	for (size_t i = 0; i < g.gl_pathc; i++) {
+		int fd = open(g.gl_pathv[i], O_WRONLY | O_NOCTTY | O_NONBLOCK | O_CLOEXEC);
+		if (fd < 0)
+			continue;
+		dprintf(fd, "\a\0337\033[1;1H\033[2K\033[1;33m%s\033[0m\0338", text);
+		close(fd);
+	}
+	globfree(&g);
 }
 
 static void notice(const char *text, const char *seconds)
 {
 	char out[8];
+	if (consolemode) {
+		consolenotice(text);
+		return;
+	}
 	char *argv[] = { "tinyhat-notice", (char *)text, (char *)seconds, nullptr };
 	run(out, sizeof out, argv);
 }
@@ -505,7 +528,12 @@ static void lowbattery(int cap, bool discharging)
 		notice("The battery is empty, powering off in one minute", "60");
 	} else if (now.tv_sec - emptysince >= EMPTYSECS) {
 		char *argv[] = { "poweroff", nullptr };
+		char *bare[] = { "sh", "-c", "/usr/lib/tinyhat/persist stop; sync; exec systemctl poweroff -ff", nullptr };
 		emptysince = now.tv_sec;
+		if (consolemode && access("/run/systemd/system", F_OK)) {
+			run(out, sizeof out, bare);
+			return;
+		}
 		run(out, sizeof out, argv);
 	}
 }
@@ -712,8 +740,32 @@ static void ntpsync(const char *rundir)
 	posix_spawn_file_actions_destroy(&fa);
 }
 
+static int batterywatch(void)
+{
+	int lock = open("/sys/class/power_supply", O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+	if (lock < 0 || flock(lock, LOCK_EX | LOCK_NB))
+		return 0;
+	consolemode = true;
+	for (;; sleep(INTERVAL)) {
+		char names[MAXBAT][BATNAME], text[32], path[600];
+		int most = -1, cap;
+		bool discharging = false;
+		auto n = batteries(names);
+		for (int i = 0; i < n; i++) {
+			discharging |= supplyattr(names[i], "status", text, sizeof text) && !strcmp(text, "Discharging");
+			snprintf(path, sizeof path, "/sys/class/power_supply/%s/capacity", names[i]);
+			if (readint(path, &cap) && cap > most)
+				most = cap;
+		}
+		if (most >= 0)
+			lowbattery(most, discharging && !charging());
+	}
+}
+
 int main(int argc, char *argv[])
 {
+	if (argc > 1 && !strcmp(argv[1], "--battery"))
+		return batterywatch();
 	auto rundir = getenv("XDG_RUNTIME_DIR");
 	if (!rundir || !*rundir)
 		rundir = "/tmp";
