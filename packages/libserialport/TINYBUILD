@@ -1,0 +1,24 @@
+pkgname = libserialport
+pkgver = 0.1.2
+pkgrel = 1
+pkgdesc = 'Library for serial ports'
+arch = i486 i686 x86_64 x86_64_v3 aarch64
+url = https://sigrok.org/wiki/Libserialport
+nvchecker = source=github github=sigrokproject/libserialport use_max_tag=true prefix=libserialport- 'include_regex=libserialport-[0-9.]+'
+license = LGPL-3.0-or-later
+depends = glibc
+makedepends = autoconf automake libtool
+provides = libserialport.so
+source = "$pkgname-$pkgver.tar.gz::https://github.com/sigrokproject/libserialport/archive/refs/tags/libserialport-$pkgver.tar.gz"
+sha256sums = cbb1192a09ff31d34e7efdb17a2f50d9d1974461c0b81c29bb449515d78d8950
+
+build {
+    cd libserialport-libserialport-$pkgver
+    autoreconf -fi
+    ./configure --prefix=/usr --disable-static
+    make
+}
+
+package {
+    make -C libserialport-libserialport-$pkgver DESTDIR="$pkgdir" install
+}
