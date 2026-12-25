@@ -79,9 +79,8 @@ build {
             --build=x86_64-pc-linux-gnu --host=$CHOST --target=$CHOST $_confflags
         make -O LDFLAGS_FOR_TARGET="$host_ldflags"
     } else {
-        ../gcc/configure --enable-languages=c,c++,lto --enable-bootstrap --with-build-config=bootstrap-lto \
-            --build=$CHOST $_confflags
-        make -O STAGE1_CFLAGS="-O2" BOOT_CFLAGS="$CFLAGS" BOOT_LDFLAGS="$LDFLAGS" LDFLAGS_FOR_TARGET="$LDFLAGS" bootstrap
+        ../gcc/configure --enable-languages=c,c++,lto --disable-bootstrap --build=$CHOST $_confflags
+        make -O LDFLAGS_FOR_TARGET="$LDFLAGS"
     }
 }
 
