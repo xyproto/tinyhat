@@ -34,6 +34,8 @@
 - [ ] Add a `rg351pm` edition for the Anbernic RG351P and RG351M.
 - [ ] Add a `gpi1` edition for the Raspberry Pi Zero 2 W in a GPi Case 1.
 - [ ] Make the menus and the on screen keyboard fit 320x240.
+- [ ] Include the Gravis Ultrasound support for DOS and turn it on by default, instead of installing it from the menu.
+- [ ] Save disk space elsewhere, to make room for the Gravis Ultrasound instruments.
 - [ ] Build the Windows code in Wine with clang.
 - [ ] Let dwl draw the title bars of Wine windows.
 - [ ] Start 32 bit Windows programs that need the Universal C Runtime on aarch64.
