@@ -65,9 +65,7 @@ ext2 | ext3 | ext4) [ "$opts" = ro ] && opts=ro,noload ;;
 xfs) [ "$opts" = ro ] && opts=ro,norecovery ;;
 iso9660 | udf) opts=ro ;;
 esac
-fsck=yes
-case $opts in ro | ro,*) fsck=no ;; esac
-if systemd-mount --collect --fsck=$fsck -t "$type" -o "$opts" "$dev" "$dir"; then
+if systemd-mount --collect --fsck=no -t "$type" -o "$opts" "$dev" "$dir"; then
 	if [ "$label" = TINYDOS ] && [ -f "$dir/TINYHAT.TAG" ]; then
 		home=$(getent passwd "$uid" | cut -d: -f6)
 		if [ -d "$home" ] && [ ! -e "$home/freedos" ] && [ ! -L "$home/freedos" ]; then
