@@ -2,7 +2,6 @@
 
 ### For 1.0.13
 
-- [ ] Compress images with ie. `pigz`, one after the other.
 - [ ] Add the `m8c` frontend for the Dirtywave M8.
 - [ ] Build the display drivers into the rg351v kernel, so that the boot animation shows.
 - [ ] Remove drivers for PC hardware from the rg351v kernel.
@@ -16,10 +15,11 @@
 - [ ] Add search, recent games and favourites to the ROM browser.
 - [ ] Show tidy names in the ROM browser, and versions of the same game as one entry.
 - [ ] Offer to open the ROM browser when a card with games is inserted.
-- [ ] Update mGBA to 0.11.0 and include the debugger.
+- [ ] Make the ZSNES graphics smoother on the rg351v.
 - [ ] Let `Alt+Shift+W` quit programs in the console modes too.
 - [ ] Start the SSH server after a restart, when the restart was ordered over SSH.
 - [ ] Build gcc for i686 in one stage instead of three.
+- [ ] Remove patches, scripts and other files in the package directories that are not used.
 - [ ] Check the Arch compatibility once for all ARM images, since they share the same packages.
 - [ ] Compress the common part of the ARM images only once.
 - [ ] Let keyboard games use the gamepad, with sensible default keys.
