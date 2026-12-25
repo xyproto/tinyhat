@@ -9281,7 +9281,8 @@ notefocus(void)
 	const char *dir = getenv("XDG_RUNTIME_DIR");
 	Client *c = focused_client;
 	FILE *f;
-	snprintf(line, sizeof(line), "%d %d\n", c ? (int)clientpid(c) : 0, c && (c->isfullscreen || isgame(c)));
+	snprintf(line, sizeof(line), "%d %d %d\n", c ? (int)clientpid(c) : 0, c && (c->isfullscreen || isgame(c)),
+			c && c->isfullscreen);
 	if (!dir || !strcmp(line, last))
 		return;
 	snprintf(path, sizeof(path), "%s/tinyhat-focus", dir);

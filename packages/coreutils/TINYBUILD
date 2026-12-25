@@ -1,6 +1,6 @@
 pkgname = coreutils
-pkgver = 9.12
-pkgrel = 2
+pkgver = 9.13
+pkgrel = 1
 pkgdesc = 'The basic file, shell and text manipulation utilities of the GNU operating system'
 arch = i486 i686 x86_64 x86_64_v3 aarch64
 url = https://www.gnu.org/software/coreutils/
@@ -11,28 +11,10 @@ depends = acl attr glibc gmp libcap
 makedepends = gperf python
 options = '!lto'
 source = (
-    "https://ftp.gnu.org/gnu/coreutils/coreutils-$pkgver.tar.gz"
-    0001-env-printenv-only-quote-when-outputting-to-terminals.patch
+    "https://ftp.gnu.org/gnu/coreutils/coreutils-$pkgver.tar.xz"
 )
-sha256sums = (
-    14cbf5a4de0c7b7fa3b9fa7fada4c58b2defe33336aa8fd83d7622c5c4ebdc13
-    60df76f209ec6022c313d546370fb33045cd62179499c61bef3e3f2e4d82446e
-)
+sha256sums = 10eecd69e248a3c78c8103acbedb28eaa40e8d411f0f2bc779ba1c016daa78f9
 flags = arch
-
-prepare {
-    cd "$pkgname-$pkgver"
-    local src = ()
-    for src in $source {
-        src = "$(string replace -r -- '(.*?)::.*$' '$1' "$src")"
-        src = "$(string replace -r -- '^.*/' '' "$src")"
-        if ! string match -q -- '*.patch' $src {
-            continue
-        }
-        echo "Applying patch $src..."
-        patch -Np1 < "../$src"
-    }
-}
 
 build {
     cd "$pkgname-$pkgver"
