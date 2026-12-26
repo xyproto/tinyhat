@@ -1,0 +1,42 @@
+--- a/arch/arm64/boot/dts/rockchip/rk3326-anbernic-rg351v.dts
++++ b/arch/arm64/boot/dts/rockchip/rk3326-anbernic-rg351v.dts
+@@ -3,6 +3,8 @@
+ /dts-v1/;
+ #include "rk3326-anbernic-rg351m.dtsi"
+ 
++/delete-node/ &gpio_led;
++
+ / {
+ 	model = "Anbernic RG351V";
+ 	compatible = "anbernic,rg351v", "rockchip,rk3326";
+@@ -48,6 +50,19 @@
+ 		};
+ 	};
+ 
++	pwm-leds {
++		compatible = "pwm-leds";
++
++		led-0 {
++			color = <LED_COLOR_ID_RED>;
++			function = LED_FUNCTION_CHARGING;
++			led-pattern = <90 1600 255 1600>;
++			linux,default-trigger = "pattern";
++			max-brightness = <255>;
++			pwms = <&pwm2 0 1000000 0>;
++		};
++	};
++
+ 	rk817-sound {
+ 		pinctrl-0 = <&hp_det>;
+ 		pinctrl-names = "default";
+@@ -83,6 +98,10 @@
+ 	};
+ };
+ 
++&pwm2 {
++	status = "okay";
++};
++
+ &rk817 {
+ 	charger {
+ 		monitored-battery = <&battery>;
