@@ -1,4 +1,4 @@
-// Hello GBA: a hat sprite you can move around with the D-pad, on a bitmap mode 3 background, with a little square-wave tune.
+// Hello GBA: a hat sprite you can move around with the D-pad, on a bitmap mode 3 background, with "Petit prelude a la journee" (Erik Satie, 1913) as a square wave.
 // Press Ctrl+Space in this editor to build, or press it twice in rapid succession to build and run it in mGBA.
 #include <tonc.h>
 
@@ -7,9 +7,17 @@
 #define HAT_TILE 512
 #define SKY RGB15(3, 3, 5)
 
+#define HOLD -1
+
 static const int tune[][2] = {
-    { NOTE_C, 0 }, { NOTE_E, 0 }, { NOTE_G, 0 }, { NOTE_C, 1 },
-    { NOTE_G, 0 }, { NOTE_E, 0 }, { NOTE_D, 0 }, { NOTE_G, -1 },
+    { NOTE_E, 0 }, { NOTE_C, 0 }, { HOLD, 0 }, { HOLD, 0 },
+    { NOTE_F, 0 }, { NOTE_D, 0 }, { HOLD, 0 }, { HOLD, 0 },
+    { NOTE_G, 0 }, { NOTE_D, 0 }, { HOLD, 0 }, { HOLD, 0 },
+    { NOTE_G, 0 }, { NOTE_D, 0 }, { HOLD, 0 }, { HOLD, 0 },
+    { NOTE_F, 0 }, { HOLD, 0 }, { HOLD, 0 }, { HOLD, 0 },
+    { NOTE_E, 0 }, { HOLD, 0 }, { HOLD, 0 }, { HOLD, 0 },
+    { NOTE_D, 0 }, { HOLD, 0 }, { HOLD, 0 }, { HOLD, 0 },
+    { NOTE_G, 0 }, { HOLD, 0 }, { HOLD, 0 }, { HOLD, 0 },
 };
 
 static OBJ_ATTR obj_buffer[128];
@@ -64,9 +72,10 @@ int main(void)
         obj_set_pos(hat, x, y);
         oam_copy(oam_mem, obj_buffer, 1);
         key_poll();
-        if (frame % 12 == 0) {
-            const int *note = tune[frame / 12 % 8];
-            REG_SND1FREQ = SFREQ_RESET | SND_RATE(note[0], note[1]);
+        if (frame % 15 == 0) {
+            const int *note = tune[frame / 15 % 32];
+            if (note[0] != HOLD)
+                REG_SND1FREQ = SFREQ_RESET | SND_RATE(note[0], note[1]);
         }
         frame++;
         x = clamp(x + key_tri_horz() * 2, 0, M3_WIDTH - HAT_W);

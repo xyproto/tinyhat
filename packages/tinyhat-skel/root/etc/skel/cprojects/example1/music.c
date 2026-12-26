@@ -1,4 +1,4 @@
-// Plays a little tune with FluidSynth and the General MIDI soundfont, the same way ScummVM and DOSBox-X make music.
+// Plays the start of "Marche du Grand Escalier" (Erik Satie, 1913) with FluidSynth and the General MIDI soundfont, the same way ScummVM and DOSBox-X make music.
 #include <SDL3/SDL.h>
 #include <fluidsynth.h>
 #include "music.h"
@@ -11,17 +11,17 @@
 
 // One step is an eighth note. 0 means: keep playing the previous note.
 static const unsigned char melody[STEPS] = {
-    76, 79, 84, 79, 76, 79, 72, 74,
-    76, 81, 84, 81, 76, 72, 69, 72,
-    77, 81, 84, 81, 77, 76, 74, 72,
-    74, 79, 83, 79, 74, 71, 74, 79,
+    69, 0, 71, 0, 69, 0, 67, 0,
+    65, 64, 67, 64, 65, 64, 67, 0,
+    69, 0, 71, 0, 69, 0, 67, 0,
+    69, 64, 71, 64, 69, 64, 71, 0,
 };
 
 static const unsigned char bass[STEPS] = {
-    36, 0, 43, 0, 36, 0, 43, 0,
-    33, 0, 40, 0, 33, 0, 40, 0,
-    41, 0, 48, 0, 41, 0, 48, 0,
-    43, 0, 50, 0, 43, 0, 47, 0,
+    45, 50, 47, 50, 45, 50, 43, 0,
+    45, 50, 48, 47, 45, 50, 48, 0,
+    45, 50, 47, 50, 45, 50, 43, 0,
+    50, 48, 47, 48, 50, 48, 47, 0,
 };
 
 static fluid_settings_t *settings;
