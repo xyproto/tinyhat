@@ -5,6 +5,7 @@
 - [ ] Include the Gravis Ultrasound support for DOS and turn it on by default, instead of installing it from the menu.
 - [ ] Add the Ultima engines and data files back to ScummVM.
 - [ ] Support JPEG XL in all programs that handle images.
+- [ ] Add an easy way to switch the audio output, for example to HDMI.
 
 ### For 1.0.14
 
