@@ -222,6 +222,11 @@ systemctl set-default multi-user.target
       comp="-comp zstd -Xcompression-level 3"
     else
       comp="-comp xz -Xbcj $bcj"
+      mkdir -p "$top/build/xzcache"
+      if clang -O2 -shared -fPIC -o "$top/build/xzcache-$platform.so" scripts/xzcache.c 2> /dev/null; then
+        find "$top/build/xzcache" -type f -mtime +14 -delete
+        export XZCACHE_DIR="$top/build/xzcache" TOOL_PRELOAD="$top/build/xzcache-$platform.so"
+      fi
     fi
     flock "$(dirname "$sfs")" scripts/x86_64-tool.sh mksquashfs "$root" "$sfs" $comp -b 256K -noappend -quiet -no-progress \
       -xattrs-include '^security\.capability$' -pf "$sfs.caps" \

@@ -24,8 +24,9 @@ x() {
   bsdtar -xf "$f" -C "$work" "$@"
 }
 # /init is tinyhat-mountroot; the splash and the guru meditation screen are in /bin
-bsdtar -xf "$(pkgfile "$repo" tinyhat-mountroot)" -C "$work" usr/bin/tinyhat-mountroot
+bsdtar -xf "$(pkgfile "$repo" tinyhat-mountroot)" -C "$work" usr/bin/tinyhat-mountroot usr/lib/tinyhat/tinyhat-stick
 mv "$work/usr/bin/tinyhat-mountroot" "$work/init"
+mv "$work/usr/lib/tinyhat/tinyhat-stick" "$work/bin/tinyhat-stick"
 chmod 755 "$work/init"
 for p in tinyhat-splash tinyhat-guru; do
   bsdtar -xf "$(pkgfile "$repo" "$p")" -C "$work" "usr/bin/$p"

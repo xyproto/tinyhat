@@ -20,8 +20,8 @@ KEYS = {" ": "spc", "\n": "ret", "-": "minus", "=": "equal", "/": "slash", ".": 
         "#": "shift-3", "{": "shift-bracket_left", "}": "shift-bracket_right", "[": "bracket_left",
         "]": "bracket_right", "!": "shift-1", "*": "shift-8", "%": "shift-5", "@": "shift-2", "^": "shift-6",
         "`": "grave_accent"}
-EXAMPLES = ("sh -c 'mkdir -p /tmp/th-ex; for d in $HOME/cprojects/* $HOME/bprojects/*; do test -d $d || continue; n=${{d##*/}}; "
-            "f=$(cd $d && ls main.c main.b hello.c 2>/dev/null | head -n 1); test -n \"$f\" || continue; cp -r $d /tmp/th-ex/; "
+EXAMPLES = ("sh -c 'mkdir -p /tmp/th-ex; for d in $HOME/cprojects/* $HOME/brimprojects/* $HOME/asmprojects/*; do test -d $d || continue; n=${{d##*/}}; "
+            "f=$(cd $d && ls main.c main.b hello.c hello.s hello.8o intro.asm main.lua main.py 2>/dev/null | head -n 1); test -n \"$f\" || continue; cp -r $d /tmp/th-ex/; "
             "if (cd /tmp/th-ex/$n && timeout 300 o -b >/tmp/th-ex/$n.log 2>&1); then echo $n=ok; else echo $n=failed; "
             "tail -n 4 /tmp/th-ex/$n.log | cut -c1-160; fi; done >/tmp/th-ex.txt 2>&1'; ")
 REPORT = (EXAMPLES + "/usr/lib/tinyhat/startcheck >/tmp/th-start.txt 2>&1; doas sh -c '(echo TH-FAILED; systemctl --failed --no-legend --plain --no-pager; echo TH-MEMORY; grep -E \"^(MemTotal|MemFree|Buffers|Cached|SReclaimable|AnonPages|Shmem):\" /proc/meminfo; "
@@ -56,6 +56,8 @@ def kind(img):
     name = os.path.basename(img)
     if "rpi5" in name:
         sys.exit(f"qemutest.py: {name}: QEMU has no Raspberry Pi 5")
+    if "gpi1" in name:
+        sys.exit(f"qemutest.py: {name}: QEMU has no GPi Case 1")
     if "rpi3" in name:
         return "rpi3"
     if "rpi4" in name:

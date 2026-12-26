@@ -22,10 +22,14 @@ for pair in bcm2837-rpi-3-b:bcm2710-rpi-3-b bcm2837-rpi-3-b-plus:bcm2710-rpi-3-b
   bcm2837-rpi-cm3-io3:bcm2710-rpi-cm3 bcm2712-d-rpi-5-b:bcm2712d0-rpi-5-b; do
   [ ! -f "$work/boot/${pair%%:*}.dtb" ] || cp "$work/boot/${pair%%:*}.dtb" "$work/boot/${pair#*:}.dtb"
 done
-cp "$top/config/rpi/config.txt" "$work/boot/"
-console=ttyS1
-case ${kernel##*/} in *rpi5*) console=ttyAMA10 ;; esac
-printf 'console=%s,115200 %s\n' "$console" "$(cat "$top/config/rpi/cmdline.txt")" > "$work/boot/cmdline.txt"
+config=config.txt
+console="console=ttyS1,115200 "
+case ${kernel##*/} in
+*rpi5*) console="console=ttyAMA10,115200 " ;;
+*gpi1*) config=config-gpi1.txt console= ;;
+esac
+cp "$top/config/rpi/$config" "$work/boot/config.txt"
+printf '%s%s\n' "$console" "$(cat "$top/config/rpi/cmdline.txt")" > "$work/boot/cmdline.txt"
 cp "$initrd" "$work/boot/initramfs.img"
 cp "$rootimg" "$work/root/tinyhat/root.sfs"
 find "$work" -exec touch -h -d "@$SOURCE_DATE_EPOCH" {} +

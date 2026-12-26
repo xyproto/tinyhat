@@ -132,24 +132,24 @@ def host_packages():
 
 
 def host_inputs(buildroot):
-    """What host_facts depends on, as a checksum: the x86_64 build environment and [buildroot] host_tools,
-    host_python_tools and host_dirs."""
+    """What host_facts depends on, as a checksum: the x86_64 build environment and [buildroot] host_tools
+    and host_dirs."""
     section = distro.section("buildroot")
     data = [sorted((n, p["version"]) for n, p in buildroot.items())] + \
-        [section.get(k, []) for k in ("host_tools", "host_python_tools", "host_dirs")]
+        [section.get(k, []) for k in ("host_tools", "host_dirs")]
     return hashlib.sha256(json.dumps(data).encode()).hexdigest()
 
 
 def host_facts(buildroot, dbidx):
     """[host-x86_64] for distro.lock: the packages of BUILDROOT (the x86_64 build environment) that have the programs of
-    [buildroot] host_tools and host_python_tools or the directories of host_dirs, by Arch Linux's file lists, with what
+    [buildroot] host_tools or the directories of host_dirs, by Arch Linux's file lists, with what
     they provide. Kept as it is while its inputs (host_inputs) do not change."""
     inputs = host_inputs(buildroot)
     old = distro.lock().get("host-x86_64", {})
     if old.get("inputs") == inputs:
         return old
     section = distro.section("buildroot")
-    programs = {f"usr/bin/{t}" for t in section.get("host_tools", []) + section.get("host_python_tools", [])}
+    programs = {f"usr/bin/{t}" for t in section.get("host_tools", [])}
     dirs_rx = re.compile("|".join(fnmatch.translate(g) for g in section.get("host_dirs", [])) or "(?!)")
     files = {e["NAME"][0]: e.get("FILES", []) for e in arch_files(set(buildroot))}
     missing = sorted(set(buildroot) - set(files))
@@ -835,7 +835,7 @@ def images_ninja(groups):
         elif "rpi" in p["boot"]:
             deps = (f"{kernel} build/initramfs-aarch64.img {rootimg} build/.buildroot-x86_64 "
                     "build/pkg/x86_64/mtools build/pkg/i486/tinyhat-freedos build/version scripts/mkimg-rpi.sh "
-                    "scripts/mkbootfat.sh scripts/mkdisk.sh scripts/xfsnormalize.py config/rpi/config.txt config/rpi/cmdline.txt")
+                    "scripts/mkbootfat.sh scripts/mkdisk.sh scripts/xfsnormalize.py config/rpi/config.txt config/rpi/config-gpi1.txt config/rpi/cmdline.txt")
             cmd = f"TINYHAT_VERSION=\"$version\" scripts/mkimg-rpi.sh {img}.img build/initramfs-aarch64.img {rootimg} {kernel}"
         elif "rockchip" in p["boot"]:
             deps = (f"{kernel} build/initramfs-aarch64.img {rootimg} build/.buildroot-x86_64 "

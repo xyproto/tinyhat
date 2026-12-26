@@ -68,11 +68,6 @@ for c in clang clang++; do
     ln -s "i486-pc-linux-gnu-$c.cfg" "$root/usr/bin/$t-$c.cfg"
   done
 done
-for t in $(python3 scripts/distro.py packages buildroot host_python_tools); do
-  [ -e "$host/usr/bin/$t" ] || { echo "mkbuildroot.sh: $host has no usr/bin/$t" >&2; exit 1; }
-  printf '#!/bin/sh\n# The x86_64 build environment'"'"'s %s, with its own Python (scripts/mkbuildroot.sh)\nPYTHONHOME=/host/usr exec /host/usr/bin/python3 /host/usr/bin/%s "$@"\n' "$t" "$t" > "$root/usr/bin/$t"
-  chmod 755 "$root/usr/bin/$t"
-done
 for pat in $(python3 scripts/distro.py packages buildroot host_dirs); do
   found=
   for m in "$host"/$pat; do
