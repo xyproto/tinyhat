@@ -26,9 +26,9 @@ The supported platforms right now are:
 * x86_64 (64-bit x86 without AVX2)
 * x86_64_v3 (64-bit x86 with AVX2)
 * aarch64 (64-bit ARM)
-* rpi3 (Raspberry Pi 3, 3A+, 3B+ and Zero 2 W, also 64-bit ARM)
-* rpi4 (Raspberry Pi 4 and 400, also 64-bit ARM)
-* rpi5 (Raspberry Pi 5, also 64-bit ARM)
+* rpi3 (Raspberry Pi 3)
+* rpi4 (Raspberry Pi 4 and 400)
+* rpi5 (Raspberry Pi 5)
 
 ### Screenshots
 
