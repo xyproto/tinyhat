@@ -121,7 +121,7 @@ image = [
     "openssl<4", "openssl-3",
     "perl", "perl-*",
     "sdl2-*", "sdl2_*",
-    "guile", "portaudio", "libheif", "libavif", "libjxl", "jbigkit",
+    "guile", "portaudio", "libheif", "libavif", "jbigkit",
     # xfsprogs reads its configuration with Tiny Hat's TOML patch instead
     "libinih",
     "gtk2-*",
@@ -186,7 +186,7 @@ boot = [
 ]
 
 [image]
-max_mib = 757
+max_mib = 800
 layer_max_mib = 64
 packages = [
     "filesystem", "tinyhat-keyring", "glibc", "bash", "coreutils", "util-linux", "kmod", "procps-ng", "sed", "grep",
@@ -214,7 +214,7 @@ packages = [
     "ft2-clone", "pt2-clone", "libretro-nestopia", "nasm", "mandoc", "man-pages", "sl", "tinyionice", "lazygit",
     "tinyhat-files", "tinyhat-extract", "xdg-desktop-portal-tinyhat", "tinyhat-mixer", "tinyhat-status", "tinyhat-onscreen", "tinyhat-fan", "virtualbox-guest-utils-nox", "soundfont-generaluser-gs",
     "beneath-a-steel-sky", "soltys", "beej-guides", "tinyhat-fennel-book", "tinyhat-sounds", "tinyhat-splash",
-    "tinyhat-boot-animations", "fastfetch", "algernon", "gmid", "brightnessctl", "grim", "tinyhat-cc", "patch", "fakeroot", "makep", "tinyshell",
+    "tinyhat-boot-animations", "fastfetch", "algernon", "libjxl", "gmid", "brightnessctl", "grim", "tinyhat-cc", "patch", "fakeroot", "makep", "tinyshell",
     "wayland-protocols", "tllist", "tomlc17", "ttf-jetbrains-mono", "iputils", "inetutils", "usbutils", "picocom", "iproute2",
     "mtr", "ldns", "curl", "tipi", "tinyhat-install", "tinyhat-upgrade-main", "tinyhat-guru", "tinyhat-python", "python-pyxel", "python-turtle", "nomarch",
     "strace", "joe", "jomon", "libresprite", "fennel", "bwbasic",
@@ -224,7 +224,7 @@ packages = [
     "libdisplay-info", "wlroots0.20", "dwl", "fuzzel", "swaylock", "wallutils", "tinyhat-gui", "tinyhat-system",
     "tinyhat-sudo", "tinyhat-tinybuilds", "tinyhat-alpine", "tinyhat-cowsay", "tinyhat-xdg-open", "tinyhat-desktop", "tinyhat-gtk-theme",
     "tinyhat-notify", "tinyhat-skel", "tinyhat-wine", "wine-staging", "winetricks", "tinyhat-achievement", "tinyhat-watcom", "tinyhat-play",
-    "zsnes", "dosbox-x", "tinyhat-dosgames", "sasteroids", "koules", "solitude", "scummvm", "mgba", "vice", "tic-80", "octo",
+    "zsnes", "dosbox-x", "tinyhat-dosgames", "freepats", "sasteroids", "koules", "solitude", "scummvm", "mgba", "vice", "tic-80", "octo",
     "furnace",
     "schismtracker", "littlegptracker", "m8c", "tinyhat-samples",
     "libretro-blastem", "libretro-fuse", "z88dk", "tinyhat-bench", "abcmidi", "testcontroller", "gnugo",
@@ -518,8 +518,6 @@ exclude = [
     "usr/share/man/man1/gtk4-rendernode-tool.1*",
     "usr/share/man/man1/gtk4-image-tool.1*",
     "usr/share/man/man1/gtk4-path-tool.1*",
-    "usr/share/scummvm/ultima.dat",
-    "usr/share/scummvm/ultima8.dat",
     "usr/arm-none-eabi/lib/libg.a",
     # Keep just the network client tools from bind: dig, delv, host, mdig, nslookup
     "usr/bin/named",
@@ -591,7 +589,7 @@ add = ["tinyhat-steam"]
 add = ["archlinuxarm-keyring", "pacman", "tinyhat-cgoban", "tinyhat-freedos-launcher", "tinywine"]
 uefi = []
 rpi = ["raspberrypi-bootloader", "firmware-raspberrypi"]
-rpi_max_mib = 757
+rpi_max_mib = 800
 rg351v_max_mib = 757
 # Built for the boot partition and the initramfs, not installed in the root file system
 boot = ["linux-tinyhat", "linux-tinyhat-rpi3", "linux-tinyhat-rpi4", "linux-tinyhat-rpi5", "linux-tinyhat-rg351v", "u-boot-rg351v", "grub", "tinyhat-freedos", "tinyhat-mountroot", "tinyhat-splash", "tinyhat-boot-animations"]

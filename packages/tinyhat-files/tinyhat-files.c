@@ -244,7 +244,7 @@ static void update_actions(void)
 	if (infos) {
 		auto lower = g_ascii_strdown(g_file_info_get_name(infos->data), -1);
 		image = !is_dir(infos->data) && (g_str_has_suffix(lower, ".png") || g_str_has_suffix(lower, ".jpg") ||
-			g_str_has_suffix(lower, ".jpeg"));
+			g_str_has_suffix(lower, ".jpeg") || g_str_has_suffix(lower, ".jxl"));
 		g_free(lower);
 	}
 	g_list_free_full(infos, g_object_unref);

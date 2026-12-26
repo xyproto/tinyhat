@@ -1,0 +1,23 @@
+#!/bin/sh
+for _ in 1 2 3 4 5 6 7 8 9 10; do
+	pgrep -x -u "$(id -u)" fuzzel >/dev/null || break
+	sleep 0.1
+done
+outputs=$(tinyhat-audio-output list) || { tinyhat-notice "Sound is not running" 4; exit 1; }
+[ -n "$outputs" ] || { tinyhat-notice "No sound outputs were found" 4; exit 1; }
+names=$(printf '%s\n' "$outputs" | awk -F'\t' '
+	{ name[NR] = $3; card[NR] = $4; on[NR] = $1; seen[$3]++ }
+	END { for (i = 1; i <= NR; i++) printf "%s%s%s\n", name[i], (seen[name[i]] > 1 && card[i] != "" ? ", " card[i] : ""), (on[i] == 1 ? " (current)" : "") }')
+now=$(printf '%s\n' "$outputs" | awk -F'\t' '$1 == 1 { print NR - 1; exit }')
+idx=$(printf '%s\n' "$names" | fuzzel --dmenu --index --minimal-lines --select-index "${now:-0}" --prompt "Sound output ❯ ") || exit 0
+case $idx in '' | *[!0-9]*) exit 0 ;; esac
+id=$(printf '%s\n' "$outputs" | awk -F'\t' -v i="$idx" 'NR == i + 1 { print $2 }')
+name=$(printf '%s\n' "$outputs" | awk -F'\t' -v i="$idx" 'NR == i + 1 { print $3 }')
+[ -n "$id" ] || exit 0
+if tinyhat-audio-output set "$id"; then
+	tinyhat-volume report
+	tinyhat-notice "Sound now plays through $name" 3
+else
+	tinyhat-notice "Could not switch to $name" 4
+	exit 1
+fi

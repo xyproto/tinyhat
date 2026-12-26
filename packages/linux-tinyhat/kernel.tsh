@@ -88,6 +88,9 @@ prepare {
     for p in panic sched kswapd slab_tiny slab_reclaim {
         patch -Np1 -i ../$p.patch
     }
+    if test $_variant = rpi5 {
+        patch -Np1 -i ../rpi5-hdmi-audio.patch
+    }
     if test $_variant = rpi3 {
         patch -Np1 -i ../gpi1-panel.patch
         sed 's|"bcm2837-rpi-zero-2-w.dts"|"arm/broadcom/bcm2837-rpi-zero-2-w.dts"|' ../bcm2837-rpi-zero-2-w-gpi1.dts > arch/arm64/boot/dts/broadcom/bcm2837-rpi-zero-2-w-gpi1.dts

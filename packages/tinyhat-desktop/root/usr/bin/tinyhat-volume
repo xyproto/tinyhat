@@ -52,6 +52,10 @@ report() {
 		tinyhat-status --volume
 	fi
 }
+if [ "$1" = report ]; then
+	report
+	exit 0
+fi
 if [ "$1" = apply ]; then
 	while pending; do
 		exec 8>"$run/tinyhat-volume-apply.lock"

@@ -20,6 +20,13 @@ if [ ! -p "$bar" ]; then
 fi
 [ "$mode" = solid_color ] && image=
 [ -n "$image" ] && image=$(realpath -- "$image")
+case $image in
+*.jxl | *.JXL)
+	png=${XDG_RUNTIME_DIR:-/tmp}/tinyhat-wallpaper.png
+	djxl "$image" "$png" >/dev/null 2>&1 || { echo "swaybg: could not read $image" >&2; exit 1; }
+	image=$png
+	;;
+esac
 {
 	[ -n "$color" ] && printf 'rootcolor %.6s\n' "$color"
 	printf 'helptext none\n'

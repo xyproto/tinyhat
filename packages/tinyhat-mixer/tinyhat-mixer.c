@@ -713,9 +713,16 @@ static GtkWidget *make_tab(enum kind k)
 	return scroll;
 }
 
+static void on_switch(GtkButton *btn, gpointer data)
+{
+	char *argv[] = { "tinyhat-audio", NULL };
+	(void)btn, (void)data;
+	g_spawn_async(NULL, argv, NULL, G_SPAWN_SEARCH_PATH, NULL, NULL, NULL, NULL);
+}
+
 static void activate(GtkApplication *app, gpointer data)
 {
-	GtkWidget *notebook;
+	GtkWidget *notebook, *box, *button;
 	(void)data;
 	if (window) {
 		gtk_window_present(GTK_WINDOW(window));
@@ -729,7 +736,16 @@ static void activate(GtkApplication *app, gpointer data)
 	notebook = gtk_notebook_new();
 	for (int k = 0; k < NKINDS; k++)
 		gtk_notebook_append_page(GTK_NOTEBOOK(notebook), make_tab(k), gtk_label_new(tab_names[k]));
-	gtk_window_set_child(GTK_WINDOW(window), notebook);
+	gtk_widget_set_vexpand(notebook, TRUE);
+	button = gtk_button_new_with_label("Switch sound output…");
+	gtk_widget_set_margin_top(button, 6);
+	gtk_widget_set_margin_bottom(button, 6);
+	gtk_widget_set_halign(button, GTK_ALIGN_CENTER);
+	g_signal_connect(button, "clicked", G_CALLBACK(on_switch), NULL);
+	box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
+	gtk_box_append(GTK_BOX(box), notebook);
+	gtk_box_append(GTK_BOX(box), button);
+	gtk_window_set_child(GTK_WINDOW(window), box);
 	if (!connect_pw()) {
 		GtkWidget *label = gtk_label_new("Cannot connect to PipeWire");
 		gtk_window_set_child(GTK_WINDOW(window), label);

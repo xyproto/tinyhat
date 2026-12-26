@@ -1,0 +1,38 @@
+pkgname = libjxl
+pkgver = 0.13.0
+pkgrel = 1
+pkgdesc = 'JPEG XL image format library, with cjxl and djxl'
+arch = i486 i686 x86_64 x86_64_v3 aarch64
+url = https://jpeg.org/jpegxl/
+nvchecker = source=github github=libjxl/libjxl use_max_tag=true prefix=v
+license = BSD-3-Clause
+depends = brotli gdk-pixbuf2 giflib glibc highway libgcc libjpeg-turbo libpng libstdc++
+makedepends = cmake ninja
+_skcms = 96d9171c94b937a1b5f0293de7309ac16311b722
+source = (
+    loaders.cache
+    "$pkgname-$pkgver.tar.gz::https://github.com/libjxl/libjxl/archive/refs/tags/v$pkgver.tar.gz"
+    "skcms-$_skcms.tar.gz::https://github.com/google/skcms/archive/$_skcms.tar.gz"
+)
+sha256sums = (
+    41402c2fb3a7da37c7e221726f2154d1f6ad9f786bd1b7f0c099bca895ccca6f
+    24d18c9af2d1f5a17730b3f8d3f70a5c16e5ac303f5d9d5fe9dc00cf7ca82af2
+    9bb4b5bba0b7c04f6c2bce9ff713d61e23c9a20c4945161ae16290498ad74627
+)
+
+prepare {
+    cp -r skcms-$_skcms/. libjxl-$pkgver/third_party/skcms/
+}
+
+build {
+    cmake -S libjxl-$pkgver -B build -G Ninja -DCMAKE_BUILD_TYPE=None -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_INSTALL_LIBDIR=lib "-DCMAKE_CXX_FLAGS=$CXXFLAGS -DNDEBUG" "-DCMAKE_C_FLAGS=$CFLAGS -DNDEBUG" \
+        -DBUILD_TESTING=OFF -DJPEGXL_ENABLE_BENCHMARK=OFF -DJPEGXL_ENABLE_FUZZERS=OFF -DJPEGXL_ENABLE_EXAMPLES=OFF -DJPEGXL_ENABLE_VIEWERS=OFF -DJPEGXL_ENABLE_MANPAGES=OFF -DJPEGXL_ENABLE_DOXYGEN=OFF -DJPEGXL_ENABLE_JNI=OFF -DJPEGXL_ENABLE_SJPEG=OFF -DJPEGXL_ENABLE_OPENEXR=OFF -DJPEGXL_ENABLE_JPEGLI=OFF -DJPEGXL_ENABLE_TCMALLOC=OFF -DJPEGXL_ENABLE_SKCMS=ON -DJPEGXL_BUNDLE_LIBPNG=OFF -DJPEGXL_FORCE_SYSTEM_BROTLI=ON -DJPEGXL_FORCE_SYSTEM_HWY=ON \
+        -DJPEGXL_ENABLE_PLUGINS=ON -DJPEGXL_ENABLE_PLUGIN_GDKPIXBUF=ON -DJPEGXL_ENABLE_PLUGIN_GIMP210=OFF -DJPEGXL_ENABLE_PLUGIN_MIME=OFF
+    ninja -C build
+}
+
+package {
+    DESTDIR="$pkgdir" ninja -C build install
+    install -Dm644 loaders.cache "$pkgdir/usr/lib/gdk-pixbuf-2.0/2.10.0/loaders.cache"
+    install -Dm644 -t "$pkgdir/usr/share/licenses/$pkgname" libjxl-$pkgver/LICENSE libjxl-$pkgver/PATENTS
+}

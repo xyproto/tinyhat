@@ -1,11 +1,11 @@
 pkgname = tinysurf
 pkgver = 1.1.26
-pkgrel = 1
+pkgrel = 2
 pkgdesc = 'Lightweight and fast web browser, forked from NetSurf'
 arch = i486 i686 x86_64 x86_64_v3 aarch64
 url = https://github.com/xyproto/tinysurf
 license = GPL-2.0-only MIT
-depends = bubblewrap curl expat gtk4 libjpeg-turbo libpng libwebp openssl quickjs-ng zlib
+depends = bubblewrap curl expat gtk4 libjpeg-turbo libjxl libpng libwebp openssl quickjs-ng zlib
 makedepends = cmake ninja
 makedepends_build = bison flex
 source = (
@@ -35,6 +35,7 @@ build {
         -DCMAKE_INSTALL_PREFIX=/usr \
         -DCMAKE_BUILD_TYPE=None \
         -DBUILD_TESTING=OFF \
+        -DTINYSURF_USE_JPEGXL=ON \
         -DTINYSURF_BUILD_HEADLESS=ON \
         -DTINYSURF_FETCH_QUICKJS=OFF \
         -DTINYSURF_GTK_RES_PATH=/usr/share/tinysurf/

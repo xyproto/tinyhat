@@ -1,0 +1,27 @@
+pkgname = freepats
+pkgver = 20060219
+pkgrel = 1
+pkgdesc = 'Free instrument sounds, laid out for the Gravis Ultrasound in DOSBox-X'
+arch = any
+url = https://freepats.zenvoid.org/
+license = GPL-2.0-or-later
+makedepends = python
+source = (
+    "https://deb.debian.org/debian/pool/main/f/freepats/freepats_$pkgver.orig.tar.gz"
+    mkultrasnd.py
+)
+sha256sums = (
+    70bf8ca084df3903d6c9de43fe20539fc0a553d95cfba4d525da3fe66fda5f10
+    6569ac7190a21da00f96e069790126d818223b0dc4cf9eace1dcbf542a3824e1
+)
+
+build {
+    tar -xjf freepats-$pkgver/upstream/freepats-$pkgver.tar.bz2
+    python3 mkultrasnd.py freepats ultrasnd
+}
+
+package {
+    mkdir -p "$pkgdir/usr/share/tinyhat"
+    cp -r ultrasnd "$pkgdir/usr/share/tinyhat/ultrasnd"
+    install -Dm644 freepats/COPYING "$pkgdir/usr/share/licenses/$pkgname/COPYING"
+}

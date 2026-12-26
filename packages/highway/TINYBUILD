@@ -1,0 +1,22 @@
+pkgname = highway
+pkgver = 1.4.0
+pkgrel = 1
+pkgdesc = 'C++ library for SIMD with runtime dispatch'
+arch = i486 i686 x86_64 x86_64_v3 aarch64
+url = https://github.com/google/highway
+nvchecker = source=github github=google/highway use_max_tag=true
+license = 'Apache-2.0 OR BSD-3-Clause'
+depends = glibc libgcc libstdc++
+makedepends = cmake ninja
+source = "$pkgname-$pkgver.tar.gz::https://github.com/google/highway/archive/$pkgver.tar.gz"
+sha256sums = e72241ac9524bb653ae52ced768b508045d4438726a303f10181a38f764a453c
+
+build {
+    cmake -S highway-$pkgver -B build -G Ninja -DCMAKE_BUILD_TYPE=None -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_INSTALL_LIBDIR=lib -DBUILD_SHARED_LIBS=ON -DBUILD_TESTING=OFF -DHWY_ENABLE_TESTS=OFF -DHWY_ENABLE_EXAMPLES=OFF -DHWY_ENABLE_CONTRIB=OFF
+    ninja -C build
+}
+
+package {
+    DESTDIR="$pkgdir" ninja -C build install
+    install -Dm644 highway-$pkgver/LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}
