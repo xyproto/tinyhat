@@ -2,78 +2,121 @@
 #include <math.h>
 #include <windows.h>
 
-enum { W = 400, H = 250, TW = 2 * W, TH = 2 * H, SINES = 4096 };
+enum { W = 400, H = 250, TW = 2 * W, TH = 2 * H, SINES = 4096, RINGS = 28, SIDES = 14 };
 
-static unsigned int pixels[W * H];
-static float depth_table[TW * TH], angle_table[TW * TH], dist_table[TW * TH];
-static float sines[SINES];
+static unsigned int pixels[W * H], palette[64][64];
+static int depth_table[TW * TH];
+static unsigned short angle_table[TW * TH], fog_table[TW * TH], glow_table[TW * TH];
+static short warp[SINES];
+static unsigned char ring_level[SINES], swirl_level[SINES];
+static float sines[SINES], ring_cos[RINGS], ring_sin[RINGS], side_cos[SIDES], side_sin[SIDES];
 static BITMAPINFO info;
 static DWORD start;
+static int step = 1, width = W, height = H;
 
 static float wave(float turns)
 {
 	return sines[(int)(turns * SINES) & (SINES - 1)];
 }
 
-static void make_tables(void)
+static unsigned int rgb(float r, float g, float b)
 {
-	for (int i = 0; i < SINES; i++)
-		sines[i] = (float)sin(i * 6.283185307 / SINES);
-	for (int y = 0; y < TH; y++) {
-		for (int x = 0; x < TW; x++) {
-			float dx = x - TW / 2.0f, dy = y - TH / 2.0f;
-			float d = (float)sqrt(dx * dx + dy * dy) + 1.0f;
-			int i = y * TW + x;
-			depth_table[i] = 40.0f / d;
-			angle_table[i] = (float)(atan2(dy, dx) / 6.283185307 + 0.5);
-			dist_table[i] = d;
-		}
-	}
+	return (unsigned int)min(r, 255.0f) << 16 | (unsigned int)min(g, 255.0f) << 8 | (unsigned int)min(b, 255.0f);
 }
 
-static unsigned char clamp255(float v)
+static unsigned int fade(unsigned int color, unsigned int amount)
 {
-	return v <= 0.0f ? 0 : v >= 255.0f ? 255 : (unsigned char)v;
+	return ((color & 0xff00ff) * amount >> 8 & 0xff00ff) | ((color & 0x00ff00) * amount >> 8 & 0x00ff00);
+}
+
+static unsigned int add(unsigned int a, unsigned int b)
+{
+	unsigned int rb = (a & 0xff00ff) + (b & 0xff00ff), g = (a & 0x00ff00) + (b & 0x00ff00);
+	unsigned int over_rb = rb & 0x1000100, over_g = g & 0x10000;
+	rb |= over_rb - (over_rb >> 8);
+	g |= over_g - (over_g >> 8);
+	return (rb & 0xff00ff) | (g & 0x00ff00);
+}
+
+static void set_tables(int x, int y, float d, float angle)
+{
+	int i = y * TW + x;
+	if (x >= TW || y >= TH)
+		return;
+	depth_table[i] = (int)(40.0f * SINES / d);
+	angle_table[i] = (unsigned short)(angle * SINES);
+	fog_table[i] = (unsigned short)(256.0f * d / (d + 60.0f));
+	glow_table[i] = (unsigned short)(256.0f / (1.0f + d * d / 900.0f));
+}
+
+static void make_tables(void)
+{
+	for (int i = 0; i < SINES; i++) {
+		float s = (float)sin(i * 6.283185307 / SINES), level = 0.5f + 0.5f * s;
+		sines[i] = s;
+		warp[i] = (short)(0.12f * SINES * s);
+		swirl_level[i] = (unsigned char)(63.0f * level * level * level);
+		level *= level;
+		level *= level;
+		ring_level[i] = (unsigned char)(63.0f * level * level);
+	}
+	for (int i = 0; i < 64; i++) {
+		for (int j = 0; j < 64; j++) {
+			float ring = i / 63.0f, swirl = j / 63.0f;
+			palette[i][j] = rgb(40.0f + 230.0f * ring + 150.0f * swirl, 10.0f + 170.0f * ring + 40.0f * swirl, 70.0f + 40.0f * ring + 200.0f * swirl);
+		}
+	}
+	for (int i = 0; i < RINGS; i++) {
+		ring_cos[i] = wave((float)i / RINGS + 0.25f);
+		ring_sin[i] = wave((float)i / RINGS);
+	}
+	for (int i = 0; i < SIDES; i++) {
+		side_cos[i] = wave((float)i / SIDES + 0.25f);
+		side_sin[i] = wave((float)i / SIDES);
+	}
+	for (int y = 0; y <= H; y++) {
+		for (int x = 0; x <= W; x++) {
+			float d = sqrtf((float)(x * x + y * y)) + 1.0f, angle = atan2f((float)y, (float)x) / 6.283185307f;
+			set_tables(W + x, H + y, d, angle + 0.5f);
+			set_tables(W - x, H + y, d, 1.0f - angle);
+			set_tables(W + x, H - y, d, 0.5f - angle);
+			set_tables(W - x, H - y, d, angle);
+		}
+	}
 }
 
 static void draw_tunnel(float time)
 {
 	int cx = W / 2 + (int)(W * 0.22f * wave(time * 0.11f)), cy = H / 2 + (int)(H * 0.22f * wave(time * 0.07f + 0.25f));
-	for (int y = 0; y < H; y++) {
-		unsigned int *row = pixels + y * W;
-		for (int x = 0; x < W; x++) {
-			int i = (y + cy) * TW + x + cx;
-			float depth = depth_table[i] + time * 0.9f;
-			float u = angle_table[i] + 0.12f * wave(depth * 0.25f + time * 0.1f);
-			float ring = 0.5f + 0.5f * wave(depth * 0.5f);
-			ring *= ring;
-			ring *= ring;
-			ring *= ring;
-			float swirl = 0.5f + 0.5f * wave(u * 6.0f + depth * 0.35f - time * 0.2f);
-			swirl *= swirl * swirl;
-			float fog = dist_table[i] / (dist_table[i] + 60.0f);
-			float glow = 1.0f / (1.0f + dist_table[i] * dist_table[i] / 900.0f);
-			float r = (40.0f + 230.0f * ring + 150.0f * swirl) * fog + 255.0f * glow;
-			float g = (10.0f + 170.0f * ring + 40.0f * swirl) * fog + 220.0f * glow;
-			float b = (70.0f + 40.0f * ring + 200.0f * swirl) * fog + 160.0f * glow;
-			row[x] = (unsigned int)clamp255(r) << 16 | (unsigned int)clamp255(g) << 8 | clamp255(b);
+	int depth_shift = (int)(time * 0.9f * SINES), warp_shift = (int)(time * 0.1f * SINES), swirl_shift = (int)(time * 0.2f * SINES);
+	unsigned int glow_color = rgb(255.0f, 220.0f, 160.0f);
+	for (int y = 0; y < height; y++) {
+		unsigned int *row = pixels + y * width;
+		int i = (y * step + cy) * TW + cx;
+		for (int x = 0; x < width; x++, i += step) {
+			int depth = depth_table[i] + depth_shift;
+			int angle = angle_table[i] + warp[((depth >> 2) + warp_shift) & (SINES - 1)];
+			int ring = ring_level[(depth >> 1) & (SINES - 1)];
+			int swirl = swirl_level[(angle * 6 + (depth * 45 >> 7) - swirl_shift) & (SINES - 1)];
+			unsigned int color = fade(palette[ring][swirl], fog_table[i]);
+			row[x] = glow_table[i] ? add(color, fade(glow_color, glow_table[i])) : color;
 		}
 	}
 }
 
-static void add_pixel(int x, int y, float a, float r, float g, float b)
+static void add_pixel(int x, int y, unsigned int color, unsigned int amount)
 {
-	if (x < 0 || y < 0 || x >= W || y >= H || a <= 0.0f)
-		return;
-	unsigned int p = pixels[y * W + x];
-	float pr = (float)(p >> 16 & 255) + r * a, pg = (float)(p >> 8 & 255) + g * a, pb = (float)(p & 255) + b * a;
-	pixels[y * W + x] = (unsigned int)clamp255(pr) << 16 | (unsigned int)clamp255(pg) << 8 | clamp255(pb);
+	if (x >= 0 && y >= 0 && x < width && y < height)
+		pixels[y * width + x] = add(pixels[y * width + x], fade(color, amount));
 }
 
-static void line(float x0, float y0, float x1, float y1, float a, float r, float g, float b)
+static void line(float x0, float y0, float x1, float y1, float a, unsigned int color)
 {
-	int steep = fabs(y1 - y0) > fabs(x1 - x0);
+	int steep = fabsf(y1 - y0) > fabsf(x1 - x0);
 	float t;
+	if (a <= 0.0f)
+		return;
+	color = fade(color, (unsigned int)(min(a, 1.0f) * 256.0f));
 	if (steep) {
 		t = x0, x0 = y0, y0 = t;
 		t = x1, x1 = y1, y1 = t;
@@ -82,40 +125,33 @@ static void line(float x0, float y0, float x1, float y1, float a, float r, float
 		t = x0, x0 = x1, x1 = t;
 		t = y0, y0 = y1, y1 = t;
 	}
+	int first = (int)ceilf(x0), last = (int)floorf(x1);
 	float dx = x1 - x0, gradient = dx == 0.0f ? 1.0f : (y1 - y0) / dx;
-	float y = y0 + gradient * ((float)ceil(x0) - x0);
-	for (int x = (int)ceil(x0); x <= (int)floor(x1); x++) {
-		int iy = (int)floor(y);
-		float f = y - iy;
-		if (steep) {
-			add_pixel(iy, x, a * (1.0f - f), r, g, b);
-			add_pixel(iy + 1, x, a * f, r, g, b);
-		} else {
-			add_pixel(x, iy, a * (1.0f - f), r, g, b);
-			add_pixel(x, iy + 1, a * f, r, g, b);
-		}
-		y += gradient;
+	int slope = (int)(gradient * 65536.0f), y = (int)((y0 + gradient * (first - x0)) * 65536.0f);
+	for (int x = first; x <= last; x++, y += slope) {
+		int iy = y >> 16;
+		unsigned int f = (unsigned int)y >> 8 & 255;
+		add_pixel(steep ? iy : x, steep ? x : iy, color, 256 - f);
+		add_pixel(steep ? iy + 1 : x, steep ? x : iy + 1, color, f);
 	}
 }
-
-enum { RINGS = 28, SIDES = 14 };
 
 static void draw_torus(float time)
 {
 	static float sx[RINGS][SIDES], sy[RINGS][SIDES], sz[RINGS][SIDES];
 	float ax = time * 0.7f, ay = time * 0.45f, az = time * 0.3f;
 	float cax = (float)cos(ax), sax = (float)sin(ax), cay = (float)cos(ay), say = (float)sin(ay), caz = (float)cos(az), saz = (float)sin(az);
+	unsigned int gold = rgb(255.0f, 210.0f, 120.0f), blue = rgb(140.0f, 220.0f, 255.0f);
 	for (int i = 0; i < RINGS; i++) {
-		float th = i * 6.283185307f / RINGS;
 		for (int j = 0; j < SIDES; j++) {
-			float ph = j * 6.283185307f / SIDES;
-			float x = (1.0f + 0.42f * (float)cos(ph)) * (float)cos(th), y = (1.0f + 0.42f * (float)cos(ph)) * (float)sin(th), z = 0.42f * (float)sin(ph);
+			float radius = 1.0f + 0.42f * side_cos[j];
+			float x = radius * ring_cos[i], y = radius * ring_sin[i], z = 0.42f * side_sin[j];
 			float y1 = y * cax - z * sax, z1 = y * sax + z * cax;
 			float x2 = x * cay + z1 * say, z2 = -x * say + z1 * cay;
 			float x3 = x2 * caz - y1 * saz, y3 = x2 * saz + y1 * caz;
-			float zz = z2 + 3.6f;
-			sx[i][j] = W / 2.0f + x3 * H * 0.9f / zz;
-			sy[i][j] = H / 2.0f + y3 * H * 0.9f / zz;
+			float zz = z2 + 3.6f, scale = height * 0.9f / zz;
+			sx[i][j] = width / 2.0f + x3 * scale;
+			sy[i][j] = height / 2.0f + y3 * scale;
 			sz[i][j] = zz;
 		}
 	}
@@ -123,9 +159,29 @@ static void draw_torus(float time)
 		for (int j = 0; j < SIDES; j++) {
 			int i2 = (i + 1) % RINGS, j2 = (j + 1) % SIDES;
 			float near1 = 1.6f - (sz[i][j] + sz[i2][j]) * 0.18f, near2 = 1.6f - (sz[i][j] + sz[i][j2]) * 0.18f;
-			line(sx[i][j], sy[i][j], sx[i2][j], sy[i2][j], near1, 255.0f, 210.0f, 120.0f);
-			line(sx[i][j], sy[i][j], sx[i][j2], sy[i][j2], near2 * 0.7f, 140.0f, 220.0f, 255.0f);
+			line(sx[i][j], sy[i][j], sx[i2][j], sy[i2][j], near1, gold);
+			line(sx[i][j], sy[i][j], sx[i][j2], sy[i][j2], near2 * 0.7f, blue);
 		}
+	}
+}
+
+static void draw(void)
+{
+	static int slow;
+	DWORD before = GetTickCount();
+	float time = (before - start) / 1000.0f;
+	draw_tunnel(time);
+	draw_torus(time);
+	slow = GetTickCount() - before > 60 ? slow + 1 : 0;
+	if (slow == 3 && step < 4) {
+		slow = 0;
+		step *= 2;
+		width = W / step;
+		height = H / step;
+		info.bmiHeader.biWidth = width;
+		info.bmiHeader.biHeight = -height;
+		draw_tunnel(time);
+		draw_torus(time);
 	}
 }
 
@@ -150,20 +206,17 @@ static void toggle_fullscreen(HWND hwnd)
 static LRESULT CALLBACK window_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam)
 {
 	switch (msg) {
-	case WM_TIMER: {
-		float time = (GetTickCount() - start) / 1000.0f;
-		draw_tunnel(time);
-		draw_torus(time);
+	case WM_TIMER:
+		draw();
 		InvalidateRect(hwnd, NULL, FALSE);
 		return 0;
-	}
 	case WM_PAINT: {
 		PAINTSTRUCT ps;
 		RECT r;
 		HDC dc = BeginPaint(hwnd, &ps);
 		GetClientRect(hwnd, &r);
 		SetStretchBltMode(dc, HALFTONE);
-		StretchDIBits(dc, 0, 0, r.right, r.bottom, 0, 0, W, H, pixels, &info, DIB_RGB_COLORS, SRCCOPY);
+		StretchDIBits(dc, 0, 0, r.right, r.bottom, 0, 0, width, height, pixels, &info, DIB_RGB_COLORS, SRCCOPY);
 		EndPaint(hwnd, &ps);
 		return 0;
 	}
@@ -190,14 +243,13 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE previous, LPSTR cmdline, int sh
 	(void)cmdline;
 	make_tables();
 	start = GetTickCount();
-	draw_tunnel(0.0f);
-	draw_torus(0.0f);
 	info.bmiHeader.biSize = sizeof(info.bmiHeader);
 	info.bmiHeader.biWidth = W;
 	info.bmiHeader.biHeight = -H;
 	info.bmiHeader.biPlanes = 1;
 	info.bmiHeader.biBitCount = 32;
 	info.bmiHeader.biCompression = BI_RGB;
+	draw();
 	WNDCLASSA wc = { 0 };
 	wc.lpfnWndProc = window_proc;
 	wc.hInstance = instance;

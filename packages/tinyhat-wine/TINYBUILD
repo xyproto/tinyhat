@@ -1,6 +1,6 @@
 pkgname = tinyhat-wine
 pkgver = 1
-pkgrel = 13
+pkgrel = 14
 pkgdesc = 'Tiny Hat menu entry and installer for Wine'
 arch = i486 i686 x86_64 x86_64_v3 aarch64
 url = https://github.com/xyproto/tinyhat
@@ -9,7 +9,7 @@ depends = tinyhat-desktop
 
 package {
     cp -a $startdir/root/. $pkgdir/
-    if contains $CARCH i486 i686 aarch64 {
+    if contains $CARCH i486 i686 {
         rm -r $pkgdir/etc/skel/cprojects/win64 $pkgdir/usr/bin/tinyhat-win64dev $pkgdir/usr/share/applications/tinyhat-win64dev.desktop
     }
     find $pkgdir -type d -exec chmod 755 '{}' +
