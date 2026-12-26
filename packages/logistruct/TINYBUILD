@@ -1,0 +1,20 @@
+pkgname = logistruct
+pkgver = 1.0.1
+pkgrel = 1
+pkgdesc = 'Draw and run digital logic circuits'
+arch = i486 i686 x86_64 x86_64_v3 aarch64
+url = https://github.com/xyproto/logistruct_sdl
+license = GPL-3.0-only
+depends = glibc sdl3 sdl3_ttf terminus-font
+source = (
+    "$pkgname-$pkgver.tar.gz::https://github.com/xyproto/logistruct_sdl/archive/refs/tags/v$pkgver.tar.gz"
+)
+sha256sums = b2159f401b8da0e390aa896e578d5ab3f53a1de4680d8a9144d0f9eb444ea885
+
+build {
+    make -C logistruct_sdl-$pkgver
+}
+
+package {
+    make -C logistruct_sdl-$pkgver DESTDIR="$pkgdir" install
+}

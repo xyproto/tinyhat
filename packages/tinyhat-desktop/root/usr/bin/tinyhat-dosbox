@@ -28,6 +28,9 @@ elif [ -z "$disc" ] && [ -d "${1-}" ]; then
 	p=$(readlink -f "$1")
 	case $p in "$dos" | "$dos"/*) promptdir=${p#"$dos"} && shift ;; esac
 fi
+if [ -z "${TINYHAT_PAD_NAME-}" ] && [ -n "$prog" ]; then
+	export TINYHAT_PAD_NAME="${prog%%/*}"
+fi
 set -- -conf /etc/tinyhat/dosbox-x.conf -userconf -fastlaunch "$@"
 if read -r width height 2>/dev/null <"${XDG_RUNTIME_DIR:-/nonexistent}/tinyhat-usable" && [ "$width" -lt 720 ]; then
 	set -- "$@" -set "render char9=false"

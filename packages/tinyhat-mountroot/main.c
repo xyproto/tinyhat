@@ -854,6 +854,17 @@ static void watch_boot_disk(const char *dev)
 		return;
 	}
 	setsid();
+	int disk_fd = fcntl(fd, F_DUPFD, 16), run_fd = fcntl(run, F_DUPFD, 16);
+	if (disk_fd >= 0 && run_fd >= 0 && access("/bin/tinyhat-stick", X_OK) == 0) {
+		dup2(disk_fd, 3);
+		dup2(run_fd, 4);
+		for (int i = 0; i < 1024; i++)
+			if (i != 3 && i != 4)
+				close(i);
+		execl("/bin/tinyhat-stick", "tinyhat-stick", (char *)NULL);
+		fd = 3;
+		run = 4;
+	}
 	prctl(PR_SET_NAME, "tinyhat-stick");
 	mlockall(MCL_CURRENT | MCL_FUTURE);
 	for (int i = 0; i < 1024; i++)

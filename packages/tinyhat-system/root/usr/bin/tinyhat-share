@@ -2,16 +2,20 @@
 dir=$HOME/pub
 pidfile=${XDG_RUNTIME_DIR:-/tmp}/tinyhat-share.pid
 notice() { tinyhat-notice "$1"; }
-if [ -f "$pidfile" ] && kill "$(cat "$pidfile")" 2>/dev/null; then
+if [ -f "$pidfile" ] && kill $(cat "$pidfile") 2>/dev/null; then
 	rm -f "$pidfile"
 	tinyhat-status --refresh
 	tinyhat-firewall close 80
+	tinyhat-firewall close 1965
 	notice "Stopped sharing ~/pub"
 	exit 0
 fi
 mkdir -p "$dir"
+rm -f "$pidfile"
 tinyhat-firewall open 80
-setsid -f sh -c 'echo $$ >"$1"; exec algernon -x -n -q --nolimit --addr=:80 "$2"' sh "$pidfile" "$dir"
-tinyhat-status --refresh
+tinyhat-firewall open 1965
 addr=$(tinyhat-addr)
-notice "Sharing ~/pub at http://${addr:-this-computer}"
+setsid -f sh -c 'echo $$ >>"$1"; exec algernon -x -n -q --nolimit --addr=:80 "$2"' sh "$pidfile" "$dir"
+setsid -f sh -c 'echo $$ >>"$1"; exec gemexp -H "$3" "$2" >/dev/null 2>&1' sh "$pidfile" "$dir" "${addr:-localhost}"
+tinyhat-status --refresh
+notice "Sharing ~/pub at http://${addr:-this-computer} and gemini://${addr:-this-computer}"

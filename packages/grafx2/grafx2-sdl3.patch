@@ -349,11 +349,13 @@
 +#include <SDL3_ttf/SDL_ttf.h>
 --- a/src/sdlscreen.c
 +++ b/src/sdlscreen.c
-@@ -153,18 +153,32 @@
+@@ -153,18 +153,38 @@
    // SDL2
++  static int last_fullscreen = 0;
    if (Window_SDL == NULL)
    {
 +#if defined(USE_SDL3)
++    last_fullscreen = fullscreen;
 +    Window_SDL = SDL_CreateWindow("GrafX2", *width, *height, (fullscreen?SDL_WINDOW_FULLSCREEN:SDL_WINDOW_RESIZABLE));
 +    if (Config.Window_pos_x != 9999 && Config.Window_pos_y != 9999)
 +      SDL_SetWindowPosition(Window_SDL, Config.Window_pos_x, Config.Window_pos_y);
@@ -373,10 +375,14 @@
    }
    else
    {
-     SDL_SetWindowSize(Window_SDL, *width, *height);
 +#if defined(USE_SDL3)
-+    SDL_SetWindowFullscreen(Window_SDL, fullscreen ? true : false);
++    if (fullscreen != last_fullscreen || !(SDL_GetWindowFlags(Window_SDL) & SDL_WINDOW_FULLSCREEN))
++      SDL_SetWindowSize(Window_SDL, *width, *height);
++    if (fullscreen != last_fullscreen)
++      SDL_SetWindowFullscreen(Window_SDL, fullscreen ? true : false);
++    last_fullscreen = fullscreen;
 +#else
+     SDL_SetWindowSize(Window_SDL, *width, *height);
      SDL_SetWindowFullscreen(Window_SDL, fullscreen?SDL_WINDOW_FULLSCREEN:0);
 +#endif
    }

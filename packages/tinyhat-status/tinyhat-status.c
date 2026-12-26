@@ -487,9 +487,40 @@ static void notice(const char *text, const char *seconds)
 	run(out, sizeof out, argv);
 }
 
-enum { LOW = 10, VERYLOW = 5, EMPTY = 2, EMPTYSECS = 60 };
+enum { LOW = 10, VERYLOW = 5, SLEEPY = 3, EMPTY = 2, EMPTYSECS = 60 };
 
-// Warn at 10% and 5%, and power off when the battery has been at 2% for a minute. A battery that never reported more
+static bool cansleep(void)
+{
+	static int can = -1;
+	char out[8];
+	if (can < 0) {
+		char *argv[] = { "sleepmode", "--can", nullptr };
+		can = run(out, sizeof out, argv) && !strncmp(out, "yes", 3);
+	}
+	return can;
+}
+
+static void batterysleep(int cap, bool discharging)
+{
+	static bool announced, stay;
+	char text[128], out[16] = "";
+	if (!discharging || cap > SLEEPY) {
+		announced = stay = false;
+		return;
+	}
+	if (stay || cap <= EMPTY || !cansleep())
+		return;
+	if (!announced) {
+		announced = true;
+		snprintf(text, sizeof text, "The battery is at %d%%, going to sleep soon. The power button ends it", cap);
+		notice(text, "30");
+		return;
+	}
+	char *argv[] = { "doas", "-n", "/usr/bin/sleepmode", "--battery", nullptr };
+	stay = !run(out, sizeof out, argv) || strncmp(out, "timer", 5);
+}
+
+// Warn at 10% and 5%, sleep at 3% where that works, and power off when the battery has been at 2% for a minute. A battery that never reported more
 // than that is broken or misread, and does not power off the machine.
 static void lowbattery(int cap, bool discharging)
 {
@@ -503,9 +534,11 @@ static void lowbattery(int cap, bool discharging)
 			notice("The charger is connected", "5");
 		warned = 101;
 		emptysince = 0;
+		batterysleep(cap, false);
 		led(false);
 		return;
 	}
+	batterysleep(cap, true);
 	led(cap <= LOW);
 	healthy |= cap > EMPTY;
 	if (cap > EMPTY)

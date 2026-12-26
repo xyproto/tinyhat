@@ -1,0 +1,39 @@
+--- a/drivers/gpu/drm/panel/panel-simple.c
++++ b/drivers/gpu/drm/panel/panel-simple.c
+@@ -5719,8 +5719,36 @@
+ 	.bus_format = MEDIA_BUS_FMT_RGB888_1X24,
+ };
+ 
++static const struct drm_display_mode retroflag_gpi_case_1_mode = {
++	.clock = 6400,
++	.hdisplay = 240,
++	.hsync_start = 240 + 38,
++	.hsync_end = 240 + 38 + 10,
++	.htotal = 240 + 38 + 10 + 20,
++	.vdisplay = 320,
++	.vsync_start = 320 + 20,
++	.vsync_end = 320 + 20 + 4,
++	.vtotal = 320 + 20 + 4 + 4,
++	.flags = DRM_MODE_FLAG_NHSYNC,
++};
++
++static const struct panel_desc retroflag_gpi_case_1 = {
++	.modes = &retroflag_gpi_case_1_mode,
++	.num_modes = 1,
++	.bpc = 6,
++	.size = {
++		.width = 43,
++		.height = 58,
++	},
++	.bus_format = MEDIA_BUS_FMT_RGB666_1X24_CPADHI,
++	.connector_type = DRM_MODE_CONNECTOR_DPI,
++};
++
+ static const struct of_device_id platform_of_match[] = {
+ 	{
++		.compatible = "retroflag,gpi-case-1-panel",
++		.data = &retroflag_gpi_case_1,
++	}, {
+ 		.compatible = "ampire,am-1280800n3tzqw-t00h",
+ 		.data = &ampire_am_1280800n3tzqw_t00h,
+ 	}, {

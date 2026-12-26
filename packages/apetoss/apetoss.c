@@ -1011,6 +1011,7 @@ int main(int argc, char **argv)
 {
 	int winner, first = 0, mode_;
 	srand((unsigned)time(NULL));
+	*(volatile unsigned char far *)MK_FP(0x40, 0x17) |= 0x20;
 	adlib = (argc > 1 && !stricmp(argv[1], "/ADLIB")) || adlibdetect();
 	if (adlib)
 		adlibinit();

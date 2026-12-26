@@ -1,0 +1,25 @@
+pkgname = gmid
+pkgver = 2.1.1
+pkgrel = 1
+pkgdesc = 'Small and secure Gemini server'
+arch = i486 i686 x86_64 x86_64_v3 aarch64
+url = https://gmid.omarpolo.com
+license = ISC
+depends = glibc libevent openssl
+nvchecker = source=github github=omar-polo/gmid use_max_tag=true 'include_regex=[0-9.]+'
+source = (
+    "https://github.com/omar-polo/gmid/releases/download/$pkgver/gmid-$pkgver.tar.gz"
+)
+sha256sums = 9eb0fe4272616e71ef28adb1a10808adb58db01626acc39fddebf58e0a0ac4bf
+
+build {
+    cd gmid-$pkgver
+    ./configure --prefix=/usr --sysconfdir=/etc --mandir=/usr/share/man
+    make
+}
+
+package {
+    cd gmid-$pkgver
+    make DESTDIR="$pkgdir" install
+    install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

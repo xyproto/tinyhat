@@ -1,7 +1,36 @@
 #!/bin/sh
-[ "$(id -u)" = 0 ] || exec doas /usr/bin/sleepmode
+model=$(tr -d '\0' 2>/dev/null </sys/firmware/devicetree/base/model)
+alarm=/sys/class/rtc/rtc0/wakealarm
+deep=
+case $model in *RG351V*) deep=1 ;; esac
+if [ "${1-}" = --can ]; then
+	[ -n "$deep" ] && [ -e "$alarm" ] && echo yes
+	exit
+fi
+[ "$(id -u)" = 0 ] || exec doas /usr/bin/sleepmode "$@"
 sync
-if [ -d /sys/firmware/devicetree/base ]; then
+if [ -z "$deep" ] && [ -n "$model" ]; then
 	echo s2idle >/sys/power/mem_sleep 2>/dev/null
 fi
-echo mem >/sys/power/state
+secs=${SLEEPMODE_SECONDS:-1800}
+if [ "${1-}" = --battery ]; then
+	echo 0 >"$alarm"
+	echo "+$secs" >"$alarm"
+fi
+start=$(date +%s)
+if [ -d /run/systemd/system ]; then
+	systemd-inhibit --what=handle-power-key --who=sleepmode --why="The power button wakes the computer" --mode=block \
+		sh -c 'echo mem >/sys/power/state; r=$?; sleep 3; exit $r'
+else
+	echo mem >/sys/power/state
+fi
+status=$?
+if [ "${1-}" = --battery ]; then
+	echo 0 >"$alarm"
+	if [ $(($(date +%s) - start)) -ge "$secs" ]; then
+		echo timer
+	elif [ "$status" = 0 ]; then
+		echo user
+	fi
+fi
+exit "$status"

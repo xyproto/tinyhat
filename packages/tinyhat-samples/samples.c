@@ -1,13 +1,12 @@
+#include "songs.h"
 #include <math.h>
-#include <stdint.h>
-#include <stdio.h>
 #include <string.h>
 
 #define PERIOD 64
 #define C5 16744
 #define DRUMRATE 22050
 
-static void put32(unsigned char* p, uint32_t v)
+void put32(unsigned char* p, uint32_t v)
 {
     p[0] = v & 0xff;
     p[1] = (v >> 8) & 0xff;
@@ -63,12 +62,9 @@ fail:
     return 1;
 }
 
-static int save(const char* dir, const char* file, const char* name, const signed char* data, uint32_t len, int loop, uint32_t speed, int vol)
+void imps(unsigned char* h, const char* file, const char* name, uint32_t len, int loop, uint32_t speed, int vol)
 {
-    unsigned char h[0x50];
-    char path[512];
-    FILE* f;
-    memset(h, 0, sizeof h);
+    memset(h, 0, 0x50);
     memcpy(h, "IMPS", 4);
     memcpy(h + 4, file, strlen(file) < 12 ? strlen(file) : 12);
     h[0x11] = 64;
@@ -81,7 +77,16 @@ static int save(const char* dir, const char* file, const char* name, const signe
     put32(h + 0x34, 0);
     put32(h + 0x38, loop ? len : 0);
     put32(h + 0x3c, speed);
-    put32(h + 0x48, sizeof h);
+    put32(h + 0x48, 0x50);
+}
+
+static int save(const char* dir, const char* file, const char* name, const signed char* data, uint32_t len, int loop, uint32_t speed, int vol)
+{
+    unsigned char h[0x50];
+    char path[512];
+    FILE* f;
+    imps(h, file, name, len, loop, speed, vol);
+    keepsample(file, name, data, len, loop, speed);
     snprintf(path, sizeof path, "%s/%s", dir, file);
     if (!(f = fopen(path, "wb")))
         return 1;
@@ -167,8 +172,10 @@ int main(int argc, char** argv)
         }
     }
     err |= save(dir, "HIHAT.ITS", "Hi-hat", buf, n, 0, DRUMRATE, 40);
+    if (argc > 2)
+        err |= savesongs(argv[2]);
     if (err) {
-        fprintf(stderr, "samples: could not write the samples to %s\n", dir);
+        fprintf(stderr, "samples: could not write the files to %s\n", dir);
         return 1;
     }
     return 0;

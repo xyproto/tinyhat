@@ -1,0 +1,9 @@
+[Unit]
+Description=Stop the device manager until the next device event
+DefaultDependencies=no
+ConditionPathExistsGlob=!/sys/class/power_supply/*
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/udevadm settle -t 20
+ExecStart=/usr/bin/systemctl stop systemd-udevd.service

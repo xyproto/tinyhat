@@ -5,6 +5,7 @@ mount -t sysfs sys /sys
 mountpoint -q /dev || mount -t devtmpfs dev /dev
 mountpoint -q /run || mount -t tmpfs -o mode=755 run /run
 mkdir -p /dev/pts /dev/shm
+mount -t tmpfs -o mode=1777,nosuid,nodev shm /dev/shm
 mount -t devpts -o gid=5,mode=620 devpts /dev/pts
 mount -t tmpfs -o mode=1777 tmp /tmp
 SYSTEMD_LOG_TARGET=kmsg /usr/lib/systemd/systemd-udevd --daemon >/dev/null 2>&1
@@ -28,6 +29,7 @@ export SDL_AUDIO_DRIVER=alsa SDL_AUDIO_ALSA_DEFAULT_DEVICE="$(/usr/lib/tinyhat/a
 ls /dev/snd/pcmC*p >/dev/null 2>&1 || SDL_AUDIO_DRIVER=dummy
 cd "$HOME"
 action=reboot
+SEATD_VTBOUND=0 seatd -u "$USER" >/dev/null 2>&1 &
 /usr/lib/tinyhat/splash-quit
 TINYHAT_ORBITON=1 TINYHAT_KMSCON=1 /usr/lib/tinyhat/kmscon-console --oneshot --no-reset-env --login -- /usr/lib/tinyhat/console-login
 [ -e /tmp/.orbiton-failed ] && action=poweroff

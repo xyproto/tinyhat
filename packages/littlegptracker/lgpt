@@ -1,7 +1,13 @@
 #!/bin/sh
 main() {
 	n=2
+	full=NO
 	if read -r uw uh 2>/dev/null < "${XDG_RUNTIME_DIR:-/nonexistent}/tinyhat-usable"; then
+		if [ "$uw" -le 640 ] && [ -d "${DEVICETREE:-/sys/firmware/devicetree/base}" ]; then
+			full=YES
+			uw=$((uw + 8))
+			uh=$((uh + 40))
+		fi
 		n=$((uw / 320))
 		[ $((uh / 240)) -ge "$n" ] || n=$((uh / 240))
 		[ "$n" -ge 1 ] || n=1
@@ -15,6 +21,6 @@ main() {
 		[ -e "$name" ] || cp -R "$d" "$name"
 		printf '%s\n' "$name" >> .demos
 	done
-	exec /usr/lib/littlegptracker/lgpt "-SCREENMULT=$n" "$@"
+	exec /usr/lib/littlegptracker/lgpt "-SCREENMULT=$n" "-FULLSCREEN=$full" "$@"
 }
 main "$@"; exit

@@ -1,157 +1,209 @@
 // Press Ctrl+Space in this editor to build, or press it twice in rapid succession to build and run it in Wine.
 #define STRICT
+#include <stdlib.h>
 #include <string.h>
 #include <windows.h>
 
 #define W 320
 #define H 200
-#define TREES 12
-#define FLAKES 40
+#define SINES 1024
+#define FONT_H 16
+#define ZOOM 3
+#define TEXT_BYTES 128
+#define ROW(y) (pixels + (unsigned)(H - 1 - (y)) * W)
 
-static struct { int x, y; } trees[TREES], flakes[FLAKES];
-static int skier_x = W / 2, dir, crash;
-static long meters, best;
-static unsigned long seed = 1991;
-static HBITMAP frame;
-static HBRUSH snow, green, brown, red, blue;
-static HPEN white;
+static struct { BITMAPINFOHEADER header; RGBQUAD colors[256]; } info;
+static unsigned char __far *pixels;
+static unsigned char letters[FONT_H][TEXT_BYTES], plasma[SINES];
+static int sines[SINES], light[3], text_width;
 
-static int rnd(int n)
+static int wave(unsigned angle)
 {
-	seed = seed * 1103515245UL + 12345UL;
-	return (int)((seed >> 16) % (unsigned)n);
+	return sines[angle & (SINES - 1)];
 }
 
-static void reset(void)
+static int scale(int a, int b)
 {
-	int i;
-	for (i = 0; i < TREES; i++) {
-		trees[i].x = rnd(W);
-		trees[i].y = H + i * (H / TREES) * 2;
-	}
-	for (i = 0; i < FLAKES; i++) {
-		flakes[i].x = rnd(W);
-		flakes[i].y = rnd(H);
-	}
-	skier_x = W / 2;
-	dir = 0;
-	crash = 0;
-	meters = 0;
+	return (int)((long)a * b >> 14);
 }
 
-static void step(void)
+static void make_tables(void)
 {
 	int i;
-	if (crash) {
-		if (--crash == 0)
-			reset();
-		return;
+	for (i = 0; i < SINES / 2; i++) {
+		long p = (long)i * (SINES / 2 - i);
+		sines[i] = (int)((p << 13) / ((1310720L - 4 * p) >> 5));
+		sines[i + SINES / 2] = -sines[i];
 	}
-	skier_x += dir * 3;
-	if (skier_x < 8)
-		skier_x = 8;
-	if (skier_x > W - 8)
-		skier_x = W - 8;
-	meters++;
-	for (i = 0; i < TREES; i++) {
-		trees[i].y -= dir ? 3 : 4;
-		if (trees[i].y < -20) {
-			trees[i].y = H + rnd(H);
-			trees[i].x = rnd(W);
-		}
-		if (trees[i].y > 40 && trees[i].y < 58 && trees[i].x - skier_x < 9 && skier_x - trees[i].x < 9) {
-			crash = 60;
-			if (meters > best)
-				best = meters;
-		}
+	for (i = 0; i < SINES; i++)
+		plasma[i] = (unsigned char)(8 + scale(7, sines[i]));
+}
+
+static void read_line(const char *path, char *line, int size)
+{
+	HFILE file = _lopen(path, READ);
+	int n = file == HFILE_ERROR ? 0 : _lread(file, line, size - 1);
+	line[max(n, 0)] = '\0';
+	line[strcspn(line, "\r\n")] = '\0';
+	if (file != HFILE_ERROR)
+		_lclose(file);
+}
+
+static void make_letters(HWND hwnd)
+{
+	char host[40], kernel[40], machine[20], uptime[40], text[160];
+	unsigned char bits[FONT_H * TEXT_BYTES];
+	HDC screen = GetDC(hwnd), dc = CreateCompatibleDC(screen);
+	HBITMAP bitmap = CreateBitmap(TEXT_BYTES * 8, FONT_H, 1, 1, NULL), old = SelectObject(dc, bitmap);
+	int length;
+	long minutes;
+	read_line("Z:\\proc\\sys\\kernel\\hostname", host, sizeof(host));
+	read_line("Z:\\proc\\sys\\kernel\\osrelease", kernel, sizeof(kernel));
+	read_line("Z:\\proc\\sys\\kernel\\arch", machine, sizeof(machine));
+	read_line("Z:\\proc\\uptime", uptime, sizeof(uptime));
+	if (strchr(kernel, '.'))
+		strchr(kernel, '.')[1 + strcspn(strchr(kernel, '.') + 1, ".-")] = '\0';
+	minutes = atol(uptime) / 60;
+	length = wsprintf(text, "%s @ %s (%s) - Up: %ldh, %ldm", (LPSTR)host, (LPSTR)kernel, (LPSTR)machine, minutes / 60, minutes % 60);
+	PatBlt(dc, 0, 0, TEXT_BYTES * 8, FONT_H, WHITENESS);
+	SelectObject(dc, GetStockObject(OEM_FIXED_FONT));
+	TextOut(dc, 0, 0, text, length);
+	text_width = LOWORD(GetTextExtent(dc, text, length)) * ZOOM;
+	GetBitmapBits(bitmap, sizeof(bits), bits);
+	memcpy(letters, bits, sizeof(letters));
+	SelectObject(dc, old);
+	DeleteObject(bitmap);
+	DeleteDC(dc);
+	ReleaseDC(hwnd, screen);
+}
+
+static void set_color(int i, int r, int g, int b)
+{
+	info.colors[i].rgbRed = (BYTE)min(r, 255);
+	info.colors[i].rgbGreen = (BYTE)min(g, 255);
+	info.colors[i].rgbBlue = (BYTE)min(b, 255);
+}
+
+static void cycle_colors(unsigned time)
+{
+	int i, side;
+	for (i = 0; i < 48; i++) {
+		int r = 40 + scale(38, wave(i * 21 + time / 5));
+		int g = 24 + scale(22, wave(i * 21 + time / 7 + 340));
+		int b = 80 + scale(60, wave(i * 21 + time / 9 + 680));
+		set_color(i, r, g, b);
+		for (side = 0; side < 3; side++)
+			set_color((side + 1) * 64 + i, r + scale(60, light[side]), g + scale(190, light[side]), b + scale(170, light[side]));
 	}
-	for (i = 0; i < FLAKES; i++) {
-		flakes[i].y += 1 + (i & 1);
-		flakes[i].x += rnd(3) - 1;
-		if (flakes[i].y >= H) {
-			flakes[i].y = 0;
-			flakes[i].x = rnd(W);
-		}
+	for (i = 0; i < 16; i++) {
+		int level = i < 8 ? i : 15 - i;
+		set_color(48 + i, level * 36, 60 + level * 28, 140 + level * 16);
 	}
 }
 
-static void draw(HDC dc)
+static void draw_plasma(unsigned time)
 {
-	RECT r;
-	POINT tri[3];
-	char text[64];
-	int i;
-	SetRect(&r, 0, 0, W, H);
-	FillRect(dc, &r, snow);
-	SelectObject(dc, GetStockObject(NULL_PEN));
-	for (i = 0; i < TREES; i++) {
-		SelectObject(dc, brown);
-		Rectangle(dc, trees[i].x - 2, trees[i].y + 10, trees[i].x + 3, trees[i].y + 16);
-		SelectObject(dc, green);
-		tri[0].x = trees[i].x;
-		tri[0].y = trees[i].y - 12;
-		tri[1].x = trees[i].x - 9;
-		tri[1].y = trees[i].y + 11;
-		tri[2].x = trees[i].x + 9;
-		tri[2].y = trees[i].y + 11;
-		Polygon(dc, tri, 3);
+	static unsigned char columns[W], bends[W + H];
+	int x, y;
+	for (x = 0; x < W; x++)
+		columns[x] = plasma[(x * 4 + time / 3 + scale(120, wave(x * 3 - time / 4))) & (SINES - 1)];
+	for (x = 0; x < W + H; x++)
+		bends[x] = plasma[(x * 3 - time / 2) & (SINES - 1)];
+	for (y = 0; y < H; y++) {
+		unsigned char __far *row = ROW(y);
+		unsigned char *bend = bends + y, level = plasma[(y * 5 + time / 4) & (SINES - 1)];
+		for (x = 0; x < W; x++)
+			row[x] = (unsigned char)(columns[x] + bend[x] + level);
 	}
-	SelectObject(dc, crash ? red : blue);
-	if (crash) {
-		Ellipse(dc, skier_x - 8, 44, skier_x + 8, 54);
-	} else {
-		Ellipse(dc, skier_x - 3, 36, skier_x + 4, 43);
-		Rectangle(dc, skier_x - 3, 43, skier_x + 4, 52);
-		SelectObject(dc, red);
-		Rectangle(dc, skier_x - 6 + dir * 2, 52, skier_x - 4 + dir * 2, 58);
-		Rectangle(dc, skier_x + 4 + dir * 2, 52, skier_x + 6 + dir * 2, 58);
+}
+
+static void draw_side(const int *px, const int *py, unsigned char color)
+{
+	int x, y, i;
+	for (y = 0; y < H; y++) {
+		unsigned char __far *row = ROW(y);
+		int left = W, right = 0;
+		for (i = 0; i < 4; i++) {
+			int j = (i + 1) & 3;
+			if ((py[i] <= y) != (py[j] <= y)) {
+				x = px[i] + (int)((long)(y - py[i]) * (px[j] - px[i]) / (py[j] - py[i]));
+				left = min(left, x);
+				right = max(right, x);
+			}
+		}
+		for (x = max(left, 0); x < min(right, W); x++)
+			row[x] |= color;
 	}
-	SelectObject(dc, white);
-	for (i = 0; i < FLAKES; i++) {
-		MoveTo(dc, flakes[i].x, flakes[i].y);
-		LineTo(dc, flakes[i].x + 1, flakes[i].y + 1);
+}
+
+static void draw_cube(unsigned time)
+{
+	int axes[3][3], px[4], py[4], i, j, k;
+	int middle_x = W / 2 + scale(70, wave(time / 11)), middle_y = 84 + scale(16, wave(time / 7));
+	for (i = 0; i < 3; i++) {
+		int x = i == 0 ? 60 : 0, y = i == 1 ? 60 : 0, z = i == 2 ? 60 : 0, t;
+		int a = time / 6, b = time / 9;
+		t = scale(y, wave(a + 256)) - scale(z, wave(a)), z = scale(y, wave(a)) + scale(z, wave(a + 256)), y = t;
+		t = scale(x, wave(b + 256)) + scale(z, wave(b)), z = scale(z, wave(b + 256)) - scale(x, wave(b)), x = t;
+		axes[i][0] = x, axes[i][1] = y, axes[i][2] = z;
+		light[i] = abs(z) * 270;
 	}
-	SetBkMode(dc, TRANSPARENT);
-	SetTextColor(dc, RGB(0, 0, 128));
-	wsprintf(text, "%ld m   best %ld m", meters, best);
-	TextOut(dc, 4, H - 18, text, lstrlen(text));
-	if (crash)
-		TextOut(dc, W / 2 - 40, H / 2, "Ouch!", 5);
+	for (i = 0; i < 6; i++) {
+		int *n = axes[i >> 1], *u = axes[((i >> 1) + 1) % 3], *v = axes[((i >> 1) + 2) % 3], s = i & 1 ? 1 : -1;
+		for (j = 0; j < 4; j++) {
+			int p[3], su = j == 1 || j == 2 ? 1 : -1, sv = j > 1 ? 1 : -1;
+			for (k = 0; k < 3; k++)
+				p[k] = s * n[k] + su * u[k] + sv * v[k];
+			px[j] = middle_x + (int)(p[0] * 300L / (p[2] + 400));
+			py[j] = middle_y + (int)(p[1] * 300L / (p[2] + 400));
+		}
+		if (((long)(px[1] - px[0]) * (py[2] - py[0]) - (long)(py[1] - py[0]) * (px[2] - px[0]) < 0) == (s > 0))
+			draw_side(px, py, (unsigned char)(((i >> 1) + 1) * 64));
+	}
+}
+
+static void draw_text(DWORD time)
+{
+	int x, y, offset = (int)(time / 8 % (text_width + W)) - W;
+	for (x = 0; x < W; x++) {
+		int column = (x + offset) / ZOOM, top = 138 + scale(14, wave(x * 3 + (unsigned)time / 2));
+		if (x + offset < 0 || x + offset >= text_width)
+			continue;
+		for (y = 0; y < FONT_H * ZOOM; y++)
+			if (!(letters[y / ZOOM][column >> 3] & 128 >> (column & 7)))
+				ROW(top + y)[x] = (unsigned char)(48 + (((top + y) / 3 + (unsigned)time / 60) & 15));
+	}
+}
+
+static void draw(void)
+{
+	DWORD time = GetTickCount();
+	draw_plasma((unsigned)time);
+	draw_cube((unsigned)time);
+	draw_text(time);
+	cycle_colors((unsigned)time);
 }
 
 LRESULT CALLBACK __export window_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam)
 {
 	PAINTSTRUCT ps;
 	RECT r;
-	HDC dc, mem;
+	HDC dc;
 	switch (msg) {
 	case WM_TIMER:
-		step();
+		draw();
 		InvalidateRect(hwnd, NULL, FALSE);
 		return 0;
 	case WM_PAINT:
 		dc = BeginPaint(hwnd, &ps);
-		mem = CreateCompatibleDC(dc);
-		if (!frame)
-			frame = CreateCompatibleBitmap(dc, W, H);
-		SelectObject(mem, frame);
-		draw(mem);
 		GetClientRect(hwnd, &r);
-		StretchBlt(dc, 0, 0, r.right, r.bottom, mem, 0, 0, W, H, SRCCOPY);
-		DeleteDC(mem);
+		SetStretchBltMode(dc, COLORONCOLOR);
+		StretchDIBits(dc, 0, 0, r.right, r.bottom, 0, 0, W, H, pixels, (BITMAPINFO __far *)&info, DIB_RGB_COLORS, SRCCOPY);
 		EndPaint(hwnd, &ps);
 		return 0;
 	case WM_KEYDOWN:
-		if (wparam == VK_LEFT)
-			dir = -1;
-		else if (wparam == VK_RIGHT)
-			dir = 1;
-		else if (wparam == VK_ESCAPE)
+		if (wparam == VK_ESCAPE)
 			DestroyWindow(hwnd);
-		return 0;
-	case WM_KEYUP:
-		if ((wparam == VK_LEFT && dir < 0) || (wparam == VK_RIGHT && dir > 0))
-			dir = 0;
 		return 0;
 	case WM_DESTROY:
 		KillTimer(hwnd, 1);
@@ -167,25 +219,28 @@ int PASCAL WinMain(HINSTANCE instance, HINSTANCE previous, LPSTR cmdline, int sh
 	HWND hwnd;
 	MSG msg;
 	(void)cmdline;
-	snow = CreateSolidBrush(RGB(240, 248, 255));
-	green = CreateSolidBrush(RGB(0, 128, 0));
-	brown = CreateSolidBrush(RGB(128, 64, 0));
-	red = CreateSolidBrush(RGB(220, 0, 0));
-	blue = CreateSolidBrush(RGB(0, 64, 200));
-	white = CreatePen(PS_SOLID, 1, RGB(160, 180, 220));
-	seed += GetTickCount();
-	reset();
+	pixels = GlobalLock(GlobalAlloc(GMEM_FIXED, (long)W * H));
+	if (!pixels)
+		return 1;
+	info.header.biSize = sizeof(info.header);
+	info.header.biWidth = W;
+	info.header.biHeight = H;
+	info.header.biPlanes = 1;
+	info.header.biBitCount = 8;
+	make_tables();
 	if (!previous) {
 		memset(&wc, 0, sizeof(wc));
 		wc.lpfnWndProc = window_proc;
 		wc.hInstance = instance;
 		wc.hCursor = LoadCursor(NULL, IDC_ARROW);
 		wc.hIcon = LoadIcon(NULL, IDI_APPLICATION);
-		wc.lpszClassName = "TinyHatSlope";
+		wc.lpszClassName = "TinyHatDemo";
 		RegisterClass(&wc);
 	}
-	hwnd = CreateWindow("TinyHatSlope", "Snow Slope (16-bit)", WS_OVERLAPPEDWINDOW,
+	hwnd = CreateWindow("TinyHatDemo", "Plasma Cube (16-bit)", WS_OVERLAPPEDWINDOW,
 		CW_USEDEFAULT, CW_USEDEFAULT, 2 * W + 8, 2 * H + 27, NULL, NULL, instance, NULL);
+	make_letters(hwnd);
+	draw();
 	ShowWindow(hwnd, show);
 	SetTimer(hwnd, 1, 33, NULL);
 	while (GetMessage(&msg, NULL, 0, 0)) {

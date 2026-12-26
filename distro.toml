@@ -68,6 +68,17 @@ formats = ["img"]
 pacman_arch = ["aarch64"]
 tests = []
 
+[platform.gpi1]
+label = "GPi Case 1"
+arch = "aarch64"
+kernel = "linux-tinyhat-rpi3"
+build_env = "aarch64"
+packages = "image-aarch64"
+boot = ["rpi"]
+formats = ["img"]
+pacman_arch = ["aarch64"]
+tests = []
+
 [platform.rpi4]
 label = "Raspberry Pi 4"
 arch = "aarch64"
@@ -116,7 +127,7 @@ image = [
     "gtk2-*",
     "gtk3-*",
     "qt4", "qt4-*", "qt5-*", "qt6-*", "python-pyqt*", "pyside*",
-    "xorg-server*", "xorg-x*", "libxext", "libxrender", "libxrandr", "libxi", "libxinerama", "libxcursor",
+    "xorg-server*", "xorg-x*", "libx11", "libxcb", "libxau", "libxdmcp", "libxext", "libxrender", "libxrandr", "libxi", "libxinerama", "libxcursor",
     "libxfixes", "libxdamage", "libxcomposite", "libxtst", "libxss", "libxv", "libxpresent", "libxxf86vm",
     "libxkbcommon-x11", "libxt", "libxmu", "libxaw", "libxpm", "libxft", "libsm", "libice",
     "xcb-util", "xcb-util-cursor", "xcb-util-errors", "xcb-util-image", "xcb-util-keysyms", "xcb-util-renderutil",
@@ -142,6 +153,7 @@ everywhere = [
     "librsvg",
     "npm",
     "opencv",
+    "python-pygments",
     "python2",
     "sdl12-compat",
     "sdl2",
@@ -202,7 +214,7 @@ packages = [
     "ft2-clone", "pt2-clone", "libretro-nestopia", "nasm", "mandoc", "man-pages", "sl", "tinyionice", "lazygit",
     "tinyhat-files", "tinyhat-extract", "xdg-desktop-portal-tinyhat", "tinyhat-mixer", "tinyhat-status", "tinyhat-onscreen", "tinyhat-fan", "virtualbox-guest-utils-nox", "soundfont-generaluser-gs",
     "beneath-a-steel-sky", "soltys", "beej-guides", "tinyhat-fennel-book", "tinyhat-sounds", "tinyhat-splash",
-    "tinyhat-boot-animations", "fastfetch", "algernon", "brightnessctl", "grim", "tinyhat-cc", "patch", "fakeroot", "makep", "tinyshell",
+    "tinyhat-boot-animations", "fastfetch", "algernon", "gmid", "brightnessctl", "grim", "tinyhat-cc", "patch", "fakeroot", "makep", "tinyshell",
     "wayland-protocols", "tllist", "tomlc17", "ttf-jetbrains-mono", "iputils", "inetutils", "usbutils", "picocom", "iproute2",
     "mtr", "ldns", "curl", "tipi", "tinyhat-install", "tinyhat-upgrade-main", "tinyhat-guru", "tinyhat-python", "python-pyxel", "python-turtle", "nomarch",
     "strace", "joe", "jomon", "libresprite", "fennel", "bwbasic",
@@ -216,7 +228,7 @@ packages = [
     "furnace",
     "schismtracker", "littlegptracker", "m8c", "tinyhat-samples",
     "libretro-blastem", "libretro-fuse", "z88dk", "tinyhat-bench", "abcmidi", "testcontroller", "gnugo",
-    "monkeyjumpgo", "apetoss", "robotfight",
+    "monkeyjumpgo", "apetoss", "robotfight", "logistruct",
     "aquarium", "orbiton", "grafx2", "gdb", "cc65", "gba-dev", "rfxgen", "make", "llvm-libs", "clang", "lld", "elfkickers", "pvsneslib",
     "png2xpm", "tinyxxd", "qemacs", "nvi2",
 ]
@@ -607,15 +619,14 @@ exclude = []
 # The 64-bit x86 image (tinyhat64.img): [image] packages with these changes. It boots the 64-bit kernel and the
 # initramfs of tinyhat64x32.img. Everything is built from our TINYBUILDs; only the build environment comes prebuilt
 # from Arch Linux
-add = ["archlinux-keyring", "pacman", "tinyhat-cgoban", "dxvk", "tinyhat-steam"]
+add = ["archlinux-keyring", "pacman", "tinyhat-cgoban", "tinyhat-steam"]
 remove = ["archlinux32-keyring"]
 # Built for the boot partition, not installed in the root file system
 boot = ["linux-tinyhat"]
-# Added to the build environment, which otherwise has what the built PKGBUILDs and TINYBUILDs need. python-sphinx:
-# sphinx-build for the 32-bit build environment ([buildroot] host_python_tools), and the other build programs that it
-# takes from here ([buildroot] host_tools)
+# Added to the build environment, which otherwise has what the built PKGBUILDs and TINYBUILDs need: the build
+# programs that the 32-bit one takes from here ([buildroot] host_tools)
 buildroot = [
-    "go", "python-sphinx", "doxygen", "xorg-bdftopcf", "xorg-xcursorgen", "gtk-update-icon-cache", "sequoia-sq",
+    "go", "doxygen", "xorg-bdftopcf", "xorg-xcursorgen", "gtk-update-icon-cache", "sequoia-sq",
     "yasm", "mingw-w64-gcc", "glslang", "swig", "python-pyelftools", "python-setuptools",
 ]
 
@@ -643,9 +654,6 @@ host_tools = [
     "i686-w64-mingw32-ar", "i686-w64-mingw32-ranlib", "i686-w64-mingw32-dlltool", "i686-w64-mingw32-windres",
     "i686-w64-mingw32-strip", "i686-w64-mingw32-nm", "i686-w64-mingw32-objcopy", "i686-w64-mingw32-objdump",
 ]
-# Python programs of the x86_64 build environment that the 32-bit one runs, through its own Python (with its own modules,
-# so that they do not mix with the 32-bit Python): sphinx-build makes fish's help pages
-host_python_tools = ["sphinx-build"]
 # The build tools of host_tools that builds never get as a dependency (curl and pacman are not here: their packages
 # have the libraries that builds link with, libcurl and libalpm), and Rust, which scripts/rust-cross.sh gives the builds
 provided = ["sh", "bash", "git", "rust", "cargo"]

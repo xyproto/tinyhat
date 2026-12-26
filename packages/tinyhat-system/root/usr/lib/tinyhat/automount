@@ -7,6 +7,14 @@ notice() {
 		runuser -u "$(stat -c %U "$b")" -- env XDG_RUNTIME_DIR="${b%/*}" tinyhat-notice "$1" 6
 	done
 }
+offer_games() {
+	for b in /run/user/*/tinyhat-bar; do
+		[ -p "$b" ] || continue
+		run=${b%/*}
+		read -r _ game _ 2>/dev/null <"$run/tinyhat-focus" && [ "$game" != 0 ] && continue
+		runuser -u "$(stat -c %U "$b")" -- env XDG_RUNTIME_DIR="$run" systemd-run --user --collect --quiet tinyhat-roms --offer "$1"
+	done
+}
 cleanup() {
 	for d in /media/*/; do
 		d=${d%/}
@@ -74,6 +82,7 @@ if systemd-mount --collect --fsck=no -t "$type" -o "$opts" "$dev" "$dir"; then
 		exit 0
 	fi
 	notice "$what: $dir"
+	command -v tinyhat-roms >/dev/null && offer_games "$dir"
 else
 	cleanup
 fi

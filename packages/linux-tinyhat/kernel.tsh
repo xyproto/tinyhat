@@ -42,6 +42,7 @@ _kcflags {
 _kmake {
     local kargs = ARCH=$(_karch)
     local kcflags = $(_kcflags)
+    option clang && kcflags += -Wno-unused-value
     defined kcflags[1] && kargs += "KCFLAGS=$kcflags"
     if option clang && contains -- $CARCH i486 i686 x86_64 x86_64_v3 {
         if test -x /host/usr/bin/ld.lld {
@@ -68,7 +69,7 @@ _hostenv {
 _dtbs {
     match $_variant {
         rpi3 {
-            printf 'broadcom/%s.dtb\n' bcm2837-rpi-3-b bcm2837-rpi-3-b-plus bcm2837-rpi-3-a-plus bcm2837-rpi-zero-2-w bcm2837-rpi-cm3-io3
+            printf 'broadcom/%s.dtb\n' bcm2837-rpi-3-b bcm2837-rpi-3-b-plus bcm2837-rpi-3-a-plus bcm2837-rpi-zero-2-w bcm2837-rpi-zero-2-w-gpi1 bcm2837-rpi-cm3-io3
         }
         rpi4 {
             printf 'broadcom/%s.dtb\n' bcm2711-rpi-4-b bcm2711-rpi-400 bcm2711-rpi-cm4-io
@@ -84,8 +85,12 @@ _dtbs {
 
 prepare {
     cd linux-$_kver
-    for p in panic sched kswapd slab_tiny {
+    for p in panic sched kswapd slab_tiny slab_reclaim {
         patch -Np1 -i ../$p.patch
+    }
+    if test $_variant = rpi3 {
+        patch -Np1 -i ../gpi1-panel.patch
+        sed 's|"bcm2837-rpi-zero-2-w.dts"|"arm/broadcom/bcm2837-rpi-zero-2-w.dts"|' ../bcm2837-rpi-zero-2-w-gpi1.dts > arch/arm64/boot/dts/broadcom/bcm2837-rpi-zero-2-w-gpi1.dts
     }
 }
 

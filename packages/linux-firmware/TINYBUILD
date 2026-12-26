@@ -182,7 +182,7 @@ package_linux-firmware-amd {
 
     _split_install $(string replace -r '^linux-firmware-' '' -- $pkgname)
 
-    install -Dm644 $_licdir/LICENSE.amd{npu,_pmf,-sev} \
+    install -Dm644 $_licdir/LICENSE.amd{npu,-pmf,-sev,sof} \
         -t "$pkgdir/usr/share/licenses/$pkgname"
 }
 
@@ -205,7 +205,7 @@ package_linux-firmware-atheros {
     _split_install $(string replace -r '^linux-firmware-' '' -- $pkgname)
 
     install -Dm644 $_licdir/NOTICE.{qca,qcom} \
-        $_licdir/LICENCE.{atheros_,open-ath9k-htc-}firmware \
+        $_licdir/LICENCE.{atheros-,open-ath9k-htc-}firmware \
         $_licdir/LICENSE.{QualcommAtheros*,qcom} \
         -t "$pkgdir/usr/share/licenses/$pkgname"
 }
@@ -220,7 +220,7 @@ package_linux-firmware-broadcom {
 
     _split_install $(string replace -r '^linux-firmware-' '' -- $pkgname)
 
-    install -Dm644 $_licdir/LICENCE.{bnx2*,broadcom_*,cypress,tigon} \
+    install -Dm644 $_licdir/LICENCE.{bnx2*,broadcom-*,cypress,tigon} \
         -t "$pkgdir/usr/share/licenses/$pkgname"
 }
 
@@ -242,9 +242,9 @@ package_linux-firmware-intel {
 
     _split_install $(string replace -r '^linux-firmware-' '' -- $pkgname)
 
-    install -Dm644 $_licdir/LICENCE.{HP,IntcSST2,adsp_sst,e100,fw_sst_0f28,lenovo} \
-        $_licdir/LICENCE.{ibt,iwlwifi,qat}_firmware \
-        $_licdir/LICENSE.{hfi1,ipu3}_firmware \
+    install -Dm644 $_licdir/LICENCE.{HP,IntcSST2,adsp-sst,e100,fw-sst-0f28,lenovo} \
+        $_licdir/LICENCE.{ibt,iwlwifi,qat}-firmware \
+        $_licdir/LICENSE.{hfi1,ipu3}-firmware \
         $_licdir/LICENSE.{dell,i915,ice*,intel*,ivsc,ixp4xx,xe} \
         -t "$pkgdir/usr/share/licenses/$pkgname"
 }
@@ -256,7 +256,7 @@ package_linux-firmware-liquidio {
 
     _split_install $(string replace -r '^linux-firmware-' '' -- $pkgname)
 
-    install -Dm644 $_licdir/LICENCE.cavium_liquidio \
+    install -Dm644 $_licdir/LICENCE.cavium-liquidio \
         -t "$pkgdir/usr/share/licenses/$pkgname"
 }
 
@@ -354,7 +354,7 @@ package_linux-firmware-realtek {
 
     _split_install $(string replace -r '^linux-firmware-' '' -- $pkgname)
 
-    install -Dm644 $_licdir/LICENCE.rtlwifi_firmware.txt \
+    install -Dm644 $_licdir/LICENCE.rtlwifi-firmware.txt \
         -t "$pkgdir/usr/share/licenses/$pkgname"
 }
 

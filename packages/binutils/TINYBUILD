@@ -133,7 +133,7 @@ package {
     cd binutils-build
     # install PIC version of libiberty
     install -m644 libiberty/pic/libiberty.a libiberty/libiberty.a
-    make DESTDIR="$pkgdir" MAKEINFO=true tooldir=/usr install
+    make -j1 DESTDIR="$pkgdir" MAKEINFO=true tooldir=/usr install
 
     # Files that clash with gdb (from archlinux32)
     local gdbfiles = (

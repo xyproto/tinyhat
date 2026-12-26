@@ -1,6 +1,6 @@
 pkgname = m8c
 pkgver = 2.2.3
-pkgrel = 1
+pkgrel = 2
 pkgdesc = 'Client for the Dirtywave M8 tracker'
 arch = i486 i686 x86_64 x86_64_v3 aarch64
 url = https://github.com/laamaa/m8c
@@ -10,10 +10,12 @@ depends = sdl3 libserialport
 source = (
     "$pkgname-$pkgver.tar.gz::https://github.com/laamaa/m8c/archive/refs/tags/v$pkgver.tar.gz"
     m8c.desktop
+    m8c.sh
 )
 sha256sums = (
     1fa5773a376e7b7ed5c65dcda5126d8e9933b1dbbaa95019e1afb025f5b6977a
     0339b2e4cc69fc7a83921560e36532381a7ba20d75b8b21738d3b987eb0d0e3b
+    08ae311ce98222c16d36dfba8f4af310164b00218089ff45271885c614b65df7
 )
 
 build {
@@ -22,6 +24,9 @@ build {
 
 package {
     make -C $pkgname-$pkgver DESTDIR="$pkgdir" PREFIX=/usr install
+    install -d "$pkgdir/usr/lib/m8c"
+    mv "$pkgdir/usr/bin/m8c" "$pkgdir/usr/lib/m8c/m8c"
+    install -Dm755 m8c.sh "$pkgdir/usr/bin/m8c"
     install -Dm644 m8c.desktop "$pkgdir/usr/share/applications/m8c.desktop"
     install -Dm644 $pkgname-$pkgver/LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
 }

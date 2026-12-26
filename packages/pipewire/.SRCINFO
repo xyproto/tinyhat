@@ -2,7 +2,7 @@ pkgbase = pipewire
 	pkgdesc = Low-latency audio/video router and processor
 	pkgver = 1.6.12
 	epoch = 1
-	pkgrel = 1
+	pkgrel = 2
 	url = https://pipewire.org
 	arch = i486
 	arch = i686
@@ -38,9 +38,6 @@ pkgbase = pipewire
 	makedepends = sbc
 	makedepends = spandsp
 	makedepends = systemd
-	makedepends_i686 = webrtc-audio-processing-1
-	makedepends_x86_64 = webrtc-audio-processing-1
-	makedepends_aarch64 = webrtc-audio-processing-1
 	bootstrap_without = wireplumber
 	source = git+https://gitlab.freedesktop.org/pipewire/pipewire.git#tag=1.6.12
 	source = pipewire-sysusers.conf
@@ -130,8 +127,6 @@ pkgname = pipewire-audio
 	depends = spandsp
 	depends = libspandsp.so
 	depends = systemd-libs
-	depends = webrtc-audio-processing-1
-	depends = libwebrtc-audio-processing-1.so
 	provides = ladspa-host
 
 pkgname = pipewire-jack

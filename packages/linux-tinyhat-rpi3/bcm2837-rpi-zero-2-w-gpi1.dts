@@ -1,0 +1,98 @@
+// SPDX-License-Identifier: GPL-2.0+
+#include "bcm2837-rpi-zero-2-w.dts"
+#include <dt-bindings/input/input.h>
+
+/ {
+	compatible = "retroflag,gpi-case-1", "raspberrypi,model-zero-2-w", "brcm,bcm2837";
+	model = "Raspberry Pi Zero 2 W in a Retroflag GPi Case 1";
+
+	chosen {
+		/delete-property/ stdout-path;
+	};
+
+	gpi_3v3: regulator-3v3 {
+		compatible = "regulator-fixed";
+		regulator-name = "gpi-3v3";
+		regulator-min-microvolt = <3300000>;
+		regulator-max-microvolt = <3300000>;
+		regulator-always-on;
+	};
+
+	panel {
+		compatible = "retroflag,gpi-case-1-panel";
+		rotation = <90>;
+		power-supply = <&gpi_3v3>;
+
+		port {
+			panel_in: endpoint {
+				remote-endpoint = <&dpi_out>;
+			};
+		};
+	};
+
+	gpio-keys {
+		compatible = "gpio-keys";
+		pinctrl-names = "default";
+		pinctrl-0 = <&gpi_power_pins>;
+
+		power-switch {
+			label = "Power switch";
+			linux,code = <KEY_POWER>;
+			gpios = <&gpio 26 GPIO_ACTIVE_LOW>;
+			debounce-interval = <100>;
+		};
+	};
+};
+
+&gpio {
+	pinctrl-0 = <&gpi_audio_pins>;
+
+	gpi_dpi_pins: gpi-dpi-pins {
+		brcm,pins = <0 1 2 3 4 5 6 7 8 9 12 13 14 15 16 17 20 21 22 23 24 25>;
+		brcm,function = <BCM2835_FSEL_ALT2>;
+		brcm,pull = <BCM2835_PUD_OFF>;
+	};
+
+	gpi_audio_pins: gpi-audio-pins {
+		brcm,pins = <18 19>;
+		brcm,function = <BCM2835_FSEL_ALT5>;
+		brcm,pull = <BCM2835_PUD_OFF>;
+	};
+
+	gpi_power_pins: gpi-power-pins {
+		brcm,pins = <26>;
+		brcm,function = <BCM2835_FSEL_GPIO_IN>;
+		brcm,pull = <BCM2835_PUD_UP>;
+	};
+
+	gpi-power-enable-hog {
+		gpio-hog;
+		gpios = <27 GPIO_ACTIVE_HIGH>;
+		output-high;
+		line-name = "gpi-power-enable";
+	};
+};
+
+&dpi {
+	pinctrl-names = "default";
+	pinctrl-0 = <&gpi_dpi_pins>;
+	status = "okay";
+
+	port {
+		dpi_out: endpoint {
+			remote-endpoint = <&panel_in>;
+		};
+	};
+};
+
+&i2c1 {
+	status = "disabled";
+};
+
+&uart1 {
+	status = "disabled";
+};
+
+&usb {
+	dr_mode = "host";
+};

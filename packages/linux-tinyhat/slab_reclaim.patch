@@ -1,0 +1,12 @@
+--- a/mm/slab_common.c
++++ b/mm/slab_common.c
+@@ -352,9 +352,6 @@
+ 	if (args->sheaf_capacity)
+ 		flags |= SLAB_NO_MERGE;
+ 
+-	if (slab_tiny_enabled)
+-		flags &= ~SLAB_RECLAIM_ACCOUNT;
+-
+ 	mutex_lock(&slab_mutex);
+ 
+ 	err = kmem_cache_sanity_check(name, object_size);

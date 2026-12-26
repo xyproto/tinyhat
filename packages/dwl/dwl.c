@@ -32,6 +32,8 @@
 #include <wlr/render/allocator.h>
 #include <wlr/render/egl.h>
 #include <wlr/render/gles2.h>
+#include <wlr/backend/drm.h>
+#include <xf86drmMode.h>
 #include <wlr/render/pixman.h>
 #include <wlr/render/swapchain.h>
 #include <wlr/render/wlr_renderer.h>
@@ -202,13 +204,14 @@ typedef struct {
 	int rulesize, ownsize;
 	struct wlr_box presnap;
 	int issnapped, ismaximized, maxfloating, isrulefloat, nofocus;
+	long long closeasked;
 	long long flipt0;
 	int flips, nogamemode, usermoved, placew, placeh, automax, selfsized, mapping, recenter;
 	float renderscale;
 	int boostable, boosted, savednice, savedgroup;
 	struct wlr_scene_buffer *tab;
 	char tabtitle[256];
-	int tabscheme, tabnat, tabbw, tabw, tabh, taboff, tabpress, tabpressed, tabclosex, tabzoomx;
+	int winetitle, tabscheme, tabnat, tabbw, tabw, tabh, taboff, tabpress, tabpressed, tabclosex, tabzoomx;
 	float tabscale;
 	Fnt *tabfont;
 } Client;
@@ -264,6 +267,7 @@ typedef struct {
 } Buffer;
 
 struct Monitor {
+	struct wlr_output_mode *vgamode;
 	struct wl_list link;
 	struct wlr_output *wlr_output;
 	struct wlr_scene_output *scene_output;
@@ -297,6 +301,7 @@ struct Monitor {
 	int gamma_lut_changed;
 	int nmaster;
 	char ltsymbol[16];
+	int layoutchosen;
 	Client *tasks[32];
 	int taskx[33], ntasks, taskhover, titlex0, titlex1;
 	int volx0, volx1;
@@ -519,6 +524,7 @@ static void setcursorshape(struct wl_listener *listener, void *data);
 static void setfloating(Client *c, int floating);
 static void setfullscreen(Client *c, int fullscreen);
 static void setlayout(const Arg *arg);
+static void autolayout(Monitor *m);
 static void setmfact(const Arg *arg);
 static void setmon(Client *c, Monitor *m, uint32_t newtags);
 static void setpsel(struct wl_listener *listener, void *data);
@@ -696,6 +702,8 @@ static struct wl_listener gpu_reset = {.notify = gpureset};
 static struct wl_listener layout_change = {.notify = updatemons};
 static struct wl_listener new_idle_inhibitor = {.notify = createidleinhibitor};
 static struct wl_listener new_input_device = {.notify = inputdevice};
+static int samenumlock(struct wlr_keyboard *kb);
+static struct wlr_keyboard *seatkeyboard(void);
 static struct wl_listener new_virtual_keyboard = {.notify = virtualkeyboard};
 static struct wl_listener new_virtual_pointer = {.notify = virtualpointer};
 static struct wl_listener new_pointer_constraint = {.notify = createpointerconstraint};
@@ -939,13 +947,14 @@ static int
 ismodel(const char *name)
 {
 	char model[128] = "";
+	int not = name[0] == '!';
 	FILE *f = fopen("/proc/device-tree/model", "r");
 	if (!f)
-		return 0;
+		return not;
 	if (!fgets(model, sizeof(model), f))
 		model[0] = '\0';
 	fclose(f);
-	return !strcmp(model, name);
+	return !strcmp(model, name + not) != not;
 }
 
 static void
@@ -989,6 +998,24 @@ confchoice(int *dst, toml_datum_t t, const char *key, const char *a, const char 
 		return 1;
 	}
 	snprintf(err, errlen, "line %d: %s must be \"%s\" or \"%s\"", d.lineno, key, a, b);
+	return 0;
+}
+
+static int
+conflayout(int *dst, toml_datum_t t, char *err, size_t errlen)
+{
+	toml_datum_t d = toml_seek(t, "windows.layout");
+	if (d.type == TOML_UNKNOWN)
+		return 1;
+	if (d.type == TOML_STRING && !strcmp(d.u.s, "auto")) {
+		*dst = -1;
+		return 1;
+	}
+	if (d.type == TOML_STRING && (!strcmp(d.u.s, "float") || !strcmp(d.u.s, "tile"))) {
+		*dst = !strcmp(d.u.s, "tile");
+		return 1;
+	}
+	snprintf(err, errlen, "line %d: windows.layout must be \"auto\", \"float\" or \"tile\"", d.lineno);
 	return 0;
 }
 
@@ -1237,7 +1264,7 @@ confparse(Conf *c, const char *path, char *err, size_t errlen)
 				: (uint32_t)(rootcolor[0] * 255) << 16 | (uint32_t)(rootcolor[1] * 255) << 8 | (uint32_t)(rootcolor[2] * 255);
 		}
 	}
-	if (!confchoice(&c->layout, r.toptab, "windows.layout", "float", "tile", err, errlen)
+	if (!conflayout(&c->layout, r.toptab, err, errlen)
 			|| !confchoice(&c->topbar, r.toptab, "bar.position", "bottom", "top", err, errlen)
 			|| !confscale(&c->scale, r.toptab, "display.scale", err, errlen)) {
 		toml_free(r);
@@ -1692,6 +1719,8 @@ configpointer(struct libinput_device *device)
 static void
 confmon(Monitor *m)
 {
+	m->layoutchosen = 0;
+	autolayout(m);
 	if (conf.layout >= 0) {
 		m->lt[0] = &layouts[conf.layout ? LENGTH(layouts) - 1 : 0];
 		m->lt[1] = &layouts[conf.layout ? 0 : LENGTH(layouts) - 1];
@@ -1722,6 +1751,8 @@ monscale(Monitor *m, int w, int h)
 		return (float)conf.scale;
 	if (m->rulescale > 0)
 		return m->rulescale;
+	if (MAX(w, h) > 0 && MAX(w, h) <= 400)
+		return 0.6f;
 	return physdpi(m->wlr_output, w, h) >= 170 && MAX(w, h) / 2 >= 1024 && MIN(w, h) / 2 >= 600 ? 2 : 1;
 }
 
@@ -2238,6 +2269,7 @@ arrangelayers(Monitor *m)
 		char path[PATH_MAX];
 		FILE *f;
 		m->w = usable_area;
+		autolayout(m);
 		if (runtime && (!selmon || m == selmon) && snprintf(path, sizeof(path), "%s/tinyhat-usable", runtime) < (int)sizeof(path)
 				&& (f = fopen(path, "w"))) {
 			fprintf(f, "%d %d\n", m->w.width - 2 * (int)borderpx, m->w.height - 2 * (int)borderpx);
@@ -2265,7 +2297,8 @@ arrangelayers(Monitor *m)
 			/* Deactivate the focused client. */
 			focusclient(NULL, 0);
 			exclusive_focus = l;
-			client_notify_enter(l->layer_surface->surface, wlr_seat_get_keyboard(seat));
+			client_notify_enter(l->layer_surface->surface, seatkeyboard());
+			notefocus();
 			return;
 		}
 	}
@@ -2798,7 +2831,7 @@ buttonpress(struct wl_listener *listener, void *data)
 			focusclient(c, 1);
 		} else if (l && l->layer_surface->current.keyboard_interactive) {
 			focusclient(NULL, 0);
-			client_notify_enter(l->layer_surface->surface, wlr_seat_get_keyboard(seat));
+			client_notify_enter(l->layer_surface->surface, seatkeyboard());
 		}
 
 		keyboard = wlr_seat_get_keyboard(seat);
@@ -3252,11 +3285,12 @@ setlocked(struct wlr_keyboard *kb, xkb_mod_mask_t locked)
 	wlr_keyboard_notify_modifiers(kb, kb->modifiers.depressed, kb->modifiers.latched, locked, kb->modifiers.group);
 }
 
+static xkb_mod_mask_t nummod(struct wlr_keyboard *kb);
+
 static xkb_mod_mask_t
 numlockmask(struct wlr_keyboard *kb)
 {
-	xkb_mod_index_t num = kb->keymap ? xkb_keymap_mod_get_index(kb->keymap, XKB_MOD_NAME_NUM) : XKB_MOD_INVALID;
-	return conf.numlock != 0 && num != XKB_MOD_INVALID ? 1u << num : 0;
+	return conf.numlock != 0 ? nummod(kb) : 0;
 }
 
 void
@@ -3382,7 +3416,41 @@ createlocksurface(struct wl_listener *listener, void *data)
 	LISTEN(&lock_surface->events.destroy, &m->destroy_lock_surface, destroylocksurface);
 
 	if (m == selmon)
-		client_notify_enter(lock_surface->surface, wlr_seat_get_keyboard(seat));
+		client_notify_enter(lock_surface->surface, seatkeyboard());
+}
+
+static void
+vgamode(Monitor *m)
+{
+	static const drmModeModeInfo vga = { .clock = 12588, .hdisplay = 320, .hsync_start = 328, .hsync_end = 376, .htotal = 400,
+		.vdisplay = 200, .vsync_start = 206, .vsync_end = 207, .vtotal = 224, .vscan = 0, .vrefresh = 70,
+		.flags = DRM_MODE_FLAG_NHSYNC | DRM_MODE_FLAG_PVSYNC | DRM_MODE_FLAG_DBLSCAN, .type = DRM_MODE_TYPE_USERDEF, .name = "320x200" };
+	static const char *panels[] = { "eDP", "LVDS", "DSI", "DPI" };
+	struct wlr_output *o = m->wlr_output;
+	struct wlr_output_state state;
+	struct wlr_output_mode *mode;
+
+	if (!wlr_output_is_drm(o) || !o->enabled)
+		return;
+	for (size_t i = 0; i < LENGTH(panels); i++)
+		if (!strncmp(o->name, panels[i], strlen(panels[i])))
+			return;
+	wl_list_for_each(mode, &o->modes, link)
+		if (mode->width == 320 && mode->height == 200)
+			return;
+	if (!(mode = wlr_drm_connector_add_mode(o, &vga)))
+		return;
+	wlr_output_state_init(&state);
+	wlr_output_state_set_mode(&state, mode);
+	if (wlr_output_test_state(o, &state)) {
+		m->vgamode = mode;
+		wl_list_remove(&mode->link);
+		wl_list_insert(o->modes.prev, &mode->link);
+	} else {
+		wl_list_remove(&mode->link);
+		wl_list_init(&mode->link);
+	}
+	wlr_output_state_finish(&state);
 }
 
 void
@@ -3422,6 +3490,8 @@ createmon(struct wl_listener *listener, void *data)
 			break;
 		}
 	}
+	if (wlr_output_is_drm(wlr_output))
+		wlr_output_state_set_transform(&state, wlr_drm_connector_get_panel_orientation(wlr_output));
 	savedrotation(wlr_output->name, &state);
 	confmon(m);
 
@@ -3454,6 +3524,7 @@ createmon(struct wl_listener *listener, void *data)
 	wlr_output_state_set_enabled(&state, 1);
 	wlr_output_commit_state(wlr_output, &state);
 	wlr_output_state_finish(&state);
+	vgamode(m);
 
 	if (!(m->drw = drwl_create()))
 		die("failed to create drwl context");
@@ -3625,6 +3696,7 @@ destroydecoration(struct wl_listener *listener, void *data)
 {
 	Client *c = wl_container_of(listener, c, destroy_decoration);
 	c->decoration = NULL;
+	c->winetitle = 0;
 
 	wl_list_remove(&c->destroy_decoration.link);
 	wl_list_remove(&c->set_decoration_mode.link);
@@ -3700,7 +3772,7 @@ destroylocksurface(struct wl_listener *listener, void *data)
 
 	if (locked && cur_lock && !wl_list_empty(&cur_lock->surfaces)) {
 		surface = wl_container_of(cur_lock->surfaces.next, surface, link);
-		client_notify_enter(surface->surface, wlr_seat_get_keyboard(seat));
+		client_notify_enter(surface->surface, seatkeyboard());
 	} else if (!locked) {
 		focusclient(focustop(selmon), 1);
 	} else {
@@ -4652,6 +4724,11 @@ drawstext(Monitor *m, int x, char *s)
 		m->tipx[0][0] = 0;
 		m->tipx[0][1] = MENUW(m);
 		m->ntips = 1;
+	} else if (MENUW(m)) {
+		snprintf(m->tips[0], sizeof(m->tips[0]), "Left click for menu, right click for monitor resolutions");
+		m->tipx[0][0] = 0;
+		m->tipx[0][1] = MENUW(m);
+		m->ntips = 1;
 	}
 	x = drawtray(m, x);
 	return statusitems(m, x, s, 1);
@@ -5117,6 +5194,31 @@ glitchdraw(void)
 		glitchrect(mb.x, y, mb.width, 1, 0.0f, 0.0f, 0.0f, (float)(0.3 * p));
 }
 
+#ifndef LEDDIR
+#define LEDDIR "/sys/class/leds/red:charging/"
+#endif
+
+static void
+glitchled(int red)
+{
+	static int last;
+	char trigger[1024];
+	FILE *f;
+	size_t n;
+	int fd;
+	if (red == last || !(f = fopen(LEDDIR "trigger", "r")))
+		return;
+	n = fread(trigger, 1, sizeof(trigger) - 1, f);
+	fclose(f);
+	trigger[n] = '\0';
+	if (strstr(trigger, "[none]") && (fd = open(LEDDIR "brightness", O_WRONLY | O_CLOEXEC)) >= 0) {
+		if (write(fd, red ? "255" : "0", red ? 3 : 1) < 0)
+			red = last;
+		close(fd);
+	}
+	last = red;
+}
+
 static int
 glitchtick(void *data)
 {
@@ -5125,6 +5227,7 @@ glitchtick(void *data)
 	if (now - glitch.started >= GlitchMaxMs)
 		glitch.frame = GlitchFrames;
 	glitchdraw();
+	glitchled(glitch.frame < GlitchFrames && glitch.frame % 6 < 3);
 	if (glitch.frame < GlitchFrames)
 		wl_event_source_timer_update(glitch.timer, GlitchMs);
 	return 0;
@@ -6390,7 +6493,7 @@ wallhelp(Monitor *m)
 	double size = MAX(9, H / 72), pad = size, gap = size * 1.5, margin = size * 2, r = size * 0.8;
 	double w, pw, ph, x, y;
 	static const int tersizes[] = { 28, 24, 22, 20, 18, 16, 14, 12 };
-	int small = MAX(W, H) < 1024, lowres = small || lowdpi(m);
+	int tiny = MAX(W, H) <= 400, small = MAX(W, H) < 1024, lowres = small || lowdpi(m);
 	int ti = small && handheld > 0 && padhelpbuf ? 0 : 5;
 	const char *names[] = { lowres ? "Terminus" : "JetBrains Mono NL" };
 	char attrs[32];
@@ -6399,6 +6502,7 @@ wallhelp(Monitor *m)
 	WallBuffer *b;
 	FILE *f;
 	int bw, bh, lineh;
+	double top, maxh;
 
 	const char *ht = handheld > 0 && padhelpbuf ? padhelpbuf : helptextbuf;
 	if (!strcmp(helppath, "on") ? !ht || !(f = fmemopen((char *)ht, strlen(ht), "r"))
@@ -6414,23 +6518,43 @@ wallhelp(Monitor *m)
 	if (lowres)
 		size = tersizes[ti];
 	for (;;) {
-		pad = size, gap = size * 1.5, margin = size * 2, r = size * 0.8;
+		pad = tiny ? size / 2 : size, gap = tiny ? size : size * 1.5, margin = tiny ? 6 : size * 2, r = size * 0.8;
+		top = tiny ? (topbar ? m->b.real_height * s : 0) + margin : margin * 1.5;
+		maxh = tiny ? H - top - margin : H - margin * 2.5;
 		snprintf(attrs, sizeof(attrs), "pixelsize=%d", (int)(size + 0.5));
 		if (!(d.font = fcft_from_name(1, names, attrs)))
 			return;
 		lineh = d.font->height;
 		n = helpwrap(&d, text, ntext, lines, W - margin * 2 - pad * 2);
 		rows = helplayout(&d, lines, n, 0, gap, W - margin * 2 - pad * 2, pos, &w);
-		if (rows * lineh + 2 * pad > H - margin * 2.5 || w + 2 * pad > W - margin * 2)
+		if (rows * lineh + 2 * pad > maxh || w + 2 * pad > W - margin * 2)
 			rows = helplayout(&d, lines, n, 1, gap, W - margin * 2 - pad * 2, pos, &w);
 		pw = w + 2 * pad;
 		ph = rows * lineh + 2 * pad;
-		if ((lowres ? ti == LENGTH(tersizes) - 1 : size <= 9) || (ph <= H - margin * 2.5 && pw <= W - margin * 2))
+		if ((lowres ? ti == LENGTH(tersizes) - 1 : size <= 9) || (ph <= maxh && pw <= W - margin * 2))
 			break;
 		fcft_destroy(d.font);
 		size = lowres ? tersizes[++ti] : size - 1;
 	}
-	while (ph > H - margin * 2.5) {
+	while (pw > W - margin * 2) {
+		int widest = -1;
+		double most = 0;
+		for (int i = 0; i < n; i++) {
+			double k, dw, hw;
+			helpmeasure(&d, lines, i, i + 1, &k, &dw, &hw);
+			if (strchr(lines[i], '\t') && k + dw > most) {
+				most = k + dw;
+				widest = i;
+			}
+		}
+		if (widest < 0)
+			break;
+		memmove(lines[widest], lines[widest + 1], (size_t)(--n - widest) * sizeof(lines[0]));
+		rows = helplayout(&d, lines, n, 1, gap, W - margin * 2 - pad * 2, pos, &w);
+		pw = w + 2 * pad;
+		ph = rows * lineh + 2 * pad;
+	}
+	while (ph > maxh) {
 		int left = helpdrop(lines, n, pos);
 		if (left == n)
 			break;
@@ -6440,7 +6564,7 @@ wallhelp(Monitor *m)
 		ph = rows * lineh + 2 * pad;
 	}
 	x = MAX(margin, W - pw - margin);
-	y = margin * 1.5;
+	y = top;
 	bw = (int)pw + 2;
 	bh = (int)ph + 2;
 	b = wallbuffer(bw, bh, 1);
@@ -6910,7 +7034,7 @@ tabacceptsinput(struct wlr_scene_buffer *buffer, double *sx, double *sy)
 int
 tabbed(Client *c)
 {
-	return wintabs && c->mon && !c->isfullscreen && !c->ismaximized && !client_is_unmanaged(c);
+	return (wintabs || c->winetitle) && c->mon && !c->isfullscreen && !c->ismaximized && !client_is_unmanaged(c);
 }
 
 int
@@ -7000,7 +7124,7 @@ tabupdate(Client *c, Client *sel)
 	WallBuffer *b;
 	Drwl d = { 0 };
 
-	if (!wintabs && c->tab) {
+	if (!wintabs && !c->winetitle && c->tab) {
 		wlr_scene_node_destroy(&c->tab->node);
 		c->tab = NULL;
 		c->tabtitle[0] = '\0';
@@ -7133,7 +7257,7 @@ settabs(int on)
 			resize(c, tabslot(c, c->mon->w), 0);
 			continue;
 		}
-		if (c->issnapped) {
+		if (c->issnapped && !c->winetitle) {
 			g->y += th;
 			g->height -= th;
 		}
@@ -7319,7 +7443,7 @@ focusclient(Client *c, int lift)
 	input_method_relay_set_focus(input_method_relay, client_surface(c));
 
 	/* Have a client, so focus its top-level wlr_surface */
-	client_notify_enter(client_surface(c), wlr_seat_get_keyboard(seat));
+	client_notify_enter(client_surface(c), seatkeyboard());
 
 	/* Activate the new client */
 	client_activate_surface(client_surface(c), 1);
@@ -7943,10 +8067,41 @@ keypress(struct wl_listener *listener, void *data)
 			consumed[event->keycode] = 0;
 		return; /* Don't pass to the client the release event of a handled key-press */
 	}
+	if (group != kb_group)
+		samenumlock(&group->wlr_group->keyboard);
 	wlr_seat_set_keyboard(seat, &group->wlr_group->keyboard);
 	/* Pass unhandled keycodes along to the client. */
 	wlr_seat_keyboard_notify_key(seat, event->time_msec,
 			event->keycode, event->state);
+}
+
+static xkb_mod_mask_t
+nummod(struct wlr_keyboard *kb)
+{
+	xkb_mod_index_t num = kb->keymap ? xkb_keymap_mod_get_index(kb->keymap, XKB_MOD_NAME_NUM) : XKB_MOD_INVALID;
+	return num != XKB_MOD_INVALID ? 1u << num : 0;
+}
+
+static int
+samenumlock(struct wlr_keyboard *kb)
+{
+	struct wlr_keyboard *real = &kb_group->wlr_group->keyboard;
+	xkb_mod_mask_t num = nummod(kb), want = real->modifiers.locked & nummod(real) ? num : 0;
+
+	if ((kb->modifiers.locked & num) == want)
+		return 0;
+	setlocked(kb, (kb->modifiers.locked & ~num) | want);
+	return (kb->modifiers.locked & num) == want;
+}
+
+static struct wlr_keyboard *
+seatkeyboard(void)
+{
+	struct wlr_keyboard *kb = wlr_seat_get_keyboard(seat);
+
+	if (kb && kb_group && kb != &kb_group->wlr_group->keyboard)
+		samenumlock(kb);
+	return kb;
 }
 
 void
@@ -7955,6 +8110,9 @@ keypressmod(struct wl_listener *listener, void *data)
 	/* This event is raised when a modifier key, such as shift or alt, is
 	 * pressed. We simply communicate this to the client. */
 	KeyboardGroup *group = wl_container_of(listener, group, modifiers);
+
+	if (group != kb_group && samenumlock(&group->wlr_group->keyboard))
+		return;
 
 	if (input_method_keyboard_grab_forward_modifiers(group))
 		return;
@@ -7990,6 +8148,7 @@ typedef struct {
 	Client *c;
 	pid_t pid;
 	struct wl_event_source *timer;
+	int force;
 } PendingKill;
 
 static pid_t
@@ -8016,8 +8175,15 @@ forcekill(void *data)
 		if (c != p->c)
 			continue;
 		pid = clientpid(c);
-		if (pid == p->pid)
+		if (pid == p->pid && p->force) {
 			kill(p->pid, SIGKILL);
+		} else if (pid == p->pid) {
+			const char *title = client_get_title(c);
+			char text[sizeof(notice)];
+			snprintf(text, sizeof(text), "%.60s is still open. Alt+Shift+W closes it without saving",
+					title && *title ? title : "The program");
+			shownotice(text, 8000);
+		}
 		break;
 	}
 	wl_event_source_remove(p->timer);
@@ -8030,7 +8196,8 @@ killclient(const Arg *arg)
 {
 	Client *sel = arg->v ? (Client *)arg->v : focustop(selmon);
 	PendingKill *p;
-	const char *appid;
+	long long now = nowms();
+	int game;
 	pid_t pid = 0;
 
 	if (!sel)
@@ -8038,21 +8205,27 @@ killclient(const Arg *arg)
 	client_send_close(sel);
 	if (client_is_unmanaged(sel))
 		return;
-	if (isgame(sel) || hasenv(sel, "TINYHAT_GAMES_RESULT=")) {
+	if ((game = isgame(sel) || hasenv(sel, "TINYHAT_GAMES_RESULT="))) {
 		const char *title = client_get_title(sel);
 		char text[sizeof(notice)];
 		snprintf(text, sizeof(text), "Closing %s...", title && *title ? title : "the game");
 		shownotice(text, 10000);
 		closingclient = sel;
 	}
-	if ((appid = client_get_appid(sel)) && !strcasecmp(appid, "libresprite"))
-		return;
 	pid = clientpid(sel);
 	if (pid <= 1 || pid == getpid())
 		return;
+	if (!game && now - sel->closeasked >= 1500 && now - sel->closeasked < 20000) {
+		kill(pid, SIGKILL);
+		return;
+	}
+	if (now - sel->closeasked < 1500)
+		return;
+	sel->closeasked = now;
 	p = ecalloc(1, sizeof(*p));
 	p->c = sel;
 	p->pid = pid;
+	p->force = game;
 	p->timer = wl_event_loop_add_timer(event_loop, forcekill, p);
 	wl_event_source_timer_update(p->timer, 3000);
 }
@@ -8088,7 +8261,7 @@ mapnotify(struct wl_listener *listener, void *data)
 	Client *p = NULL;
 	Client *w, *c = wl_container_of(listener, c, map);
 	Monitor *m;
-	int i;
+	int i, toosmall = 0, askedw, askedh;
 
 	struct wlr_ext_foreign_toplevel_handle_v1_state foreign_toplevel_state = {
 		.app_id = client_get_appid(c),
@@ -8153,6 +8326,8 @@ mapnotify(struct wl_listener *listener, void *data)
 	 * we always consider floating, clients that have parent and thus
 	 * we set the same tags and monitor as its parent.
 	 * If there is no parent, apply rules */
+	askedw = c->geom.width;
+	askedh = c->geom.height;
 	c->mapping = 1;
 	if ((p = client_get_parent(c))) {
 		c->isfloating = 1;
@@ -8163,6 +8338,7 @@ mapnotify(struct wl_listener *listener, void *data)
 	c->mapping = 0;
 	if (c->type == XDGShell && !c->isfloating)
 		client_set_tiled(c, WLR_EDGE_TOP | WLR_EDGE_BOTTOM | WLR_EDGE_LEFT | WLR_EDGE_RIGHT);
+	toosmall = c->mon && SMALL(c->mon) && isgame(c) && (askedw > c->mon->w.width || askedh > c->mon->w.height);
 	if (c->mon && !c->isfullscreen && (c->isfloating || !c->mon->lt[c->mon->sellt]->arrange)) {
 		Client *o;
 		int moved = 1, step = 32, th;
@@ -8212,7 +8388,7 @@ mapnotify(struct wl_listener *listener, void *data)
 	if (c->mon == selmon && !c->isfullscreen && client_wants_focus(c) && c->isfloating)
 		wlr_scene_node_raise_to_top(&c->scene->node);
 	drawbars();
-	if (!p && !c->isfullscreen && !client_is_float_type(c) && (oneprogram || isgame(c) == 2))
+	if (!p && !c->isfullscreen && (oneprogram || (!client_is_float_type(c) && (toosmall || isgame(c) == 2))))
 		setfullscreen(c, 1);
 
 unset_fullscreen:
@@ -8611,7 +8787,7 @@ pointerfocus(Client *c, LayerSurface *l, struct wlr_surface *surface, double sx,
 			focusclient(c, 0);
 		} else if (l && l->layer_surface->current.keyboard_interactive) {
 			focusclient(NULL, 0);
-			client_notify_enter(l->layer_surface->surface, wlr_seat_get_keyboard(seat));
+			client_notify_enter(l->layer_surface->surface, seatkeyboard());
 		}
 	}
 
@@ -8678,6 +8854,15 @@ void
 requestdecorationmode(struct wl_listener *listener, void *data)
 {
 	Client *c = wl_container_of(listener, c, set_decoration_mode);
+	int title = c->decoration->requested_mode == WLR_XDG_TOPLEVEL_DECORATION_V1_MODE_SERVER_SIDE
+		&& (c->winetitle || iswine(c));
+	if (title != c->winetitle) {
+		c->winetitle = title;
+		if (client_surface(c)->mapped && c->mon) {
+			resize(c, c->geom, 0);
+			tabsupdate();
+		}
+	}
 	if (c->surface.xdg->initialized)
 		wlr_xdg_toplevel_decoration_v1_set_mode(c->decoration,
 				WLR_XDG_TOPLEVEL_DECORATION_V1_MODE_SERVER_SIDE);
@@ -8758,6 +8943,10 @@ run(char *startup_cmd)
 	if (!socket)
 		die("startup: display_add_socket_auto");
 	setenv("WAYLAND_DISPLAY", socket, 1);
+	if (oneprogram && wlr_renderer_is_pixman(drw)) {
+		setenv("SDL_RENDER_DRIVER", "software", 0);
+		setenv("SDL_FRAMEBUFFER_ACCELERATION", "0", 0);
+	}
 
 	/* Start the backend. This will enumerate outputs and inputs, become the DRM
 	 * master, etc */
@@ -9104,6 +9293,8 @@ gamemodefor(Monitor *m, struct wlr_output_mode *cur, int low)
 	aspect = (double)cur->width / cur->height;
 	wl_list_for_each(mode, &m->wlr_output->modes, link) {
 		int score;
+		if (mode == m->vgamode && !ww)
+			continue;
 		if (ww ? mode->width != ww || mode->height != wh : (long)mode->width * mode->height > budget)
 			continue;
 		if (mode->width < (low ? 320 : 640) || mode->height < (low ? 200 : 480) || mode->refresh < 50000)
@@ -9354,8 +9545,8 @@ notefocus(void)
 	const char *dir = getenv("XDG_RUNTIME_DIR");
 	Client *c = focused_client;
 	FILE *f;
-	snprintf(line, sizeof(line), "%d %d %d\n", c ? (int)clientpid(c) : 0, c && (c->isfullscreen || isgame(c)),
-			c && c->isfullscreen);
+	snprintf(line, sizeof(line), "%d %d %d %d\n", c ? (int)clientpid(c) : 0, c && (c->isfullscreen || isgame(c)),
+			c && c->isfullscreen, exclusive_focus && ((LayerSurface *)exclusive_focus)->type == LayerShell);
 	if (!dir || !strcmp(line, last))
 		return;
 	snprintf(path, sizeof(path), "%s/tinyhat-focus", dir);
@@ -9369,6 +9560,19 @@ notefocus(void)
 }
 
 void
+autolayout(Monitor *m)
+{
+	const Layout *want = &layouts[SMALL(m) ? LENGTH(layouts) - 1 : 0];
+	Monitor *sel = selmon;
+	if (conf.layout >= 0 || m->layoutchosen || m->m.width <= 0 || !m->drw || m->lt[m->sellt] == want)
+		return;
+	selmon = m;
+	setlayout(&(Arg){.v = want});
+	selmon = sel;
+	m->layoutchosen = 0;
+}
+
+void
 setlayout(const Arg *arg)
 {
 	Client *c;
@@ -9376,6 +9580,7 @@ setlayout(const Arg *arg)
 
 	if (!selmon)
 		return;
+	selmon->layoutchosen = 1;
 	wasfloat = !selmon->lt[selmon->sellt]->arrange;
 	if (wasfloat)
 		wl_list_for_each(c, &clients, link)
@@ -10309,7 +10514,7 @@ updatemons(struct wl_listener *listener, void *data)
 		focusclient(focustop(selmon), 1);
 		if (selmon->lock_surface) {
 			client_notify_enter(selmon->lock_surface->surface,
-					wlr_seat_get_keyboard(seat));
+					seatkeyboard());
 			client_activate_surface(selmon->lock_surface->surface, 1);
 		}
 	}
@@ -10317,10 +10522,10 @@ updatemons(struct wl_listener *listener, void *data)
 	if (stext[0] == '\0')
 		strncpy(stext, "dwl-"VERSION, sizeof(stext));
 	wl_list_for_each(m, &mons, link) {
-		int th = wintabs ? tabheight(m) : 0;
+		int th = tabheight(m);
 		updatebar(m);
 		drawbar(m);
-		if (wintabs && th != tabheight(m))
+		if (th != tabheight(m))
 			arrange(m);
 	}
 	tabsupdate();
@@ -10446,6 +10651,7 @@ virtualkeyboard(struct wl_listener *listener, void *data)
 
 	/* Add the new keyboard to the group */
 	wlr_keyboard_group_add_keyboard(group->wlr_group, &kb->keyboard);
+	wlr_seat_set_keyboard(seat, &kb_group->wlr_group->keyboard);
 	wlr_seat_set_capabilities(seat, seat->capabilities | WL_SEAT_CAPABILITY_KEYBOARD);
 }
 

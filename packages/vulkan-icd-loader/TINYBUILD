@@ -1,6 +1,6 @@
 pkgname = vulkan-icd-loader
 pkgver = 1.4.370.0
-pkgrel = 1
+pkgrel = 2
 pkgdesc = 'Vulkan Installable Client Driver (ICD) Loader'
 arch = i486 i686 x86_64 x86_64_v3 aarch64
 url = https://www.vulkan.org/
@@ -9,7 +9,7 @@ license = Apache-2.0
 groups = vulkan-devel
 depends = glibc
 # No python-lxml: the Python code generation only runs with LOADER_CODEGEN/UPDATE_DEPS (or for cross builds)
-makedepends = cmake git libx11 libxrandr ninja vulkan-headers wayland
+makedepends = cmake git ninja vulkan-headers wayland
 optdepends = 'vulkan-driver: packaged vulkan driver'
 provides = libvulkan.so
 source = "git+https://github.com/KhronosGroup/Vulkan-Loader#tag=vulkan-sdk-$pkgver"
@@ -17,7 +17,7 @@ sha256sums = 2b632def5c2dc4a2b23948291075a9e39e17a84765eef99ef8ab9c7f6978223e
 flags = arch
 
 build {
-    local cmake_options = -D CMAKE_BUILD_TYPE=Release -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_INSTALL_SYSCONFDIR=/etc -D CMAKE_SKIP_INSTALL_RPATH=ON
+    local cmake_options = -D CMAKE_BUILD_TYPE=Release -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_INSTALL_SYSCONFDIR=/etc -D CMAKE_SKIP_INSTALL_RPATH=ON -D BUILD_WSI_XCB_SUPPORT=OFF -D BUILD_WSI_XLIB_SUPPORT=OFF -D BUILD_WSI_XLIB_XRANDR_SUPPORT=OFF
     cmake -S Vulkan-Loader -B build -G Ninja $cmake_options
     cmake --build build
 }

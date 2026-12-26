@@ -3,25 +3,29 @@
 # and no busybox
 pkgname = tinyhat-mountroot
 pkgver = 2
-pkgrel = 13
+pkgrel = 14
 pkgdesc = 'Tiny Hat initramfs init: finds the boot medium and mounts the root file system'
 arch = i486 i686 x86_64 x86_64_v3 aarch64
 url = https://github.com/xyproto/tinyhat
 license = BSD-3-Clause
 source = (
     main.c
+    stick.c
     LICENSE
 )
 sha256sums = (
-    b80364758f45c3ca76c10d4ff660cd81ffc23d32cc27b3b794ee26a333f4efac
+    654b6d1d1c556c9baa157b1c37c9728a44f4060ab0624d4e524b72a7afd84139
+    cb3c69decaa4384f3580d5c7bf0392e55ea86c53c4597514258993b5ab37edde
     063c654ab0d082a864581ae04b21076418c97dcdad978502f3f3f10c3fbc7d58
 )
 
 build {
     $CC $CFLAGS -std=gnu11 -o tinyhat-mountroot main.c $LDFLAGS
+    $CC $CFLAGS -std=gnu11 -ffreestanding -fno-stack-protector -fno-pie -static -nostdlib -Wl,--build-id=none -o tinyhat-stick stick.c
 }
 
 package {
     install -Dm755 tinyhat-mountroot "$pkgdir/usr/bin/tinyhat-mountroot"
+    install -Dm755 tinyhat-stick "$pkgdir/usr/lib/tinyhat/tinyhat-stick"
     install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
 }

@@ -34,7 +34,7 @@ list=$(printf '%s\n' "$info" | awk -v o="$out" -v boxed="$boxed" '
 	/^[^ ]/ { cur = ($1 == o) }
 	cur && /^  Modes:/ { m = 1; next }
 	cur && m && /^    [0-9]+x[0-9]+ px/ {
-		split($1, wh, "x"); if (wh[2] + 0 < 480) next
+		split($1, wh, "x"); if (wh[2] + 0 < 480 && $1 != "320x200" && $0 !~ /current/) next
 		res = $1; hz = $3 + 0
 		rank = $0 ~ /current/ ? 2 : $0 ~ /preferred/ ? 1 : 0
 		if (!(res in best) || rank > pick[res] || (rank == pick[res] && hz > best[res])) { best[res] = hz; raw[res] = $3; pick[res] = rank }
@@ -43,14 +43,17 @@ list=$(printf '%s\n' "$info" | awk -v o="$out" -v boxed="$boxed" '
 		next
 	}
 	m && !/^    / { m = 0 }
+	cur && /^  Transform:/ { turned = $2 ~ /90|270/ }
 	END {
 		for (i = 1; i <= n; i++) {
 			r = order[i]
 			split(r, wh, "x")
+			label = r
+			if (turned && wh[1] + 0 < wh[2] + 0) { label = wh[2] "x" wh[1]; wh[1] = wh[2]; split(r, wp, "x"); wh[2] = wp[1] }
 			wide = wh[1] * 3 > wh[2] * 4
-			printf "%s, %d Hz%s\t%s@%sHz\t0\n", r, best[r] + 0.5, (r == now && !(wide && boxed) ? " (current)" : ""), r, raw[r]
-			if (wide)
-				printf "%s, %d Hz, letterboxed 4:3%s\t%s@%sHz\t1\n", r, best[r] + 0.5, (r == now && boxed ? " (current)" : ""), r, raw[r]
+			printf "%s, %d Hz%s\t%s@%sHz\t0\n", label, best[r] + 0.5, (r == now && !(wide && boxed) ? " (current)" : ""), r, raw[r]
+			if (wide && r != "320x200")
+				printf "%s, %d Hz, letterboxed 4:3%s\t%s@%sHz\t1\n", label, best[r] + 0.5, (r == now && boxed ? " (current)" : ""), r, raw[r]
 		}
 	}')
 [ -n "$list" ] || exit 1
@@ -66,7 +69,16 @@ if [ "$box" = 1 ]; then
 elif [ -n "$others" ]; then
 	printf '%s\n' $others > "$lbfile.tmp"
 fi
+old=$(printf '%s\n' "$info" | awk -v o="$out" '/^[^ ]/ { cur = ($1 == o) } cur && /^    [0-9]+x[0-9]+ px.*current/ { print $1 "@" $3 "Hz"; exit }')
 wlr-randr --output "$out" --mode "$mode" || { rm -f "$lbfile.tmp"; exit 1; }
+case $mode in
+320x200@*)
+	if [ -n "$old" ] && [ "$old" != "$mode" ] && [ "$(printf 'Yes\nNo\n' | timeout 12 fuzzel --dmenu --minimal-lines --prompt 'Keep 320x200? ❯ ')" != Yes ]; then
+		wlr-randr --output "$out" --mode "$old"
+		rm -f "$lbfile.tmp"
+		exit 0
+	fi ;;
+esac
 if [ -e "$lbfile.tmp" ]; then
 	mv -f "$lbfile.tmp" "$lbfile"
 else

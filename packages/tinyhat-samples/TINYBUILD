@@ -1,20 +1,25 @@
 pkgname = tinyhat-samples
 pkgver = 1
-pkgrel = 1
-pkgdesc = 'Chiptune samples (pulse, square, triangle, sawtooth, noise and drums) as WAV and ITS files, for the music trackers'
+pkgrel = 2
+pkgdesc = 'Chiptune samples (pulse, square, triangle, sawtooth, noise and drums) and a song by Erik Satie, for the music trackers'
 arch = any
 url = https://github.com/xyproto/tinyhat
 license = BSD-3-Clause
-source = samples.c
-sha256sums = 6ba1f54586036a4b6b1d5be986cf62a097a79432e06a754c142cb1c6ddf345d3
+source = samples.c songs.c songs.h
+sha256sums = (
+    2ea714a3c528999a5ae120a47b1de20cdbad7ab5f9dbeef4977bb4df42ebcef1
+    8ff0e772ba83e9bb089184291d41eef98f2f0a426e508705518ef6e07620a941
+    5fcebe7dae4cbf0ca3de6582c666177b00a5e56d30ee8ca0db07baf29abc2e5a
+)
 
 build {
     local cc = cc
     defined CC_FOR_BUILD && cc = $CC_FOR_BUILD
-    $cc -std=c99 -D_DEFAULT_SOURCE -O2 -o samples samples.c -lm
+    $cc -std=c99 -D_DEFAULT_SOURCE -O2 -o samples samples.c songs.c -lm
 }
 
 package {
-    install -d "$pkgdir/usr/share/tinyhat/samples/chiptune"
-    ./samples "$pkgdir/usr/share/tinyhat/samples/chiptune"
+    local dir = "$pkgdir/usr/share/tinyhat/samples"
+    install -d "$dir/chiptune" "$dir/songs"
+    ./samples "$dir/chiptune" "$dir/songs"
 }

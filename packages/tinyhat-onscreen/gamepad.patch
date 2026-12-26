@@ -1,6 +1,6 @@
---- a/tinyhat-onscreen.c	2026-12-24 14:59:20.741922157 +0100
-+++ b/tinyhat-onscreen.c	2026-12-25 17:52:58.540016819 +0100
-@@ -36,7 +36,10 @@
+--- a/tinyhat-onscreen.c
++++ b/tinyhat-onscreen.c
+@@ -36,17 +36,26 @@
    ACT_LAYOUT = -5,
    ACT_BREAK = -6,
    LATCH_CTRL = -7,
@@ -8,20 +8,31 @@
 +  LATCH_CBM = -8,
 +  ACT_MENU = -9,
 +  LATCH_ALT = -10,
-+  LATCH_SUPER = -11
++  LATCH_SUPER = -11,
++  ACT_BUTTONS = -12,
++  PICK_LAYOUT = -100
  };
  
  #define SYM(c) (0x1000 + (c))
-@@ -47,6 +50,8 @@
- #define CAP_H 44
- #define CAP_GAP 6
- #define PAD_EDGE 10
-+#define BAR_W 24
-+#define THUMB_H 40
+ 
+ #define MAXPADS 8
+ #define MAXITEMS 8
+-#define MENU_SIZE 460
+-#define CAP_H 44
+-#define CAP_GAP 6
+-#define PAD_EDGE 10
++static double zoom = 1;
++#define MENU_SIZE ((int)(460 * zoom))
++#define CAP_H ((int)(44 * zoom))
++#define CAP_GAP ((int)ceil(6 * zoom))
++#define PAD_EDGE ((int)(10 * zoom))
++#define BAR_W ((int)(24 * zoom))
++#define THUMB_H ((int)(40 * zoom))
++#define MIN_TEXT 10.0
  #define DEADZONE 0.22
  #define TICK_MS 16
  
-@@ -56,6 +61,7 @@
+@@ -56,6 +65,7 @@
    int fd;
    char path[256];
    SDL_GamepadButton role[NROLES];
@@ -29,17 +40,27 @@
  } pad;
  
  typedef struct {
-@@ -94,7 +100,8 @@
+@@ -94,7 +104,18 @@
                                      {"Upper left", "", WIN_TILE_LEFT},
                                      {"Title bars", "", WIN_TITLEBARS}};
  
 -static const keydef row_game[] = {{ACT_BACK, 4}, {ACT_CLOSE, 4}};
 +static const keydef row_game[] = {
-+    {ACT_BACK, 4}, {ACT_MENU, 4}, {ACT_CLOSE, 4}};
++    {ACT_BACK, 3.4}, {ACT_BUTTONS, 2.6}, {ACT_MENU, 3.2}, {ACT_CLOSE, 3.2}};
++static const keydef row_game_small[] = {
++    {ACT_BACK, 1.5}, {ACT_BUTTONS, 1.4}, {ACT_CLOSE, 1.5}};
++static const keydef row_num0[] = {
++    {KEY_7, 1}, {KEY_8, 1}, {KEY_9, 1}, {KEY_BACKSPACE, 1.4}};
++static const keydef row_num1[] = {
++    {KEY_4, 1}, {KEY_5, 1}, {KEY_6, 1}, {KEY_MINUS, 1.4}};
++static const keydef row_num2[] = {
++    {KEY_1, 1}, {KEY_2, 1}, {KEY_3, 1}, {KEY_DOT, 1.4}};
++static const keydef row_num3[] = {
++    {ACT_LAYOUT, 1}, {KEY_0, 1}, {KEY_ENTER, 2.4}};
  static const keydef row_sym[] = {
      {SYM('@'), 0.78},  {SYM('"'), 0.78}, {SYM('#'), 0.78}, {SYM('$'), 0.78},
      {SYM('%'), 0.78},  {SYM('&'), 0.78}, {SYM('*'), 0.78}, {SYM('|'), 0.78},
-@@ -126,11 +133,21 @@
+@@ -126,11 +147,21 @@
      {KEY_LEFTSHIFT, 1.4}, {KEY_102ND, 1}, {KEY_Z, 1},   {KEY_X, 1},
      {KEY_C, 1},           {KEY_V, 1},     {KEY_B, 1},   {KEY_N, 1},
      {KEY_M, 1},           {KEY_COMMA, 1}, {KEY_DOT, 1}, {KEY_SLASH, 1}};
@@ -63,22 +84,55 @@
                                     {KEY_LEFT, 1},     {KEY_UP, 1},
                                     {KEY_DOWN, 1},     {KEY_RIGHT, 1}};
  static const keydef row_zx0[] = {{KEY_1, 1}, {KEY_2, 1}, {KEY_3, 1}, {KEY_4, 1},
-@@ -152,9 +169,9 @@
+@@ -152,9 +183,12 @@
  
  #define ROW(r) {r, SDL_arraysize(r)}
  static const rowdef rows_normal[] = {ROW(row_game), ROW(row0), ROW(row1),
 -                                     ROW(row2),     ROW(row3), ROW(row4)};
 +                                     ROW(row2),     ROW(row3), ROW(row4_normal)};
++static const rowdef rows_numbers[] = {ROW(row_game_small), ROW(row_num0),
++                                      ROW(row_num1), ROW(row_num2),
++                                      ROW(row_num3)};
  static const rowdef rows_prog[] = {ROW(row_game), ROW(row_sym), ROW(row0),
 -                                   ROW(row1),     ROW(row2),    ROW(row3),
 +                                   ROW(row1),     ROW(row2),    ROW(row3_prog),
                                     ROW(row4_prog)};
  static const rowdef rows_c64[] = {ROW(row_game), ROW(row_c64), ROW(row0),
                                    ROW(row1),     ROW(row2),    ROW(row3),
-@@ -173,11 +190,14 @@
-     {"zx", "ZX Spectrum", rows_zx, SDL_arraysize(rows_zx)},
+@@ -162,22 +196,39 @@
+ static const rowdef rows_zx[] = {ROW(row_game), ROW(row_zx0), ROW(row_zx1),
+                                  ROW(row_zx2),  ROW(row_zx3), ROW(row_zx4)};
+ 
++static const keydef row_pick[][1] = {{{PICK_LAYOUT, 4.4}},
++                                     {{PICK_LAYOUT + 1, 4.4}},
++                                     {{PICK_LAYOUT + 2, 4.4}},
++                                     {{PICK_LAYOUT + 3, 4.4}},
++                                     {{PICK_LAYOUT + 4, 4.4}}};
++static const rowdef rows_pick[] = {ROW(row_game_small), ROW(row_pick[0]),
++                                   ROW(row_pick[1]),    ROW(row_pick[2]),
++                                   ROW(row_pick[3]),    ROW(row_pick[4])};
++
+ static const struct {
+   const char *id, *name;
+   const rowdef *rows;
+   int n;
++  double cols;
+ } layouts[] = {
+-    {"normal", "Normal", rows_normal, SDL_arraysize(rows_normal)},
+-    {"programming", "Programming", rows_prog, SDL_arraysize(rows_prog)},
+-    {"c64", "C64", rows_c64, SDL_arraysize(rows_c64)},
+-    {"zx", "ZX Spectrum", rows_zx, SDL_arraysize(rows_zx)},
++    {"normal", "Normal", rows_normal, SDL_arraysize(rows_normal), 15.6},
++    {"numbers", "Numbers", rows_numbers, SDL_arraysize(rows_numbers), 4.4},
++    {"programming", "Programming", rows_prog, SDL_arraysize(rows_prog), 15.6},
++    {"c64", "C64", rows_c64, SDL_arraysize(rows_c64), 15.6},
++    {"zx", "ZX Spectrum", rows_zx, SDL_arraysize(rows_zx), 15.6},
++    {NULL, NULL, rows_pick, SDL_arraysize(rows_pick), 4.4},
  };
- static int layout;
+-static int layout;
++enum { NLAYOUTS = SDL_arraysize(layouts) - 1 };
++_Static_assert(NLAYOUTS == SDL_arraysize(row_pick), "one row for each layout");
++static int layout, picked_from;
 +static double opacity = 0.8;
 +static int opacity_changed, bar_drag;
 +static double pointer_x, pointer_y;
@@ -91,7 +145,7 @@
      "tinyhat-terminal", "tinyhat-files",  "tinyhat-games", "tinyhat-editor"};
  
  static struct wl_display *dpy;
-@@ -195,7 +215,8 @@
+@@ -195,7 +246,8 @@
  static struct zwlr_layer_surface_v1 *layer_surface;
  static int surf_w, surf_h, surf_scale = 1, configured;
  
@@ -101,7 +155,7 @@
  static int key_row, key_col;
  static item items[MAXITEMS];
  static int nitems, menu_sel = -1, window_menu;
-@@ -219,7 +240,7 @@
+@@ -219,7 +271,7 @@
  static int left_down, right_down, middle_down, chord_role = -1, chord_used;
  static uint64_t chord_at;
  static double speed_ramp, scroll_acc;
@@ -110,15 +164,28 @@
  static uint64_t shoulder_at[2];
  static uint64_t repeat_at;
  static int repeat_dir = -1;
-@@ -227,11 +248,15 @@
+@@ -227,11 +279,26 @@
  
  static int timer_fd = -1, notify_fd = -1, runtime_wd = -1;
  static char focus_path[512];
 -static int focus_pid, focus_game, focus_padkeys;
-+static int focus_pid, focus_game, focus_padkeys, focus_handheld;
+-static int padkey_sent[SDL_GAMEPAD_BUTTON_COUNT], stick_key;
+-static int extra_key[SDL_GAMEPAD_BUTTON_COUNT];
++static int focus_pid, focus_game, focus_padkeys, focus_handheld, focus_menu,
++    stick_scrolls, stick_scrolled;
 +static uint64_t fullscreen_pressed;
- static int padkey_sent[SDL_GAMEPAD_BUTTON_COUNT], stick_key;
- static int extra_key[SDL_GAMEPAD_BUTTON_COUNT];
++enum {
++  PAD_L2 = SDL_GAMEPAD_BUTTON_COUNT,
++  PAD_R2,
++  PAD_STICK,
++  PAD_KEYS
++};
++static int padkey_sent[PAD_KEYS], stick_key;
++static int extra_key[PAD_KEYS];
++static int extra_role[4];
++enum { REMAP_OFF, REMAP_BUTTON, REMAP_KEY };
++static int remap, remap_button, remap_role, remap_pid;
++static char pad_name[64];
  static uint64_t pad_use_checked;
  static int pad_use_cached;
 +enum { KEEP, CLOSING, TAKEN, SWITCHING, SWITCHED };
@@ -127,10 +194,79 @@
  
  static uint64_t now_ms(void) {
    struct timespec ts;
-@@ -320,6 +345,18 @@
+@@ -239,7 +306,7 @@
+   return (uint64_t)ts.tv_sec * 1000 + (uint64_t)ts.tv_nsec / 1000000;
+ }
+ 
+-static int row_first(void) { return game_keys ? 0 : 1; }
++static int row_first(void) { return game_keys && !remap ? 0 : 1; }
+ 
+ static int nrows(void) { return layouts[layout].n - row_first(); }
+ 
+@@ -287,32 +354,37 @@
+   static const struct {
+     int layout, code;
+     const char *label;
+-  } names[] = {{2, KEY_ESC, "Run/Stop"},
+-               {2, KEY_PAGEUP, "Restore"},
+-               {2, KEY_HOME, "Clr/Home"},
+-               {2, KEY_INSERT, "Inst"},
+-               {2, LATCH_CBM, "C="},
+-               {2, LATCH_CTRL, "Ctrl"},
+-               {2, SYM('\\'), "£"},
+-               {2, KEY_END, "←"},
+-               {2, KEY_PAGEDOWN, "↑"},
+-               {2, KEY_F1, "F1"},
+-               {2, KEY_F3, "F3"},
+-               {2, KEY_F5, "F5"},
+-               {2, KEY_F7, "F7"},
+-               {3, KEY_LEFTSHIFT, "Caps Shift"},
+-               {3, LATCH_CTRL, "Symbol Shift"},
+-               {3, KEY_ESC, "Edit"},
+-               {3, KEY_TAB, "Extend"},
+-               {3, KEY_BACKSPACE, "Delete"}};
++  } names[] = {{3, KEY_ESC, "Run/Stop"},
++               {3, KEY_PAGEUP, "Restore"},
++               {3, KEY_HOME, "Clr/Home"},
++               {3, KEY_INSERT, "Inst"},
++               {3, LATCH_CBM, "C="},
++               {3, LATCH_CTRL, "Ctrl"},
++               {3, SYM('\\'), "£"},
++               {3, KEY_END, "←"},
++               {3, KEY_PAGEDOWN, "↑"},
++               {3, KEY_F1, "F1"},
++               {3, KEY_F3, "F3"},
++               {3, KEY_F5, "F5"},
++               {3, KEY_F7, "F7"},
++               {4, KEY_LEFTSHIFT, "Caps Shift"},
++               {4, LATCH_CTRL, "Symbol Shift"},
++               {4, KEY_ESC, "Edit"},
++               {4, KEY_TAB, "Extend"},
++               {4, KEY_BACKSPACE, "Delete"}};
+   for (size_t i = 0; i < SDL_arraysize(names); i++)
+     if (names[i].layout == layout && names[i].code == code) {
+       snprintf(out, size, "%s", names[i].label);
+       return;
+     }
++  if (code >= PICK_LAYOUT && code < PICK_LAYOUT + NLAYOUTS) {
++    int i = code - PICK_LAYOUT;
++    snprintf(out, size, "%s%s", i == picked_from ? "✓ " : "", layouts[i].name);
++    return;
++  }
+   switch (code) {
+   case ACT_LAYOUT:
+-    snprintf(out, size, "⌨ %s", layouts[layout].name);
++    snprintf(out, size, "%s", k->w < 2 ? "⌨" : "⌨ Layout");
+     return;
+   case ACT_BREAK:
+     snprintf(out, size, "Break");
+@@ -320,6 +392,21 @@
    case ACT_BACK:
      snprintf(out, size, "Back to game");
      return;
++  case ACT_BUTTONS:
++    snprintf(out, size, "Buttons");
++    return;
 +  case ACT_MENU:
 +    snprintf(out, size, "Action menu");
 +    return;
@@ -146,16 +282,85 @@
    case ACT_CLOSE:
      snprintf(out, size, "Close game");
      return;
-@@ -482,7 +519,7 @@
+@@ -421,6 +508,16 @@
+   cairo_show_text(cr, s);
+ }
+ 
++static double fit_text(cairo_t *cr, const char *text, double size,
++                       double width) {
++  cairo_text_extents_t e;
++  cairo_select_font_face(cr, "Sans", CAIRO_FONT_SLANT_NORMAL,
++                         CAIRO_FONT_WEIGHT_BOLD);
++  cairo_set_font_size(cr, size);
++  cairo_text_extents(cr, text, &e);
++  return e.width > width ? fmax(size * width / e.width, fmin(size, 8)) : size;
++}
++
+ static void text_wrapped(cairo_t *cr, const char *s, double x, double y,
+                          double size, double maxw) {
+   cairo_select_font_face(cr, "Sans", CAIRO_FONT_SLANT_NORMAL,
+@@ -437,17 +534,23 @@
+         mid = s + i;
+   }
+   if (!mid) {
+-    text_centered(cr, s, x, y, size, 1);
++    text_centered(cr, s, x, y, fit_text(cr, s, size, maxw), 1);
+     return;
+   }
+   char first[128];
+   snprintf(first, sizeof first, "%.*s", (int)(mid - s), s);
++  size = fmin(fit_text(cr, first, size, maxw), fit_text(cr, mid + 1, size, maxw));
+   text_centered(cr, first, x, y - size * 0.62, size, 1);
+   text_centered(cr, mid + 1, x, y + size * 0.62, size, 1);
+ }
+ 
++static double text_size(double size) {
++  return fmax(size * zoom, fmin(size, MIN_TEXT));
++}
++
+ static void draw_menu(cairo_t *cr) {
+-  double c = MENU_SIZE / 2.0, ro = c - 4, ri = 74;
++  double c = MENU_SIZE / 2.0, ro = c - 4, ri = fmax(74 * zoom, 40),
++         line = fmax(18 * zoom, 11);
+   int n = nitems > 0 ? nitems : 1;
+   double step = 2 * M_PI / n;
+   for (int i = 0; i < nitems; i++) {
+@@ -466,23 +569,26 @@
+     cairo_stroke(cr);
+     double r = (ro + ri) / 2;
+     cairo_set_source_rgba(cr, 1, 1, 1, 1);
+-    text_wrapped(cr, items[i].name, c + cos(a) * r, c + sin(a) * r, 14,
+-                 2 * r * sin(step / 2) - 16);
++    text_wrapped(cr, items[i].name, c + cos(a) * r, c + sin(a) * r,
++                 text_size(14), 2 * r * sin(step / 2) - 16 * zoom);
+   }
+   cairo_new_path(cr);
+-  cairo_arc(cr, c, c, ri - 6, 0, 2 * M_PI);
++  cairo_arc(cr, c, c, ri - 6 * zoom, 0, 2 * M_PI);
+   cairo_set_source_rgba(cr, 0.08, 0.08, 0.10, 0.88);
+   cairo_fill(cr);
+   cairo_set_source_rgba(cr, 1, 1, 1, 0.9);
+-  text_centered(cr, window_menu ? "B Do" : "B Open", c, c - 27, 13, 0);
+-  text_centered(cr, "A Back", c, c - 9, 13, 0);
+-  text_centered(cr, window_menu ? "Y Apps" : "Y Window", c, c + 9, 13, 0);
++  double small = text_size(13);
++  text_centered(cr, window_menu ? "B Do" : "B Open", c, c - 1.5 * line, small,
++                0);
++  text_centered(cr, "A Back", c, c - 0.5 * line, small, 0);
++  text_centered(cr, window_menu ? "Y Apps" : "Y Window", c, c + 0.5 * line,
++                small, 0);
+   if (!window_menu)
+-    text_centered(cr, "X Keys", c, c + 27, 13, 0);
++    text_centered(cr, "X Keys", c, c + 1.5 * line, small, 0);
  }
  
  static double key_unit(void) {
 -  double unit = (surf_w - 2.0 * PAD_EDGE) / 15.6;
-+  double unit = ((surf_w - BAR_W) - 2.0 * PAD_EDGE) / 15.6;
++  double unit = ((surf_w - BAR_W) - 2.0 * PAD_EDGE) / layouts[layout].cols;
    return unit > 64 ? 64 : unit;
  }
  
-@@ -494,15 +531,33 @@
+@@ -494,30 +600,103 @@
  }
  
  static double key_x(int r, int c, double unit) {
@@ -167,31 +372,93 @@
  }
  
 +static void draw_bar(cairo_t *cr) {
-+  double x = surf_w - BAR_W - 1, top = PAD_EDGE + 16,
++  double x = surf_w - BAR_W - 1, top = PAD_EDGE + 16 * zoom,
 +         h = surf_h - 2 * top, y = top + (1 - opacity) / 0.85 * (h - THUMB_H);
-+  rounded(cr, x - 5, 2, BAR_W + 4, surf_h - 4, 8);
++  rounded(cr, x - 5 * zoom, 2, BAR_W + 4 * zoom, surf_h - 4, 8 * zoom);
 +  cairo_set_source_rgba(cr, 0.06, 0.22, 0.22, 0.95);
 +  cairo_fill(cr);
-+  cairo_rectangle(cr, x + 4, top, 8, h);
++  cairo_rectangle(cr, x + 4 * zoom, top, 8 * zoom, h);
 +  cairo_set_source_rgba(cr, 0.07, 0.39, 0.37, 1);
 +  cairo_fill(cr);
-+  cairo_rectangle(cr, x + 4, y, 8, THUMB_H);
++  cairo_rectangle(cr, x + 4 * zoom, y, 8 * zoom, THUMB_H);
 +  cairo_set_source_rgba(cr, 0.16, 0.72, 0.69, 1);
 +  cairo_fill(cr);
 +  cairo_set_source_rgba(cr, 1, 1, 1, 1);
-+  text_centered(cr, "R", x + 8, PAD_EDGE + 5, 12, 1);
-+  text_centered(cr, "L", x + 8, surf_h - PAD_EDGE - 5, 12, 1);
++  text_centered(cr, "R", x + 8 * zoom, PAD_EDGE + 5 * zoom, text_size(12), 1);
++  text_centered(cr, "L", x + 8 * zoom, surf_h - PAD_EDGE - 5 * zoom,
++                text_size(12), 1);
++}
++
++static const struct {
++  const char *name, *label;
++  int b;
++} pad_buttons[] = {
++    {"south", "Lower button", SDL_GAMEPAD_BUTTON_SOUTH},
++    {"east", "Right button", SDL_GAMEPAD_BUTTON_EAST},
++    {"west", "Left button", SDL_GAMEPAD_BUTTON_WEST},
++    {"north", "Upper button", SDL_GAMEPAD_BUTTON_NORTH},
++    {"start", "Start", SDL_GAMEPAD_BUTTON_START},
++    {"back", "Select", SDL_GAMEPAD_BUTTON_BACK},
++    {"l", "L", SDL_GAMEPAD_BUTTON_LEFT_SHOULDER},
++    {"r", "R", SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER},
++    {"l2", "L2", PAD_L2},
++    {"r2", "R2", PAD_R2},
++    {"lstick", "Left stick", SDL_GAMEPAD_BUTTON_LEFT_STICK},
++    {"rstick", "Right stick", SDL_GAMEPAD_BUTTON_RIGHT_STICK},
++    {"up", "Up", SDL_GAMEPAD_BUTTON_DPAD_UP},
++    {"down", "Down", SDL_GAMEPAD_BUTTON_DPAD_DOWN},
++    {"left", "Left", SDL_GAMEPAD_BUTTON_DPAD_LEFT},
++    {"right", "Right", SDL_GAMEPAD_BUTTON_DPAD_RIGHT},
++};
++static const char role_names[NROLES][2] = {
++    [RA] = "a", [RB] = "b", [RX] = "x", [RY] = "y"};
++
++static const char *button_label(void) {
++  static const char labels[NROLES][2] = {
++      [RA] = "A", [RB] = "B", [RX] = "X", [RY] = "Y"};
++  if (remap_role >= 0)
++    return labels[remap_role];
++  for (size_t i = 0; i < SDL_arraysize(pad_buttons); i++)
++    if (pad_buttons[i].b == remap_button)
++      return pad_buttons[i].label;
++  return "This button";
 +}
 +
  static void draw_keys(cairo_t *cr) {
 +  cairo_push_group(cr);
    double unit = key_unit();
 -  rounded(cr, 2, 0, surf_w - 4, surf_h, 14);
-+  rounded(cr, 2, 0, surf_w - BAR_W - 10, surf_h, 14);
++  rounded(cr, 2, 0, surf_w - BAR_W - 10 * zoom, surf_h, 14 * zoom);
    cairo_set_source_rgba(cr, 0.08, 0.08, 0.10, 0.92);
    cairo_fill(cr);
++  if (remap) {
++    char text[128];
++    if (remap == REMAP_BUTTON)
++      snprintf(text, sizeof text,
++               layouts[layout].cols < 10
++                   ? "Press the button to change"
++                   : "Press the button to change (Start+Select cancels)");
++    else
++      snprintf(text, sizeof text,
++               layouts[layout].cols < 10
++                   ? "New key for %s"
++                   : "New key for %s (B picks, X default, A cancel)",
++               button_label());
++    cairo_set_source_rgba(cr, 1, 1, 1, 1);
++    text_centered(cr, text, (surf_w - BAR_W) / 2.0, PAD_EDGE + CAP_H / 2.0,
++                  fit_text(cr, text, text_size(16), row_width(1, unit)), 1);
++  }
    for (int i = 0; i < nrows(); i++) {
-@@ -517,7 +572,9 @@
+     int r = row_first() + i;
+-    double y = PAD_EDGE + i * (CAP_H + CAP_GAP);
++    double y = PAD_EDGE + (i + (remap != 0)) * (CAP_H + CAP_GAP);
+     for (int c = 0; c < layouts[layout].rows[r].n; c++) {
+       const keydef *k = key_at(r, c);
+       double x = key_x(r, c, unit), w = k->w * unit - CAP_GAP;
+-      rounded(cr, x + CAP_GAP / 2.0, y, w, CAP_H, 8);
++      rounded(cr, x + CAP_GAP / 2.0, y, w, CAP_H, 8 * zoom);
+       int on = r == key_row && c == key_col;
+       if (on)
          cairo_set_source_rgba(cr, 0.86, 0.24, 0.31, 0.95);
        else if ((k->code == KEY_LEFTSHIFT && shift_latched) ||
                 (k->code == LATCH_CTRL && ctrl_latched) ||
@@ -202,7 +469,23 @@
          cairo_set_source_rgba(cr, 1, 1, 1, 0.35);
        else
          cairo_set_source_rgba(cr, 1, 1, 1, k->code < 0 ? 0.24 : 0.15);
-@@ -538,6 +595,9 @@
+@@ -525,19 +704,22 @@
+       char label[64];
+       key_label(k, label, sizeof label);
+       cairo_set_source_rgba(cr, 1, 1, 1, 1);
+-      double size = strlen(label) > 4 ? 13 : 17;
++      double size = text_size(strlen(label) > 4 ? 13 : 17);
+       cairo_text_extents_t e;
+       cairo_select_font_face(cr, "Sans", CAIRO_FONT_SLANT_NORMAL,
+                              k->code < 0 ? CAIRO_FONT_WEIGHT_BOLD
+                                          : CAIRO_FONT_WEIGHT_NORMAL);
+       cairo_set_font_size(cr, size);
+       cairo_text_extents(cr, label, &e);
+-      if (e.width > w - 8)
+-        size = size * (w - 8) / e.width;
++      if (e.width > w - 8 * zoom)
++        size = size * (w - 8 * zoom) / e.width;
+       text_centered(cr, label, x + CAP_GAP / 2.0 + w / 2, y + CAP_H / 2.0, size,
                      k->code < 0);
      }
    }
@@ -212,7 +495,7 @@
  }
  
  static void draw(void) {
-@@ -644,7 +704,58 @@
+@@ -644,7 +826,58 @@
      .preferred_buffer_transform = surface_transform,
  };
  
@@ -271,7 +554,7 @@
    if (layer_surface)
      zwlr_layer_surface_v1_destroy(layer_surface);
    if (surface)
-@@ -653,7 +764,7 @@
+@@ -653,14 +886,30 @@
    surface = NULL;
    configured = 0;
    mode = IDLE;
@@ -280,7 +563,59 @@
    repeat_dir = -1;
  }
  
-@@ -779,9 +890,7 @@
++static void fit_screen(int m) {
++  char path[512];
++  int w = 0, h = 0;
++  const char *rt = getenv("XDG_RUNTIME_DIR");
++  snprintf(path, sizeof path, "%s/tinyhat-usable", rt ? rt : "");
++  FILE *f = fopen(path, "r");
++  zoom = 1;
++  if (!f)
++    return;
++  if (fscanf(f, "%d %d", &w, &h) == 2 && w > 0 && h > 0)
++    zoom = m == MENU ? fmin(w, h) / 440.0 : fmin(w / 600.0, h / 400.0);
++  fclose(f);
++  zoom = fmin(1, fmax(zoom, 0.45));
++}
++
+ static void open_overlay(int m) {
+   if (!layer_shell || !compositor || !shm)
+     return;
+   close_overlay();
++  fit_screen(m);
+   mode = m;
+   surface = wl_compositor_create_surface(compositor);
+   if (compositor_version >= 6)
+@@ -675,12 +924,16 @@
+     surf_w = surf_h = MENU_SIZE;
+     zwlr_layer_surface_v1_set_size(layer_surface, MENU_SIZE, MENU_SIZE);
+   } else {
+-    surf_w = 0;
+-    surf_h = 2 * PAD_EDGE + nrows() * (CAP_H + CAP_GAP) - CAP_GAP;
+-    zwlr_layer_surface_v1_set_size(layer_surface, 0, (uint32_t)surf_h);
++    int narrow = layouts[layout].cols < 10;
++    surf_w = narrow ? (int)(layouts[layout].cols * 52 * zoom) + 2 * PAD_EDGE + BAR_W
++                    : 0;
++    surf_h = 2 * PAD_EDGE + (nrows() + (remap != 0)) * (CAP_H + CAP_GAP) - CAP_GAP;
++    zwlr_layer_surface_v1_set_size(layer_surface, (uint32_t)surf_w,
++                                   (uint32_t)surf_h);
+     zwlr_layer_surface_v1_set_anchor(layer_surface,
+                                      ZWLR_LAYER_SURFACE_V1_ANCHOR_BOTTOM |
+-                                         ZWLR_LAYER_SURFACE_V1_ANCHOR_LEFT |
++                                         (narrow ? 0
++                                                 : ZWLR_LAYER_SURFACE_V1_ANCHOR_LEFT) |
+                                          ZWLR_LAYER_SURFACE_V1_ANCHOR_RIGHT);
+     zwlr_layer_surface_v1_set_margin(layer_surface, 0, 8, 8, 8);
+   }
+@@ -689,6 +942,7 @@
+ 
+ static void open_keys(int in_game) {
+   game_keys = in_game;
++  remap = REMAP_OFF;
+   keymap_load();
+   layout_load();
+   key_row = row_first() + (in_game ? 0 : layouts[layout].n > 6 ? 3 : 2);
+@@ -779,9 +1033,7 @@
        load_item(default_items[i]);
  }
  
@@ -291,7 +626,7 @@
    pid_t pid = fork();
    if (pid == 0) {
      signal(SIGCHLD, SIG_DFL);
-@@ -791,6 +900,12 @@
+@@ -791,6 +1043,12 @@
    }
  }
  
@@ -304,7 +639,25 @@
  static void pointer_button(int button, int down) {
    if (!vpointer)
      return;
-@@ -940,7 +1055,7 @@
+@@ -896,6 +1154,8 @@
+ 
+ static void layout_load(void) {
+   char path[512], line[64] = "";
++  if (layout == NLAYOUTS)
++    layout = picked_from;
+   layout_path(path, sizeof path);
+   FILE *f = fopen(path, "r");
+   if (!f)
+@@ -904,7 +1164,7 @@
+     line[0] = '\0';
+   fclose(f);
+   line[strcspn(line, "\r\n")] = '\0';
+-  for (int i = 0; i < (int)SDL_arraysize(layouts); i++)
++  for (int i = 0; i < NLAYOUTS; i++)
+     if (!strcmp(line, layouts[i].id))
+       layout = i;
+ }
+@@ -940,7 +1200,7 @@
  static void window_action(int act) {
    switch (act) {
    case WIN_MAXIMIZE:
@@ -313,7 +666,7 @@
      break;
    case WIN_FULLSCREEN:
      hotkey(KEY_LEFTALT, KEY_LEFTSHIFT, 0, KEY_F);
-@@ -961,21 +1076,37 @@
+@@ -961,34 +1221,74 @@
      hotkey(KEY_LEFTALT, KEY_LEFTSHIFT, 0, KEY_W);
      break;
    case WIN_TITLEBARS:
@@ -347,16 +700,43 @@
 +
 +static void take_control(void);
 +
++static int env_has(int pid, const char *var);
++
  static void close_game(void) {
    close_overlay();
 +  take_control();
    wl_display_roundtrip(dpy);
    hotkey(KEY_LEFTALT, KEY_LEFTSHIFT, 0, KEY_W);
    wl_display_flush(dpy);
-@@ -989,6 +1120,10 @@
+-  close_pid = focus_pid;
++  close_pid = env_has(focus_pid, "TINYHAT_GAME=1") || env_has(focus_pid, "TINYHAT_GAME=low") ? focus_pid : 0;
+   close_at = now_ms() + 2500;
+ }
+ 
++static void remap_start(void);
++
++static void pick_layout(int i) {
++  layout = i;
++  if (i != picked_from)
++    layout_save();
++  key_row = layouts[layout].n > 6 ? 3 : 2;
++  key_col = 1;
++  open_overlay(KEYS);
++}
++
+ static void press_selected_key(void) {
+   const keydef *k = key_at(key_row, key_col);
++  if (k->code >= PICK_LAYOUT && k->code < PICK_LAYOUT + NLAYOUTS) {
++    pick_layout(k->code - PICK_LAYOUT);
++    return;
++  }
+   switch (k->code) {
    case ACT_BACK:
      close_overlay();
      return;
++  case ACT_BUTTONS:
++    remap_start();
++    return;
 +  case ACT_MENU:
 +    load_window_items();
 +    open_overlay(MENU);
@@ -364,16 +744,22 @@
    case ACT_CLOSE:
      close_game();
      return;
-@@ -999,7 +1134,7 @@
+@@ -997,10 +1297,10 @@
+     hotkey(KEY_LEFTCTRL, 0, 0, KEY_SPACE);
+     return;
    case ACT_LAYOUT:
-     layout = (layout + 1) % (int)SDL_arraysize(layouts);
-     layout_save();
+-    layout = (layout + 1) % (int)SDL_arraysize(layouts);
+-    layout_save();
 -    shift_latched = ctrl_latched = cbm_latched = 0;
+-    key_row = layouts[layout].n - 1;
++    picked_from = layout;
++    layout = NLAYOUTS;
 +    shift_latched = ctrl_latched = cbm_latched = alt_latched = super_latched = 0;
-     key_row = layouts[layout].n - 1;
++    key_row = 1 + picked_from;
      key_col = 0;
      open_overlay(KEYS);
-@@ -1008,6 +1143,14 @@
+     return;
+@@ -1008,6 +1308,14 @@
      ctrl_latched = !ctrl_latched;
      draw();
      return;
@@ -388,7 +774,7 @@
    case LATCH_CBM:
      cbm_latched = !cbm_latched;
      draw();
-@@ -1022,6 +1165,10 @@
+@@ -1022,6 +1330,10 @@
    }
    if (ctrl_latched)
      send_key(KEY_LEFTCTRL, 1);
@@ -399,7 +785,7 @@
    if (cbm_latched)
      send_key(KEY_TAB, 1);
    if (k->code == ACT_BREAK)
-@@ -1032,10 +1179,15 @@
+@@ -1032,10 +1344,15 @@
      tap_key(k->code, shift_latched);
    if (cbm_latched)
      send_key(KEY_TAB, 0);
@@ -417,7 +803,7 @@
      draw();
    }
  }
-@@ -1122,23 +1274,10 @@
+@@ -1122,30 +1439,15 @@
    return found;
  }
  
@@ -435,24 +821,23 @@
 -  fclose(f);
 -  return found;
 -}
-+static int env_has(int pid, const char *var);
- 
+-
  static int owns_pad(int pid) {
 -  return is_wine(pid) || maps_sdl(pid) || fds_use_pad(pid);
 +  return is_wine(pid) || fds_use_pad(pid);
  }
  
  static int app_owns_pad(void) {
-@@ -1146,6 +1285,8 @@
+   if (!focus_pid)
      return 0;
-   if (focus_game)
-     return 1;
-+  if (control == TAKEN || focus_handheld)
+-  if (focus_game)
+-    return 1;
++  if (!focus_game && (control == TAKEN || focus_handheld))
 +    return 0;
    uint64_t t = now_ms();
    if (pad_use_checked && t - pad_use_checked < 2000)
      return pad_use_cached;
-@@ -1189,13 +1330,14 @@
+@@ -1189,13 +1491,14 @@
    }
    pad_use_cached = 0;
    for (int i = 0; i < n && !pad_use_cached; i++)
@@ -469,7 +854,7 @@
    char path[64];
    snprintf(path, sizeof path, "/proc/%d/environ", pid);
    FILE *f = fopen(path, "r");
-@@ -1206,7 +1348,7 @@
+@@ -1206,7 +1509,7 @@
    fclose(f);
    buf[n] = '\0';
    for (size_t i = 0; i < n; i += strlen(buf + i) + 1)
@@ -478,7 +863,356 @@
        return 1;
    return 0;
  }
-@@ -1315,18 +1457,38 @@
+@@ -1228,7 +1531,11 @@
+       {"f7", KEY_F7},           {"f8", KEY_F8},
+       {"f9", KEY_F9},           {"f10", KEY_F10},
+       {"f11", KEY_F11},         {"f12", KEY_F12},
++      {"pageup", KEY_PAGEUP},   {"pagedown", KEY_PAGEDOWN},
++      {"keyboard", KEY_KEYBOARD},
+   };
++  if (len > 1 && len < 5 && *n == '#')
++    return atoi(n + 1) & 0x2ff;
+   static const int letters[26] = {
+       KEY_A, KEY_B, KEY_C, KEY_D, KEY_E, KEY_F, KEY_G, KEY_H, KEY_I,
+       KEY_J, KEY_K, KEY_L, KEY_M, KEY_N, KEY_O, KEY_P, KEY_Q, KEY_R,
+@@ -1246,88 +1553,335 @@
+ }
+ 
+ static int button_named(const char *n, size_t len) {
+-  static const struct {
+-    const char *name;
+-    int b;
+-  } names[] = {
+-      {"south", SDL_GAMEPAD_BUTTON_SOUTH},
+-      {"east", SDL_GAMEPAD_BUTTON_EAST},
+-      {"west", SDL_GAMEPAD_BUTTON_WEST},
+-      {"north", SDL_GAMEPAD_BUTTON_NORTH},
+-      {"start", SDL_GAMEPAD_BUTTON_START},
+-      {"back", SDL_GAMEPAD_BUTTON_BACK},
+-      {"l", SDL_GAMEPAD_BUTTON_LEFT_SHOULDER},
+-      {"r", SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER},
+-      {"lstick", SDL_GAMEPAD_BUTTON_LEFT_STICK},
+-      {"rstick", SDL_GAMEPAD_BUTTON_RIGHT_STICK},
+-  };
+-  for (size_t i = 0; i < sizeof names / sizeof names[0]; i++)
+-    if (strlen(names[i].name) == len && !strncasecmp(n, names[i].name, len))
+-      return names[i].b;
++  for (size_t i = 0; i < SDL_arraysize(pad_buttons); i++)
++    if (strlen(pad_buttons[i].name) == len &&
++        !strncasecmp(n, pad_buttons[i].name, len))
++      return pad_buttons[i].b;
++  return -1;
++}
++
++static int role_named(const char *n, size_t len) {
++  if (len != 1)
++    return -1;
++  switch (*n | 32) {
++  case 'a':
++    return RA;
++  case 'b':
++    return RB;
++  case 'x':
++    return RX;
++  case 'y':
++    return RY;
++  }
+   return -1;
+ }
+ 
+-static void env_extra_keys(int pid) {
++static void padkeys_release(void);
++
++static void parse_pad_keys(const char *s) {
++  while (*s) {
++    size_t len = strcspn(s, " ,;\n");
++    const char *eq = memchr(s, '=', len);
++    if (eq) {
++      size_t n = (size_t)(eq - s);
++      int b = button_named(s, n), r = role_named(s, n),
++          code = key_named(eq + 1, len - n - 1);
++      if (b >= 0 && code)
++        extra_key[b] = code;
++      if (r >= 0 && code)
++        extra_role[r] = code;
++    } else if (len == 4 && !strncmp(s, "keys", 4)) {
++      focus_padkeys = 1;
++    }
++    s += len;
++    s += strspn(s, " ,;\n");
++  }
++}
++
++static int env_value(int pid, const char *name, char *out, size_t size) {
+   char path[64];
+-  memset(extra_key, 0, sizeof extra_key);
+-  if (pid <= 0)
+-    return;
++  size_t len = strlen(name);
+   snprintf(path, sizeof path, "/proc/%d/environ", pid);
+   FILE *f = fopen(path, "r");
+   if (!f)
+-    return;
++    return 0;
+   static char buf[65536];
+   size_t n = fread(buf, 1, sizeof buf - 1, f);
+   fclose(f);
+   buf[n] = '\0';
+-  for (size_t i = 0; i < n; i += strlen(buf + i) + 1) {
+-    if (strncmp(buf + i, "TINYHAT_PAD_KEYS=", 17))
+-      continue;
+-    for (const char *s = buf + i + 17; *s;) {
+-      size_t len = strcspn(s, " ,;");
+-      const char *eq = memchr(s, '=', len);
+-      if (eq) {
+-        int b = button_named(s, (size_t)(eq - s));
+-        int code = key_named(eq + 1, len - (size_t)(eq + 1 - s));
+-        if (b >= 0 && code)
+-          extra_key[b] = code;
+-      }
+-      s += len;
+-      s += strspn(s, " ,;");
++  for (size_t i = 0; i < n; i += strlen(buf + i) + 1)
++    if (!strncmp(buf + i, name, len) && buf[i + len] == '=') {
++      snprintf(out, size, "%s", buf + i + len + 1);
++      return 1;
++    }
++  return 0;
++}
++
++static void find_pad_name(int pid) {
++  char path[64], exe[512] = "";
++  pad_name[0] = '\0';
++  if (!env_value(pid, "TINYHAT_PAD_NAME", exe, sizeof exe) || !exe[0]) {
++    snprintf(path, sizeof path, "/proc/%d/%s", pid,
++             is_wine(pid) ? "comm" : "exe");
++    if (is_wine(pid)) {
++      FILE *f = fopen(path, "r");
++      if (f && !fgets(exe, sizeof exe, f))
++        exe[0] = '\0';
++      if (f)
++        fclose(f);
++    } else {
++      ssize_t n = readlink(path, exe, sizeof exe - 1);
++      exe[n > 0 ? n : 0] = '\0';
+     }
+   }
++  exe[strcspn(exe, "\n")] = '\0';
++  const char *base = strrchr(exe, '/');
++  base = base ? base + 1 : exe;
++  size_t n = 0;
++  for (; base[n] && n + 1 < sizeof pad_name; n++)
++    pad_name[n] = isalnum((unsigned char)base[n]) || strchr("._-", base[n])
++                      ? (char)tolower((unsigned char)base[n])
++                      : '_';
++  pad_name[n] = '\0';
+ }
+ 
+-static void padkeys_release(void) {
+-  for (int i = 0; i < SDL_GAMEPAD_BUTTON_COUNT; i++)
+-    if (padkey_sent[i]) {
+-      send_key(padkey_sent[i], 0);
+-      padkey_sent[i] = 0;
++static void user_padkeys_path(char *path, size_t size) {
++  const char *cfg = getenv("XDG_CONFIG_HOME"), *home = getenv("HOME");
++  if (cfg && *cfg)
++    snprintf(path, size, "%s/tinyhat/padkeys", cfg);
++  else
++    snprintf(path, size, "%s/.config/tinyhat/padkeys", home ? home : "");
++}
++
++static int line_is_for(const char *line, const char *name) {
++  size_t len = strlen(name);
++  return len && !strncmp(line, name, len) && line[len] == ':';
++}
++
++static int file_pad_keys(const char *path, char *out, size_t size) {
++  char line[1024];
++  FILE *f = fopen(path, "r");
++  out[0] = '\0';
++  while (f && fgets(line, sizeof line, f))
++    if (line_is_for(line, pad_name)) {
++      line[strcspn(line, "\r\n")] = '\0';
++      snprintf(out, size, "%s", line + strlen(pad_name) + 1);
+     }
+-  if (stick_key)
+-    send_key(stick_key, 0);
++  if (f)
++    fclose(f);
++  return out[0] != '\0';
++}
++
++static void load_pad_keys(int pid) {
++  char text[1024], path[512];
++  memset(extra_key, 0, sizeof extra_key);
++  memset(extra_role, 0, sizeof extra_role);
++  focus_padkeys = 0;
++  pad_name[0] = '\0';
++  if (pid <= 0)
++    return;
++  find_pad_name(pid);
++  if (file_pad_keys("/etc/tinyhat/padkeys", text, sizeof text))
++    parse_pad_keys(text);
++  if (env_has(pid, "TINYHAT_PAD=keys"))
++    focus_padkeys = 1;
++  if (env_value(pid, "TINYHAT_PAD_KEYS", text, sizeof text))
++    parse_pad_keys(text);
++  user_padkeys_path(path, sizeof path);
++  if (file_pad_keys(path, text, sizeof text))
++    parse_pad_keys(text);
++}
++
++static int is_dosbox(int pid) {
++  char path[64], exe[512];
++  snprintf(path, sizeof path, "/proc/%d/exe", pid);
++  ssize_t n = readlink(path, exe, sizeof exe - 1);
++  exe[n > 0 ? n : 0] = '\0';
++  const char *base = strrchr(exe, '/');
++  return base && !strncmp(base + 1, "dosbox", 6);
++}
++
++static void save_pad_key(int code) {
++  char path[512], tmp[520], old[1024], line[1024], out[1024] = "", name[16];
++  user_padkeys_path(path, sizeof path);
++  snprintf(tmp, sizeof tmp, "%s.new", path);
++  char *slash = strrchr(path, '/');
++  *slash = '\0';
++  mkdir(path, 0755);
++  *slash = '/';
++  if (remap_role >= 0)
++    snprintf(name, sizeof name, "%s", role_names[remap_role]);
++  else
++    for (size_t i = 0; i < SDL_arraysize(pad_buttons); i++)
++      if (pad_buttons[i].b == remap_button)
++        snprintf(name, sizeof name, "%s", pad_buttons[i].name);
++  size_t len = strlen(name), n = 0;
++  file_pad_keys(path, old, sizeof old);
++  int keys = 0, others = 0;
++  for (char *save, *w = strtok_r(old, " ", &save); w;
++       w = strtok_r(NULL, " ", &save)) {
++    if (!strncmp(w, name, len) && w[len] == '=')
++      continue;
++    keys |= !strcmp(w, "keys");
++    others |= strcmp(w, "keys") != 0;
++    n += (size_t)snprintf(out + n, sizeof out - n, " %s", w);
++    if (n >= sizeof out - 32)
++      return;
++  }
++  if (code) {
++    if (!keys && !focus_padkeys &&
++        (!owns_pad(remap_pid) || is_dosbox(remap_pid)))
++      n += (size_t)snprintf(out + n, sizeof out - n, " keys");
++    snprintf(out + n, sizeof out - n, " %s=#%d", name, code);
++    others = 1;
++  }
++  FILE *in = fopen(path, "r"), *f = fopen(tmp, "w");
++  while (f && in && fgets(line, sizeof line, in))
++    if (!line_is_for(line, pad_name))
++      fputs(line, f);
++  if (in)
++    fclose(in);
++  if (!f)
++    return;
++  if (others)
++    fprintf(f, "%s:%s\n", pad_name, out);
++  int bad = ferror(f) | (fflush(f) != 0) | (fsync(fileno(f)) != 0);
++  if ((fclose(f) != 0) | bad)
++    unlink(tmp);
++  else
++    rename(tmp, path);
++}
++
++static void remap_done(int code) {
++  char label[64] = "", cmd[256];
++  if (code) {
++    keydef k = {.code = code};
++    int shift = shift_latched;
++    shift_latched = 0;
++    if (code == KEY_LEFTCTRL)
++      snprintf(label, sizeof label, "Ctrl");
++    else if (code == KEY_LEFTALT)
++      snprintf(label, sizeof label, "Alt");
++    else
++      key_label(&k, label, sizeof label);
++    shift_latched = shift;
++    if (strpbrk(label, "'\\"))
++      snprintf(label, sizeof label, "the key");
++  }
++  save_pad_key(code);
++  if (code)
++    snprintf(cmd, sizeof cmd, "exec tinyhat-notice '%s is now %s' 3",
++             button_label(), label);
++  else
++    snprintf(cmd, sizeof cmd, "exec tinyhat-notice '%s has its default key' 3",
++             button_label());
++  close_overlay();
++  remap = REMAP_OFF;
++  padkeys_release();
++  load_pad_keys(remap_pid);
++  run_shell(cmd);
++}
++
++static void remap_start(void) {
++  remap = REMAP_BUTTON;
++  remap_pid = focus_pid;
++  key_row = layouts[layout].n > 6 ? 3 : 2;
++  key_col = 1;
++  draw();
++}
++
++static void remap_press(int b, int role) {
++  if (remap == REMAP_BUTTON) {
++    if (b < 0 || b >= SDL_GAMEPAD_BUTTON_COUNT)
++      return;
++    remap_button = b;
++    remap_role = role;
++    remap = REMAP_KEY;
++    draw();
++  } else if (role == RA) {
++    close_overlay();
++    remap = REMAP_OFF;
++  } else if (role == RX) {
++    remap_done(0);
++  } else if (role == RB) {
++    int code = key_at(key_row, key_col)->code;
++    code = code == LATCH_CTRL ? KEY_LEFTCTRL : code == LATCH_ALT ? KEY_LEFTALT : code;
++    if (code == ACT_LAYOUT)
++      press_selected_key();
++    else if (code > 0 && code < SYM(0))
++      remap_done(code);
++  }
++}
++
++static void padkey_up(int b);
++
++static void padkeys_release(void) {
++  for (int i = 0; i < PAD_KEYS; i++)
++    if (padkey_sent[i])
++      padkey_up(i);
+   stick_key = 0;
+ }
+ 
++static void padkey_up(int b) {
++  int code = padkey_sent[b];
++  padkey_sent[b] = 0;
++  for (int i = 0; i < PAD_KEYS; i++)
++    if (padkey_sent[i] == code)
++      return;
++  send_key(code, 0);
++}
++
++static void padkey_down(int b, int code) {
++  int held = 0;
++  for (int i = 0; i < PAD_KEYS; i++)
++    held |= padkey_sent[i] == code;
++  padkey_sent[b] = code;
++  if (!held)
++    send_key(code, 1);
++}
++
+ static int padkeys_active(void) { return mode == IDLE && focus_padkeys; }
+ 
+ static int pointer_allowed(void) {
    return mode == IDLE && !focus_padkeys && !app_owns_pad();
  }
  
@@ -492,20 +1226,24 @@
  static void read_focus(void) {
 -  int pid = 0, game = 0;
 +  int pid = 0, game = 0, fullscreen = -1;
++  focus_menu = 0;
    FILE *f = fopen(focus_path, "r");
    if (f) {
 -    if (fscanf(f, "%d %d", &pid, &game) != 2)
-+    if (fscanf(f, "%d %d %d", &pid, &game, &fullscreen) < 2)
++    if (fscanf(f, "%d %d %d %d", &pid, &game, &fullscreen, &focus_menu) < 2)
        pid = game = 0;
      fclose(f);
    }
 +  focus_handheld = fullscreen >= 0 && have_handheld();
++  stick_scrolls = focus_handheld && !game && !is_wine(pid);
 +  if (focus_handheld)
 +    game = pid && fullscreen;
 +  if (focus_handheld && pid && pid == focus_pid && game != focus_game &&
 +      !focus_padkeys && now_ms() < fullscreen_pressed + 1500) {
 +    fullscreen_pressed = 0;
-+    run_shell(game ? "exec tinyhat-notice 'The gamepad controls the game' 3"
++    focus_game = game;
++    pad_use_checked = 0;
++    run_shell(app_owns_pad() ? "exec tinyhat-notice 'The gamepad controls the game' 3"
 +                   : "exec tinyhat-notice 'The gamepad moves the pointer' 3");
 +  }
    if (pid != focus_pid) {
@@ -516,11 +1254,12 @@
      pad_use_checked = 0;
      padkeys_release();
 -    focus_padkeys = pid > 0 && env_padkeys(pid);
-+    focus_padkeys = pid > 0 && env_has(pid, "TINYHAT_PAD=keys");
-     env_extra_keys(pid);
+-    env_extra_keys(pid);
++    load_pad_keys(pid);
    }
    focus_pid = pid;
-@@ -1346,7 +1508,8 @@
+   focus_game = game;
+@@ -1346,10 +1900,11 @@
        fabsf(lx) > DEADZONE || fabsf(ly) > DEADZONE || fabsf(ry) > DEADZONE;
    int held = dpad[0] || dpad[1] || dpad[2] || dpad[3];
    if (mode == KEYS)
@@ -529,8 +1268,12 @@
 +           fabsf(lx) > 0.5f || fabsf(ly) > 0.5f;
    if (mode == MENU)
      return 0;
-   return held || sticks;
-@@ -1361,7 +1524,7 @@
+-  return held || sticks;
++  return held || sticks || stick_scrolled;
+ }
+ 
+ static int need_polling(void) {
+@@ -1361,7 +1916,7 @@
  
  static void rearm(void) {
    int ms = motion_wanted()     ? TICK_MS
@@ -539,7 +1282,47 @@
             : need_polling()    ? 33
                                 : 0;
    struct itimerspec it = {0};
-@@ -1428,6 +1591,11 @@
+@@ -1412,11 +1967,37 @@
+ static void shoulder(int i, int down);
+ 
+ static int shoulder_key(int i) {
+-  return mode == IDLE &&
+-         extra_key[i ? SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER
++  if (mode != IDLE)
++    return 0;
++  if (focus_menu)
++    return i ? KEY_PAGEDOWN : KEY_PAGEUP;
++  return extra_key[i ? SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER
+                      : SDL_GAMEPAD_BUTTON_LEFT_SHOULDER];
+ }
+ 
++static void smooth_scroll(float x, float y) {
++  if (!x && !y && !stick_scrolled)
++    return;
++  uint32_t t = (uint32_t)now_ms();
++  zwlr_virtual_pointer_v1_axis_source(vpointer, WL_POINTER_AXIS_SOURCE_FINGER);
++  if (x || y) {
++    if (y)
++      zwlr_virtual_pointer_v1_axis(vpointer, t, WL_POINTER_AXIS_VERTICAL_SCROLL,
++                                   wl_fixed_from_double(y * 8));
++    if (x)
++      zwlr_virtual_pointer_v1_axis(vpointer, t,
++                                   WL_POINTER_AXIS_HORIZONTAL_SCROLL,
++                                   wl_fixed_from_double(x * 8));
++  } else {
++    zwlr_virtual_pointer_v1_axis_stop(vpointer, t,
++                                      WL_POINTER_AXIS_VERTICAL_SCROLL);
++    zwlr_virtual_pointer_v1_axis_stop(vpointer, t,
++                                      WL_POINTER_AXIS_HORIZONTAL_SCROLL);
++  }
++  zwlr_virtual_pointer_v1_frame(vpointer);
++  stick_scrolled = x || y;
++}
++
+ static void tick(void) {
+   if (chord_role >= 0 && now_ms() >= chord_at)
+     chord_flush();
+@@ -1428,6 +2009,11 @@
    if (mode == KEYS) {
      int dir = held_dir();
      uint64_t t = now_ms();
@@ -551,9 +1334,16 @@
      if (dir < 0) {
        repeat_dir = -1;
      } else if (dir != repeat_dir) {
-@@ -1445,13 +1613,13 @@
-   double dx = (dpad[3] - dpad[2]) + shape(lx),
-          dy = (dpad[1] - dpad[0]) + shape(ly);
+@@ -1442,16 +2028,18 @@
+   }
+   if (!pointer_allowed() || !vpointer)
+     return;
+-  double dx = (dpad[3] - dpad[2]) + shape(lx),
+-         dy = (dpad[1] - dpad[0]) + shape(ly);
++  if (stick_scrolls)
++    smooth_scroll(shape(lx), shape(ly));
++  double dx = (dpad[3] - dpad[2]) + (stick_scrolls ? 0 : shape(lx)),
++         dy = (dpad[1] - dpad[0]) + (stick_scrolls ? 0 : shape(ly));
    if (dx != 0 || dy != 0) {
 -    int boost = 0;
 +    int slow = 0;
@@ -569,7 +1359,7 @@
      zwlr_virtual_pointer_v1_motion(vpointer, (uint32_t)now_ms(),
                                     wl_fixed_from_double(dx * v),
                                     wl_fixed_from_double(dy * v));
-@@ -1461,7 +1629,7 @@
+@@ -1461,7 +2049,7 @@
    }
    uint64_t t = now_ms();
    for (int i = 0; i < 2; i++)
@@ -578,7 +1368,7 @@
          t >= shoulder_at[i]) {
        shoulder_at[i] = t + 90;
        scroll_steps(i ? 1 : -1);
-@@ -1480,10 +1648,19 @@
+@@ -1480,10 +2068,19 @@
  }
  
  static void shoulder(int i, int down) {
@@ -600,7 +1390,7 @@
               !shoulder_key(i) &&
               now_ms() < shoulder_at[i] && pointer_allowed() && vpointer) {
      scroll_steps(i ? 1 : -1);
-@@ -1498,6 +1675,29 @@
+@@ -1498,6 +2095,29 @@
    return NULL;
  }
  
@@ -630,7 +1420,7 @@
  static void pad_added(SDL_JoystickID id) {
    if (npads >= MAXPADS || find_pad(id))
      return;
-@@ -1509,6 +1709,8 @@
+@@ -1509,6 +2129,8 @@
    p->gp = gp;
    p->id = id;
    p->fd = -1;
@@ -639,7 +1429,7 @@
    const char *path = SDL_GetGamepadPath(gp);
    if (path) {
      snprintf(p->path, sizeof p->path, "%s", path);
-@@ -1546,6 +1748,8 @@
+@@ -1546,6 +2168,8 @@
      p->role[RY] = SDL_GAMEPAD_BUTTON_WEST;
      p->role[RX] = SDL_GAMEPAD_BUTTON_NORTH;
    }
@@ -648,7 +1438,7 @@
  }
  
  static void pad_removed(SDL_JoystickID id) {
-@@ -1561,10 +1765,7 @@
+@@ -1561,10 +2185,7 @@
      lx = ly = rx = ry = 0;
      start_down = back_down = combo = 0;
      shoulder_down[0] = shoulder_down[1] = 0;
@@ -660,7 +1450,7 @@
      if (mode != IDLE)
        close_overlay();
      wl_display_flush(dpy);
-@@ -1740,8 +1941,16 @@
+@@ -1740,8 +2361,16 @@
    default:
      break;
    }
@@ -677,7 +1467,48 @@
      if (mode == KEYS)
        close_overlay();
      else
-@@ -1802,12 +2011,18 @@
+@@ -1755,14 +2384,21 @@
+   }
+   int role = role_of(p, b);
+   if (b >= 0 && b < SDL_GAMEPAD_BUTTON_COUNT && !down && padkey_sent[b]) {
+-    send_key(padkey_sent[b], 0);
+-    padkey_sent[b] = 0;
++    padkey_up(b);
+     return;
+   }
+-  if (down && mode == IDLE && b >= 0 && b < SDL_GAMEPAD_BUTTON_COUNT &&
+-      extra_key[b]) {
+-    send_key(extra_key[b], 1);
+-    padkey_sent[b] = extra_key[b];
++  int extra = b < 0 || b >= SDL_GAMEPAD_BUTTON_COUNT ? 0
++              : role >= 0 && extra_role[role]        ? extra_role[role]
++                                                     : extra_key[b];
++  if (focus_menu && (b == SDL_GAMEPAD_BUTTON_LEFT_SHOULDER ||
++                     b == SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER))
++    extra = shoulder_key(b == SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER);
++  if (down && mode == IDLE && extra == KEY_KEYBOARD) {
++    open_keys(0);
++    return;
++  }
++  if (down && mode == IDLE && extra) {
++    padkey_down(b, extra);
+     return;
+   }
+   if (!p->gp && padkeys_active())
+@@ -1777,10 +2413,8 @@
+                : role == RY                         ? KEY_SPACE
+                : role == RX                         ? KEY_F10
+                                                     : 0;
+-    if (code) {
+-      send_key(code, 1);
+-      padkey_sent[b] = code;
+-    }
++    if (code)
++      padkey_down(b, code);
+     return;
+   }
+   if (!down) {
+@@ -1802,12 +2436,18 @@
      else if ((role == RB || b == SDL_GAMEPAD_BUTTON_START) && menu_sel >= 0) {
        item it = items[menu_sel];
        close_overlay();
@@ -697,7 +1528,27 @@
      } else if ((role == RA || role == RY) && window_menu) {
        load_items();
        menu_sel = -1;
-@@ -1852,6 +2067,7 @@
+@@ -1820,6 +2460,19 @@
+       open_keys(0);
+     return;
+   }
++  if (mode == KEYS && layout == NLAYOUTS) {
++    if (role == RB || b == SDL_GAMEPAD_BUTTON_START)
++      press_selected_key();
++    else if (role == RA)
++      pick_layout(picked_from);
++    else if (role == RX)
++      close_overlay();
++    return;
++  }
++  if (mode == KEYS && remap) {
++    remap_press(b, role);
++    return;
++  }
+   if (mode == KEYS) {
+     if (role == RB)
+       press_selected_key();
+@@ -1852,6 +2505,7 @@
    if (app_owns_pad())
      return;
    if (role == RY) {
@@ -705,23 +1556,32 @@
      load_items();
      menu_sel = -1;
      open_overlay(MENU);
-@@ -1860,7 +2076,7 @@
+@@ -1860,7 +2514,11 @@
    }
  }
  
 -static void axis(SDL_GamepadAxis a, Sint16 value) {
++static int dpad_key(SDL_GamepadButton b, int code) {
++  return extra_key[b] ? extra_key[b] : code;
++}
++
 +static void axis(pad *p, SDL_GamepadAxis a, Sint16 value) {
    float v = value / 32767.0f;
    switch (a) {
    case SDL_GAMEPAD_AXIS_LEFTX:
-@@ -1875,6 +2091,17 @@
+@@ -1875,6 +2533,22 @@
    case SDL_GAMEPAD_AXIS_RIGHTY:
      ry = v;
      break;
 +  case SDL_GAMEPAD_AXIS_LEFT_TRIGGER:
 +  case SDL_GAMEPAD_AXIS_RIGHT_TRIGGER: {
 +    int i = a == SDL_GAMEPAD_AXIS_RIGHT_TRIGGER, down = v > 0.5f;
-+    if (p->handheld && down && !p->trigger[i]) {
++    int b = i ? PAD_R2 : PAD_L2;
++    if (!down && padkey_sent[b]) {
++      padkey_up(b);
++    } else if (down && !p->trigger[i] && mode == IDLE && extra_key[b]) {
++      padkey_down(b, extra_key[b]);
++    } else if (p->handheld && down && !p->trigger[i]) {
 +      take_control();
 +      control = SWITCHING;
 +      handheld_hotkey(KEY_LEFTALT, i ? 0 : KEY_LEFTSHIFT, KEY_TAB);
@@ -732,7 +1592,31 @@
    default:
      return;
    }
-@@ -1916,9 +2143,12 @@
+@@ -1883,16 +2557,16 @@
+     menu_aim(lx, ly);
+   if (a == SDL_GAMEPAD_AXIS_LEFTX || a == SDL_GAMEPAD_AXIS_LEFTY) {
+     int code = !padkeys_active() ? 0
+-               : ly < -0.5f      ? KEY_UP
+-               : ly > 0.5f       ? KEY_DOWN
+-               : lx < -0.5f      ? KEY_LEFT
+-               : lx > 0.5f       ? KEY_RIGHT
++               : ly < -0.5f      ? dpad_key(SDL_GAMEPAD_BUTTON_DPAD_UP, KEY_UP)
++               : ly > 0.5f  ? dpad_key(SDL_GAMEPAD_BUTTON_DPAD_DOWN, KEY_DOWN)
++               : lx < -0.5f ? dpad_key(SDL_GAMEPAD_BUTTON_DPAD_LEFT, KEY_LEFT)
++               : lx > 0.5f  ? dpad_key(SDL_GAMEPAD_BUTTON_DPAD_RIGHT, KEY_RIGHT)
+                                  : 0;
+     if (code != stick_key) {
+-      if (stick_key)
+-        send_key(stick_key, 0);
++      if (padkey_sent[PAD_STICK])
++        padkey_up(PAD_STICK);
+       if (code)
+-        send_key(code, 1);
++        padkey_down(PAD_STICK, code);
+       stick_key = code;
+     }
+   }
+@@ -1916,9 +2590,12 @@
          button(p, (SDL_GamepadButton)e.gbutton.button, e.gbutton.down);
        break;
      }
@@ -747,12 +1631,12 @@
      default:
        break;
      }
-@@ -1958,6 +2188,87 @@
+@@ -1958,6 +2635,87 @@
  static const struct wl_registry_listener registry_listener = {
      .global = registry_global, .global_remove = registry_remove};
  
 +static void bar_to_pointer(void) {
-+  double top = PAD_EDGE + 16, h = surf_h - 2 * top;
++  double top = PAD_EDGE + 16 * zoom, h = surf_h - 2 * top;
 +  set_opacity(1 - 0.85 * (pointer_y - top - THUMB_H / 2.0) / (h - THUMB_H));
 +}
 +
@@ -835,7 +1719,7 @@
  static void setup_keyboard(void) {
    if (!keyboard_mgr || !seat || !keymap)
      return;
-@@ -1988,7 +2299,7 @@
+@@ -1988,7 +2746,7 @@
          if (e->len && !strcmp(e->name, "tinyhat-focus"))
            read_focus();
        } else {
@@ -844,7 +1728,7 @@
        }
        p += sizeof *e + e->len;
      }
-@@ -2031,6 +2342,8 @@
+@@ -2031,6 +2789,8 @@
                      "virtual pointer or virtual keyboard support\n");
      return 1;
    }
@@ -853,7 +1737,7 @@
    xkb = xkb_context_new(XKB_CONTEXT_NO_FLAGS);
    keymap_load();
    vpointer =
-@@ -2048,7 +2361,7 @@
+@@ -2048,7 +2808,7 @@
    notify_fd = inotify_init1(IN_NONBLOCK | IN_CLOEXEC);
    inotify_add_watch(notify_fd, "/dev/input", IN_CREATE | IN_DELETE | IN_ATTRIB);
    runtime_wd = inotify_add_watch(notify_fd, rt, IN_MOVED_TO | IN_CLOSE_WRITE);
@@ -862,3 +1746,15 @@
    pump();
    keypad_scan();
    rearm();
+@@ -2066,7 +2826,10 @@
+     for (int i = 0; i < nkeypads; i++)
+       fds[nfds++] = (struct pollfd){.fd = keypads[i].fd, .events = POLLIN};
+     while (wl_display_prepare_read(dpy) != 0)
+-      wl_display_dispatch_pending(dpy);
++      if (wl_display_dispatch_pending(dpy) < 0) {
++        SDL_Quit();
++        return 1;
++      }
+     if (wl_display_flush(dpy) < 0 && errno != EAGAIN) {
+       wl_display_cancel_read(dpy);
+       break;

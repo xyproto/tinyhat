@@ -1,7 +1,7 @@
 pkgname = zsnes
 pkgver = 2.3.10.r16.gdc7673a3
 _commit = dc7673a3a8ee8caf744f61dc009771449bcdc162
-pkgrel = 1
+pkgrel = 2
 pkgdesc = 'Super Nintendo emulator'
 arch = i486 i686 x86_64 x86_64_v3 aarch64
 url = https://github.com/xyproto/zsnes
@@ -14,10 +14,12 @@ makedepends = mesa
 source = (
     "zsnes-$_commit.tar.gz::https://github.com/xyproto/zsnes/archive/$_commit.tar.gz"
     keys.patch
+    small-textures.patch
 )
 b2sums = (
     cce8da936cad800f3d2251560ed030f36ebd278b99b2e7ec7b691f83be667115dddba3152496b2f3c969c5fe26ca8b219d11b4885f80de98f71e93daa2965f67
     68ad24301f8d6236ee658e5f248c34c6e7baf82862cfcc906621160595530ef3eb4fe39c1d148d24b82960a04b5bdfa24edeb0b3169f9226db1e0885a22fa130
+    ded0775e504fc8b904ddc54145e91b416bb13167ccc52d398b790467b914faf3d8fa7ef660c6b34943f13d40609602ec5a8dcfd16d8318e0b593a061e486cb7a
 )
 
 # The extra flags for CFLAGS and CXXFLAGS
@@ -35,6 +37,7 @@ _zsnes_target {
 
 prepare {
     patch -d zsnes-$_commit -Np1 -i "$srcdir"/keys.patch
+    patch -d zsnes-$_commit -Np1 -i "$srcdir"/small-textures.patch
     sed -i 's/^CFLAGS += -mno-sse -mno-sse2$/CFLAGS += -mno-sse -mno-sse2 -mfpmath=387/' zsnes-$_commit/Makefile
     grep -qx 'CFLAGS += -mno-sse -mno-sse2 -mfpmath=387' zsnes-$_commit/Makefile
 }
