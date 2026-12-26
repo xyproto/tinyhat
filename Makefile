@@ -386,7 +386,7 @@ run:
 boottest: $(addprefix boottest-,$(PLATFORMS))
 
 qemutest:
-	$(MAKE) -j1 $(addprefix boottest-,$(filter-out rpi3 rpi4 rpi5 rg351v,$(PLATFORMS)))
+	$(MAKE) -j1 $(addprefix boottest-,$(filter-out rpi3 gpi1 rpi4 rpi5 rg351v,$(PLATFORMS)))
 
 cleantest:
 	rm -rf $(B)/qmt $(B)/test-usb.img
