@@ -169,8 +169,12 @@ fc-cache -s -f
 update-ca-trust
 if command -v glib-compile-schemas >/dev/null; then glib-compile-schemas /usr/share/glib-2.0/schemas; fi
 if command -v gdk-pixbuf-query-loaders >/dev/null && [ -d /usr/lib/gdk-pixbuf-2.0/2.10.0 ]; then
-  [ -z "${TINYHAT_CROSS-}" ] || { echo "mkrootfs.sh: the gdk-pixbuf loaders of another architecture can not be listed" >&2; exit 1; }
-  gdk-pixbuf-query-loaders --update-cache
+  if [ -z "${TINYHAT_CROSS-}" ]; then
+    gdk-pixbuf-query-loaders --update-cache
+  elif [ ! -s /usr/lib/gdk-pixbuf-2.0/2.10.0/loaders.cache ]; then
+    echo "mkrootfs.sh: the gdk-pixbuf loaders of another architecture can not be listed" >&2
+    exit 1
+  fi
 fi
 if [ -n "${TINYHAT_CROSS-}" ]; then
   rm -f /usr/lib/gio/modules/giomodule.cache

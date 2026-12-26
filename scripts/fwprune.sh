@@ -20,9 +20,18 @@ declare -gA owners=(
     [ath11k]="ath11k"
     [ath12k]="ath12k"
     [rtw89]="rtw89_core"
+    ["rtw89/rtw8922d*"]="rtw89_8922d*"
+    [ath6k]="ath6kl_core"
+    ["qca/*.tlv*"]="btqca"
+    ["qca/*.mbn*"]="btqca"
+    [qca/QCA6698]="btqca"
     [mediatek/mt7996]="mt7996e"
     ["mediatek/WIFI_MT7925*"]="mt7925-common"
-    ["mediatek/WIFI_MT7922*"]="mt7921-common"
+    ["mediatek/WIFI_*MT7922*"]="mt7921e"
+    ["mediatek/*MT7902*"]="mt7921e"
+    ["mediatek/mt7650*"]="mt76x0e"
+    ["mt7650*"]="mt76x0e"
+    [mediatek/mt7928]="mt7925e"
     ["mediatek/WIFI_MT7961*"]="mt7921-common"
     ["mediatek/mt7615*"]="mt7615e"
     ["mediatek/mt7622*"]="mt7615e"
@@ -60,6 +69,15 @@ for d in "${!owners[@]}"; do
     rm -rf "${paths[@]}"
     echo "fwprune.sh: removed usr/lib/firmware/$d, since no module in this image uses it"
 done
+
+brcm=()
+for k in "${kernel[@]}"; do brcm+=("$k"/drivers/net/wireless/broadcom/brcm80211/brcmfmac/brcmfmac.ko*); done
+if [ ${#brcm[@]} -gt 0 ] && ! modinfo -F alias "${brcm[@]}" | grep -q '^pci:'; then
+    rm -f "$fw"/brcm/brcmfmac*-pcie* "$fw"/cypress/cyfmac*-pcie*
+    echo "fwprune.sh: removed the PCIe firmware of brcmfmac, which is built without PCIe support in this image"
+fi
+
+find "$fw" -xtype l -delete
 
 i915dir=$fw/i915
 i915mods=()

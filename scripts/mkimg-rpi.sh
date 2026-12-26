@@ -10,7 +10,7 @@ initrd=$2
 rootimg=$3
 kernel=$4
 work=$top/build/img/$(basename "$out" .img)
-boot_mib=128
+boot_mib=64
 pkg() { python3 "$top/scripts/pkg.py" repofile "$top/build/repo-aarch64" aarch64 "$1"; }
 rm -rf "$work"
 mkdir -p "$work/root/tinyhat"
