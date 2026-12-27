@@ -1,6 +1,6 @@
 pkgname = gmid
 pkgver = 2.1.1
-pkgrel = 1
+pkgrel = 2
 pkgdesc = 'Small and secure Gemini server'
 arch = i486 i686 x86_64 x86_64_v3 aarch64
 url = https://gmid.omarpolo.com
@@ -9,8 +9,16 @@ depends = glibc libevent openssl
 nvchecker = source=github github=omar-polo/gmid use_max_tag=true 'include_regex=[0-9.]+'
 source = (
     "https://github.com/omar-polo/gmid/releases/download/$pkgver/gmid-$pkgver.tar.gz"
+    ip-without-sni.patch
 )
-sha256sums = 9eb0fe4272616e71ef28adb1a10808adb58db01626acc39fddebf58e0a0ac4bf
+sha256sums = (
+    9eb0fe4272616e71ef28adb1a10808adb58db01626acc39fddebf58e0a0ac4bf
+    c102066513727b72d56ab412ba77e85ed601fc66b135b89168ac0cb18780a815
+)
+
+prepare {
+    patch -d gmid-$pkgver -Np1 -i ../ip-without-sni.patch
+}
 
 build {
     cd gmid-$pkgver

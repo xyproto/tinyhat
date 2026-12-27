@@ -1,0 +1,19 @@
+--- a/server.c	2024-08-25 13:18:06.441578065 +0200
++++ b/server.c	2026-12-27 10:56:39.673989038 +0100
+@@ -411,6 +411,16 @@
+ 		}
+ 	}
+ 
++	if (*c->domain == '\0') {
++		struct sockaddr_storage	 ss;
++		socklen_t		 len = sizeof(ss);
++
++		if (getsockname(c->fd, (struct sockaddr *)&ss, &len) == -1 ||
++		    getnameinfo((struct sockaddr *)&ss, len, c->domain,
++		    sizeof(c->domain), NULL, 0, NI_NUMERICHOST) != 0)
++			*c->domain = '\0';
++	}
++
+ 	TAILQ_FOREACH(h, &conf->hosts, vhosts)
+ 		if (match_host(h, c))
+ 			break;
