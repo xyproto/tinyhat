@@ -11,6 +11,11 @@ fail() {
   exit 1
 }
 
+if [ "$DRIVE" = usb ]; then
+  DRIVE=$(lsblk -dbnro NAME,TRAN,RM,TYPE,SIZE | awk '$2 == "usb" && $3 == 1 && $4 == "disk" && $5 > 0 { print $1 }' | sort -V | head -n 1)
+  [ -n "$DRIVE" ] || fail "no USB stick was found"
+fi
+
 if [ -f "$EDITION" ]; then
   IMG=$EDITION
 else
