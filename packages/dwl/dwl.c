@@ -6332,7 +6332,8 @@ wallimage(Monitor *m, pixman_image_t *img)
 	double s = m->wlr_output->scale, W = m->m.width * s, H = m->m.height * s;
 	double iw = pixman_image_get_width(img), ih = pixman_image_get_height(img);
 	double kx = 1, ky = 1, dx = 0, dy = 0, bx = 0, by = 0, bw = W, bh = H;
-	int rgb565 = 0, repeat = 0;
+	int rgb565 = 0, repeat = 0, tiny = m->m.height <= 240, nparams = 0;
+	pixman_fixed_t *params = NULL;
 	pixman_transform_t t;
 	pixman_color_t bg = wallcolor(wallrgb);
 	WallBuffer *b;
@@ -6354,21 +6355,24 @@ wallimage(Monitor *m, pixman_image_t *img)
 		repeat = 1;
 		rgb565 = 1;
 	} else if (!strcmp(wallmode, "left")) {
-		kx = ky = MIN(1, MIN(H * 0.1 / ih, W * 0.1 / iw));
+		double part = tiny ? 0.16 : 0.1;
+		kx = ky = MIN(1, MIN(H * part / ih, W * part / iw));
 		bw = iw * kx;
 		bh = ih * ky;
 		bx = W * 0.1;
 		by = H / 2 - bh / 2;
 		rgb565 = 1;
 	} else {
-		bw = MIN(iw, W);
-		bh = MIN(ih, H);
+		if (tiny)
+			kx = ky = MIN(1, MAX(1, round(MIN(H * 0.9 / ih, W * 0.9 / iw) * 8)) / 8);
+		bw = MIN(iw * kx, W);
+		bh = MIN(ih * ky, H);
 		bx = (W - bw) / 2;
 		by = (H - bh) / 2;
-		dx = (bw - iw) / 2;
-		dy = (bh - ih) / 2;
+		dx = (bw - iw * kx) / 2;
+		dy = (bh - ih * ky) / 2;
 		if (m->m.width <= 640 && m->m.height <= 480) {
-			double down = wallsmalldown * s, nb = MIN(by + down, H - bh);
+			double down = wallsmalldown * s * ky, nb = MIN(by + down, H - bh);
 			down -= nb - by;
 			by = nb;
 			dy += down;
@@ -6381,7 +6385,14 @@ wallimage(Monitor *m, pixman_image_t *img)
 	pixman_image_fill_rectangles(PIXMAN_OP_SRC, b->image, &bg, 1, &(pixman_rectangle16_t){ 0, 0, (int)bw, (int)bh });
 	pixman_transform_init_scale(&t, pixman_double_to_fixed(1 / kx), pixman_double_to_fixed(1 / ky));
 	pixman_image_set_transform(img, &t);
-	pixman_image_set_filter(img, kx == 1 && ky == 1 ? PIXMAN_FILTER_NEAREST : PIXMAN_FILTER_BILINEAR, NULL, 0);
+	if (tiny && kx < 0.5 && ky < 0.5)
+		params = pixman_filter_create_separable_convolution(&nparams, pixman_double_to_fixed(1 / kx), pixman_double_to_fixed(1 / ky),
+				PIXMAN_KERNEL_LINEAR, PIXMAN_KERNEL_LINEAR, PIXMAN_KERNEL_BOX, PIXMAN_KERNEL_BOX, 4, 4);
+	if (params)
+		pixman_image_set_filter(img, PIXMAN_FILTER_SEPARABLE_CONVOLUTION, params, nparams);
+	else
+		pixman_image_set_filter(img, kx == 1 && ky == 1 ? PIXMAN_FILTER_NEAREST : PIXMAN_FILTER_BILINEAR, NULL, 0);
+	free(params);
 	pixman_image_set_repeat(img, repeat ? PIXMAN_REPEAT_NORMAL : PIXMAN_REPEAT_NONE);
 	pixman_image_composite32(PIXMAN_OP_OVER, img, NULL, b->image, (int)-dx, (int)-dy, 0, 0, 0, 0, (int)bw, (int)bh);
 	wallplace(b, m, bx, by);
