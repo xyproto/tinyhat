@@ -32,6 +32,13 @@ elif [ "$m" != "$n" ]; then
 	killed=$(dmesg | sed -n 's/.*Killed process [0-9]* (\(.*\)) total-vm.*/\1/p' | tail -n 1)
 fi
 if [ -n "$killed" ]; then
+	led=/sys/class/leds/red:charging/brightness
+	old=$(cat "$led" 2>/dev/null)
+	[ "$old" != 0 ] || echo 1 >"$led"
 	/usr/lib/tinyhat/oom-notice "$killed"
 	/usr/lib/tinyhat/crashlog "Out of memory: $killed was stopped"
+	if [ "$old" = 0 ]; then
+		sleep 15
+		[ "$(cat "$led")" != 1 ] || echo 0 >"$led"
+	fi
 fi

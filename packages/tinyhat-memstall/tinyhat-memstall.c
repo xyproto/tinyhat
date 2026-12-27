@@ -8,9 +8,11 @@
 #include <poll.h>
 #include <regex.h>
 #include <signal.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/mman.h>
 #include <sys/stat.h>
 #include <sys/statvfs.h>
 #include <time.h>
@@ -344,6 +346,141 @@ static void check_ram(long long t, long long *next_warn)
 	}
 }
 
+static int is_kept(pid_t pid)
+{
+	static const char *const names[] = { "dwl", "systemd-logind", "dbus-broker", "dbus-broker-lau", "systemd-udevd", "seatd" };
+	char path[64], comm[64];
+	if (pid == 1)
+		return 1;
+	snprintf(path, sizeof(path), "/proc/%d/comm", (int)pid);
+	if (read_text(path, comm, sizeof(comm)) <= 0)
+		return 0;
+	comm[strcspn(comm, "\n")] = '\0';
+	for (size_t i = 0; i < sizeof(names) / sizeof(names[0]); i++)
+		if (!strcmp(comm, names[i]))
+			return 1;
+	return 0;
+}
+
+struct kept {
+	dev_t dev;
+	ino_t ino;
+	int fd;
+	size_t pages;
+	unsigned char *used;
+};
+
+static struct kept kept[MAX_ITEMS];
+static int nkept;
+
+static struct kept *kept_file(const char *path)
+{
+	struct stat st;
+	int fd = open(path, O_RDONLY | O_CLOEXEC);
+	if (fd < 0)
+		return NULL;
+	if (fstat(fd, &st) == 0 && S_ISREG(st.st_mode) && st.st_size > 0) {
+		for (int i = 0; i < nkept; i++)
+			if (kept[i].dev == st.st_dev && kept[i].ino == st.st_ino) {
+				close(fd);
+				return &kept[i];
+			}
+		size_t page = (size_t)sysconf(_SC_PAGESIZE), pages = ((size_t)st.st_size + page - 1) / page;
+		unsigned char *used = nkept < MAX_ITEMS ? calloc(pages, 1) : NULL;
+		if (used) {
+			kept[nkept] = (struct kept){ st.st_dev, st.st_ino, fd, pages, used };
+			return &kept[nkept++];
+		}
+	}
+	close(fd);
+	return NULL;
+}
+
+static void collect_mapping(int pagemap, size_t first, size_t pages, size_t offset, struct kept *k)
+{
+	static uint64_t bits[4096];
+	const size_t room = sizeof(bits) / sizeof(bits[0]);
+	for (size_t i = 0; i < pages; i += room) {
+		size_t want = pages - i < room ? pages - i : room;
+		ssize_t n = pread(pagemap, bits, want * sizeof(bits[0]), (off_t)((first + i) * sizeof(bits[0])));
+		for (size_t at = 0; n > 0 && at < (size_t)n / sizeof(bits[0]); at++)
+			if ((bits[at] >> 61 & 5) == 5 && offset + i + at < k->pages)
+				k->used[offset + i + at] = 1;
+	}
+}
+
+static void collect_program(pid_t pid)
+{
+	char path[64], line[PATH_MAX + 128];
+	size_t page = (size_t)sysconf(_SC_PAGESIZE);
+	snprintf(path, sizeof(path), "/proc/%d/exe", (int)pid);
+	struct kept *k = kept_file(path);
+	if (k && k->pages * page < MIB)
+		memset(k->used, 1, k->pages);
+	snprintf(path, sizeof(path), "/proc/%d/pagemap", (int)pid);
+	int pagemap = open(path, O_RDONLY | O_CLOEXEC);
+	snprintf(path, sizeof(path), "/proc/%d/maps", (int)pid);
+	FILE *f = pagemap >= 0 ? fopen(path, "re") : NULL;
+	while (f && fgets(line, sizeof(line), f)) {
+		unsigned long from, to;
+		unsigned long long offset;
+		int at = 0;
+		if (sscanf(line, "%lx-%lx %*s %llx %*s %*s %n", &from, &to, &offset, &at) != 3 || !at || strncmp(line + at, "/usr/", 5))
+			continue;
+		line[strcspn(line, "\n")] = '\0';
+		if ((k = kept_file(line + at)))
+			collect_mapping(pagemap, from / page, (to - from) / page, (size_t)(offset / page), k);
+	}
+	if (f)
+		fclose(f);
+	if (pagemap >= 0)
+		close(pagemap);
+}
+
+static void lock_pages(void)
+{
+	size_t page = (size_t)sysconf(_SC_PAGESIZE);
+	for (int n = 0; n < nkept; n++) {
+		struct kept *k = &kept[n];
+		for (size_t i = 0; i < k->pages; i++) {
+			size_t start = i;
+			while (i < k->pages && k->used[i])
+				i++;
+			if (i == start)
+				continue;
+			void *p = mmap(NULL, (i - start) * page, PROT_READ, MAP_SHARED, k->fd, (off_t)(start * page));
+			if (p != MAP_FAILED && mlock(p, (i - start) * page) != 0)
+				munmap(p, (i - start) * page);
+		}
+		close(k->fd);
+		free(k->used);
+	}
+	nkept = 0;
+}
+
+static void keep_desktop(long long t)
+{
+	static int done;
+	static long long first;
+	struct dirent *e;
+	if (!first)
+		first = t;
+	if (done || t - first < 20000)
+		return;
+	done = 1;
+	if (access("/run/tinyhat/bootdisk", F_OK) != 0 || meminfo("MemTotal") < 256 * MIB)
+		return;
+	DIR *d = opendir("/proc");
+	while (d && (e = readdir(d))) {
+		pid_t pid = (pid_t)atoi(e->d_name);
+		if (pid > 0 && is_kept(pid))
+			collect_program(pid);
+	}
+	if (d)
+		closedir(d);
+	lock_pages();
+}
+
 int main(void)
 {
 	char trigger[64];
@@ -369,6 +506,7 @@ int main(void)
 			return 1;
 		long long t = now_ms();
 		check_ram(t, &next_warn);
+		keep_desktop(t);
 		if (r == 0)
 			continue;
 		if (t < quiet_until)

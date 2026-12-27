@@ -13,15 +13,18 @@ if [ "${kills:-0}" -gt 0 ] || [ -e /run/earlyoom/killed ]; then
     class=4
 fi
 /usr/lib/tinyhat/crashlog "$what" 2>/dev/null
+led=/sys/class/leds/red:charging/brightness
+[ ! -w "$led" ] || echo 2 >"$led"
 while :; do
     tinyhat-guru "$what" "$class" "$log" "Enter=Restart,D=Try the desktop again,T=Text console,P=Power off"
     case $? in
     10 | 114) exec doas systemctl reboot ;;
-    100) exec doas systemctl --no-block start tinyhat-desktop.service ;;
+    100) [ ! -w "$led" ] || echo 0 >"$led"; exec doas systemctl --no-block start tinyhat-desktop.service ;;
     112) exec doas systemctl poweroff ;;
     116) break ;;
     esac
 done
+[ ! -w "$led" ] || echo 0 >"$led"
 printf '\033[?25h'
 tail -n 15 "$log"
 echo "The graphical session stopped. The log is in $log. Type tinyhat-session to start it again."
