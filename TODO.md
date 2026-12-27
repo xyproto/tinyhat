@@ -2,7 +2,7 @@
 
 ### For 1.0.14
 
-- [ ] Use particles in all the colors of the rainbow for the flame effect after drawing a spiral on the wallpaper.
+- [ ] Check if DOSBox-X + fullscreen is more stable on rpi4 now, and fix it if not (issue #11).
 - [ ] Add a `rg351pm` edition for the Anbernic RG351P and RG351M.
 - [ ] Add a `rk3566` edition for the Anbernic RG353, RG503 and RG ARC.
 - [ ] Add a `rg351mp` edition for the Anbernic RG351MP.
