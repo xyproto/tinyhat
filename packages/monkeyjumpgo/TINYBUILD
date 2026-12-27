@@ -1,6 +1,6 @@
 pkgname = monkeyjumpgo
 pkgver = 1.0.5
-pkgrel = 1
+pkgrel = 2
 pkgdesc = 'Minimalistic GUI for playing Go against GNU Go (the Go port of Monkeyjump)'
 arch = i486 i686 x86_64 x86_64_v3 aarch64
 url = https://github.com/xyproto/monkeyjumpgo
@@ -14,12 +14,14 @@ source = (
     hotkeys.patch
     bigboard.patch
     scorewait.patch
+    smallscreens.patch
 )
 sha256sums = (
     3b5c0e9a24f11f5abfb807df9583fee98e97e6b6261574b5ce1a5e58d8dae7a6
     f3052f172c7a5cac167d861b9012a7da5d986826a9c9c8279b51c9b9e5e12a12
     c45705b38a49f82acda890277faf5aacca6455b30f735921d3feb1a2e44459ed
     4c69ffa73a15a90f4507ae202d82e6423ad040e26496dd7ee0653cff2a445486
+    288f5a16b938287112dcbac712245530d2732c4bec3fec9af97da66c9877a76d
 )
 # network: go build downloads its Go modules (builds have no network access otherwise)
 options += network
@@ -28,6 +30,7 @@ prepare {
     patch -d $pkgname-$pkgver -Np1 -i "$srcdir/hotkeys.patch"
     patch -d $pkgname-$pkgver -Np1 -i "$srcdir/bigboard.patch"
     patch -d $pkgname-$pkgver -Np1 -i "$srcdir/scorewait.patch"
+    patch -d $pkgname-$pkgver -Np1 -i "$srcdir/smallscreens.patch"
 }
 
 build {

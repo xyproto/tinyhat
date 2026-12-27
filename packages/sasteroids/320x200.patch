@@ -1,0 +1,267 @@
+--- a/src/menu.cpp
++++ b/src/menu.cpp
+@@ -16,12 +16,12 @@
+     SDL_Surface* tmp;
+ 
+     tmp = Ui::get_text(text[j], 255, 255, 255);
+-    menu_strings[j].LoadSurface(tmp);
++    menu_strings[j].LoadSurface(tmp, Ui::pixel);
+     menu_height += menu_strings[j].height();
+     SDL_DestroySurface(tmp);
+ 
+     tmp = Ui::get_text(text[j], 0, 255, 255);
+-    highlight_strings[j].LoadSurface(tmp);
++    highlight_strings[j].LoadSurface(tmp, Ui::pixel);
+     SDL_DestroySurface(tmp);
+ 
+     actions[j] = 0;
+--- a/src/sbitmap.cpp
++++ b/src/sbitmap.cpp
+@@ -7,6 +7,8 @@
+ /*************************************************************/
+ 
+ #include "sasteroids.h"
++#include <cstring>
++#include <string>
+ 
+ 
+ /**********************************************************/
+@@ -34,7 +36,7 @@
+ {
+   myTexture = 0;
+   myTextureOwned = 0;
+-  LoadSurface(surface);
++  LoadSurface(surface, Ui::pixel);
+ }
+ 
+ 
+@@ -54,7 +56,35 @@
+ }
+ 
+ 
+-void SBitmap::LoadSurface(SDL_Surface* surface)
++static SDL_Surface* LoadRaw(const char* file)
++{
++  const size_t header = 32;
++  size_t size = 0;
++  Uint8* data = (Uint8*) SDL_LoadFile(file, &size);
++  SDL_Surface* surface = 0;
++
++  if(data && size > header && !memcmp(data, "mhwanh", 6)) {
++    int w = data[8] << 8 | data[9], h = data[10] << 8 | data[11], n = data[12] << 8 | data[13];
++    size_t pixels = header + size_t(n) * 3;
++    if(w > 0 && h > 0 && n > 0 && n <= 256 && size >= pixels + size_t(w) * size_t(h)) {
++      surface = SDL_CreateSurface(w, h, SDL_PIXELFORMAT_RGBA32);
++    }
++    for(int y = 0; surface && y < h; y++) {
++      Uint8* out = (Uint8*) surface->pixels + y * surface->pitch;
++      for(int x = 0; x < w; x++, out += 4) {
++        int c = data[pixels + size_t(y) * size_t(w) + size_t(x)];
++        if(c >= n) c = 0;
++        memcpy(out, data + header + c * 3, 3);
++        out[3] = c ? 255 : 0;
++      }
++    }
++  }
++  SDL_free(data);
++  return surface;
++}
++
++
++void SBitmap::LoadSurface(SDL_Surface* surface, int pixel)
+ {
+   if(!surface) {
+     throw "[Fatal] Attempt to load NULL Bitmap";
+@@ -68,13 +98,24 @@
+     throw "[Fatal] Could not load texture";
+   }
+   myTextureOwned = 1;
+-  myWidth = float(surface->w);
+-  myHeight = float(surface->h);
++  if(pixel > 1) SDL_SetTextureScaleMode(myTexture, SDL_SCALEMODE_NEAREST);
++  myWidth = float(surface->w * pixel);
++  myHeight = float(surface->h * pixel);
+ }
+ 
+ 
+ void SBitmap::LoadImage(const char* file)
+ {
++  if(Ui::pixel > 1) {
++    std::string raw(file);
++    raw.replace(raw.rfind('.'), std::string::npos, ".raw");
++    if(SDL_Surface* original = LoadRaw(raw.c_str())) {
++      LoadSurface(original, Ui::pixel);
++      SDL_DestroySurface(original);
++      return;
++    }
++  }
++
+   SDL_Surface* surface = IMG_Load(file);
+   if(!surface) {
+     throw "[Fatal] Could not load bitmap";
+@@ -89,7 +130,7 @@
+ {
+   if(!myTexture) return;
+ 
+-  SDL_FRect dst = { x, float(Ui::HEIGHT()) - y, myWidth, myHeight };
++  SDL_FRect dst = { Ui::snap(x), Ui::snap(float(Ui::HEIGHT()) - y), myWidth, myHeight };
+   SDL_SetTextureAlphaModFloat(myTexture, alpha);
+   SDL_RenderTexture(Ui::renderer, myTexture, NULL, &dst);
+   SDL_SetTextureAlphaModFloat(myTexture, 1.0f);
+@@ -102,6 +143,6 @@
+   if(!myTexture) return;
+ 
+   float w = myWidth * sf, h = myHeight * sf;
+-  SDL_FRect dst = { x - w / 2.0f, float(Ui::HEIGHT()) - y - h / 2.0f, w, h };
++  SDL_FRect dst = { Ui::snap(x - w / 2.0f), Ui::snap(float(Ui::HEIGHT()) - y - h / 2.0f), w, h };
+   SDL_RenderTextureRotated(Ui::renderer, myTexture, NULL, &dst, -rotate, NULL, SDL_FLIP_NONE);
+ }
+--- a/src/sbitmap.h
++++ b/src/sbitmap.h
+@@ -26,7 +26,7 @@
+   ~SBitmap();
+ 
+   void LoadImage(const char* path);
+-  void LoadSurface(SDL_Surface* surface);
++  void LoadSurface(SDL_Surface* surface, int pixel = 1);
+ 
+   void put(float x, float y, float sf = 1.0f, float rotate = 0.0f, float layer = 0.0f);
+   void putA(float x, float y, float layer = 0.0f, float alpha = 1.0f);
+--- a/src/ui.cpp
++++ b/src/ui.cpp
+@@ -15,6 +15,7 @@
+ 
+ SDL_Window *Ui::window = 0;
+ SDL_Renderer *Ui::renderer = 0;
++int Ui::pixel = 1;
+ TTF_Font *Ui::myfont = 0;
+ 
+ 
+@@ -29,6 +30,11 @@
+   if(!SDL_CreateWindowAndRenderer("SDL Sasteroids", SCREEN_X * 2, SCREEN_Y * 2, flags, &window, &renderer)) {
+     throw "Couldn't open a window";
+   }
++  SDL_SyncWindow(window);
++  int w = 0, h = 0;
++  if(SDL_GetRenderOutputSize(renderer, &w, &h) && w > 0 && h > 0 && (w * 5 < SCREEN_X * 3 || h * 5 < SCREEN_Y * 3)) {
++    pixel = 2;
++  }
+   SDL_SetRenderLogicalPresentation(renderer, SCREEN_X, SCREEN_Y, SDL_LOGICAL_PRESENTATION_LETTERBOX);
+   SDL_SetRenderVSync(renderer, 1);
+   SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
+@@ -61,11 +67,22 @@
+ ////////////////////////////////////////////////
+ // Text Manipulation
+ 
++void Ui::text_size(const char* msg, int* width, int* height)
++{
++  if(pixel > 1) {
++    *width = int(SDL_utf8strlen(msg)) * SDL_DEBUG_TEXT_FONT_CHARACTER_SIZE * pixel;
++    *height = fontHeight();
++    return;
++  }
++  TTF_GetStringSize(myfont, msg, 0, width, height);
++}
++
++
+ void Ui::CenterText(char* msg)
+ {
+   int y, x, height, width;
+ 
+-  TTF_GetStringSize(myfont, msg, 0, &width, &height);
++  text_size(msg, &width, &height);
+ 
+   x = WIDTH() - width;
+   y = HEIGHT() - height;
+@@ -80,7 +97,7 @@
+ {
+   int x, height, width;
+ 
+-  TTF_GetStringSize(myfont, msg, 0, &width, &height);
++  text_size(msg, &width, &height);
+ 
+   x = WIDTH() - width;
+   x /= 2;
+@@ -100,7 +117,8 @@
+   SDL_Surface *surface = get_text(msg, r, g, b);
+   if(!surface) return;
+ 
+-  SBitmap text(surface);
++  SBitmap text;
++  text.LoadSurface(surface, pixel);
+   SDL_DestroySurface(surface);
+   text.putA(float(x), Ui::HEIGHT() - float(y));
+ }
+@@ -111,6 +129,19 @@
+   SDL_Color mycolor = { r, g, b, 255 };
+ 
+   if(!msg || !*msg) msg = " ";
++  if(pixel > 1) {
++    int width, height;
++    text_size(msg, &width, &height);
++    SDL_Surface* surface = SDL_CreateSurface(width / pixel, height / pixel, SDL_PIXELFORMAT_RGBA32);
++    SDL_Renderer* text = surface ? SDL_CreateSoftwareRenderer(surface) : 0;
++    if(text) {
++      SDL_SetRenderDrawColor(text, r, g, b, 255);
++      SDL_RenderDebugText(text, 0.0f, 0.0f, msg);
++      SDL_RenderPresent(text);
++      SDL_DestroyRenderer(text);
++    }
++    return surface;
++  }
+   return TTF_RenderText_Blended(myfont, msg, 0, mycolor);
+ }
+ 
+@@ -139,7 +170,7 @@
+ 
+     sstring[0] = i + '0';
+     tmp = Ui::get_text(sstring, 255, 255, 255);
+-    numbers[i].LoadSurface(tmp);
++    numbers[i].LoadSurface(tmp, Ui::pixel);
+     SDL_DestroySurface(tmp);
+   }
+ }
+--- a/src/ui.h
++++ b/src/ui.h
+@@ -32,11 +32,12 @@
+   static void ShowText(int x, int y, char* msg );
+   static void ShowTextColor(int x, int y, char* msg, Uint8 r, Uint8 g, Uint8 b);
+ 
++  static void text_size(const char* msg, int* width, int* height);
+   static SDL_Surface* get_text(const char* msg, Uint8 r, Uint8 g, Uint8 b);
+ 
+   static int fontHeight()
+     {
+-      return TTF_GetFontHeight(myfont);
++      return pixel > 1 ? 8 * pixel : TTF_GetFontHeight(myfont);
+     }
+ 
+   static void inline startpixels()
+@@ -53,9 +54,19 @@
+       if(x < 0 || x >= SCREEN_X) return;
+       if(y < 0 || y >= SCREEN_Y) return;
+       SDL_SetRenderDrawColor(renderer, r, g, b, a);
++      if(pixel > 1) {
++        SDL_FRect dot = { snap(float(x)), snap(float(SCREEN_Y - y)), float(pixel), float(pixel) };
++        SDL_RenderFillRect(renderer, &dot);
++        return;
++      }
+       SDL_RenderPoint(renderer, float(x), float(SCREEN_Y - y));
+     }
+ 
++  static float snap(float v)
++    {
++      return pixel > 1 ? SDL_floorf(v / float(pixel) + 0.5f) * float(pixel) : v;
++    }
++
+   static int WIDTH() { return SCREEN_X; }
+   static int HEIGHT() { return SCREEN_Y; }
+ 
+@@ -74,6 +85,7 @@
+ 
+   static SDL_Window* window;
+   static SDL_Renderer* renderer;
++  static int pixel;
+ 
+  private:
+   static TTF_Font *myfont;
