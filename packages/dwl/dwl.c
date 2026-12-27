@@ -115,6 +115,7 @@
 #define LISTEN(E, L, H)         wl_signal_add((E), ((L)->notify = (H), (L)))
 #define LISTEN_STATIC(E, H)     do { struct wl_listener *_l = ecalloc(1, sizeof(*_l)); _l->notify = (H); wl_signal_add((E), _l); } while (0)
 #define TEXTW(mon, text)        (drwl_font_getwidth(mon->drw, text) + mon->lrpad)
+#define TINY(mon)               (MAX((mon)->wlr_output->width, (mon)->wlr_output->height) <= 400)
 #define SMALL(mon)              (MAX((mon)->m.width, (mon)->m.height) < 1000)
 #define MENUW(mon)              ((mon)->b.height * (SMALL(mon) ? 5 : 6) / 4)
 #define LAYOUTW(mon)            ((mon)->b.height * (SMALL(mon) ? 5 : 6) / 4)
@@ -291,6 +292,7 @@ struct Monitor {
 		int width, height, top, zoom;
 		int real_width, real_height; /* non-scaled */
 		float scale;
+		int tiny;
 	} b; /* bar area */
 	struct wlr_box w; /* window area, layout-relative */
 	struct wl_list layers[4]; /* LayerSurface.link */
@@ -1756,8 +1758,6 @@ monscale(Monitor *m, int w, int h)
 		return (float)conf.scale;
 	if (m->rulescale > 0)
 		return m->rulescale;
-	if (MAX(w, h) > 0 && MAX(w, h) <= 400)
-		return 0.6f;
 	return physdpi(m->wlr_output, w, h) >= 170 && MAX(w, h) / 2 >= 1024 && MIN(w, h) / 2 >= 600 ? 2 : 1;
 }
 
@@ -2312,6 +2312,12 @@ arrangelayers(Monitor *m)
 		char path[PATH_MAX];
 		FILE *f;
 		m->w = usable_area;
+		if (!selmon || m == selmon) {
+			if (TINY(m) && !access(TINYFONTS, R_OK))
+				setenv("FONTCONFIG_FILE", TINYFONTS, 1);
+			else
+				unsetenv("FONTCONFIG_FILE");
+		}
 		autolayout(m);
 		if (runtime && (!selmon || m == selmon) && snprintf(path, sizeof(path), "%s/tinyhat-usable", runtime) < (int)sizeof(path)
 				&& (f = fopen(path, "w"))) {
@@ -4670,6 +4676,7 @@ statusitems(Monitor *m, int x, char *s, int draw)
 					break;
 				}
 				case 'F': snprintf(t, sizeof(m->tips[0]), "Fan: %s (click to change)", text); break;
+				case 'S': snprintf(t, sizeof(m->tips[0]), "Sharing ~/pub at %s", text); break;
 				case 'T':
 					if (atoi(text) <= 0)
 						snprintf(t, sizeof(m->tips[0]), "Bluetooth is off (click for devices, right click to toggle)");
@@ -10115,6 +10122,9 @@ spawn(const Arg *arg)
 {
 	static const char *const fuzzelcmd[] = { "fuzzel", "--line-height=38px", "--lines=12", NULL };
 	static const Arg direct = { .v = fuzzelcmd };
+	static const char *const tinyfuzzelcmd[] = { "fuzzel", "--line-height=16px", "--lines=11", "--width=36",
+		"--horizontal-pad=8", "--vertical-pad=4", "--inner-pad=2", NULL };
+	static const Arg tinydirect = { .v = tinyfuzzelcmd };
 	const char *const *argv = arg->v;
 	const char *base = strrchr(argv[0], '/');
 	int plain = (!strcmp(base ? base + 1 : argv[0], "tinyhat-menu") && !argv[1])
@@ -10122,7 +10132,7 @@ spawn(const Arg *arg)
 	if (plain || !strcmp(base ? base + 1 : argv[0], "tinyhat-menu")
 			|| (argv[1] && !strcmp(argv[1], "-c") && argv[2] && !strncmp(argv[2], "tinyhat-menu ", 13))) {
 		if (plain && !menupending && !launcheropen())
-			arg = &direct;
+			arg = selmon && TINY(selmon) ? &tinydirect : &direct;
 		padhelpoffer();
 		menupending = 1;
 		if (!menutimer)
@@ -10613,7 +10623,7 @@ updatebar(Monitor *m)
 		}
 
 	m->b.top = lowdpi(m);
-	if (m->b.scale == m->wlr_output->scale && m->b.zoom == barzoom(m) && m->drw) {
+	if (m->b.scale == m->wlr_output->scale && m->b.zoom == barzoom(m) && m->b.tiny == TINY(m) && m->drw) {
 		m->b.real_height = (int)((float)(m->b.height + m->b.top) / m->wlr_output->scale);
 		return;
 	}
@@ -10621,12 +10631,14 @@ updatebar(Monitor *m)
 	drwl_font_destroy(m->drw->font);
 	m->b.zoom = barzoom(m);
 	snprintf(fontattrs, sizeof(fontattrs), "dpi=%.2f", 96. * m->wlr_output->scale * m->b.zoom);
-	if (!(drwl_font_create(m->drw, LENGTH(fonts), fonts, fontattrs)))
+	m->b.tiny = TINY(m);
+	if (!(m->b.tiny ? drwl_font_create(m->drw, LENGTH(tinyfonts), tinyfonts, NULL)
+			: drwl_font_create(m->drw, LENGTH(fonts), fonts, fontattrs)))
 		die("Could not load font");
 
 	m->b.scale = m->wlr_output->scale;
 	m->lrpad = m->drw->font->height;
-	m->b.height = m->drw->font->height + 2 + 2 * barvpad;
+	m->b.height = m->drw->font->height + 2 + 2 * (m->b.tiny ? 2 : barvpad);
 	if (m->b.scale > 1 && m->b.scale == (int)m->b.scale)
 		m->b.height += ((int)m->b.scale - (m->b.height + m->b.top) % (int)m->b.scale) % (int)m->b.scale;
 	m->b.real_height = (int)((float)(m->b.height + m->b.top) / m->wlr_output->scale);

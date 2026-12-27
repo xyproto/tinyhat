@@ -16,6 +16,8 @@ static const int barvpad                   = 4;  /* vertical padding in the bar 
 static int showbar                   = 1; /* 0 means no bar */
 static int topbar                    = 1; /* 0 means bottom bar */
 static const char *fonts[]                 = {"JetBrains Mono NL:size=10"};
+static const char *tinyfonts[]             = {"Terminus:pixelsize=12:antialias=false"};
+#define TINYFONTS                         "/etc/tinyhat/fonts-tiny.conf"
 static const char *cursor_theme            = "Vanilla-DMZ";
 static const int gamenice                  = -10;
 static const char *const gameprograms[]    = { "dosbox-x", "scummvm", "x64sc", "x128", "xvic", "zsnes", "zsnes-bin",
