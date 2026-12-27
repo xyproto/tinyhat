@@ -14,7 +14,7 @@ sbkeys=${6-}
 work=$top/build/img/$(basename "$out" .img)
 # The root that our i486 grub-mkimage (and sbsign) run in; other tools come from the x86_64 build environment
 br=${TINYHAT_BR:-$top/build/buildroot}
-efi_modules="fat part_msdos xfs search search_label normal linux echo test sleep reboot halt configfile cpuid efi_gop font gfxterm gfxmenu png loadenv smbios regexp"
+efi_modules="fat part_msdos xfs search search_label normal linux echo test sleep reboot halt configfile cpuid efi_gop font gfxterm gfxmenu png loadenv probe smbios regexp"
 pkg() { python3 "$top/scripts/pkg.py" repofile "$top/build/repo" i486 "$1"; }
 rm -rf "$work"
 mkdir -p "$work/root/boot/grub" "$work/root/tinyhat" "$work/grub" "$work/kbd"
@@ -49,7 +49,7 @@ done
 "$top/scripts/inbuildroot.sh" "$br" --bind "$work" /img /img/grub/usr/bin/grub-script-check /img/root/boot/grub/grub.cfg
 "$top/scripts/inbuildroot.sh" "$br" --bind "$work" /img \
   /img/grub/usr/bin/grub-mkimage -d /img/grub/usr/lib/grub/i386-pc -O i386-pc -o /img/core.img -c /img/early.cfg -p /boot/grub \
-  biosdisk part_msdos xfs search search_label normal linux linux16 chain drivemap vbe echo test sleep reboot halt configfile cpuid font gfxterm gfxmenu png fat loadenv smbios regexp
+  biosdisk part_msdos xfs search search_label normal linux linux16 chain drivemap vbe echo test sleep reboot halt configfile cpuid font gfxterm gfxmenu png fat loadenv probe smbios regexp
 mkdir -p "$work/efi/EFI/BOOT" "$work/efi/tinyhat"
 {
   echo "# GRUB Environment Block"

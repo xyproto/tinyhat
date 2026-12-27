@@ -11,7 +11,7 @@ rootimg=$3
 kernel=$4
 work=$top/build/img/$(basename "$out" .img)
 br=$top/build/buildroot-x86_64
-efi_modules="fat part_msdos part_gpt xfs search search_label normal linux echo test sleep reboot halt configfile efi_gop font gfxterm gfxmenu png loadenv smbios regexp"
+efi_modules="fat part_msdos part_gpt xfs search search_label normal linux echo test sleep reboot halt configfile efi_gop font gfxterm gfxmenu png loadenv probe smbios regexp"
 pkg() { python3 "$top/scripts/pkg.py" repofile "$top/build/repo" aarch64 "$1"; }
 rm -rf "$work"
 mkdir -p "$work/root/boot/grub" "$work/root/tinyhat" "$work/grubarm" "$work/kbd"

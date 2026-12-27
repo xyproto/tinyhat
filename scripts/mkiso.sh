@@ -12,11 +12,11 @@ work=$top/build/img/$name
 br=$top/build/buildroot
 isod=$work/iso
 tools=$work/isotools
-esp_mib=16
+esp_mib=4
 pkg() { python3 "$top/scripts/pkg.py" repofile "$top/build/repo" i486 "$1"; }
-efi_modules="fat part_msdos part_gpt part_apple iso9660 efi_gop font gfxterm gfxmenu png search search_label normal linux echo test sleep reboot halt configfile cpuid loadenv smbios regexp"
-pc_modules="biosdisk iso9660 search search_label normal linux linux16 chain drivemap vbe echo test sleep reboot halt configfile cpuid font gfxterm gfxmenu png loadenv smbios regexp"
-arm_modules="fat part_msdos part_gpt iso9660 efi_gop font gfxterm gfxmenu png search search_label normal linux echo test sleep reboot halt configfile loadenv smbios regexp"
+efi_modules="fat part_msdos part_gpt part_apple iso9660 efi_gop font gfxterm gfxmenu png search search_label normal linux echo test sleep reboot halt configfile cpuid loadenv probe smbios regexp"
+pc_modules="biosdisk iso9660 search search_label normal linux linux16 chain drivemap vbe echo test sleep reboot halt configfile cpuid font gfxterm gfxmenu png loadenv probe smbios regexp"
+arm_modules="fat part_msdos part_gpt iso9660 efi_gop font gfxterm gfxmenu png search search_label normal linux echo test sleep reboot halt configfile loadenv probe smbios regexp"
 [ -f "$work/root/boot/vmlinuz" ] || {
   echo "missing boot tree in $work (is $name.img built?)" >&2
   exit 1
@@ -26,6 +26,11 @@ mkdir -p "$isod/boot/grub/i386-pc" "$isod/efi/boot" "$isod/.disk" "$tools/grub" 
 cp -a "$work/root/." "$isod/"
 uuid=$(date -u -d "@$SOURCE_DATE_EPOCH" +%Y-%m-%d-%H-%M-%S-00)
 : > "$isod/.disk/$uuid.uuid"
+part() { sfdisk -d "$img" | sed -n "s/.*img$1 : start= *\([0-9]*\), size= *\([0-9]*\),.*/\1 \2/p"; }
+dos=$(part 1)
+{ dd if="$img" bs=512 count=2048 status=none; dd if="$img" bs=512 skip="${dos% *}" count="${dos#* }" status=none; } |
+  gzip -9n > "$isod/tinyhat/disk.gz"
+echo "$dos $(part 2)" > "$isod/tinyhat/layout"
 printf 'search --set=root --file /.disk/%s.uuid\nset prefix=($root)/boot/grub\nset th_mode=none\nset th_iso=1\n' "$uuid" > "$tools/eficfg"
 printf 'set th_mode=none\nset th_iso=1\n# tinyhat\n' > "$tools/pccfg"
 bsdtar -xf "$(pkg grub)" -C "$tools/grub" usr/bin/grub-mkimage usr/lib/grub/i386-pc usr/lib/grub/i386-efi
@@ -38,7 +43,7 @@ if [ "$name" = tinyhat-aarch64 ]; then
     /img/isotools/grub/usr/bin/grub-mkimage -d /img/isotools/grubarm/usr/lib/grub/arm64-efi -O arm64-efi \
     -o /img/iso/efi/boot/bootaa64.efi -c /img/isotools/eficfg -p /boot/grub $arm_modules
   truncate -s "${esp_mib}M" "$isod/efi.img"
-  "$top/scripts/x86_64-tool.sh" mkfs.fat --invariant -F 16 "$isod/efi.img" >/dev/null
+  "$top/scripts/x86_64-tool.sh" mkfs.fat --invariant -F 16 -s 1 "$isod/efi.img" >/dev/null
   "$top/scripts/x86_64-tool.sh" mcopy -s -i "$isod/efi.img" "$isod/efi" ::/
   find "$isod" -exec touch -h -d "@$SOURCE_DATE_EPOCH" {} +
   "$top/scripts/x86_64-tool.sh" xorriso -as mkisofs -rational-rock \
@@ -65,7 +70,7 @@ if [ -n "$efi64" ]; then
     -o /img/iso/efi/boot/bootx64.efi -c /img/isotools/eficfg -p /boot/grub $efi_modules
 fi
 truncate -s "${esp_mib}M" "$isod/efi.img"
-"$top/scripts/x86_64-tool.sh" mkfs.fat --invariant -F 16 "$isod/efi.img" >/dev/null
+"$top/scripts/x86_64-tool.sh" mkfs.fat --invariant -F 16 -s 1 "$isod/efi.img" >/dev/null
 "$top/scripts/x86_64-tool.sh" mcopy -s -i "$isod/efi.img" "$isod/efi" ::/
 find "$isod" -exec touch -h -d "@$SOURCE_DATE_EPOCH" {} +
 "$top/scripts/x86_64-tool.sh" xorriso -as mkisofs -rational-rock \
