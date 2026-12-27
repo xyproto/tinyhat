@@ -111,6 +111,7 @@
 #define CLEANMASK(mask)         (mask & (WLR_MODIFIER_SHIFT|WLR_MODIFIER_CTRL|WLR_MODIFIER_ALT|WLR_MODIFIER_LOGO))
 #define VISIBLEON(C, M)         ((M) && (C)->mon == (M) && ((C)->tags & (M)->tagset[(M)->seltags]) && !(C)->isminimized)
 #define TAGMASK                 ((1u << LENGTH(tags)) - 1)
+#define NTAGS                   (onetag ? 0 : LENGTH(tags))
 #define LISTEN(E, L, H)         wl_signal_add((E), ((L)->notify = (H), (L)))
 #define LISTEN_STATIC(E, H)     do { struct wl_listener *_l = ecalloc(1, sizeof(*_l)); _l->notify = (H); wl_signal_add((E), _l); } while (0)
 #define TEXTW(mon, text)        (drwl_font_getwidth(mon->drw, text) + mon->lrpad)
@@ -295,6 +296,7 @@ struct Monitor {
 	struct wl_list layers[4]; /* LayerSurface.link */
 	const Layout *lt[2];
 	unsigned int seltags;
+	uint32_t manytags;
 	unsigned int sellt;
 	uint32_t tagset[2];
 	float mfact;
@@ -825,7 +827,10 @@ static struct {
 	int fd, num;
 	struct wl_event_source *src;
 } pads[8];
+static int onetag;
+static struct wl_event_source *onetagtimer;
 static void handheldupdate(void);
+static int onetagupdate(void *data);
 static int padbuttons(const char *namepath);
 static int padcheck(void);
 static void padinit(void);
@@ -1989,6 +1994,43 @@ handheldupdate(void)
 		wallupdate();
 }
 
+static int
+onetagupdate(void *data)
+{
+	Monitor *m;
+	int one = !kbletters();
+
+	if (one == onetag)
+		return 0;
+	onetag = one;
+	wl_list_for_each(m, &mons, link) {
+		if (one) {
+			m->manytags = m->tagset[m->seltags];
+			m->tagset[m->seltags] = TAGMASK;
+		} else {
+			m->tagset[m->seltags] = m->manytags;
+		}
+	}
+	if (!selmon)
+		return 0;
+	focusclient(focustop(selmon), 1);
+	wl_list_for_each(m, &mons, link)
+		arrange(m);
+	drawbars();
+	return 0;
+}
+
+static void
+onetagcheck(void)
+{
+	if (!onetagtimer)
+		onetagtimer = wl_event_loop_add_timer(event_loop, onetagupdate, NULL);
+	if (onetagtimer)
+		wl_event_source_timer_update(onetagtimer, kbletters() ? 0 : 3000);
+	if (kbletters())
+		onetagupdate(NULL);
+}
+
 static void hotkeypad(void);
 
 static void
@@ -2074,6 +2116,7 @@ padinit(void)
 	}
 	padscan();
 	handheldupdate();
+	onetagupdate(NULL);
 }
 
 /* attempt to encapsulate suck into one file */
@@ -2420,7 +2463,7 @@ steptag(int d)
 void
 viewstep(const Arg *arg)
 {
-	if (selmon)
+	if (selmon && !onetag)
 		view(&(Arg){ .ui = steptag(arg->i) });
 }
 
@@ -2429,7 +2472,7 @@ tagstep(const Arg *arg)
 {
 	Client *c;
 	uint32_t t;
-	if (!selmon || !(c = focustop(selmon)))
+	if (onetag || !selmon || !(c = focustop(selmon)))
 		return;
 	t = steptag(arg->i);
 	c->tags = t;
@@ -2523,7 +2566,7 @@ axisnotify(struct wl_listener *listener, void *data)
 		double cx = (cursor->x - m->m.x) * m->wlr_output->scale;
 		int x = MENUW(m) + m->lrpad / 2;
 		size_t i;
-		for (i = 0; i < LENGTH(tags); i++)
+		for (i = 0; i < NTAGS; i++)
 			x += TAGW(m, tags[i]);
 		if (cx >= x && cx < x + LAYOUTW(m)) {
 			acc += event->delta;
@@ -2705,7 +2748,9 @@ buttonpress(struct wl_listener *listener, void *data)
 			(buffer = wlr_scene_buffer_from_node(node)) && buffer == selmon->scene_buffer) {
 			cx = (cursor->x - selmon->m.x) * selmon->wlr_output->scale;
 			x = MENUW(selmon) + selmon->lrpad / 2;
-			do
+			if (onetag)
+				i = LENGTH(tags);
+			else do
 				x += TAGW(selmon, tags[i]);
 			while (cx >= x && ++i < LENGTH(tags));
 			if (cx < MENUW(selmon) + selmon->lrpad / 2) {
@@ -3315,8 +3360,10 @@ createkeyboard(struct wlr_keyboard *keyboard)
 	wl_list_insert(&memberkbs, &m->link);
 	LISTEN(&keyboard->base.events.destroy, &m->destroy, destroymemberkb);
 	LISTEN(&keyboard->events.key, &m->key, memberkey);
-	if (event_loop)
+	if (event_loop) {
 		handheldupdate();
+		onetagcheck();
+	}
 
 	/* Set the keymap to match the group keymap */
 	wlr_keyboard_set_keymap(keyboard, kb_group->wlr_group->keyboard.keymap);
@@ -3475,7 +3522,8 @@ createmon(struct wl_listener *listener, void *data)
 
 	wlr_output_state_init(&state);
 	/* Initialize monitor state using configured rules */
-	m->tagset[0] = m->tagset[1] = 1;
+	m->manytags = 1;
+	m->tagset[0] = m->tagset[1] = onetag ? TAGMASK : 1;
 	for (r = monrules; r < END(monrules); r++) {
 		if (!r->name || strstr(wlr_output->name, r->name)) {
 			m->m.x = r->x;
@@ -6780,18 +6828,18 @@ drawbar(Monitor *m)
 	x += m->lrpad / 2;
 	{
 		int tagw = 0;
-		for (i = 0; i < LENGTH(tags); i++)
+		for (i = 0; i < NTAGS; i++)
 			tagw += TAGW(m, tags[i]);
 		drwl_rect(m->drw, x, 0, tagw, m->b.height, 1, 1);
 		tagscheme[ColFg] = colors[SchemeNorm][ColFg];
 		tagscheme[ColBg] = colors[SchemeNorm][ColBg];
 		tagscheme[ColBorder] = colors[SchemeNorm][ColBorder];
-		if (graytags) {
+		if (graytags && !onetag) {
 			drawtagpill(m, x, tagw);
 			tagscheme[ColBg] = 0;
 		}
 	}
-	for (i = 0; i < LENGTH(tags); i++) {
+	for (i = 0; i < NTAGS; i++) {
 		w = TAGW(m, tags[i]);
 		if (m->tagset[m->seltags] & 1 << i && !(urg & 1 << i)) {
 			drawroundtag(m, x, w, tags[i]);
@@ -7880,6 +7928,7 @@ destroymemberkb(struct wl_listener *listener, void *data)
 		inputseen(0);
 	else
 		handheldupdate();
+	onetagcheck();
 }
 
 static void
@@ -9642,7 +9691,7 @@ setmon(Client *c, Monitor *m, uint32_t newtags)
 	if (m) {
 		/* Make sure window actually overlaps with the monitor */
 		resize(c, c->geom, 0);
-		c->tags = newtags ? newtags : graytags && m->tagset[m->seltags] == TAGMASK ? graysaved : m->tagset[m->seltags]; /* assign tags of target monitor */
+		c->tags = newtags ? newtags : onetag ? m->manytags : graytags && m->tagset[m->seltags] == TAGMASK ? graysaved : m->tagset[m->seltags]; /* assign tags of target monitor */
 		setfullscreen(c, c->isfullscreen); /* This will call arrange(c->mon) */
 		setfloating(c, c->isfloating);
 	}
@@ -10169,7 +10218,7 @@ void
 tag(const Arg *arg)
 {
 	Client *sel = focustop(selmon);
-	if (!sel || (arg->ui & TAGMASK) == 0)
+	if (onetag || !sel || (arg->ui & TAGMASK) == 0)
 		return;
 
 	sel->tags = arg->ui & TAGMASK;
@@ -10280,7 +10329,7 @@ toggletag(const Arg *arg)
 {
 	uint32_t newtags;
 	Client *sel = focustop(selmon);
-	if (!sel || !(newtags = sel->tags ^ (arg->ui & TAGMASK)))
+	if (onetag || !sel || !(newtags = sel->tags ^ (arg->ui & TAGMASK)))
 		return;
 
 	sel->tags = newtags;
@@ -10292,6 +10341,8 @@ toggletag(const Arg *arg)
 void
 toggletagstyle(const Arg *arg)
 {
+	if (onetag)
+		return;
 	graytags = !graytags;
 	if (selmon && graytags) {
 		graysaved = selmon->tagset[selmon->seltags];
@@ -10306,7 +10357,7 @@ void
 toggleview(const Arg *arg)
 {
 	uint32_t newtagset;
-	if (!(newtagset = selmon ? selmon->tagset[selmon->seltags] ^ (arg->ui & TAGMASK) : 0))
+	if (onetag || !(newtagset = selmon ? selmon->tagset[selmon->seltags] ^ (arg->ui & TAGMASK) : 0))
 		return;
 
 	selmon->tagset[selmon->seltags] = newtagset;
@@ -10628,7 +10679,7 @@ urgent(struct wl_listener *listener, void *data)
 void
 view(const Arg *arg)
 {
-	if (!selmon || (arg->ui & TAGMASK) == selmon->tagset[selmon->seltags])
+	if (onetag || !selmon || (arg->ui & TAGMASK) == selmon->tagset[selmon->seltags])
 		return;
 	selmon->seltags ^= 1; /* toggle sel tagset */
 	if (arg->ui & TAGMASK)
