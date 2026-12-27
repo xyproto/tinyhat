@@ -622,15 +622,17 @@ static int settings_read_all(sd_bus_message *m, void *data, sd_bus_error *err)
 {
 	sd_bus_message *reply = NULL;
 	char **patterns = NULL;
-	int want = 1, r;
+	int want = 1, icons = 1, r;
 	(void)data;
 	(void)err;
 	if ((r = sd_bus_message_read_strv(m, &patterns)) < 0)
 		return r;
 	if (patterns && patterns[0]) {
-		want = 0;
-		for (char **p = patterns; *p; p++)
+		want = icons = 0;
+		for (char **p = patterns; *p; p++) {
 			want |= !**p || ns_match(*p, "org.freedesktop.appearance");
+			icons |= !**p || ns_match(*p, "org.gnome.desktop.interface");
+		}
 	}
 	for (char **p = patterns; p && *p; p++)
 		free(*p);
@@ -644,6 +646,8 @@ static int settings_read_all(sd_bus_message *m, void *data, sd_bus_error *err)
 		sd_bus_message_append(reply, "a{sv}", 2, "color-scheme", "u", color_scheme(), "contrast", "u", (uint32_t)0);
 		sd_bus_message_close_container(reply);
 	}
+	if (icons)
+		sd_bus_message_append(reply, "{sa{sv}}", "org.gnome.desktop.interface", 1, "icon-theme", "s", "tinyhat");
 	sd_bus_message_close_container(reply);
 	r = sd_bus_send(NULL, reply, NULL);
 	sd_bus_message_unref(reply);
