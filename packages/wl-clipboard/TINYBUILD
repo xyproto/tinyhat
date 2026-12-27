@@ -1,0 +1,22 @@
+pkgname = wl-clipboard
+pkgver = 2.3.0
+pkgrel = 1
+epoch = 1
+pkgdesc = 'Copy and paste on the command line, for Wayland'
+arch = i486 i686 x86_64 x86_64_v3 aarch64
+url = https://github.com/bugaevc/wl-clipboard
+nvchecker = source=github github=bugaevc/wl-clipboard use_max_tag=true prefix=v
+license = GPL-3.0-or-later
+depends = glibc wayland
+makedepends = meson ninja wayland-protocols
+source = "wl-clipboard-$pkgver.tar.gz::https://github.com/bugaevc/wl-clipboard/archive/v$pkgver.tar.gz"
+sha256sums = b4dc560973f0cd74e02f817ffa2fd44ba645a4f1ea94b7b9614dacc9f895f402
+
+build {
+    arch-meson build wl-clipboard-$pkgver
+    ninja -C build
+}
+
+package {
+    DESTDIR="$pkgdir" ninja -C build install
+}
