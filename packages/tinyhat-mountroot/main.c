@@ -342,6 +342,16 @@ static void fs_label(const char *path, char *out)
 	}
 }
 
+static void fs_uuid(const char *path, char *out)
+{
+	unsigned char b[48];
+	out[0] = 0;
+	if (!read_at(path, 0, b, sizeof b) || memcmp(b, "XFSB", 4))
+		return;
+	for (int i = 0; i < 16; i++)
+		out += sprintf(out, i == 4 || i == 6 || i == 8 || i == 10 ? "-%02x" : "%02x", b[32 + i]);
+}
+
 // fs_type tells the file system on a device from its superblock: ext4 (ext2, ext3 and ext4), xfs, vfat, exfat, ntfs
 static const char *fs_type(const char *path)
 {
@@ -393,10 +403,10 @@ static int is_partition(const char *d, const char *name)
 	return starts(name, d) && exists(p);
 }
 
-static void find_label(const char *label, const char *only, char *out, size_t n)
+static void find_label(const char *label, const char *uuid, const char *only, char *out, size_t n)
 {
 	struct dirent **list;
-	char d[PATH_MAX], l[24];
+	char d[PATH_MAX], l[24], u[40];
 	snprintf(d, sizeof d, only ? "/sys/block/%s" : "/sys/class/block", only);
 	int count = list_dir(d, &list);
 	out[0] = 0;
@@ -407,8 +417,14 @@ static void find_label(const char *label, const char *only, char *out, size_t n)
 		if (!is_block(d))
 			continue;
 		fs_label(d, l);
-		if (!strcmp(l, label))
-			snprintf(out, n, "%s", d);
+		if (strcmp(l, label))
+			continue;
+		if (uuid && uuid[0]) {
+			fs_uuid(d, u);
+			if (strcasecmp(u, uuid))
+				continue;
+		}
+		snprintf(out, n, "%s", d);
 	}
 	free_list(list, count);
 }
@@ -1627,7 +1643,7 @@ int main(int argc, char **argv)
 	do_mount("sys", "/sys", "sysfs", "nosuid,nodev,noexec");
 	do_mount("run", "/run", "tmpfs", "mode=0755,nosuid,nodev");
 
-	char label[64] = "TINYHAT", init[PATH_MAX] = SYSTEMD, mode[32] = "stick";
+	char label[64] = "TINYHAT", uuid[40] = "", init[PATH_MAX] = SYSTEMD, mode[32] = "stick";
 	const char *toram = "auto";
 	int persist = 1, reset = 0, splash = 1;
 	char *cmdline = read_string("/proc/cmdline");
@@ -1637,6 +1653,8 @@ int main(int argc, char **argv)
 		v = v ? v + 1 : "";
 		if (klen == 13 && starts(arg, "tinyhat.label"))
 			snprintf(label, sizeof label, "%s", v);
+		else if (klen == 12 && starts(arg, "tinyhat.uuid"))
+			snprintf(uuid, sizeof uuid, "%s", v);
 		else if (klen == 4 && starts(arg, "init"))
 			snprintf(init, sizeof init, "%s", v);
 		else if (!strcmp(arg, "tinyhat.toram") || !strcmp(arg, "tinyhat.toram=1"))
@@ -1668,8 +1686,8 @@ int main(int argc, char **argv)
 		write_file("/proc/sys/kernel/ctrl-alt-del", "1\n");
 
 	// The boot medium: wait up to 30 seconds for it, then tell, and wait again
-	for (long deadline = uptime_s() + 30;; msleep(200)) {
-		find_label(label, NULL, dev, sizeof dev);
+	for (long started = uptime_s(), deadline = started + 30;; msleep(200)) {
+		find_label(label, uptime_s() < started + 10 ? uuid : NULL, NULL, dev, sizeof dev);
 		if (dev[0])
 			break;
 		find_cd(dev, sizeof dev);
@@ -1692,6 +1710,8 @@ int main(int argc, char **argv)
 		check(do_mount(dev, "/run/tinyhat/boot", "xfs", "ro,noatime"), msg);
 	}
 	const char *img = "/run/tinyhat/boot/tinyhat/root.sfs";
+	if (exists("/run/tinyhat/boot/tinyhat/layout"))
+		copy_file("/run/tinyhat/boot/tinyhat/layout", "/run/tinyhat/layout");
 	if (!strcmp(toram, "auto")) {
 		struct stat st;
 		long long mem = mem_total(), keep = mem * 2 / 5 > 250 * MIB ? mem * 2 / 5 : 250 * MIB;
@@ -1731,7 +1751,7 @@ int main(int argc, char **argv)
 	if (!persist)
 		where = "";
 	if (!strcmp(where, "disk")) {
-		find_label("THDATA", disk, data, sizeof data);
+		find_label("THDATA", NULL, disk, data, sizeof data);
 		if (!data[0]) {
 			const char *err = make_data();
 			if (err) {
@@ -1742,7 +1762,7 @@ int main(int argc, char **argv)
 			say("msg");
 		}
 	}
-	find_label("THDATA", disk, data, sizeof data);
+	find_label("THDATA", NULL, disk, data, sizeof data);
 	if (!strcmp(where, "disk") && data[0] && strcmp(data, dev)) {
 		if (do_mount(data, "/run/tinyhat/data", fs_type(data), "noatime,lazytime") != 0)
 			where = "";
