@@ -25,7 +25,7 @@ find "$work" -exec touch -h -d "@$SOURCE_DATE_EPOCH" {} +
 "$top/scripts/mkbootfat.sh" "$work/boot.img" "$boot_mib" "$work/boot" >/dev/null
 rm -f "$out.tmp"
 "$top/scripts/mkdisk.sh" "$out.tmp" "$work/root" "$work/boot.img" c "$boot_mib" \
-  "$(python3 "$top/scripts/distro.py" get image-aarch64 rg351v_max_mib)" "" "$lead_mib" first
+  "" "" "$lead_mib" first
 uboot=$work/u-boot/usr/lib/u-boot/rg351v/u-boot-rockchip.bin
 [ "$(stat -c %s "$uboot")" -le $((lead_mib * 1048576 - 32768)) ] || { echo "mkimg-rg351v.sh: U-Boot does not fit before the first partition" >&2; exit 1; }
 dd if="$uboot" of="$out.tmp" bs=512 seek=64 conv=notrunc status=none

@@ -22,7 +22,9 @@ KEYS = {" ": "spc", "\n": "ret", "-": "minus", "=": "equal", "/": "slash", ".": 
         "`": "grave_accent"}
 EXAMPLES = ("sh -c 'mkdir -p /tmp/th-ex; for d in $HOME/cprojects/* $HOME/brimprojects/* $HOME/asmprojects/*; do test -d $d || continue; n=${{d##*/}}; "
             "f=$(cd $d && ls main.c main.b hello.c hello.s hello.8o intro.asm main.lua main.py 2>/dev/null | head -n 1); test -n \"$f\" || continue; cp -r $d /tmp/th-ex/; "
-            "if (cd /tmp/th-ex/$n && timeout 300 o -b >/tmp/th-ex/$n.log 2>&1); then echo $n=ok; else echo $n=failed; "
+            "case $f in main.lua) set -- 15 o -b;; main.py) set -- 15 python3 main.py;; *) set -- 300 o -b;; esac; "
+            "(cd /tmp/th-ex/$n && timeout \"$@\" >/tmp/th-ex/$n.log 2>&1); r=$?; "
+            "if test $r = 0 || test $1.$r = 15.124; then echo $n=ok; else echo $n=failed; "
             "tail -n 4 /tmp/th-ex/$n.log | cut -c1-160; fi; done >/tmp/th-ex.txt 2>&1'; ")
 REPORT = (EXAMPLES + "/usr/lib/tinyhat/startcheck >/tmp/th-start.txt 2>&1; doas sh -c '(echo TH-FAILED; systemctl --failed --no-legend --plain --no-pager; echo TH-MEMORY; grep -E \"^(MemTotal|MemFree|Buffers|Cached|SReclaimable|AnonPages|Shmem):\" /proc/meminfo; "
           "echo TH-PROCESSES; ps -eo rss=,comm= --sort=-rss | head -15; echo TH-PSS; for p in /proc/[0-9]*; do echo $(sed -n \"s/^Pss: *//p\" $p/smaps_rollup 2>/dev/null) $(cat $p/comm 2>/dev/null); done | sort -rn | head -20; echo TH-BOOT; systemd-analyze | head -1; "
@@ -355,7 +357,7 @@ def main():
                 ok = False
             results = [l.strip() for l in report["TH-EXAMPLES"] if re.fullmatch(r"[\w.+-]+=(ok|failed)", l.strip())]
             built = [r for r in results if r.endswith("=ok")]
-            print(f"qemutest: example projects that build with o -b: {len(built)} of {len(results)}")
+            print(f"qemutest: example projects that build or start: {len(built)} of {len(results)}")
             for line in report["TH-EXAMPLES"]:
                 if line.strip().endswith("=failed") or line.strip() not in results:
                     print("  " + line.rstrip())

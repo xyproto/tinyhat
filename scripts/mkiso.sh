@@ -75,6 +75,12 @@ find "$isod" -exec touch -h -d "@$SOURCE_DATE_EPOCH" {} +
   --grub2-boot-info --grub2-mbr "$tools/grub/usr/lib/grub/i386-pc/boot_hybrid.img" \
   --efi-boot efi.img -efi-boot-part --efi-boot-image \
   -o "$out.tmp" "$isod"
+max_mib=$(python3 "$top/scripts/distro.py" platform "${name#tinyhat-}" iso_max_mib)
+iso_mib=$((($(stat -c %s "$out.tmp") + 1048575) / 1048576))
+[ "${TINYHAT_FAST_COMPRESSION:-}" = 1 ] || [ "$iso_mib" -le "$max_mib" ] || {
+  echo "mkiso.sh: $out is $iso_mib MiB, over the $max_mib MiB limit (iso_max_mib in distro.toml)" >&2
+  exit 1
+}
 mv "$out.tmp" "$out"
 rm -rf "$isod" "$tools"
 }

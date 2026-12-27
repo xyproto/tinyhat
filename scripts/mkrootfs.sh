@@ -71,14 +71,16 @@ case $mode in
     find "$root/usr/lib" -name '*.opt-[12].pyc' -type f -delete
     for lib in "$root"/usr/lib/python3.*; do
       [ -d "$lib" ] || continue
-      v=${lib##*/python}
-      if [ "$(python3 -c 'import sys; print("%d.%d" % sys.version_info[:2])')" != "$v" ]; then
-        echo "mkrootfs.sh: the host has no Python $v, so the image gets no compiled Python modules" >&2
-        continue
-      fi
-      python3 -m compileall -q -b -j 0 -d "/usr/lib/python$v" -x '/site-packages/' --invalidation-mode unchecked-hash "$lib" > /dev/null || true
-      find "$lib" -path "$lib/site-packages" -prune -o -name '*.py' -type f -exec sh -c 'for f; do [ ! -f "${f}c" ] || rm -f "$f"; done' sh {} +
-      find "$lib" -path '*/__pycache__/*.pyc' -not -path "$lib/site-packages/*" -type f -delete
+      find "$lib" -path "$lib/site-packages" -prune -o -path '*/__pycache__/*.cpython-*.pyc' -type f -print | while read -r f; do
+        name=${f##*/}
+        module=${f%/__pycache__/*}/${name%%.cpython-*}
+        if [ -f "$module.py" ]; then
+          mv -f "$f" "$module.pyc"
+          rm -f "$module.py"
+        else
+          rm -f "$f"
+        fi
+      done
       find "$lib" -depth -type d -name __pycache__ -empty -not -path "$lib/site-packages/*" -delete
     done
 
@@ -161,6 +163,7 @@ for d in /usr/lib/modules/*/; do
 done
 systemd-sysusers >/dev/null
 systemd-hwdb update --usr
+rm -f /usr/lib/udev/hwdb.d/20-*.hwdb
 for d in /usr/share/fonts /usr/local/share/fonts; do
   [ ! -d "$d" ] || find "$d" -type d -exec sh -c '"'"'for d; do touch -m -d "@$(stat -c %Y "$d")" "$d"; done'"'"' sh {} +
 done

@@ -35,7 +35,7 @@ cp "$rootimg" "$work/root/tinyhat/root.sfs"
 find "$work" -exec touch -h -d "@$SOURCE_DATE_EPOCH" {} +
 "$top/scripts/mkbootfat.sh" "$work/boot.img" "$boot_mib" "$work/boot" >/dev/null
 rm -f "$out.tmp"
-"$top/scripts/mkdisk.sh" "$out.tmp" "$work/root" "$work/boot.img" c "$boot_mib" "$(python3 "$top/scripts/distro.py" get image-aarch64 rpi_max_mib)"
+"$top/scripts/mkdisk.sh" "$out.tmp" "$work/root" "$work/boot.img" c "$boot_mib"
 mv "$out.tmp" "$out"
 rm -rf "$work"
 }

@@ -51,7 +51,8 @@ for s in 0 6; do
     dd of="$out" bs=1 seek=$(((first_lba + s) * 512 + 28)) conv=notrunc status=none
 done
 rm -f "$part"
-max_mib=${6:-$(python3 "$top/scripts/distro.py" get image max_mib)}
+platform=${out##*/tinyhat-}
+max_mib=${6:-$(python3 "$top/scripts/distro.py" platform "${platform%%.*}" max_mib)}
 img_mib=$(($(stat -c %s "$out") / 1048576))
 if [ "${TINYHAT_FAST_COMPRESSION:-}" = 1 ]; then
   echo "mkdisk.sh: $out is $img_mib MiB with fast lz4 compression; the $max_mib MiB limit applies to LZMA images"
