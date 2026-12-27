@@ -222,6 +222,18 @@ systemctl set-default multi-user.target
     done
     find "$root/usr/share/man" -name "*.gz" -type f -exec gunzip -f {} +
 
+    export crushed="$sfs.png"
+    mkdir -p "$crushed"
+    find "$root" -xdev -name "*.png" -type f -print0 | xargs -0 -r -P 8 -n 50 sh -c '
+      for f; do
+        case $f in */share/icons/* | */share/pixmaps/*) mode=-reduce ;; *) mode=-noreduce ;; esac
+        if scripts/x86_64-tool.sh pngcrush -s $mode -rem alla "$f" "$crushed/$$.png" && [ "$(stat -c %s "$crushed/$$.png")" -lt "$(stat -c %s "$f")" ]; then
+          cat "$crushed/$$.png" > "$f"
+        fi
+        rm -f "$crushed/$$.png"
+      done' sh
+    rmdir "$crushed"
+
     python3 scripts/elfshrink.py "$root"
     rm -f "$sfs"
     python3 scripts/distro.py caps "$root" > "$sfs.caps"
