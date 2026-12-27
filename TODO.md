@@ -8,6 +8,8 @@
 - [ ] Add a `rg351mp` edition for the Anbernic RG351MP.
 - [ ] Build the Windows code in Wine with clang.
 - [ ] Support Chinese, Japanese and Korean, including the fonts and ScummVM.
+- [ ] Show a notification in the status bar on port scans and SSH brute force attempts.
+- [ ] Block addresses that brute force SSH, by default when the SSH server is running.
 
 ### For a future release
 
