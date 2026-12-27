@@ -5,5 +5,5 @@ ConditionPathExistsGlob=!/sys/class/power_supply/*
 
 [Service]
 Type=oneshot
-ExecStart=/usr/bin/udevadm settle -t 20
+ExecCondition=/usr/bin/udevadm settle -t 20
 ExecStart=/usr/bin/systemctl stop systemd-udevd.service

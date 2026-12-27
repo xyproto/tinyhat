@@ -373,8 +373,11 @@ else
         rm -f /persist/.tinyhat-seed
     fi
 fi
-swap=$(blkid -l -t LABEL=THSWAP -o device 2>/dev/null)
-if [ -b "$swap" ] && [ "$(readlink -f "/sys/class/block/${swap#/dev/}/..")" = "$(readlink -f "/sys/block/$disk")" ]; then
+swap=
+for d in /sys/block/"$disk"/"$disk"*; do
+    [ "$(blkid -s LABEL -o value "/dev/${d##*/}" 2>/dev/null)" = THSWAP ] && swap=/dev/${d##*/}
+done
+if [ -b "$swap" ]; then
     swapon "$swap" 2>/dev/null && ! grep -q '^/dev/zram' /proc/swaps && echo 20 >/proc/sys/vm/swappiness
 fi
 mk=
