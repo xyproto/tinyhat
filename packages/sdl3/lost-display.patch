@@ -1,0 +1,35 @@
+--- a/src/video/wayland/SDL_waylandwindow.c
++++ b/src/video/wayland/SDL_waylandwindow.c
+@@ -522,7 +522,9 @@
+     const bool last_size_pending = window->last_size_pending;
+ 
+     while (window->internal->fullscreen_deadline_count || window->internal->maximized_restored_deadline_count) {
+-        WAYLAND_wl_display_roundtrip(window->internal->waylandData->display);
++        if (WAYLAND_wl_display_roundtrip(window->internal->waylandData->display) < 0) {
++            break;
++        }
+     }
+ 
+     window->last_position_pending = last_position_pending;
+@@ -1916,7 +1918,9 @@
+ 
+     // Always roundtrip to ensure there are no pending buffer attachments.
+     do {
+-        WAYLAND_wl_display_roundtrip(c->display);
++        if (WAYLAND_wl_display_roundtrip(c->display) < 0) {
++            break;
++        }
+     } while (data->show_hide_sync_required);
+ 
+     data->shell_surface_status = WAYLAND_SHELL_SURFACE_STATUS_WAITING_FOR_CONFIGURE;
+@@ -3217,7 +3221,9 @@
+     SDL_WindowData *wind = window->internal;
+ 
+     do {
+-        WAYLAND_wl_display_roundtrip(_this->internal->display);
++        if (WAYLAND_wl_display_roundtrip(_this->internal->display) < 0) {
++            break;
++        }
+     } while (wind->fullscreen_deadline_count || wind->maximized_restored_deadline_count);
+ 
+     return true;
