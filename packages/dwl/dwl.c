@@ -333,7 +333,7 @@ typedef struct {
 } FirePart;
 
 static struct {
-	int active, count, shape, huecycle, pixel, lastw, lasth, lastx, lasty;
+	int active, count, shape, huecycle, pixel, rainbow, lastw, lasth, lastx, lasty;
 	double x0, y0, px, py;
 	Monitor *m;
 	struct wlr_scene_buffer *node;
@@ -1605,6 +1605,7 @@ doodlereset(void)
 	doodle.count = 0;
 	doodle.huecycle = 0;
 	doodle.pixel = 0;
+	doodle.rainbow = 0;
 	return 1;
 }
 
@@ -1622,6 +1623,7 @@ nextbackground(const Arg *arg)
 	doodle.count = 0;
 	doodle.huecycle = 0;
 	doodle.pixel = 0;
+	doodle.rainbow = 0;
 	if (!conf.nbgs)
 		return;
 	bgindex++;
@@ -5653,7 +5655,13 @@ doodlespawn(void)
 		p->xi = (doodlefrand() * 20 - 10) * 0.2f;
 		p->yi = (doodlefrand() * 20 - 15) * 0.2f;
 		v = doodlefrand() / 1.7f;
-		if (doodle.huecycle) {
+		if (doodle.rainbow) {
+			float c[3];
+			doodlehue(fmodf((float)i * 0.15f + doodlefrand() * 1.2f, 6), c);
+			p->r = c[0] * (1 - v);
+			p->g = c[1] * (1 - v);
+			p->b = c[2] * (1 - v);
+		} else if (doodle.huecycle) {
 			struct timespec ts;
 			float c[3];
 			clock_gettime(CLOCK_MONOTONIC, &ts);
@@ -5945,6 +5953,7 @@ doodleend(void)
 			break;
 		case ShapeSpiral:
 			achieve("doodle-spiral");
+			doodle.rainbow = !doodle.rainbow;
 			hypnostart(doodle.m ? doodle.m : selmon, doodle.fx, doodle.fy, doodle.fdir);
 			break;
 		}
