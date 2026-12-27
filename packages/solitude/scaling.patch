@@ -1,0 +1,73 @@
+--- a/solitude/src/main.rs
++++ b/solitude/src/main.rs
+@@ -757,7 +757,7 @@ impl Table {
+         }
+     }
+ 
+-    fn draw<'t>(&self, canvas: &mut Canvas<Window>, show_selection: bool, graphics: &GraphicsSet<Texture<'t>>, cache: &mut Texture<'t>, cache_key: &mut Option<u64>) {
++    fn update_cache<'t>(&self, canvas: &mut Canvas<Window>, graphics: &GraphicsSet<Texture<'t>>, cache: &mut Texture<'t>, cache_key: &mut Option<u64>) {
+         let key = self.static_key();
+         if *cache_key != Some(key) {
+             canvas.with_texture_canvas(cache, |c| {
+@@ -766,6 +766,9 @@ impl Table {
+             }).unwrap();
+             *cache_key = Some(key);
+         }
++    }
++
++    fn draw<'t>(&self, canvas: &mut Canvas<Window>, show_selection: bool, graphics: &GraphicsSet<Texture<'t>>, cache: &Texture<'t>) {
+         let (w, h) = (cache.width(), cache.height());
+         canvas.copy(cache, None, Rect::new(0, 0, w, h)).unwrap();
+         for (x,i) in &self.animations {
+@@ -901,14 +904,15 @@ fn main_loop<RULES:Rules>(mut window:Window, sdl_context: &Sdl) -> (Option<Varia
+     
+     let (tw, th) = RULES::table_size();
+     let mut scale = window.get_display().ok().and_then(|d| d.get_usable_bounds().ok())
+-        .map(|r| (r.width() * 9 / 10 / tw).min(r.height() * 9 / 10 / th).max(1)).unwrap_or(2);
++        .map(|r| (r.width() as f32 * 0.9 / tw as f32).min(r.height() as f32 * 0.9 / th as f32)).unwrap_or(2.0);
++    if scale >= 2.0 { scale = scale.floor(); }
+     if std::env::var("SDL_RENDER_DRIVER").map_or(false, |d| d.starts_with("software")) {
+-        while scale > 1 && tw * scale * th * scale > 1024 * 768 { scale -= 1; }
++        while scale >= 2.0 && tw as f32 * scale * th as f32 * scale > 1024.0 * 768.0 { scale -= 1.0; }
+     }
+-    window.set_size(tw * scale, th * scale).unwrap();
++    window.set_size((tw as f32 * scale) as u32, (th as f32 * scale) as u32).unwrap();
+     let mut canvas = window.into_canvas();
+     
+-    canvas.set_logical_size(RULES::table_size().0,RULES::table_size().1,sdl3::sys::render::SDL_LOGICAL_PRESENTATION_INTEGER_SCALE).unwrap();
++    canvas.set_logical_size(RULES::table_size().0,RULES::table_size().1,sdl3::sys::render::SDL_LOGICAL_PRESENTATION_LETTERBOX).unwrap();
+     canvas.set_blend_mode(BlendMode::Blend);
+     let mut event_subsystem = sdl_context.event().unwrap();
+     let mut event_pump = sdl_context.event_pump().unwrap();
+@@ -961,12 +965,19 @@ fn main_loop<RULES:Rules>(mut window:Window, sdl_context: &Sdl) -> (Option<Varia
+     table_cache.set_blend_mode(BlendMode::None);
+     table_cache.set_scale_mode(sdl3::render::ScaleMode::Nearest);
+     let mut table_key: Option<u64> = None;
++    let frame = texture_creator.create_texture_target(None, tw, th).unwrap();
++    unsafe {
++        sdl3::sys::render::SDL_SetTextureBlendMode(frame.raw(), sdl3::sys::blendmode::SDL_BLENDMODE_NONE);
++        sdl3::sys::render::SDL_SetTextureScaleMode(frame.raw(), sdl3::sys::surface::SDL_SCALEMODE_PIXELART);
++    }
+     loop {
++        table.update_cache(&mut canvas, &graphics_set, &mut table_cache, &mut table_key);
++        unsafe { sdl3::sys::render::SDL_SetRenderTarget(canvas.raw(), frame.raw()); }
+         if let Some((cards,_)) = &attached_cards {
+-            table.draw(&mut canvas, false, &graphics_set, &mut table_cache, &mut table_key);
++            table.draw(&mut canvas, false, &graphics_set, &table_cache);
+             Stack::draw_cards(&cards, 0, false, (mx + grab_offset.0,my + grab_offset.1), &mut canvas, &graphics_set);
+         } else {
+-            table.draw(&mut canvas, true, &graphics_set, &mut table_cache, &mut table_key);
++            table.draw(&mut canvas, true, &graphics_set, &table_cache);
+         }
+         move_count_gfx.draw_rect(0, 0, 4, 1, Tile {fg: TRANSPARENT, bg: TRANSPARENT, index:0});
+         move_count_gfx.draw_text(&table.move_count.to_string(), &graphics_set.tile_set , 0, 0, WHITE, TRANSPARENT);
+@@ -986,6 +997,9 @@ fn main_loop<RULES:Rules>(mut window:Window, sdl_context: &Sdl) -> (Option<Varia
+             graphics_set.win.draw(&mut canvas, (x,y));
+         }
+         menu.draw(&mut canvas);
++        unsafe { sdl3::sys::render::SDL_SetRenderTarget(canvas.raw(), std::ptr::null_mut()); }
++        canvas.clear();
++        canvas.copy(&frame, None, None).unwrap();
+         canvas.present();
+         if table.animations.len() > 0 {
+             rate_limiter.delay();
