@@ -1,0 +1,15 @@
+diff --git a/src/content/fetchers/curl.c b/src/content/fetchers/curl.c
+index 1592eb0e9..dd980d33a 100644
+--- a/src/content/fetchers/curl.c
++++ b/src/content/fetchers/curl.c
+@@ -1549,9 +1549,9 @@ static void fetch_curl_abort(void *vf)
+ 	assert(f);
+ 	NSLOG(tinysurf, INFO, "fetch %p, url '%s'", f, nsurl_access(f->url));
+ 	if (f->curl_handle) {
++		f->abort = true;
+ 		if (inside_curl) {
+ 			NSLOG(tinysurf, DEBUG, "Deferring cleanup");
+-			f->abort = true;
+ 		} else {
+ 			NSLOG(tinysurf, DEBUG, "Immediate abort");
+ 			fetch_curl_stop(f);

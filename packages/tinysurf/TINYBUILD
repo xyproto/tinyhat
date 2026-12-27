@@ -1,6 +1,6 @@
 pkgname = tinysurf
 pkgver = 1.1.27
-pkgrel = 1
+pkgrel = 2
 pkgdesc = 'Lightweight and fast web browser, forked from NetSurf'
 arch = i486 i686 x86_64 x86_64_v3 aarch64
 url = https://github.com/xyproto/tinysurf
@@ -11,15 +11,26 @@ makedepends_build = bison flex
 source = (
     "$pkgname-$pkgver.tar.gz::https://github.com/xyproto/tinysurf/archive/refs/tags/v$pkgver.tar.gz"
     tinysurf-sandbox
+    iframe-rebuild.patch
+    quit-while-loading.patch
 )
 sha256sums = (
     f838ce244d09cdb8d6a08653af67997e14103d446ce9adc7c2bc48c10dba56a6
     1f2328b1e0f0adf59c4ffb2afc1c84e7260cca78bc0355309d78f401dca6a749
+    b7856bfaf71b118bf0be749be05b470cad7092ce80c81c8104cd35cbbdf8fdca
+    21f3d9ca1eaf850a0a8c108bc5c296422286b8e678ad8e5b72230d794ba2c068
 )
 b2sums = (
     805ff75f6f8db056f3eac92a7fa17505007ca8942000f710e586de1799d4165da2286706b1df7af435029aca209bc2be169ea25a2f3112f87c1d5682ab3618d4
     dd05496cc4973e30410b2cee3faeb682112610f5f52e949f7677e557efee1d55e0f59b52f62f17238a1321da399cbb7c452a20663913ecef08844481c6e72e61
+    4eb6ceb9d41d5d8206f52a77148ca7b19be7c674f5385c528eb94cfc0474acf4179fe5cbf743b89d6aa761aa6390209bcabd9239548648b0f43d2bb3611db892
+    d2addb8a109d2f826d5c8b15ac1db371615974b7fcde36661f9779a3a0d85ffa2c92230adaf2f192d0a6ca76fe3166b8232be0dd1b69a4c6220dc9b938eaa8bd
 )
+
+prepare {
+    patch -d $pkgname-$pkgver -Np1 -i "$srcdir"/iframe-rebuild.patch
+    patch -d $pkgname-$pkgver -Np1 -i "$srcdir"/quit-while-loading.patch
+}
 
 build {
     local cross = ()
