@@ -652,13 +652,17 @@ static void status(char *line, size_t size, const char *rundir, bool cachedvolum
 	*line = '\0';
 	snprintf(path, sizeof path, "%s/tinyhat-share.pid", rundir);
 	bool share = !access(path, F_OK), ssh = running("dropbear");
-	if (share || ssh) {
+	snprintf(path, sizeof path, "%s/tinyhat-share-gemini.pid", rundir);
+	bool gemini = !access(path, F_OK);
+	if (share || gemini || ssh) {
 		char *argv[] = { "tinyhat-addr", nullptr };
 		run(addr, sizeof addr, argv);
 		trim(addr);
 	}
-	if (share) {
-		snprintf(item, sizeof item, "S http://%s", *addr ? addr : "this-computer");
+	if (share || gemini) {
+		const char *a = *addr ? addr : "this-computer";
+		snprintf(item, sizeof item, "S %s%s%s%s%s", share ? "http://" : "", share ? a : "",
+			share && gemini ? " and " : "", gemini ? "gemini://" : "", gemini ? a : "");
 		add(line, size, item);
 	}
 	if (ssh) {

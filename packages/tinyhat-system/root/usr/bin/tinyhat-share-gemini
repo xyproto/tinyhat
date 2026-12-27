@@ -1,0 +1,17 @@
+#!/bin/sh
+dir=$HOME/pub
+pidfile=${XDG_RUNTIME_DIR:-/tmp}/tinyhat-share-gemini.pid
+notice() { tinyhat-notice "$1"; }
+if [ -f "$pidfile" ] && kill "$(cat "$pidfile")" 2>/dev/null; then
+	rm -f "$pidfile"
+	tinyhat-status --refresh
+	tinyhat-firewall close 1965
+	notice "Stopped sharing ~/pub over Gemini"
+	exit 0
+fi
+mkdir -p "$dir"
+addr=$(tinyhat-addr)
+tinyhat-firewall open 1965
+setsid -f sh -c 'echo $$ >"$1"; exec gemexp -H "$3" "$2" >/dev/null 2>&1' sh "$pidfile" "$dir" "${addr:-localhost}"
+tinyhat-status --refresh
+notice "Sharing ~/pub at gemini://${addr:-this-computer}"
