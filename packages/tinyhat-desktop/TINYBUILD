@@ -1,6 +1,6 @@
 pkgname = tinyhat-desktop
 pkgver = 1
-pkgrel = 98
+pkgrel = 99
 pkgdesc = 'Tiny Hat desktop: menu entries, icons, launchers and the dwl configuration'
 arch = any
 url = https://github.com/xyproto/tinyhat
@@ -8,10 +8,32 @@ license = BSD-3-Clause
 depends = tinyhat-system tinyhat-wallpapers pixelitos-icon-theme tinyhat-gtk-theme tinyhat-notify xdg-utils wlr-randr bubblewrap
 backup = etc/gtk-3.0/settings.ini etc/gtk-4.0/settings.ini etc/swaylock/config etc/tinyhat/dosbox-x.conf etc/tinyhat/dwl.toml etc/tinyhat/help.toml
 
+_link {
+    for name in $args[2..] {
+        ln -s $args[1] $pkgdir/usr/share/icons/tinyhat/32x32/apps/$name.png
+    }
+}
+
 package {
     cp -a $startdir/root/. $pkgdir/
     find $pkgdir -type d -exec chmod 755 '{}' +
     find $pkgdir -type f -perm -u+x -exec chmod 755 '{}' +
     find $pkgdir -type f ! -perm -u+x -exec chmod 644 '{}' +
+    _link ../../../pixelitos-dark/32/apps/computer.png computer-symbolic
+    _link ../../../pixelitos-dark/32/apps/drive-removable-media.png drive-removable-media-symbolic x-content-x-generic
+    _link ../../../pixelitos-dark/32/apps/security-high.png security-high-symbolic
+    _link ../../../pixelitos-dark/32/apps/security-low.png security-low-symbolic
+    _link ../../../pixelitos-dark/32/apps/utilities-terminal.png utilities-terminal-symbolic
+    _link ../../../pixelitos-dark/32/devices/audio-headphones.png audio-headphones-symbolic audio-headset
+    _link ../../../pixelitos-dark/32/devices/audio-speakers.png audio-speakers-symbolic
+    _link ../../../pixelitos-dark/32/devices/input-mouse.png input-mouse-symbolic
+    _link ../../../pixelitos-dark/32/devices/phone.png phone-symbolic
+    _link ../../../pixelitos-dark/32/emblems/emblem-favorite.png starred-symbolic
+    _link ../../../pixelitos-dark/32/mimetypes/application-octet-stream.png application-x-generic inode-x-generic model-x-generic multipart-x-generic
+    _link ../../../pixelitos-dark/32/mimetypes/text-x-generic.png text-x-generic-template x-office-address-book
+    _link appointment-soon.png x-office-calendar
+    _link bluetooth.png bluetooth-active-symbolic bluetooth-disabled-symbolic bluetooth-hardware-disabled-symbolic
+    _link input-gaming.png input-gaming-symbolic
+    _link media-floppy.png media-floppy-symbolic
     ln -s true $pkgdir/usr/bin/ok
 }
