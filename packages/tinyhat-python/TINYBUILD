@@ -1,6 +1,6 @@
 pkgname = tinyhat-python
 pkgver = 3.15.3
-pkgrel = 2
+pkgrel = 3
 _pybasever = $(string replace -r '\.[^.]*$' '' -- $pkgver)
 pkgdesc = 'The latest Python release, for learning Python and turtle graphics'
 arch = i486 i686 x86_64 x86_64_v3 aarch64
@@ -63,7 +63,7 @@ package {
     ln -s pydoc3 "$pkgdir/usr/bin/pydoc"
     ln -s python$_pybasever.1 "$pkgdir/usr/share/man/man1/python.1"
     local lib = "$pkgdir/usr/lib/python$_pybasever"
-    rm -rf $lib/{test,idlelib,tkinter,turtledemo,turtle.py}
+    rm -rf $lib/{test,idlelib,tkinter,turtledemo,turtle.py,ensurepip}
     for f in $lib/_sysconfigdata_*.py $lib/_sysconfig_vars_*.json $lib/config-$_pybasever-*/Makefile {
         sed -i -e "s|$srcdir/Python-$pkgver|.|g" -e "s|$srcdir/build|.|g" -- $f
     }
@@ -71,9 +71,8 @@ package {
     rm -f "$pkgdir"/usr/bin/{idle,idle3,"idle$_pybasever"}
     printf '%s\n' \
         '[externally-managed]' \
-        "Error=To install Python packages, create a virtual environment" \
-        " with 'python -m venv ~/venv'. Then use ~/venv/bin/python and" \
-        ' ~/venv/bin/pip.' \
+        "Error=Python packages can be installed in a virtual environment," \
+        " created with 'python -m venv --without-pip ~/venv'." \
         '' > "$lib/EXTERNALLY-MANAGED"
     echo "import sys; '/usr/lib/tinyhat/python' in sys.path or sys.path.insert(0, '/usr/lib/tinyhat/python')" | install -Dm644 /dev/stdin "$lib/site-packages/tinyhat.pth"
     install -Dm644 ../Python-$pkgver/LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"

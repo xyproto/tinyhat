@@ -10,6 +10,8 @@ build_env = "i486"
 packages = "image-i486"
 boot = ["bios", "efi32"]
 formats = ["img", "iso", "ova"]
+max_mib = 574
+iso_max_mib = 700
 pacman_arch = ["i486"]
 tests = ["kvm", "486"]
 
@@ -21,6 +23,8 @@ build_env = "i486"
 packages = "image"
 boot = ["bios", "efi32"]
 formats = ["img", "iso", "ova"]
+max_mib = 575
+iso_max_mib = 700
 pacman_arch = ["pentium4", "i686"]
 tests = ["kvm"]
 
@@ -32,6 +36,8 @@ build_env = "x86_64"
 packages = "image-x86_64"
 boot = ["bios", "efi32", "efi64", "secureboot"]
 formats = ["img", "iso", "ova"]
+max_mib = 722
+iso_max_mib = 700
 pacman_arch = ["x86_64"]
 tests = ["kvm"]
 
@@ -43,6 +49,8 @@ build_env = "x86_64"
 packages = "image-x86_64"
 boot = ["bios", "efi32", "efi64", "secureboot"]
 formats = ["img", "iso", "ova"]
+max_mib = 723
+iso_max_mib = 700
 pacman_arch = ["x86_64", "x86_64_v3"]
 tests = ["kvm"]
 
@@ -54,6 +62,7 @@ build_env = "aarch64"
 packages = "image-aarch64"
 boot = ["efi-aa64"]
 formats = ["img"]
+max_mib = 607
 pacman_arch = ["aarch64"]
 tests = ["emulated"]
 
@@ -65,6 +74,7 @@ build_env = "aarch64"
 packages = "image-aarch64"
 boot = ["rpi"]
 formats = ["img"]
+max_mib = 588
 pacman_arch = ["aarch64"]
 tests = []
 
@@ -76,6 +86,7 @@ build_env = "aarch64"
 packages = "image-aarch64"
 boot = ["rpi"]
 formats = ["img"]
+max_mib = 588
 pacman_arch = ["aarch64"]
 tests = []
 
@@ -87,6 +98,7 @@ build_env = "aarch64"
 packages = "image-aarch64"
 boot = ["rpi"]
 formats = ["img"]
+max_mib = 588
 pacman_arch = ["aarch64"]
 tests = ["emulated"]
 
@@ -98,6 +110,7 @@ build_env = "aarch64"
 packages = "image-aarch64"
 boot = ["rpi"]
 formats = ["img"]
+max_mib = 628
 pacman_arch = ["aarch64"]
 tests = []
 
@@ -109,6 +122,7 @@ build_env = "aarch64"
 packages = "image-aarch64"
 boot = ["rockchip"]
 formats = ["img"]
+max_mib = 594
 pacman_arch = ["aarch64"]
 tests = []
 
@@ -186,7 +200,6 @@ boot = [
 ]
 
 [image]
-max_mib = 800
 layer_max_mib = 64
 packages = [
     "filesystem", "tinyhat-keyring", "glibc", "bash", "coreutils", "util-linux", "kmod", "procps-ng", "sed", "grep",
@@ -231,6 +244,7 @@ packages = [
     "monkeyjumpgo", "apetoss", "robotfight", "logistruct",
     "aquarium", "orbiton", "grafx2", "gdb", "cc65", "gba-dev", "rfxgen", "make", "llvm-libs", "clang", "lld", "elfkickers", "pvsneslib",
     "png2xpm", "tinyxxd", "qemacs", "nvi2",
+    "diffutils", "lsof", "wl-clipboard",
 ]
 skip = [
     "VIRTUALBOX-GUEST-MODULES", "openssh", "libgfortran", "iso-codes", "adwaita-fonts", "iptables", "perl",
@@ -277,6 +291,16 @@ exclude = [
     "usr/share/fish/man",
     "usr/share/fish/tools",
     "usr/share/gdb",
+    "usr/lib/git-core/git-daemon",
+    "usr/lib/git-core/git-http-backend",
+    "usr/lib/git-core/git-http-push",
+    "usr/lib/git-core/git-imap-send",
+    "usr/lib/systemd/system/git-daemon*",
+    "usr/share/man/man1/git-daemon.1*",
+    "usr/share/man/man1/git-http-backend.1*",
+    "usr/share/man/man1/git-http-push.1*",
+    "usr/share/man/man1/git-imap-send.1*",
+    "usr/include/wine/*.idl",
     "usr/share/git-gui",
     "usr/share/gitk",
     "usr/share/gitweb",
@@ -589,8 +613,6 @@ add = ["tinyhat-steam"]
 add = ["archlinuxarm-keyring", "pacman", "tinyhat-cgoban", "tinyhat-freedos-launcher", "tinywine"]
 uefi = []
 rpi = ["raspberrypi-bootloader", "firmware-raspberrypi"]
-rpi_max_mib = 757
-rg351v_max_mib = 757
 # Built for the boot partition and the initramfs, not installed in the root file system
 boot = ["linux-tinyhat", "linux-tinyhat-rpi3", "linux-tinyhat-rpi4", "linux-tinyhat-rpi5", "linux-tinyhat-rg351v", "u-boot-rg351v", "grub", "tinyhat-freedos", "tinyhat-mountroot", "tinyhat-splash", "tinyhat-boot-animations"]
 # Added to the build environment, which otherwise has what the built PKGBUILDs and TINYBUILDs need
