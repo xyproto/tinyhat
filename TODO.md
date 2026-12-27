@@ -9,6 +9,10 @@
 
 ### For 1.0.14
 
+- [ ] Create The Tinyverse, a virtual network of the HTTP and Gemini `~/pub` shares of everyone who chooses to join.
+- [ ] Add one GTK4 program for sharing, browsing, rating and discussing creative work in The Tinyverse, and for chatting.
+- [ ] Add a small server that connects the machines and lists what is new, with AI moderation and very low resource use.
+- [ ] Browse existing sites like OpenGameArt from the same program.
 - [ ] Add a `rg351pm` edition for the Anbernic RG351P and RG351M.
 - [ ] Build the Windows code in Wine with clang.
 
@@ -20,7 +24,6 @@
 
 ### For a future release
 
-- [ ] Add a GTK4 program for sharing homebrew games, graphics and music, through existing pages.
 - [ ] Make TinySurf work with more of the major web pages.
 - [ ] Write a tutorial for each platform, including music and graphics.
 - [ ] Move all Tiny Hat utilities to their own repositories.
