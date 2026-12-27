@@ -1,6 +1,6 @@
 diff -ruN a/app.go b/app.go
---- a/app.go	2026-12-27 14:40:42.632968776 +0100
-+++ b/app.go	2026-12-27 14:40:42.640968779 +0100
+--- a/app.go	2026-12-27 14:43:32.629378787 +0100
++++ b/app.go	2026-12-27 14:43:32.640029566 +0100
 @@ -26,10 +26,11 @@
  	if err := sdlInit(); err != nil {
  		return nil, err
@@ -33,9 +33,22 @@ diff -ruN a/app.go b/app.go
  			if !ok {
  				break
  			}
+diff -ruN a/help.go b/help.go
+--- a/help.go	2026-12-27 14:43:32.631029563 +0100
++++ b/help.go	2026-12-27 14:43:32.642029566 +0100
+@@ -182,7 +182,8 @@
+ func newHelpPanel(confPath string, boardW int) *helpPanel {
+ 	h := &helpPanel{lines: helpLines(confPath), boardW: boardW}
+ 	h.scale = float32(max(1, boardW/450))
+-	if p := helpSeenPath(); p != "" {
++	_, _, w, bh := h.box()
++	if p := helpSeenPath(); p != "" && max(w, bh) <= float32(boardW) {
+ 		if _, err := os.Stat(p); os.IsNotExist(err) {
+ 			h.open = true
+ 			if os.MkdirAll(filepath.Dir(p), 0o755) == nil {
 diff -ruN a/sdl.go b/sdl.go
---- a/sdl.go	2026-12-27 14:40:42.633968776 +0100
-+++ b/sdl.go	2026-12-27 14:40:42.641968779 +0100
+--- a/sdl.go	2026-12-27 14:43:32.630029562 +0100
++++ b/sdl.go	2026-12-27 14:43:32.641029566 +0100
 @@ -68,12 +68,13 @@
  	r *C.SDL_Renderer
  }
