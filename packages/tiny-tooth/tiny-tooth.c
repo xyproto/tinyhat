@@ -624,7 +624,7 @@ static gboolean rebuild_now(gpointer data)
 	if (!win)
 		return G_SOURCE_REMOVE;
 	if (!om || !g_dbus_object_manager_client_get_name_owner(G_DBUS_OBJECT_MANAGER_CLIENT(om))) {
-		gtk_stack_set_visible_child_name(GTK_STACK(stack), "noservice");
+		gtk_stack_set_visible_child_name(GTK_STACK(stack), has_hardware() ? "noservice" : "noadapter");
 		gtk_widget_set_sensitive(power, FALSE);
 		return G_SOURCE_REMOVE;
 	}
@@ -999,19 +999,33 @@ static void bluez_appeared(GDBusConnection *c, const char *name, const char *own
 	rebuild();
 }
 
+static gboolean small_screen(void)
+{
+	GdkRectangle area = { 0 };
+	GdkMonitor *m = g_list_model_get_item(gdk_display_get_monitors(gdk_display_get_default()), 0);
+	if (!m)
+		return FALSE;
+	gdk_monitor_get_geometry(m, &area);
+	g_object_unref(m);
+	return area.width < 480 || area.height < 400;
+}
+
 static GtkWidget *message_page(const char *icon, const char *title, const char *text, GtkWidget *extra)
 {
-	GtkWidget *box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 10);
+	gboolean small = small_screen();
+	GtkWidget *box = gtk_box_new(GTK_ORIENTATION_VERTICAL, small ? 4 : 10);
 	gtk_widget_set_valign(box, GTK_ALIGN_CENTER);
 	gtk_widget_set_halign(box, GTK_ALIGN_CENTER);
-	gtk_widget_set_margin_start(box, 24);
-	gtk_widget_set_margin_end(box, 24);
+	gtk_widget_set_margin_start(box, small ? 8 : 24);
+	gtk_widget_set_margin_end(box, small ? 8 : 24);
 	GtkWidget *img = gtk_image_new_from_icon_name(themed(icon));
-	gtk_image_set_pixel_size(GTK_IMAGE(img), 64);
+	gtk_image_set_pixel_size(GTK_IMAGE(img), small ? 32 : 64);
 	gtk_widget_add_css_class(img, "dim-label");
 	gtk_box_append(GTK_BOX(box), img);
 	GtkWidget *t = gtk_label_new(title);
-	gtk_widget_add_css_class(t, "title-2");
+	gtk_label_set_wrap(GTK_LABEL(t), TRUE);
+	gtk_label_set_justify(GTK_LABEL(t), GTK_JUSTIFY_CENTER);
+	gtk_widget_add_css_class(t, small ? "heading" : "title-2");
 	gtk_box_append(GTK_BOX(box), t);
 	GtkWidget *l = gtk_label_new(text);
 	gtk_label_set_wrap(GTK_LABEL(l), TRUE);
@@ -1027,6 +1041,27 @@ static GtkWidget *message_page(const char *icon, const char *title, const char *
 static void turn_on_clicked(GtkButton *b, gpointer data)
 {
 	set_power(TRUE);
+}
+
+static void service_started(GObject *process, GAsyncResult *res, gpointer button)
+{
+	gtk_widget_set_sensitive(GTK_WIDGET(button), TRUE);
+	if (!g_subprocess_wait_check_finish(G_SUBPROCESS(process), res, NULL)) {
+		char *argv[] = { "tinyhat-notice", "Bluetooth could not be started", "5", NULL };
+		g_spawn_async(NULL, argv, NULL, G_SPAWN_SEARCH_PATH, NULL, NULL, NULL, NULL);
+	}
+	g_object_unref(button);
+}
+
+static void start_clicked(GtkButton *b, gpointer data)
+{
+	const char *argv[] = { "doas", "-n", "systemctl", "start", "bluetooth.service", NULL };
+	GSubprocess *p = g_subprocess_newv(argv, G_SUBPROCESS_FLAGS_STDERR_SILENCE, NULL);
+	if (!p)
+		return;
+	gtk_widget_set_sensitive(GTK_WIDGET(b), FALSE);
+	g_subprocess_wait_check_async(p, NULL, service_started, g_object_ref(b));
+	g_object_unref(p);
 }
 
 static GtkWidget *section_title(const char *text)
@@ -1112,8 +1147,12 @@ static void activate(GtkApplication *a, gpointer data)
 	gtk_stack_add_named(GTK_STACK(stack), message_page("bluetooth-hardware-disabled-symbolic", "No Bluetooth adapter",
 		has_hardware() ? "The adapter is there, but the Bluetooth service does not see it yet." :
 		"This computer has no Bluetooth adapter. A small USB Bluetooth adapter works fine.", NULL), "noadapter");
-	gtk_stack_add_named(GTK_STACK(stack), message_page("bluetooth-disabled-symbolic", "The Bluetooth service is not running",
-		"Start it with: doas systemctl start bluetooth", NULL), "noservice");
+	GtkWidget *start = gtk_button_new_with_label("Start Bluetooth");
+	gtk_widget_add_css_class(start, "suggested-action");
+	gtk_widget_set_halign(start, GTK_ALIGN_CENTER);
+	g_signal_connect(start, "clicked", G_CALLBACK(start_clicked), NULL);
+	gtk_stack_add_named(GTK_STACK(stack), message_page("bluetooth-disabled-symbolic", "Bluetooth is not running",
+		"Start it to use wireless gamepads, headphones, keyboards and mice.", start), "noservice");
 	gtk_window_set_child(GTK_WINDOW(win), stack);
 
 	if (om) {
