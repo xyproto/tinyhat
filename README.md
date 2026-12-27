@@ -39,7 +39,7 @@ And these two are newly added / experimental, and needs more testing:
 
 | Tiny Hat i686                                                                           | Tiny Hat x86_64                                                                             | Tiny Hat aarch64                                                                                 |
 |----------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------|
-| <img width="1280" height="800" alt="Tiny Hat 1.0.12 on i686" src="img/tinyhat-i686-1.0.12.png" /> | <img width="1280" height="800" alt="Tiny Hat 1.0.12 on x86_64" src="img/tinyhat-x86_64-1.0.12.png" /> | <img width="1280" height="800" alt="Tiny Hat 1.0.12 on ARM" src="img/tinyhat-aarch64-1.0.12.png" /> |
+| <img width="1280" height="800" alt="Tiny Hat 1.0.13 on i686" src="img/tinyhat-i686-1.0.13.png" /> | <img width="1280" height="800" alt="Tiny Hat 1.0.13 on x86_64" src="img/tinyhat-x86_64-1.0.13.png" /> | <img width="1280" height="800" alt="Tiny Hat 1.0.13 on ARM" src="img/tinyhat-aarch64-1.0.13.png" /> |
 
 
 ### Goals
