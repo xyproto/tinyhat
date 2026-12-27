@@ -147,6 +147,77 @@ function ssh --description 'ssh, with a TERM that machines without foot\'s termi
         command ssh $argv
     end
 end
+alias host='drill'
+alias nslookup='drill'
+
+function dig --description 'Look up names with drill (dig [+short] [@SERVER] [-x] NAME [TYPE])'
+    set -l args (string match -v -- '+*' $argv)
+    if contains -- +short $argv
+        command drill $args | awk '/^;; ANSWER SECTION/ { a = 1; next } /^;;/ { a = 0 } a && NF > 4 { $1 = $2 = $3 = $4 = ""; sub(/^ +/, ""); print }'
+    else
+        command drill $args
+    end
+end
+
+function ssh-keygen --description 'Create SSH keys with dropbearkey (ssh-keygen [-t TYPE] [-b BITS] [-C COMMENT] [-f FILE], -y, -l or -R HOST)'
+    argparse -n ssh-keygen 't=' 'b=' 'C=' 'f=' 'N=' 'R=' y l q -- $argv
+    or return
+    if set -q _flag_R
+        set -l known ~/.ssh/known_hosts
+        test -f $known; or return 0
+        set -l kept (awk -v h="$_flag_R" '{ n = split($1, a, ","); for (i = 1; i <= n; i++) if (a[i] == h) next; print }' $known | string collect -N)
+        printf '%s' "$kept" >$known
+        echo "$_flag_R is no longer in $known"
+        return
+    end
+    if test -n "$_flag_N"
+        echo 'ssh-keygen: keys with a passphrase are not supported by dropbear' >&2
+        return 2
+    end
+    set -q _flag_f; or set -l _flag_f ~/.ssh/id_dropbear
+    if set -q _flag_l
+        command dropbearkey -y -f $_flag_f | string match 'Fingerprint*'
+        return
+    end
+    if set -q _flag_y
+        command dropbearkey -y -f $_flag_f | string match -r '^(?:ssh|ecdsa|sk)-.*'
+        return
+    end
+    if test -e $_flag_f
+        echo "$_flag_f already exists:"
+        command dropbearkey -y -f $_flag_f
+        return 1
+    end
+    set -q _flag_t; or set -l _flag_t ed25519
+    set -q _flag_C; or set -l _flag_C "$USER@$hostname"
+    set -l bits
+    set -q _flag_b; and test $_flag_t != ed25519; and set bits -s $_flag_b
+    mkdir -p -m 700 (path dirname -- $_flag_f)
+    command dropbearkey -t $_flag_t $bits -C $_flag_C -f $_flag_f
+    or return
+    test -e $_flag_f.pub; or command dropbearkey -y -f $_flag_f | string match -r '^(?:ssh|ecdsa|sk)-.*' >$_flag_f.pub
+end
+
+function ssh-copy-id --description 'Allow logging in to a machine with your SSH key (ssh-copy-id [-i FILE] [-p PORT] [USER@]HOST)'
+    argparse -n ssh-copy-id 'i=' 'p=' -- $argv
+    or return
+    if test (count $argv) -ne 1
+        echo 'usage: ssh-copy-id [-i FILE] [-p PORT] [USER@]HOST' >&2
+        return 2
+    end
+    set -q _flag_i; or set -l _flag_i ~/.ssh/id_dropbear
+    set -l key (string replace -r '\.pub$' '' -- $_flag_i)
+    if not test -e $key
+        echo "There is no key in $key yet. One can be created with: ssh-keygen" >&2
+        return 1
+    end
+    set -l port
+    set -q _flag_p; and set port -p $_flag_p
+    command dropbearkey -y -f $key | string match -r '^(?:ssh|ecdsa|sk)-.*' |
+        ssh $port $argv 'sh -c \'umask 077; mkdir -p .ssh && read -r k && { grep -qxF "$k" .ssh/authorized_keys 2>/dev/null || echo "$k" >> .ssh/authorized_keys; }\''
+    and echo "$argv accepts the key now."
+end
+
 alias fixpacman='doas rm /var/lib/pacman/db.lck'
 
 alias jctl='journalctl -p 3 -xb'
