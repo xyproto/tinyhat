@@ -11,7 +11,6 @@
 
 - [ ] Add a `rg351pm` edition for the Anbernic RG351P and RG351M.
 - [ ] Build the Windows code in Wine with clang.
-- [ ] Build Algernon with gccgo to save space.
 
 ### For 1.0.15
 
@@ -27,7 +26,6 @@
 - [ ] Move all Tiny Hat utilities to their own repositories.
 - [ ] Make the Tiny Hat desktop installable on Arch Linux.
 - [ ] Add a `riscv64` edition.
-- [ ] Look into adding tiny edition for the ESP32-S31, or another microcontroller.
 
 ### For upstream projects
 
