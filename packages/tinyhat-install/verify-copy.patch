@@ -1,0 +1,68 @@
+--- a/tinyhat-install.c
++++ b/tinyhat-install.c
+@@ -653,17 +653,35 @@
+   }
+ }
+ 
++typedef struct {
++  uint64_t a, b;
++} chunksum;
++
++static chunksum sum_chunk(const unsigned char *p, size_t n) {
++  chunksum c = {0, 0};
++  for (size_t i = 0; i < n; i += 4) {
++    uint32_t w;
++    memcpy(&w, p + i, 4);
++    c.a += w;
++    c.b += c.a;
++  }
++  return c;
++}
++
+ static void copy_disk(int src, int dst, long long bytes) {
+   const size_t chunk = 4 * MIB;
+-  unsigned char *a = NULL, *b = NULL;
+-  if (posix_memalign((void **)&a, 4096, chunk) ||
+-      posix_memalign((void **)&b, 4096, chunk))
++  unsigned char *a = NULL;
++  if (posix_memalign((void **)&a, 4096, chunk))
+     fail("out of memory");
++  chunksum *sums = g_new(chunksum, (size_t)(bytes / (long long)chunk) + 1);
++  sync();
++  ioctl(src, BLKFLSBUF, 0);
+   int last = -1;
+   for (long long off = 0; off < bytes; off += (long long)chunk) {
+     size_t n = (size_t)MIN((long long)chunk, bytes - off);
+     if (pread(src, a, n, off) != (ssize_t)n)
+       fail("could not read the Tiny Hat USB stick: %s", g_strerror(errno));
++    sums[off / (long long)chunk] = sum_chunk(a, n);
+     if (pwrite(dst, a, n, off) != (ssize_t)n)
+       fail("could not write to the disk: %s", g_strerror(errno));
+     if ((off / (long long)chunk) % 16 == 15 && fdatasync(dst) != 0)
+@@ -681,12 +699,12 @@
+   last = -1;
+   for (long long off = 0; off < bytes; off += (long long)chunk) {
+     size_t n = (size_t)MIN((long long)chunk, bytes - off);
+-    if (pread(src, a, n, off) != (ssize_t)n ||
+-        pread(dst, b, n, off) != (ssize_t)n)
++    if (pread(dst, a, n, off) != (ssize_t)n)
+       fail("could not read back the copy: %s", g_strerror(errno));
+-    if (memcmp(a, b, n))
+-      fail("the copy on the disk differs from the USB stick at %lld MiB. The "
+-           "disk may be failing.",
++    chunksum got = sum_chunk(a, n), want = sums[off / (long long)chunk];
++    if (got.a != want.a || got.b != want.b)
++      fail("the copy on the disk differs from what was written at %lld MiB. "
++           "The disk may be failing.",
+            off / MIB);
+     int pct = (int)((off + (long long)n) * 100 / bytes);
+     if (pct != last) {
+@@ -695,7 +713,7 @@
+     }
+   }
+   free(a);
+-  free(b);
++  g_free(sums);
+ }
+ 
+ static void write_file(const char *path, const char *text, mode_t mode,

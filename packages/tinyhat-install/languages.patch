@@ -1,0 +1,82 @@
+--- a/tinyhat-install.c
++++ b/tinyhat-install.c
+@@ -1131,7 +1131,7 @@
+   diskinfo *disks;
+   int ndisks, chosen;
+   GtkWidget *progress, *progress_msg;
+-  GtkWidget *done_title, *done_text, *done_reboot;
++  GtkWidget *done_title, *done_text, *done_quit, *done_reboot;
+   GSubprocess *proc;
+   GDataInputStream *output, *reports;
+   GCancellable *cancel;
+@@ -1622,6 +1622,7 @@
+   }
+   cleanup_install();
+   show("done");
++  gtk_widget_grab_focus(ok ? U.done_reboot : U.done_quit);
+ }
+ 
+ static int reports_pending(void) {
+@@ -2058,7 +2059,7 @@
+   gtk_box_append(GTK_BOX(inner), U.done_title);
+   gtk_box_append(GTK_BOX(inner), U.done_text);
+   GtkWidget *row = buttons(box);
+-  button(row, "_Quit", NULL, G_CALLBACK(on_quit), NULL);
++  U.done_quit = button(row, "_Quit", NULL, G_CALLBACK(on_quit), NULL);
+   U.done_reboot =
+       button(row, "_Reboot", "suggested-action", G_CALLBACK(on_reboot), NULL);
+   return box;
+--- a/tinyhat-install-firstboot
++++ b/tinyhat-install-firstboot
+@@ -19,22 +19,19 @@
+ 			! mountpoint -q /persist || cp /etc/vconsole.conf /persist/vconsole.conf
+ 		fi
+ 	fi
+-	if [ -z "$locale" ] && [ -z "$formats" ] && [ -z "$packages" ]; then
++	failed=
++	make_locale "$locale" || { failed="$failed $locale"; locale=; }
++	make_locale "$formats" || { failed="$failed $formats"; formats=; }
++	if [ -n "$locale" ] || [ -n "$formats" ]; then
++		set_locale || failed="$failed $locale $formats"
++	fi
++	if [ -z "$failed" ] && [ -z "$packages" ]; then
+ 		mv -f "$f" "$f.done"
+ 		exit 0
+ 	fi
+-	until tipi online >/dev/null 2>&1; do
++	[ -z "$packages" ] || until tipi online >/dev/null 2>&1; do
+ 		sleep 30
+ 	done
+-	failed=
+-	if [ -n "$locale" ] || [ -n "$formats" ]; then
+-		notify "Installing the language settings"
+-		if have_locale "$locale" && have_locale "$formats" || tipi -y install --needed glibc-locales; then
+-			set_locale || failed="$failed glibc-locales"
+-		else
+-			failed="$failed glibc-locales"
+-		fi
+-	fi
+ 	installed=
+ 	for p in $packages; do
+ 		case $p in
+@@ -58,8 +55,18 @@
+ 	[ -z "$installed" ] || notify "Installed $installed"
+ }
+ 
+-have_locale() {
+-	[ -z "$1" ] || [ -d "/usr/lib/locale/${1%%.*}.utf8" ] || [ -d "/usr/lib/locale/${1%%.*}" ]
++make_locale() {
++	[ -n "$1" ] || return 0
++	base=${1%%.*}
++	mod=
++	case $1 in
++	*@*) mod=@${1#*@} ;;
++	esac
++	base=${base%%@*}
++	[ ! -d "/usr/lib/locale/$base.utf8$mod" ] || return 0
++	[ -f "/usr/share/i18n/locales/$base$mod" ] || return 1
++	localedef --no-archive -c -i "$base$mod" -f UTF-8 "$base.UTF-8$mod" >/dev/null 2>&1
++	[ -d "/usr/lib/locale/$base.utf8$mod" ]
+ }
+ 
+ set_locale() {
