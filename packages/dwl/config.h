@@ -39,9 +39,15 @@ static uint32_t colors[][3]                = {
     [SchemeTaskMin]   = { 0x737aa2ff, 0x2f344bff, 0x2f344bff },
     [SchemeStatus]    = { 0x7dcfffff, 0x292e42ff, 0x414868ff },
 };
+#ifndef HAT_COLOR
+#define HAT_COLOR 0x922424
+#endif
+#define HATRGBA           ((uint32_t)HAT_COLOR << 8 | 0xff)
+#define HATCH(to, n, s)   (((HATRGBA >> (s) & 0xff) * (16 - (n)) + ((uint32_t)(to) >> (s) & 0xff) * (n)) / 16 << (s))
+#define HATMIX(to, n)     (HATCH(to, n, 24) | HATCH(to, n, 16) | HATCH(to, n, 8) | 0xff)
 static const uint32_t tabcolors[][7]       = {
-    [SchemeNorm] = { 0xa8a8a8ff, 0x8c8c8cff, 0x3a3a3aff, 0xbcbcbcff, 0x707070ff, 0x505050ff, 0x414868ff },
-    [SchemeSel]  = { 0xf0f0f0ff, 0xd0d0d0ff, 0x000000ff, 0xffffffff, 0xa8a8a8ff, 0x606060ff, 0x1a9e96ff },
+    [SchemeNorm] = { HATMIX(0x1a1b26ff, 6), HATMIX(0x1a1b26ff, 9), 0xc8c0c4ff, HATMIX(0x1a1b26ff, 3), HATMIX(0x000000ff, 10), HATMIX(0x000000ff, 12), 0x414868ff },
+    [SchemeSel]  = { HATRGBA, HATMIX(0x000000ff, 3), 0xffffffff, HATMIX(0xffffffff, 5), HATMIX(0x000000ff, 6), HATMIX(0x000000ff, 10), 0x1a9e96ff },
     [SchemeUrg]  = { 0xffb0b0ff, 0xf07a7aff, 0x000000ff, 0xffdcdcff, 0xb84a4aff, 0x6e2020ff, 0xf7768eff },
 };
 

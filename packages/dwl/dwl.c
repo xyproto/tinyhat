@@ -3995,7 +3995,7 @@ drawlogo(Monitor *m)
 				y1 = s - y0;
 				y0 = t;
 			}
-			inkrect(m, hatframe ? 0xffffffff : hat[r][0] ? 0x494949ff : cyanhat ? colors[SchemeSel][ColBg] : 0x922424ff, ox + (hat[r][1] - 2) * s / 19, oy + y0,
+			inkrect(m, hatframe ? 0xffffffff : hat[r][0] ? 0x494949ff : cyanhat ? colors[SchemeSel][ColBg] : HATRGBA, ox + (hat[r][1] - 2) * s / 19, oy + y0,
 				ox + (hat[r][3] - 2) * s / 19, oy + y1);
 		}
 	}
@@ -6204,7 +6204,7 @@ hotkeyshow(Client *c)
 	WallBuffer *b;
 	Drwl d = { 0 };
 
-	if (pid <= 0 || !c->mon || handheld > 0)
+	if (pid <= 0 || !c->mon || handheld > 0 || hasenv(c, "TINYHAT_HOTKEYS=0"))
 		return;
 	snprintf(path, sizeof(path), "/proc/%d/exe", (int)pid);
 	if ((len = readlink(path, exe, sizeof(exe) - 1)) <= 0)
@@ -6795,6 +6795,7 @@ drawbar(Monitor *m)
 	int x, w, tw = 0;
 	int boxs = m->drw->font->height / 9;
 	int boxw = m->drw->font->height / 6 + 2;
+	int boxy = lowdpi(m) ? MAX(boxs, MAX(2, (int)m->b.height / 8)) + 4 : boxs;
 	uint32_t i, occ = 0, urg = 0;
 	Client *c;
 	Buffer *buf;
@@ -6857,7 +6858,7 @@ drawbar(Monitor *m)
 			: urg & 1 << i ? colors[SchemeNorm] : tagscheme);
 		drwl_text(m->drw, x, 0, w, m->b.height, (w - (int)drwl_font_getwidth(m->drw, tags[i])) / 2, tags[i], urg & 1 << i);
 		if (occ & 1 << i)
-			drwl_rect(m->drw, x + boxs, boxs, boxw, boxw,
+			drwl_rect(m->drw, lowdpi(m) ? x + (w - (int)drwl_font_getwidth(m->drw, tags[i])) / 2 - boxw : x + boxs, boxy, boxw, boxw,
 				m == selmon && c && c->tags & 1 << i,
 				urg & 1 << i);
 		x += w;
