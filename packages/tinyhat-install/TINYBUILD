@@ -1,6 +1,6 @@
 pkgname = tinyhat-install
 pkgver = 1.0.3
-pkgrel = 1
+pkgrel = 2
 pkgdesc = 'Installs Tiny Hat on a disk, set up from an ICODE, a sentence that holds your choices'
 arch = i486 i686 x86_64 x86_64_v3 aarch64
 url = https://github.com/xyproto/tinyhat-install
@@ -10,8 +10,16 @@ depends = glib2 gtk4 tinyhat-system util-linux xfsprogs dosfstools tipi
 makedepends = icode
 source = (
     "tinyhat-install-$pkgver.tar.gz::https://github.com/xyproto/tinyhat-install/archive/refs/tags/v$pkgver.tar.gz"
+    small-screens.patch
 )
-sha256sums = 4fd38c387917cc98c4048d54c4b9d265b58233447358d063d7fc7ea3b708567c
+sha256sums = (
+    4fd38c387917cc98c4048d54c4b9d265b58233447358d063d7fc7ea3b708567c
+    8cbfef4c333b388a4bc7b31ecf252194407a1e128395405277c1cb20cedc4204
+)
+
+prepare {
+    patch -d tinyhat-install-$pkgver -Np1 -i "$srcdir/small-screens.patch"
+}
 
 build {
     make -C tinyhat-install-$pkgver

@@ -1,0 +1,98 @@
+diff --git a/tinyhat-install.c b/tinyhat-install.c
+index 89fccb7..f774c49 100644
+--- a/tinyhat-install.c
++++ b/tinyhat-install.c
+@@ -1124,6 +1124,15 @@ typedef struct {
+ 
+ static ui U;
+ 
++static bool narrow(void) {
++  GdkRectangle area = {.width = 640};
++  g_autoptr(GdkMonitor) monitor = g_list_model_get_item(
++      gdk_display_get_monitors(gdk_display_get_default()), 0);
++  if (monitor)
++    gdk_monitor_get_geometry(monitor, &area);
++  return area.width < 480;
++}
++
+ static GtkWidget *label(const char *text, const char *css) {
+   GtkWidget *l = gtk_label_new(text);
+   gtk_label_set_wrap(GTK_LABEL(l), TRUE);
+@@ -1135,10 +1144,11 @@ static GtkWidget *label(const char *text, const char *css) {
+ 
+ static GtkWidget *page(const char *title, GtkWidget **inner) {
+   GtkWidget *box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 12);
+-  gtk_widget_set_margin_start(box, 24);
+-  gtk_widget_set_margin_end(box, 24);
+-  gtk_widget_set_margin_top(box, 18);
+-  gtk_widget_set_margin_bottom(box, 18);
++  int side = narrow() ? 8 : 24, end = narrow() ? 6 : 18;
++  gtk_widget_set_margin_start(box, side);
++  gtk_widget_set_margin_end(box, side);
++  gtk_widget_set_margin_top(box, end);
++  gtk_widget_set_margin_bottom(box, end);
+   if (title)
+     gtk_box_append(GTK_BOX(box), label(title, "title-1"));
+   GtkWidget *scroll = gtk_scrolled_window_new();
+@@ -1838,6 +1848,11 @@ static GtkWidget *build_start(void) {
+ static void grid_row(GtkWidget *grid, int row, const char *text, GtkWidget *w) {
+   GtkWidget *l = label(text, NULL);
+   gtk_widget_set_valign(l, GTK_ALIGN_CENTER);
++  if (narrow()) {
++    gtk_grid_attach(GTK_GRID(grid), l, 0, 2 * row, 1, 1);
++    gtk_grid_attach(GTK_GRID(grid), w, 0, 2 * row + 1, 1, 1);
++    return;
++  }
+   gtk_grid_attach(GTK_GRID(grid), l, 0, row, 1, 1);
+   gtk_grid_attach(GTK_GRID(grid), w, 1, row, 1, 1);
+ }
+@@ -1894,10 +1909,13 @@ static GtkWidget *build_create(void) {
+   grid_row(grid, r++, "User name", U.user);
+   U.user_status = label("", "error");
+   gtk_widget_set_visible(U.user_status, FALSE);
+-  gtk_grid_attach(GTK_GRID(grid), U.user_status, 1, r++, 1, 1);
++  gtk_grid_attach(GTK_GRID(grid), U.user_status, narrow() ? 0 : 1,
++                  narrow() ? 2 * r : r, 1, 1);
+   gtk_box_append(GTK_BOX(inner), grid);
+   gtk_box_append(GTK_BOX(inner), label("Also in the boot menu", "heading"));
+-  GtkWidget *bm = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 12);
++  GtkWidget *bm = gtk_box_new(
++      narrow() ? GTK_ORIENTATION_VERTICAL : GTK_ORIENTATION_HORIZONTAL,
++      narrow() ? 4 : 12);
+   const icode_entry *e;
+   size_t n = boot_entries(&e);
+   for (size_t i = 0; i < n && i < ICODE_MAX_FLAGS; i++) {
+@@ -1910,9 +1928,12 @@ static GtkWidget *build_create(void) {
+   gtk_box_append(GTK_BOX(inner),
+                  label("Programs to install the first time Tiny Hat is online",
+                        "heading"));
+-  U.dev = gtk_check_button_new_with_label(
+-      "Development tools: Clang, LLDB, Go, Rust, CMake, Meson, Ninja and "
+-      "Valgrind");
++  U.dev = gtk_check_button_new();
++  gtk_check_button_set_child(
++      GTK_CHECK_BUTTON(U.dev),
++      label("Development tools: Clang, LLDB, Go, Rust, CMake, Meson, Ninja and "
++            "Valgrind",
++            NULL));
+   U.browser = gtk_check_button_new_with_label("Firefox web browser");
+   gtk_box_append(GTK_BOX(inner), U.dev);
+   gtk_box_append(GTK_BOX(inner), U.browser);
+@@ -2034,7 +2055,8 @@ static void activate(GtkApplication *app, gpointer data) {
+   GtkCssProvider *css = gtk_css_provider_new();
+   gtk_css_provider_load_from_string(
+       css, ".code { font-size: 22px; font-weight: bold; } .promo { "
+-           "font-weight: bold; color: #ffffff; }");
++           "font-weight: bold; color: #ffffff; } "
++           "label.error { color: #ff8a80; }");
+   gtk_style_context_add_provider_for_display(
+       gdk_display_get_default(), GTK_STYLE_PROVIDER(css),
+       GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
+@@ -2042,6 +2064,7 @@ static void activate(GtkApplication *app, gpointer data) {
+   gtk_window_set_title(GTK_WINDOW(U.win), "Install Tiny Hat");
+   gtk_window_set_default_size(GTK_WINDOW(U.win), 680, 620);
+   U.stack = gtk_stack_new();
++  gtk_stack_set_hhomogeneous(GTK_STACK(U.stack), FALSE);
+   gtk_stack_set_transition_type(GTK_STACK(U.stack),
+                                 GTK_STACK_TRANSITION_TYPE_CROSSFADE);
+   gtk_stack_add_named(GTK_STACK(U.stack), build_start(), "start");
