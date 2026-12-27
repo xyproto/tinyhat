@@ -2801,7 +2801,7 @@ buttonpress(struct wl_listener *listener, void *data)
 				}
 				if (selmon->padx1 > selmon->padx0 && cx >= selmon->padx0 && cx < selmon->padx1) {
 					if (event->button == BTN_LEFT)
-						spawn(&(Arg){.v = (const char *[]){ "tinyhat-gamepad", NULL }});
+						spawn(&(Arg){.v = (const char *[]){ "tinyhat-gamepad", "--toggle", NULL }});
 					else if (event->button == BTN_RIGHT)
 						spawn(&(Arg){.v = (const char *[]){ "tinyhat-gamepad", "--reset", NULL }});
 					return;
@@ -7034,7 +7034,7 @@ drawroundtag(Monitor *m, int x, int w, const char *text)
 	uint32_t sel = graytags ? tagselcolor : colors[SchemeSel][ColBg];
 	int h = m->b.height - 1, pad = MAX(2, m->b.height / 8), pd = h - 2 * pad, d = (graytags ? pd - 4 : pd) - 2;
 	int tw = drwl_font_getwidth(m->drw, text), fh = m->drw->font->height;
-	int sw = MIN(w, MAX(d, tw + d / 2)), sx = x + (w - sw) / 2;
+	int sw = MIN(w, MAX(d, tw + d / 2)), sx = x + (w - sw) / 2 - !!SMALL(m);
 	double r = d / 2.0;
 	pixman_color_t clr;
 
@@ -7562,6 +7562,8 @@ altab(const Arg *arg)
 		return;
 	if (n == 1) {
 		if (!only->isminimized) {
+			if (handheld > 0)
+				return;
 			only->isminimized = 1;
 			arrange(selmon);
 			focusclient(NULL, 0);

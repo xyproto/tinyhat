@@ -7,9 +7,10 @@ case ${1-} in
     tinyhat-notice "Gamepads use the built-in setups again" 5
     exit 0
     ;;
+--toggle) ! pkill -x -u "$(id -u)" testcontroller || exit 0 ;;
 "") ;;
 *)
-    echo "usage: ${0##*/} [--reset]" >&2
+    echo "usage: ${0##*/} [--reset | --toggle]" >&2
     exit 2
     ;;
 esac
