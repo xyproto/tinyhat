@@ -284,6 +284,10 @@ run_tests() {
 			echo "$out" | grep -E '^qemutest:' | grep -vE 'boot: (└|[0-9.]+m?s )|largest processes'
 			[ "$t" = emulated ] || startcheck_failures "build/qmt/tinyhat-$p-bios.serial"
 		done
+		if [ -e "${img%.img}.iso" ]; then
+			step "test: tinyhat-$p.iso"
+			timeout 300 python3 scripts/isotest.py "${img%.img}.iso" || failed=1
+		fi
 	done
 	return $failed
 }
