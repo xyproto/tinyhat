@@ -449,14 +449,14 @@ static bool charging(void)
 static void led(bool red)
 {
 	static int last = -1;
-	char out[8];
-	if (last == red || access("/sys/class/leds/red:charging/brightness", F_OK))
+	if (last == red)
 		return;
-	last = red;
-	char *argv[] = { "doas", "-n", "sh", "-c", red
-			? "cd /sys/class/leds/red:charging && { echo timer >trigger && echo 300 >delay_on && echo 700 >delay_off || echo 1 >brightness; }"
-			: "cd /sys/class/leds/red:charging && { echo none >trigger; echo 0 >brightness; }", nullptr };
-	run(out, sizeof out, getuid() ? argv : argv + 2);
+	int fd = open("/sys/class/leds/red:charging/brightness", O_WRONLY | O_CLOEXEC);
+	if (fd < 0)
+		return;
+	if (write(fd, red ? "2" : "0", 1) == 1)
+		last = red;
+	close(fd);
 }
 
 static bool consolemode;
@@ -539,7 +539,7 @@ static void lowbattery(int cap, bool discharging)
 		return;
 	}
 	batterysleep(cap, true);
-	led(cap <= LOW);
+	led(cap <= VERYLOW);
 	healthy |= cap > EMPTY;
 	if (cap > EMPTY)
 		emptysince = 0;

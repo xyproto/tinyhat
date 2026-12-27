@@ -1,42 +1,57 @@
---- a/arch/arm64/boot/dts/rockchip/rk3326-anbernic-rg351v.dts
-+++ b/arch/arm64/boot/dts/rockchip/rk3326-anbernic-rg351v.dts
-@@ -3,6 +3,8 @@
- /dts-v1/;
- #include "rk3326-anbernic-rg351m.dtsi"
- 
-+/delete-node/ &gpio_led;
-+
- / {
- 	model = "Anbernic RG351V";
- 	compatible = "anbernic,rg351v", "rockchip,rk3326";
-@@ -48,6 +50,19 @@
- 		};
- 	};
- 
-+	pwm-leds {
-+		compatible = "pwm-leds";
-+
-+		led-0 {
-+			color = <LED_COLOR_ID_RED>;
-+			function = LED_FUNCTION_CHARGING;
-+			led-pattern = <90 1600 255 1600>;
-+			linux,default-trigger = "pattern";
-+			max-brightness = <255>;
-+			pwms = <&pwm2 0 1000000 0>;
-+		};
-+	};
-+
- 	rk817-sound {
- 		pinctrl-0 = <&hp_det>;
- 		pinctrl-names = "default";
-@@ -83,6 +98,10 @@
+--- a/arch/arm64/boot/dts/rockchip/rk3326-anbernic-rg351v.dts	2026-12-27 15:13:09.378416504 +0100
++++ b/arch/arm64/boot/dts/rockchip/rk3326-anbernic-rg351v.dts	2026-12-27 15:13:09.416933815 +0100
+@@ -83,6 +83,10 @@
  	};
  };
  
-+&pwm2 {
-+	status = "okay";
++&red_green_led {
++	tinyhat,tristate;
 +};
 +
  &rk817 {
  	charger {
  		monitored-battery = <&battery>;
+--- a/drivers/leds/leds-gpio.c	2026-12-06 23:33:56.000000000 +0100
++++ b/drivers/leds/leds-gpio.c	2026-12-27 15:13:09.416585533 +0100
+@@ -25,6 +25,7 @@
+ 	struct gpio_desc *gpiod;
+ 	u8 can_sleep;
+ 	u8 blinking;
++	u8 tristate;
+ 	gpio_blink_set_t platform_gpio_blink_set;
+ };
+ 
+@@ -40,6 +41,14 @@
+ 	struct gpio_led_data *led_dat = cdev_to_gpio_led_data(led_cdev);
+ 	int level;
+ 
++	if (led_dat->tristate) {
++		if (value == 1)
++			gpiod_direction_input(led_dat->gpiod);
++		else
++			gpiod_direction_output(led_dat->gpiod, value > 1);
++		return;
++	}
++
+ 	if (value == LED_OFF)
+ 		level = 0;
+ 	else
+@@ -83,7 +92,8 @@
+ 	int ret, state;
+ 
+ 	led_dat->cdev.default_trigger = template->default_trigger;
+-	led_dat->can_sleep = gpiod_cansleep(led_dat->gpiod);
++	led_dat->tristate = fwnode && fwnode_property_read_bool(fwnode, "tinyhat,tristate");
++	led_dat->can_sleep = led_dat->tristate || gpiod_cansleep(led_dat->gpiod);
+ 	if (!led_dat->can_sleep)
+ 		led_dat->cdev.brightness_set = gpio_led_set;
+ 	else
+@@ -101,7 +111,7 @@
+ 		state = (template->default_state == LEDS_GPIO_DEFSTATE_ON);
+ 	}
+ 	led_dat->cdev.brightness = state;
+-	led_dat->cdev.max_brightness = 1;
++	led_dat->cdev.max_brightness = led_dat->tristate ? 2 : 1;
+ 	if (!template->retain_state_suspended)
+ 		led_dat->cdev.flags |= LED_CORE_SUSPENDRESUME;
+ 	if (template->panic_indicator)
