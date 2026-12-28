@@ -543,7 +543,7 @@ static void show_choices(const char *tsv)
 	g_clear_pointer(&units, g_ptr_array_unref);
 	units = parse_outdated(tsv);
 	if (!units->len) {
-		auto text = g_strdup_printf("Every installed package from Tiny Hat is as new as on the main branch (%s).", commit);
+		auto text = g_strdup_printf("There are no newer packages on the main branch (%s). Every installed package from Tiny Hat is up to date.", commit);
 		gtk_label_set_text(GTK_LABEL(none_label), text);
 		g_free(text);
 		gtk_stack_set_visible_child_name(GTK_STACK(stack), "none");
@@ -609,6 +609,28 @@ static void described(job *j, int status)
 	run(argv, TRUE, NULL, listed);
 }
 
+static gboolean mentions(const char *text, const char *const *words)
+{
+	for (; *words; words++)
+		if (strstr(text, *words))
+			return TRUE;
+	return FALSE;
+}
+
+static const char *fetch_problem(job *j)
+{
+	static const char *const offline[] = { "Could not resolve", "Failed to connect", "Couldn't connect", "Could not connect",
+		"Network is unreachable", "No route to host", "timed out", NULL };
+	static const char *const clock[] = { "certificate is not yet valid", "certificate has expired", "certificate verif", NULL };
+	if (j->nospace)
+		return "There is not enough free disk space for the package list of the main branch.";
+	if (mentions(j->tail->str, clock))
+		return "GitHub's certificate was not accepted. This can happen if the clock of this computer is wrong.";
+	if (mentions(j->tail->str, offline))
+		return "Could not reach GitHub. Is the computer online?";
+	return "Could not download the package list of the main branch from GitHub.";
+}
+
 static void fetched(job *j, int status)
 {
 	if (stopping)
@@ -618,7 +640,7 @@ static void fetched(job *j, int status)
 		return;
 	}
 	if (status != 0) {
-		fetch_failed("Could not download the package list from the main branch of Tiny Hat from GitHub. Is the computer online?", j);
+		fetch_failed(fetch_problem(j), j);
 		return;
 	}
 	gtk_label_set_text(GTK_LABEL(fetch_label), "Comparing the packages with the installed ones…");
