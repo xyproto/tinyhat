@@ -16,8 +16,8 @@ def color(c):
     return tuple(int(c[i:i + 2], 16) for i in (1, 3, 5))
 
 
-HAT = color(os.environ["TINYHAT_THEME_HAT_COLOR"])
-HIGHLIGHT = color(os.environ["TINYHAT_THEME_HAT_HIGHLIGHT_COLOR"])
+HAT = color(os.environ.get("TINYHAT_THEME_HAT_COLOR", "#922424"))
+HIGHLIGHT = (0xf7, 0x76, 0x8e)
 
 
 def logo(svg, out, scale=16):
