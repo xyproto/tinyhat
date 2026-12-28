@@ -19,7 +19,7 @@ name=$(printf '%s\n' "$block" | sed -n 's/^  name = //p')
 args=$(printf '%s\n' "$block" | sed -n 's/^  args = //p')
 cpus=$(nproc)
 export SOURCE_DATE_EPOCH=${SOURCE_DATE_EPOCH:-$(git log -1 --format=%ct)}
-export TINYHAT_VERSION=$(sed -n 's/^VERSION := //p' Makefile)
+export TINYHAT_VERSION=$(sed -n '/^\[/q; s/^version = "\(.*\)"$/\1/p' distro.toml)
 export PKG_JOBS=${PKG_JOBS:-$(awk '/^MemTotal:/ { n = int($2 / 1048576 / 8 + 0.25); print (n < 1 ? 1 : n) }' /proc/meminfo)}
 export PKG_MAKE_JOBS=${PKG_MAKE_JOBS:-$cpus} PKG_LOAD=${PKG_LOAD:-$cpus}
 export PKG_CARGO_JOBS=${PKG_CARGO_JOBS:-$(( cpus / PKG_JOBS > 0 ? cpus / PKG_JOBS : 1 ))}

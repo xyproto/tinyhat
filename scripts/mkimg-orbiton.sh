@@ -28,15 +28,16 @@ done
 echo "mkimg-orbiton.sh: $(echo "$files" | wc -l) packages"
 
 # The tinyhat user that Orbiton runs as
-grep -q '^tinyhat:' "$root/etc/passwd" || echo 'tinyhat:x:1000:1000:Tiny Hat:/home/tinyhat:/usr/bin/bash' >> "$root/etc/passwd"
-grep -q '^tinyhat:' "$root/etc/group" || echo 'tinyhat:x:1000:' >> "$root/etc/group"
-grep -q '^tinyhat:' "$root/etc/shadow" || echo 'tinyhat::20000::::::' >> "$root/etc/shadow"
-mkdir -p "$root/home/tinyhat"
+read -r _ user uid _ home _ < "$root/usr/share/tinyhat/user.sysusers"
+grep -q "^$user:" "$root/etc/passwd" || echo "$user:x:$uid:$uid:Tiny Hat:$home:/usr/bin/bash" >> "$root/etc/passwd"
+grep -q "^$user:" "$root/etc/group" || echo "$user:x:$uid:" >> "$root/etc/group"
+grep -q "^$user:" "$root/etc/shadow" || echo "$user::20000::::::" >> "$root/etc/shadow"
+mkdir -p "$root$home"
 # An empty machine-id, like the full image (scripts/mkrootfs.sh): systemd makes one at boot, and does not see the boot
 # as a first boot, so systemd-firstboot does not stop it to ask for a timezone and a root password
 : > "$root/etc/machine-id"
-chown 1000:1000 "$root/home/tinyhat"
-chmod 700 "$root/home/tinyhat"
+chown "$uid:$uid" "$root$home"
+chmod 700 "$root$home"
 
 # Only the firmware that the kernel modules ask for
 scripts/fwprune.sh "$root"

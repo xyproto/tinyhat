@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 import functools, http.server, os, re, shutil, socket, subprocess, sys, threading, time
 
+import distro
+
 TOP = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 QMT = os.path.join(TOP, "build", "qmt")
 
@@ -55,28 +57,18 @@ AAVMF = "/usr/share/edk2/aarch64/QEMU_EFI.fd"
 
 
 def kind(img):
+    """The QEMU settings of an image, from the platform in distro.toml that it is named after."""
     name = os.path.basename(img)
-    if "rpi5" in name:
-        sys.exit(f"qemutest.py: {name}: QEMU has no Raspberry Pi 5")
-    if "gpi1" in name:
-        sys.exit(f"qemutest.py: {name}: QEMU has no GPi Case 1")
-    if "rpi3" in name:
-        return "rpi3"
-    if "rpi4" in name:
-        return "rpi4"
-    if "aarch64" in name:
-        return "aarch64"
-    return "x32" if "64" in name else "i686"
-
-
-PI_DTB = {"rpi3": "bcm2837-rpi-3-b.dtb", "rpi4": "bcm2711-rpi-4-b.dtb"}
-PI_MACHINE = {"rpi3": "raspi3b", "rpi4": "raspi4b"}
+    p = distro.section("platform").get(name.removeprefix("tinyhat-").removesuffix(".img"), {"qemu": {"system": "i386", "timeout": 240}})
+    if "qemu" not in p:
+        sys.exit(f"qemutest.py: {name}: QEMU has no {p['label']}")
+    return {"machine": "", "dtb": "", "x86": p["qemu"]["system"] != "aarch64", **p["qemu"]}
 
 
 def pi_boot_files(disk, k):
     """The kernel, device tree, initramfs and command line from the FAT boot partition of a Raspberry Pi image."""
     out = {}
-    for name in ("kernel8.img", PI_DTB[k], "initramfs.img", "cmdline.txt"):
+    for name in ("kernel8.img", k["dtb"], "initramfs.img", "cmdline.txt"):
         dest = disk[:-4] + "-" + name
         subprocess.run(["mcopy", "-o", "-n", "-i", f"{disk}@@1M", f"::{name}", dest], check=True)
         out[name] = dest
@@ -86,32 +78,32 @@ def pi_boot_files(disk, k):
 def qemu_command(img, disk, uefi, serial, sock):
     k = kind(img)
     common = ["-display", "none", "-serial", f"file:{serial}", "-monitor", f"unix:{sock},server,nowait"]
-    if k in PI_MACHINE:
+    if k["dtb"]:
         f = pi_boot_files(disk, k)
         cmdline = open(f["cmdline.txt"]).read().strip()
         cmdline = re.sub(r" ?console=(serial0|ttyS\d+)(,\S*)?", "", cmdline).replace(" quiet", "")
         cmdline = re.sub(r"systemd\.show_status=\S+", "systemd.show_status=1", cmdline) + " console=ttyAMA0,115200 tinyhat.toram=0"
-        dtb = f[PI_DTB[k]]
-        if k == "rpi4":
+        dtb = f[k["dtb"]]
+        if k["machine"] == "raspi4b":
             for node in QEMU_RPI4_MISSING:
                 subprocess.run(["fdtput", "-t", "s", dtb, node, "status", "disabled"], check=True)
             for node, prop in QEMU_RPI4_SUPPLIES:
                 subprocess.run(["fdtput", "-d", dtb, node, prop], stderr=subprocess.DEVNULL)
             subprocess.run(["fdtput", "-r", dtb, "/soc/mmc@7e300000/wifi@1"], stderr=subprocess.DEVNULL)
         usb = []
-        if k == "rpi3":
+        if k["machine"] == "raspi3b":
             cmdline = re.sub(r"loglevel=\d+", "loglevel=7", cmdline)
             usb = ["-usb", "-device", "usb-kbd", "-device", "usb-mouse"]
-        return ["qemu-system-aarch64", "-M", PI_MACHINE[k], "-kernel", f["kernel8.img"], "-dtb", dtb,
+        return ["qemu-system-aarch64", "-M", k["machine"], "-kernel", f["kernel8.img"], "-dtb", dtb,
                 "-initrd", f["initramfs.img"], "-append", cmdline,
                 "-drive", f"if=sd,file={disk},format=raw"] + usb + common
-    if k == "aarch64":
-        return ["qemu-system-aarch64", "-M", "virt", "-cpu", "max", "-smp", "2", "-m", "1024", "-bios", AAVMF,
+    if not k["x86"]:
+        return ["qemu-system-aarch64", "-M", k["machine"], "-cpu", "max", "-smp", "2", "-m", "1024", "-bios", AAVMF,
                 "-drive", f"if=none,id=stick,file={disk},format=raw",
                 "-device", "qemu-xhci", "-device", "usb-storage,drive=stick,bootindex=0",
                 "-device", "usb-kbd", "-device", "usb-tablet", "-device", "virtio-gpu-pci",
                 "-nic", "user,model=virtio-net-pci"] + common
-    qemu = "qemu-system-x86_64" if k == "x32" else "qemu-system-i386"
+    qemu = "qemu-system-" + k["system"]
     firmware = []
     if uefi:
         vars_copy = disk[:-4] + ".vars"
@@ -220,10 +212,10 @@ def main():
         os.environ.setdefault("QEMU_MEM", "2048")
     img = args[0]
     k = kind(img)
-    limit = int(args[1]) if len(args) > 1 else (1200 if k in ("aarch64", "rpi3", "rpi4") else 240)
-    if uefi and k == "i686":
+    limit = int(args[1]) if len(args) > 1 else k["timeout"]
+    if uefi and k["system"] == "i386":
         sys.exit("qemutest: no 32-bit (ia32) UEFI firmware for QEMU on this host, so only BIOS boot can be tested")
-    boot = "direct kernel" if k in PI_MACHINE else "UEFI" if uefi or k == "aarch64" else "BIOS"
+    boot = "direct kernel" if k["dtb"] else "UEFI" if uefi or not k["x86"] else "BIOS"
     label = f"{os.path.basename(img)} ({boot})"
     tag = f"{os.path.basename(img)[:-4]}-{boot.split()[0].lower()}"
     os.makedirs(QMT, exist_ok=True)
@@ -234,7 +226,7 @@ def main():
     web = [os.path.join(QMT, f"{tag}-{name}.ppm") for name in ("search", "lobsters")]
     subprocess.run(["cp", "--sparse=always", "-f", img, disk], check=True)
     os.truncate(disk, (8 if install else 4) << 30)
-    if k not in PI_MACHINE:
+    if not k["dtb"]:
         with open(disk, "rb") as f:
             f.seek(446 + 8)
             offset = int.from_bytes(f.read(4), "little") * 512
@@ -259,7 +251,7 @@ def main():
             if not os.path.exists(sock):
                 continue
             monitor(sock, f"screendump {shot}")
-            if k in PI_MACHINE and os.path.exists(serial) and re.search(r"Started .*(Session \S+ of User|Tiny Hat desktop)", open(serial, errors="replace").read()):
+            if k["dtb"] and os.path.exists(serial) and re.search(r"Started .*(Session \S+ of User|Tiny Hat desktop)", open(serial, errors="replace").read()):
                 ok = True
                 up = int(time.time() - start)
                 break
@@ -272,18 +264,18 @@ def main():
                 time.sleep(5)
                 monitor(sock, f"screendump {shot}")
                 ok = True
-                if k in PI_MACHINE:
+                if k["dtb"]:
                     break
-                slow = k == "aarch64" or bool(os.environ.get("QEMU_CPU")) or os.getloadavg()[0] > (os.cpu_count() or 1) * 0.75
+                slow = not k["x86"] or bool(os.environ.get("QEMU_CPU")) or os.getloadavg()[0] > (os.cpu_count() or 1) * 0.75
                 monitor(sock, "sendkey ctrl-alt-r")
                 time.sleep(20 if slow else 3)
-                type_text(sock, REPORT.format(tty="ttyS0" if k in ("i686", "x32") else "ttyAMA0"))
-                for _ in range(1200 if k == "aarch64" else 300 if slow else 90):
+                type_text(sock, REPORT.format(tty="ttyS0" if k["x86"] else "ttyAMA0"))
+                for _ in range(1200 if not k["x86"] else 300 if slow else 90):
                     time.sleep(1)
                     report = health(serial)
                     if report:
                         break
-                if k in ("i686", "x32"):
+                if k["x86"]:
                     type_text(sock, TINYSURF)
                     time.sleep(25)
                     monitor(sock, f"screendump {web[0]}")
@@ -309,9 +301,9 @@ def main():
         if os.path.exists(f) and shutil.which("magick"):
             subprocess.run(["magick", f, f[:-4] + ".png"])
     if ok:
-        reached = "the start of the desktop session" if k in PI_MACHINE else "the serial login prompt" if login_only else "the desktop"
+        reached = "the start of the desktop session" if k["dtb"] else "the serial login prompt" if login_only else "the desktop"
         print(f"qemutest: {label} reached {reached} in {up} s (screenshot and serial log in build/qmt)")
-        if k == "rpi3":
+        if k["machine"] == "raspi3b":
             log = open(serial, errors="replace").read()
             found = [d for d in ("Keyboard", "Mouse") if re.search(rf"input: QEMU QEMU USB {d}", log)]
             if len(found) == 2:
@@ -319,7 +311,7 @@ def main():
             else:
                 print(f"qemutest: USB input missing, found only {found or 'nothing'}: dwc2 or USB HID does not work")
                 ok = False
-        elif k in PI_MACHINE:
+        elif k["dtb"]:
             print("qemutest: the emulated Raspberry Pi 4 has no USB, so there is no health report")
         elif login_only:
             print("qemutest: an emulated 486 is too slow for the desktop test, so there is no health report")
@@ -370,7 +362,7 @@ def main():
                 print("  " + line)
             if not started or failed:
                 ok = False
-        if k in ("i686", "x32") and not login_only:
+        if k["x86"] and not login_only:
             if web_report is None:
                 print("qemutest: no TinySurf report on the serial port")
                 ok = False

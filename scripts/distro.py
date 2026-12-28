@@ -9,10 +9,12 @@ import tomllib
 TOP = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DISTRO = os.path.join(TOP, "distro.toml")
 LOCK = os.path.join(TOP, "distro.lock")
-SECTIONS = ["image", "image-orbiton", "image-x32", "image-aarch64", "image-x86_64", "image-i486", "buildroot", "providers", "mirrors",
+SECTIONS = ["image", "image-orbiton", "image-x32", "image-aarch64", "image-x86_64", "image-i486", "buildroot", "providers", "mirrors", "arch_mirrors",
             "sources", "deny", "platform"]
 FACTS = ("version",)
 THEME = ("name", "hat_color", "hat_highlight_color")
+TESTING = ("alias", "summary", "tests", "qemu")
+TESTS = {"kvm": "KVM", "486": "an emulated 486", "emulated": "emulated"}
 
 _cache = {}
 
@@ -228,8 +230,28 @@ def view(name):
         return f"image = {value(section('image'))}\nimage-x32 = {value(section('image-x32'))}\nproviders = {value(providers())}\n"
     if name.startswith("platform-"):
         p = section("platform")[name[len("platform-"):]]
-        return "".join(f"{k} = {value(p[k])}\n" for k in sorted(p))
+        return "".join(f"{k} = {value(p[k])}\n" for k in sorted(p) if k not in TESTING)
     sys.exit(f"distro.py: unknown view {name}")
+
+
+def platforms(kind=""):
+    """The platform names: all of them, or only the x86 ones."""
+    return [n for n, p in section("platform").items() if kind != "x86" or "bios" in p["boot"]]
+
+
+def platform_named(name):
+    plats = section("platform")
+    return name if name in plats else next((n for n, p in plats.items() if p.get("alias") == name), None)
+
+
+def platform_help():
+    rows = [("", "", "tested with")]
+    for n, p in section("platform").items():
+        names = n + (f" or {p['alias']}" if p.get("alias") else "")
+        what = p["label"] + (f" ({p['summary']})" if p.get("summary") else "")
+        rows.append((names, what, " and ".join(TESTS[t] for t in p["tests"]) or "not tested"))
+    a, b = (max(len(r[i]) for r in rows) for i in (0, 1))
+    return "\n".join(f"  {r[0]:{a}}  {r[1]:{b}}  {r[2]}".rstrip() for r in rows)
 
 
 def theme_env(base):
@@ -260,7 +282,15 @@ def main():
     elif cmd == "get":
         print(section(args[0])[args[1]])
     elif cmd == "platforms":
-        print(" ".join(section("platform")))
+        print(" ".join(platforms(*args[:1])))
+    elif cmd == "platform-name":
+        print(platform_named(args[0]) or sys.exit(f"distro.py: unknown platform {args[0]}"))
+    elif cmd == "platform-json":
+        print(json.dumps([{"name": n, "arch": p["arch"], "kernel": p["kernel"]} for n, p in section("platform").items()]))
+    elif cmd == "platform-help":
+        print(platform_help())
+    elif cmd == "arch-mirrors":
+        print("\n".join(section("arch_mirrors")[args[0]]))
     elif cmd == "platform":
         p = section("platform")[args[0]]
         v = p[args[1]] if len(args) > 1 else p
@@ -272,7 +302,7 @@ def main():
     elif cmd == "caps":
         print("\n".join(caps(args[0])))
     else:
-        sys.exit("usage: distro.py view theme|image OUT | lockfile SECTION OUT | source BASE | mirrors | sources | unignored | caps ROOT | heavy BASE | packages SECTION | local SECTION | get SECTION KEY | theme-env BASE")
+        sys.exit("usage: distro.py view theme|image OUT | lockfile SECTION OUT | source BASE | mirrors | sources | unignored | platforms [x86] | platform NAME [KEY] | platform-name NAME | platform-json | platform-help | arch-mirrors ARCH | caps ROOT | heavy BASE | packages SECTION | local SECTION | get SECTION KEY | theme-env BASE")
 
 
 if __name__ == "__main__":

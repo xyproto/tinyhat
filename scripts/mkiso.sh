@@ -24,7 +24,9 @@ arm_modules="fat part_msdos part_gpt iso9660 efi_gop font gfxterm gfxmenu png se
 rm -rf "$isod" "$tools" "$out.tmp"
 mkdir -p "$isod/boot/grub/i386-pc" "$isod/efi/boot" "$isod/.disk" "$tools/grub" "$tools/grub64"
 cp -a "$work/root/." "$isod/"
-uuid=$(date -u -d "@$SOURCE_DATE_EPOCH" +%Y-%m-%d-%H-%M-%S-00)
+number=$(python3 "$top/scripts/distro.py" platforms | tr ' ' '\n' | grep -nx "${name#tinyhat-}" | cut -d: -f1)
+uuid=$(date -u -d "@$SOURCE_DATE_EPOCH" +%Y-%m-%d-%H-%M-%S)-$(printf %02d "${number:-0}")
+isodate=$(echo "$uuid" | tr -d -)
 : > "$isod/.disk/$uuid.uuid"
 part() { sfdisk -d "$img" | sed -n "s/.*img$1 : start= *\([0-9]*\), size= *\([0-9]*\),.*/\1 \2/p"; }
 dos=$(part 1)
@@ -47,7 +49,7 @@ if [ "$name" = tinyhat-aarch64 ]; then
   "$top/scripts/x86_64-tool.sh" mcopy -s -i "$isod/efi.img" "$isod/efi" ::/
   find "$isod" -exec touch -h -d "@$SOURCE_DATE_EPOCH" {} +
   "$top/scripts/x86_64-tool.sh" xorriso -as mkisofs -rational-rock \
-    --modification-date="$(date -u -d "@$SOURCE_DATE_EPOCH" +%Y%m%d%H%M%S00)" \
+    --modification-date="$isodate" \
     -V TINYHAT -A TINYHAT \
     --efi-boot efi.img -efi-boot-part --efi-boot-image \
     -o "$out.tmp" "$isod"
@@ -74,7 +76,7 @@ truncate -s "${esp_mib}M" "$isod/efi.img"
 "$top/scripts/x86_64-tool.sh" mcopy -s -i "$isod/efi.img" "$isod/efi" ::/
 find "$isod" -exec touch -h -d "@$SOURCE_DATE_EPOCH" {} +
 "$top/scripts/x86_64-tool.sh" xorriso -as mkisofs -rational-rock \
-  --modification-date="$(date -u -d "@$SOURCE_DATE_EPOCH" +%Y%m%d%H%M%S00)" \
+  --modification-date="$isodate" \
   -V TINYHAT -A TINYHAT \
   -b boot/grub/i386-pc/eltorito.img -no-emul-boot -boot-load-size 4 -boot-info-table \
   --grub2-boot-info --grub2-mbr "$tools/grub/usr/lib/grub/i386-pc/boot_hybrid.img" \

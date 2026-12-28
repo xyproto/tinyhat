@@ -32,8 +32,6 @@ type rgb struct {
 	r, g, b float32
 }
 
-const pkgRows = 6
-
 // A kernel row: the name shown, the package that builds the kernel and the architecture it is built for
 type kernelDef struct {
 	Name, Pkg, Arch string
@@ -42,19 +40,11 @@ type kernelDef struct {
 var (
 	top, bdir string
 	// The package build rows: the cross builds on x86_64 first, then the build environment of each platform
-	pkgArches = [pkgRows]string{"cross", "i486", "i686", "x86_64", "x86_64_v3", "aarch64"}
-	pkgNames  = [pkgRows]string{"cross builds (on x86_64)", "i486", "i686", "x86_64", "x86_64_v3", "aarch64"}
-	pkgColors = [pkgRows]rgb{{0.95, 0.85, 0.35}, {0.85, 0.45, 0.85}, {0.95, 0.55, 0.2}, {0.3, 0.7, 1}, {0.35, 0.85, 0.85}, {0.5, 0.85, 0.4}}
-	kernels   = []kernelDef{
-		{"i486", "linux-tinyhat-486", "i486"},
-		{"i686", "linux-tinyhat", "i686"},
-		{"x86_64", "linux-tinyhat", "x86_64"},
-		{"x86_64_v3", "linux-tinyhat", "x86_64_v3"},
-		{"aarch64", "linux-tinyhat", "aarch64"},
-		{"rpi4", "linux-tinyhat-rpi4", "aarch64"},
-	}
-	imageNames  = []string{"build/tinyhat-i486.img", "build/tinyhat-i686.img", "build/tinyhat-x86_64.img", "build/tinyhat-x86_64_v3.img", "build/tinyhat-aarch64.img", "build/tinyhat-rpi4.img"}
-	rpi4Color   = rgb{0.85, 0.3, 0.4}
+	pkgArches   = []string{"cross"}
+	pkgNames    = []string{"cross builds (on x86_64)"}
+	rowColors   = []rgb{{0.95, 0.85, 0.35}, {0.85, 0.45, 0.85}, {0.95, 0.55, 0.2}, {0.3, 0.7, 1}, {0.35, 0.85, 0.85}, {0.5, 0.85, 0.4}}
+	kernels     []kernelDef
+	imageNames  []string
 	kernelColor = rgb{0.85, 0.45, 0.9}
 	feedColors  = map[string]rgb{
 		"lobste.rs": {0.9, 0.3, 0.3}, "HN": {1, 0.6, 0.2}, "r/programming": {0.4, 0.75, 1}, "r/linux": {1, 0.85, 0.3},
@@ -104,9 +94,35 @@ func now() float64 { return float64(time.Now().UnixNano()) / 1e9 }
 
 var numCPU = 1
 
+func loadPlatforms() {
+	cmd := exec.Command("python3", "scripts/distro.py", "platform-json")
+	cmd.Dir = top
+	out, err := cmd.Output()
+	if err != nil {
+		panic(err)
+	}
+	var platforms []struct{ Name, Arch, Kernel string }
+	if err := json.Unmarshal(out, &platforms); err != nil {
+		panic(err)
+	}
+	for _, p := range platforms {
+		if !slices.Contains(pkgArches, p.Arch) {
+			pkgArches = append(pkgArches, p.Arch)
+			pkgNames = append(pkgNames, p.Arch)
+		}
+		if !slices.ContainsFunc(kernels, func(k kernelDef) bool { return k.Pkg == p.Kernel && k.Arch == p.Arch }) {
+			kernels = append(kernels, kernelDef{p.Name, p.Kernel, p.Arch})
+		}
+		imageNames = append(imageNames, "build/tinyhat-"+p.Name+".img")
+	}
+}
+
+func pkgColor(row int) rgb { return rowColors[row%len(rowColors)] }
+
 func main() {
 	top = findTop()
 	bdir = filepath.Join(top, "build")
+	loadPlatforms()
 	if n, err := strconv.Atoi(strings.TrimSpace(func() string { out, _ := exec.Command("nproc").Output(); return string(out) }())); err == nil {
 		numCPU = n
 	}
@@ -472,21 +488,6 @@ func (v *viewer) ticker(w float32, dt float32) {
 	}
 }
 
-func rpi4Line(snap *snapshot, i int) string {
-	state := "not checked yet"
-	for _, im := range snap.Images {
-		if filepath.Base(im.Name) == "tinyhat-rpi4.img" {
-			state = im.State
-		}
-	}
-	left := snap.Total[i] - snap.Done[i]
-	pkgs := fmt.Sprintf("all %d aarch64 packages up to date", snap.Total[i])
-	if left > 0 {
-		pkgs = fmt.Sprintf("waits for %d of %d aarch64 packages", left, snap.Total[i])
-	}
-	return fmt.Sprintf("rpi4: %s, plus the Raspberry Pi firmware and bootloader  |  tinyhat-rpi4.img %s", pkgs, state)
-}
-
 // archLine is the line of a package build row: NAME is what it is, A its kind (the jobs that belong to it)
 func archLine(name, a string, snap *snapshot, i int) string {
 	todo := snap.Todo[i]
@@ -584,7 +585,7 @@ func (v *viewer) hat(ox, oy, size float32, snap *snapshot, t, dt float64) {
 		c := rgb{0.9, 0.9, 0.9}
 		for n, a := range pkgArches {
 			if a == j.Arch {
-				c = pkgColors[n]
+				c = pkgColor(n)
 			}
 		}
 		colors = append(colors, c)
@@ -666,11 +667,7 @@ func (v *viewer) draw(w, h float32, t, dt float64) {
 		if len(snap.Goals) > 0 && !snap.Active[i] {
 			label += "  |  not part of this build"
 		}
-		v.bar(20, y, w-40, float64(snap.Done[i])/float64(snap.Total[i]), pkgColors[i], label)
-		if a == "aarch64" {
-			y += 26
-			v.bar(20, y, w-40, float64(snap.Done[i])/float64(snap.Total[i]), rpi4Color, rpi4Line(snap, i))
-		}
+		v.bar(20, y, w-40, float64(snap.Done[i])/float64(snap.Total[i]), pkgColor(i), label)
 	}
 	for i, kd := range kernels {
 		if i >= len(snap.Kernels) {
@@ -708,7 +705,7 @@ func (v *viewer) draw(w, h float32, t, dt float64) {
 		c := rgb{0.9, 0.9, 0.9}
 		for n, a := range pkgArches {
 			if a == j.Arch {
-				c = pkgColors[n]
+				c = pkgColor(n)
 			}
 		}
 		v.text(30, y, fmt.Sprintf("%-8s %-28s %3d min %02d s", j.Arch, j.Pkg, int(j.Secs)/60, int(j.Secs)%60), 13, c)
@@ -762,14 +759,19 @@ func (v *viewer) draw(w, h float32, t, dt float64) {
 	v.text(20, y, snap.Info, 13, rgb{0.8, 0.8, 0.6})
 	y += 30
 	v.text(20, y, "images", 15, accent)
-	for _, im := range snap.Images {
-		y += 20
+	for i, im := range snap.Images {
+		x := float32(30)
+		if i%2 == 0 {
+			y += 20
+		} else {
+			x = w/2 + 10
+		}
 		c, ok := map[string]rgb{"up to date": {0.5, 0.95, 0.5}, "outdated": {0.85, 0.65, 0.4}, "missing": {0.5, 0.5, 0.5},
 			"writing now": {0.95, 0.85, 0.5}}[im.State]
 		if !ok {
 			c = rgb{0.6, 0.6, 0.6}
 		}
-		v.text(30, y, fmt.Sprintf("%-22s %-12s %s", filepath.Base(im.Name), im.State, im.When), 13, c)
+		v.text(x, y, fmt.Sprintf("%-22s %-12s %s", filepath.Base(im.Name), im.State, im.When), 13, c)
 	}
 	y += 30
 	v.text(20, y, "log", 15, accent)
@@ -837,10 +839,10 @@ type imageRow struct {
 type snapshot struct {
 	Start            float64
 	Failed           bool
-	Done, Total, Run [pkgRows]int
-	Todo             [pkgRows][]string
+	Done, Total, Run []int
+	Todo             [][]string
 	// Active: the rows that the running build works on (what the running ninja was asked for)
-	Active [pkgRows]bool
+	Active []bool
 	// Goals: what the running ninja was asked for, like build/pkg/group/cross
 	Goals []string
 	// Failures: package builds that failed in this run; Recent: the last ones built in this run, newest first
@@ -1075,7 +1077,8 @@ func countObjects(dir string) int {
 var dryRe = regexp.MustCompile(`(?m)^\[\d+/\d+\] (\S+)`)
 
 func (s *sampler) sample() *snapshot {
-	snap := &snapshot{}
+	rows := len(pkgArches)
+	snap := &snapshot{Done: make([]int, rows), Total: make([]int, rows), Run: make([]int, rows), Todo: make([][]string, rows), Active: make([]bool, rows)}
 	for line := range strings.SplitSeq(readFile("/proc/stat"), "\n") {
 		f := strings.Fields(line)
 		if len(f) > 4 && f[0] == "cpu" {

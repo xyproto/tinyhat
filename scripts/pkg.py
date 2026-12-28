@@ -23,17 +23,14 @@ TOP = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # built here
 ARCH_SOURCES = {
     "aarch64": {
-        "mirrors": os.environ.get("ALARM_MIRRORS", "http://dk.mirror.archlinuxarm.org/aarch64 "
-                                  "http://de4.mirror.archlinuxarm.org/aarch64 "
-                                  "http://fr.mirror.archlinuxarm.org/aarch64").split(),
+        "mirrors": os.environ.get("ALARM_MIRRORS", "").split() or distro.section("arch_mirrors")["aarch64"],
         "repos": ["core", "extra", "alarm"],
         "dbdir": os.path.join(TOP, "vendor", "db", "aarch64"),
         "vendordir": os.path.join(TOP, "vendor", "archlinuxarm"),
         "any_from": "x86_64",
     },
     "x86_64": {
-        "mirrors": os.environ.get("ARCH_MIRRORS", "https://geo.mirror.pkgbuild.com "
-                                  "https://mirrors.kernel.org/archlinux").split(),
+        "mirrors": os.environ.get("ARCH_MIRRORS", "").split() or distro.section("arch_mirrors")["x86_64"],
         "layout": "{repo}/os/x86_64",
         "archive": "https://archive.archlinux.org/packages",
         "repos": ["core", "extra"],

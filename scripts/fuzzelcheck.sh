@@ -3,7 +3,7 @@ main() {
 set -eu
 top=$(dirname "$(dirname "$(readlink -f "$0")")")
 root=
-for p in i486 i686 x86_64; do
+for p in $(python3 "$top/scripts/distro.py" platforms x86); do
   if [ -x "$top/build/rootfs-$p/usr/bin/fuzzel" ]; then
     root=$top/build/rootfs-$p
     break

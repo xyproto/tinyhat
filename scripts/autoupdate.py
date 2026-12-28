@@ -32,7 +32,7 @@ import pkg
 
 TOP = distro.TOP
 REPORT = os.path.join(TOP, "build", "autoupdate.md")
-ARCH_MIRROR = os.environ.get("ARCH_MIRROR", "https://geo.mirror.pkgbuild.com")
+ARCH_MIRROR = os.environ.get("ARCH_MIRROR") or distro.section("arch_mirrors")["x86_64"][0]
 ARCH_REPOS = ("core", "extra")
 ARCH_DB = os.path.join(TOP, "build", "cache", "archdb")
 FORBIDDEN_HOST = "gitlab.archlinux.org"

@@ -34,11 +34,10 @@ fi
 [ -b "$dev" ] || exit 0
 exec 9>/run/lock/tinyhat-automount
 flock 9
-host=0
+host=
 if findmnt -rn -S "$dev" >/dev/null; then
 	findmnt -rno TARGET -S "$dev" | grep -q '^/media/' && exit 0
-	findmnt -rno TARGET -S "$dev" | grep -qx /run/tinyhat/host || exit 0
-	host=1
+	host=$(findmnt -rno TARGET -S "$dev" | grep -m1 -xE '/run/tinyhat/(iso)?host') || exit 0
 fi
 type=$(blkid -o value -s TYPE "$dev")
 label=$(blkid -o value -s LABEL "$dev")
@@ -54,8 +53,8 @@ sr*) what=CD ;;
 */usb*) ;;
 *) what="Hard disk" ;;
 esac
-if [ "$host" = 1 ]; then
-	mkdir -p "$dir" && mount --bind /run/tinyhat/host "$dir" && notice "$what: $dir"
+if [ -n "$host" ]; then
+	mkdir -p "$dir" && mount --bind "$host" "$dir" && notice "$what: $dir"
 	exit 0
 fi
 uid=1000

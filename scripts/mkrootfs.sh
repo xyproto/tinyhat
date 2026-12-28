@@ -92,7 +92,9 @@ case $mode in
         grep -q '^Include = /etc/pacman.d/source-built.conf$' "$root/etc/tipi.conf"
         ;;
       x86_64 | x86_64_v3)
-        sed -i -E 's@^#(Server = https://(geo\.mirror\.pkgbuild\.com|mirrors\.kernel\.org/archlinux)/)@\1@' "$root/etc/pacman.d/mirrorlist"
+        python3 scripts/distro.py arch-mirrors x86_64 | while read -r mirror; do
+          sed -i "s@^#\(Server = $mirror/\)@\1@" "$root/etc/pacman.d/mirrorlist"
+        done
         grep -q '^Server' "$root/etc/pacman.d/mirrorlist"
         ;;
       *) grep -q '^Server' "$root/etc/pacman.d/mirrorlist" ;;

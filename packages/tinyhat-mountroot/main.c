@@ -1,5 +1,5 @@
 // tinyhat-mountroot is the /init of Tiny Hat's initramfs. It finds the boot medium (an XFS partition labeled TINYHAT,
-// or a CD with tinyhat/root.sfs on it), mounts the squashfs root file system (copied to RAM when there is room),
+// a CD with tinyhat/root.sfs on it, or the .iso file of one on another partition, like on a Ventoy stick), mounts the squashfs root file system (copied to RAM when there is room),
 // sets up persistence (a THDATA partition on the boot disk, or a save file on another disk) under an overlay, and
 // switches to the real root and its init. When something fails, it shows the guru meditation screen
 // (tinyhat-guru). Run as /run/initramfs/shutdown, it is the shutdown helper that systemd runs at power off.
@@ -46,8 +46,8 @@
 
 extern char **environ;
 
-static int quiet;
-static char dev[PATH_MAX], disk[NAME_MAX + 1];
+static int quiet, splash = 1;
+static char dev[PATH_MAX], medium[PATH_MAX], disk[NAME_MAX + 1];
 static const char *where = "";
 
 static void guru(const char *what, int retry);
@@ -262,7 +262,7 @@ static int mounted(const char *target)
 }
 
 // loop_setup attaches a file to a free loop device, and returns the loop device, open
-static int loop_setup(const char *file, int ro, char *name, size_t n)
+static int loop_setup(const char *file, int ro, int keep, char *name, size_t n)
 {
 	int ctl = open("/dev/loop-control", O_RDWR | O_CLOEXEC);
 	if (ctl < 0)
@@ -286,7 +286,7 @@ static int loop_setup(const char *file, int ro, char *name, size_t n)
 	struct loop_config cfg;
 	memset(&cfg, 0, sizeof cfg);
 	cfg.fd = f;
-	cfg.info.lo_flags = LO_FLAGS_AUTOCLEAR | (ro ? LO_FLAGS_READ_ONLY : 0);
+	cfg.info.lo_flags = (keep ? 0 : LO_FLAGS_AUTOCLEAR) | (ro ? LO_FLAGS_READ_ONLY : 0);
 	snprintf((char *)cfg.info.lo_file_name, sizeof cfg.info.lo_file_name, "%s", file);
 	int rc = ioctl(l, LOOP_CONFIGURE, &cfg);
 	int e = errno;
@@ -306,7 +306,7 @@ static int mount_loop(const char *file, const char *dir, const char *fstype, con
 {
 	int ro = !strcmp(opts, "ro") || starts(opts, "ro,");
 	char name[64];
-	int l = loop_setup(file, ro, name, sizeof name);
+	int l = loop_setup(file, ro, 0, name, sizeof name);
 	if (l < 0)
 		return -1;
 	int rc = do_mount(name, dir, fstype, opts);
@@ -434,13 +434,23 @@ static int skipped_disk(const char *n, int cd_too)
 	return starts(n, "loop") || starts(n, "ram") || starts(n, "zram") || starts(n, "fd") || (cd_too && starts(n, "sr"));
 }
 
-static int try_cd(const char *n, char *out, size_t size)
+static int iso_matches(const char *path, const char *uuid)
 {
-	char d[PATH_MAX], id[5];
+	char b[2048], u[40];
+	if (!read_at(path, 32768, b, sizeof b) || memcmp(b + 1, "CD001", 5))
+		return 0;
+	const char *t = b + 830;
+	snprintf(u, sizeof u, "%.4s-%.2s-%.2s-%.2s-%.2s-%.2s-%.2s", t, t + 4, t + 6, t + 8, t + 10, t + 12, t + 14);
+	return !uuid || !uuid[0] || !strcmp(u, uuid);
+}
+
+static int try_cd(const char *n, const char *uuid, char *out, size_t size)
+{
+	char d[PATH_MAX];
 	if (skipped_disk(n, 0))
 		return 0;
 	snprintf(d, sizeof d, "/dev/%s", n);
-	if (!is_block(d) || !read_at(d, 32769, id, 5) || memcmp(id, "CD001", 5))
+	if (!is_block(d) || !iso_matches(d, uuid))
 		return 0;
 	mkdir_all("/run/tinyhat/boot");
 	if (do_mount(d, "/run/tinyhat/boot", "iso9660", "ro") != 0)
@@ -454,7 +464,7 @@ static int try_cd(const char *n, char *out, size_t size)
 }
 
 // find_cd finds a CD (an ISO 9660 file system) with tinyhat/root.sfs on it, and leaves it mounted at /run/tinyhat/boot
-static void find_cd(char *out, size_t n)
+static void find_cd(const char *uuid, char *out, size_t n)
 {
 	struct dirent **list;
 	int count = list_dir("/sys/block", &list);
@@ -462,7 +472,7 @@ static void find_cd(char *out, size_t n)
 	for (int pass = 0; pass < 2 && !out[0]; pass++)
 		for (int i = 0; i < count && !out[0]; i++)
 			if (starts(list[i]->d_name, "sr") == !pass)
-				try_cd(list[i]->d_name, out, n);
+				try_cd(list[i]->d_name, uuid, out, n);
 	free_list(list, count);
 }
 
@@ -484,6 +494,99 @@ static int removable(const char *d)
 }
 
 // is_tinyhat_disk tells if the disk has the MBR disk id of a Tiny Hat image
+static int try_iso(const char *dir, int depth, const char *uuid, char *out, size_t n)
+{
+	struct dirent **list;
+	int count = list_dir(dir, &list), found = 0;
+	for (int pass = 0; pass < 2 && !found; pass++)
+		for (int i = 0; i < count && !found; i++) {
+			const char *name = list[i]->d_name, *dot = strrchr(name, '.');
+			char p[PATH_MAX], loop[64];
+			struct stat st;
+			if (name[0] == '.' || name[0] == '$' || snprintf(p, sizeof p, "%s/%s", dir, name) >= (int)sizeof p ||
+			    lstat(p, &st) != 0)
+				continue;
+			if (pass && depth > 0 && S_ISDIR(st.st_mode))
+				found = try_iso(p, depth - 1, uuid, out, n);
+			if (pass || !S_ISREG(st.st_mode) || !dot || strcasecmp(dot, ".iso") || !iso_matches(p, uuid))
+				continue;
+			int l = loop_setup(p, 1, 1, loop, sizeof loop);
+			if (l < 0)
+				continue;
+			mkdir_all("/run/tinyhat/boot");
+			if (do_mount(loop, "/run/tinyhat/boot", "iso9660", "ro") == 0) {
+				found = exists("/run/tinyhat/boot/tinyhat/root.sfs");
+				if (!found)
+					umount("/run/tinyhat/boot");
+			}
+			if (found)
+				snprintf(out, n, "%s", loop);
+			else
+				ioctl(l, LOOP_CLR_FD, 0);
+			close(l);
+		}
+	free_list(list, count);
+	return found;
+}
+
+static int try_iso_partition(const char *name, int depth, const char *uuid, char *out, size_t n)
+{
+	static const char host[] = "/run/tinyhat/isohost";
+	static const char *const types[][3] = {
+		{ "exfat", "exfat", "ro" },
+		{ "vfat", "vfat", "ro,iocharset=iso8859-1,utf8" },
+		{ "ntfs", "ntfs3", "ro" },
+		{ "ext4", "ext4", "ro,noload" },
+		{ "xfs", "xfs", "ro,norecovery" },
+	};
+	char d[PATH_MAX];
+	snprintf(d, sizeof d, "/dev/%s", name);
+	const char *type = is_block(d) ? fs_type(d) : "";
+	for (size_t i = 0; i < sizeof types / sizeof *types; i++) {
+		if (strcmp(type, types[i][0]))
+			continue;
+		mkdir_all(host);
+		if (do_mount(d, host, types[i][1], types[i][2]) != 0)
+			return 0;
+		if (try_iso(host, depth, uuid, out, n)) {
+			snprintf(medium, sizeof medium, "%s", d);
+			return 1;
+		}
+		umount2(host, MNT_DETACH);
+	}
+	return 0;
+}
+
+static void find_iso(const char *uuid, int all, int restart, char *out, size_t n)
+{
+	static char seen[128][32];
+	static int nseen;
+	struct dirent **list;
+	int count = list_dir("/sys/class/block", &list);
+	if (restart)
+		nseen = 0;
+	out[0] = 0;
+	for (int i = 0; i < count && !out[0] && nseen < 128; i++) {
+		const char *name = list[i]->d_name;
+		char p[PATH_MAX], r[PATH_MAX];
+		int known = skipped_disk(name, 1);
+		for (int j = 0; j < nseen && !known; j++)
+			known = !strcmp(seen[j], name);
+		if (known || strlen(name) >= sizeof seen[0])
+			continue;
+		snprintf(p, sizeof p, "/sys/class/block/%s/partition", name);
+		int part = exists(p);
+		snprintf(p, sizeof p, part ? "/sys/class/block/%s/.." : "/sys/class/block/%s", name);
+		resolve(p, r, sizeof r);
+		int stick = removable(base_name(r));
+		if (!stick && !all)
+			continue;
+		strcpy(seen[nseen++], name);
+		try_iso_partition(name, stick ? 5 : 3, uuid, out, n);
+	}
+	free_list(list, count);
+}
+
 static int is_tinyhat_disk(const char *d)
 {
 	char p[PATH_MAX];
@@ -844,6 +947,16 @@ static void install_shutdown(void)
 }
 
 // reboot_now syncs and reboots, halts or powers off
+static void start_splash(void)
+{
+	glob_t cards;
+	if (!quiet || !splash || glob("/dev/dri/card*", 0, NULL, &cards))
+		return;
+	char *args[] = { "/bin/tinyhat-splash", NULL };
+	globfree(&cards);
+	run_cmd(args, NULL, NULL, NULL, 0, 0);
+}
+
 static void reboot_now(unsigned int cmd)
 {
 	sync();
@@ -1645,7 +1758,7 @@ int main(int argc, char **argv)
 
 	char label[64] = "TINYHAT", uuid[40] = "", init[PATH_MAX] = SYSTEMD, mode[32] = "stick";
 	const char *toram = "auto";
-	int persist = 1, reset = 0, splash = 1;
+	int persist = 1, reset = 0;
 	char *cmdline = read_string("/proc/cmdline");
 	for (char *save = NULL, *arg = strtok_r(cmdline, " \t\n", &save); arg; arg = strtok_r(NULL, " \t\n", &save)) {
 		char *v = strchr(arg, '=');
@@ -1674,32 +1787,39 @@ int main(int argc, char **argv)
 	}
 	free(cmdline);
 	load_modules();
-	if (quiet) {
-		glob_t cards;
-		if (splash && !glob("/dev/dri/card*", 0, NULL, &cards)) {
-			char *args[] = { "/bin/tinyhat-splash", NULL };
-			globfree(&cards);
-			run_cmd(args, NULL, NULL, NULL, 0, 0);
-		}
-	}
+	start_splash();
 	if (strcmp(init, SYSTEMD))
 		write_file("/proc/sys/kernel/ctrl-alt-del", "1\n");
 
 	// The boot medium: wait up to 30 seconds for it, then tell, and wait again
-	for (long started = uptime_s(), deadline = started + 30;; msleep(200)) {
-		find_label(label, uptime_s() < started + 10 ? uuid : NULL, NULL, dev, sizeof dev);
+	int from_iso = !uuid[0] || strlen(uuid) == 22;
+	for (long started = uptime_s(), deadline = started + 30, any = 0, restart = 0;; msleep(200)) {
+		long waited = uptime_s() - started;
+		if (!any && waited >= 10)
+			any = restart = 1;
+		find_label(label, any ? NULL : uuid, NULL, dev, sizeof dev);
 		if (dev[0])
 			break;
-		find_cd(dev, sizeof dev);
+		find_cd(any ? NULL : uuid, dev, sizeof dev);
 		if (dev[0])
 			break;
+		if (from_iso && waited >= 2) {
+			find_iso(any ? NULL : uuid, waited >= 6, restart, dev, sizeof dev);
+			restart = 0;
+			if (dev[0])
+				break;
+		}
 		if (uptime_s() >= deadline) {
 			char msg[256];
-			snprintf(msg, sizeof msg, "no bootable partition, USB stick or CDROM labeled %s found", label);
+			snprintf(msg, sizeof msg, "no partition, USB stick, CDROM or ISO file with %s was found", label);
 			guru(msg, 1);
+			start_splash();
 			deadline = uptime_s() + 30;
+			restart = 1;
 		}
 	}
+	if (!medium[0])
+		snprintf(medium, sizeof medium, "%s", dev);
 	static const char *const dirs[] = { "/run/tinyhat/boot", "/run/tinyhat/lower", "/run/tinyhat/rw",
 		"/run/tinyhat/data", "/run/tinyhat/host", "/newroot" };
 	for (size_t i = 0; i < sizeof dirs / sizeof *dirs; i++)
@@ -1849,7 +1969,7 @@ int main(int argc, char **argv)
 	snprintf(p, sizeof p, "%s\n", dev);
 	write_file("/run/tinyhat/bootdev", p);
 	if (!exists("/run/tinyhat/toram"))
-		watch_boot_disk(dev);
+		watch_boot_disk(medium);
 	if (strcmp(init, SYSTEMD)) {
 		printf("\033[?25h");
 		fflush(stdout);

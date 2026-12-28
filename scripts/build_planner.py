@@ -19,7 +19,7 @@ RUNS_BUILDS = ["bash"]
 FILES_CACHE = os.path.join(TOP, "build", "cache", "files")
 PKGCONF = distro.packages()
 TABLES = distro.tables()
-ARCHES = ("i486", "i686", "x86_64", "aarch64")
+ARCHES = tuple(dict.fromkeys(pkg.LIKE.get(p["arch"], p["arch"]) for p in distro.section("platform").values()))
 ENV_ONLY = {"python", "perl", "ruby", "nodejs", "lua", "tcl", "glibc", "gcc", "gcc-libs", "binutils",
              "llvm", "llvm-libs", "clang", "compiler-rt", "rust", "go"}
 
@@ -728,7 +728,7 @@ def images_ninja(groups):
             print(f"build_planner.py: platform {name}: no " + " and no ".join(missing) + " yet, leaving its image out")
             continue
         ready[name] = p
-    x86 = [n for n, p in ready.items() if p["arch"] in ("i486", "i686", "x86_64", "x86_64_v3")]
+    x86 = [n for n in distro.platforms("x86") if n in ready]
     arm = [n for n, p in ready.items() if p["arch"] == "aarch64"]
     unknown = sorted(set(ready) - set(x86) - set(arm))
     if unknown:
