@@ -1,0 +1,11 @@
+[Unit]
+Description=Notice port scans
+After=nftables.service
+
+[Service]
+ExecStart=/usr/bin/tinyhat-guard --watch
+CapabilityBoundingSet=CAP_NET_ADMIN
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=multi-user.target

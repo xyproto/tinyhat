@@ -1,0 +1,26 @@
+pkgname = tinyhat-guard
+pkgver = 1.0.0
+pkgrel = 1
+pkgdesc = 'Block addresses that guess SSH passwords, and notice port scans'
+arch = i486 i686 x86_64 x86_64_v3 aarch64
+url = https://github.com/xyproto/tinyhat
+license = BSD-3-Clause
+depends = glibc nftables dropbear
+source = tinyhat-guard.c tinyhat-guard.service dropbear.conf tinyhat-guard-menu
+sha256sums = (
+    efeceadba4302501caf20439a926d05897a969b4ad556d56f1045f054087e698
+    344d87f9bf48fe2b30d4b02588a32be568f3f605e840dcc95de41c24b3af6e87
+    a5c990878cb7527a8407d63c32b606d1afa7437935c4d6d4d2352e0ac27c8862
+    faaa712aef3ef06c1ea4134856ae34913e706ad359b265ec2a93a9c1341a93f3
+)
+
+build {
+    $CC -std=gnu23 $CFLAGS -Wall -Wextra -o tinyhat-guard tinyhat-guard.c $LDFLAGS
+}
+
+package {
+    install -Dm755 tinyhat-guard "$pkgdir/usr/bin/tinyhat-guard"
+    install -Dm755 tinyhat-guard-menu "$pkgdir/usr/bin/tinyhat-guard-menu"
+    install -Dm644 tinyhat-guard.service "$pkgdir/usr/lib/systemd/system/tinyhat-guard.service"
+    install -Dm644 dropbear.conf "$pkgdir/usr/lib/systemd/system/dropbear.service.d/tinyhat-guard.conf"
+}

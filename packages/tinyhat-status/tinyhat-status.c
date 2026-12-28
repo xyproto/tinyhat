@@ -639,6 +639,76 @@ static int bluetooth(void)
 	return adapters ? up ? 1 + links : 0 : -1;
 }
 
+static void popup(char *const argv[])
+{
+	posix_spawn_file_actions_t fa;
+	posix_spawnattr_t attr;
+	sigset_t none;
+	pid_t pid;
+	sigemptyset(&none);
+	posix_spawn_file_actions_init(&fa);
+	posix_spawn_file_actions_addopen(&fa, STDOUT_FILENO, "/dev/null", O_WRONLY, 0);
+	posix_spawn_file_actions_addopen(&fa, STDERR_FILENO, "/dev/null", O_WRONLY, 0);
+	posix_spawnattr_init(&attr);
+	posix_spawnattr_setsigmask(&attr, &none);
+	posix_spawnattr_setflags(&attr, POSIX_SPAWN_SETSIGMASK);
+	if (!posix_spawnp(&pid, argv[0], &fa, &attr, argv, environ))
+		while (waitpid(pid, nullptr, 0) < 0 && errno == EINTR)
+			;
+	posix_spawn_file_actions_destroy(&fa);
+	posix_spawnattr_destroy(&attr);
+}
+
+static bool guard(char *text, size_t size)
+{
+	static time_t seen;
+	char newest[128] = "", who[64] = "", info[64] = "";
+	bool newssh = false;
+	int ssh = 0, scans = 0;
+	time_t latest = 0, now = time(nullptr);
+	auto d = opendir("/run/tinyhat-guard");
+	struct dirent *e;
+	if (!seen)
+		seen = now;
+	if (!d)
+		return false;
+	while ((e = readdir(d))) {
+		struct stat st;
+		bool isssh = !strncmp(e->d_name, "ssh-", 4);
+		if ((!isssh && strncmp(e->d_name, "scan-", 5)) || fstatat(dirfd(d), e->d_name, &st, 0) || st.st_mtime <= now)
+			continue;
+		*(isssh ? &ssh : &scans) += 1;
+		if (st.st_ctime >= latest) {
+			latest = st.st_ctime;
+			newssh = isssh;
+			snprintf(who, sizeof who, "%.48s", strchr(e->d_name, '-') + 1);
+			if (isssh) {
+				struct tm tm;
+				localtime_r(&st.st_mtime, &tm);
+				strftime(info, sizeof info, "Blocked until %H:%M", &tm);
+			} else
+				snprintf(info, sizeof info, "The firewall keeps the ports closed");
+			snprintf(newest, sizeof newest, isssh ? "%.48s is guessing SSH passwords" : "%.48s is scanning the ports", strchr(e->d_name, '-') + 1);
+		}
+	}
+	closedir(d);
+	if (!latest)
+		return false;
+	if (ssh + scans == 1)
+		snprintf(text, size, "A %s", newest);
+	else if (ssh && scans)
+		snprintf(text, size, "A %d guessing SSH passwords, %d scanning the ports", ssh, scans);
+	else
+		snprintf(text, size, "A %d addresses are %s", ssh + scans, ssh ? "guessing SSH passwords" : "scanning the ports");
+	if (latest > seen) {
+		seen = latest + 60;
+		char *argv[] = { "setsid", "-f", "tinyhat-achievement", "-w", "-t", "8", "-c",
+			newssh ? "Guessing SSH passwords" : "Scanning the ports", who, info, nullptr };
+		popup(argv);
+	}
+	return true;
+}
+
 static void add(char *line, size_t size, const char *item)
 {
 	size_t len = strlen(line);
@@ -671,6 +741,8 @@ static void status(char *line, size_t size, const char *rundir, bool cachedvolum
 		snprintf(item, sizeof item, "K %d %s", (*addr && online()) + 2 * atboot, *addr ? addr : "localhost");
 		add(line, size, item);
 	}
+	if (guard(item, sizeof item))
+		add(line, size, item);
 	char ip[64];
 	wifi(text, sizeof text, ip, sizeof ip);
 	if (*text) {

@@ -1,0 +1,43 @@
+#!/bin/sh
+dir=/run/tinyhat-guard
+list() {
+	now=$(date +%s)
+	for f in "$dir"/ssh-* "$dir"/scan-*; do
+		[ -f "$f" ] || continue
+		until=$(stat -c %Y "$f")
+		[ "$until" -gt "$now" ] || continue
+		read -r since blocked <"$f"
+		name=${f##*/}
+		case $name in
+		ssh-*)
+			if [ "$blocked" = 1 ]; then
+				echo "${name#ssh-}  guessed SSH passwords, blocked until $(date -d "@$until" +%H:%M)"
+			else
+				echo "${name#ssh-}  guessed SSH passwords at $(date -d "@$since" +%H:%M), not blocked"
+			fi
+			;;
+		scan-*) echo "${name#scan-}  scanned the ports at $(date -d "@$since" +%H:%M)" ;;
+		esac
+	done
+}
+lines=$(list)
+if [ -z "$lines" ]; then
+	tinyhat-status --refresh
+	exec tinyhat-notice "No addresses are blocked" 4
+fi
+if [ -z "${WAYLAND_DISPLAY-}" ] || [ "${1-}" = --list ]; then
+	printf '%s\n' "$lines"
+	exit
+fi
+width=$(printf '%s\n' "$lines" | wc -L)
+rows=$(printf '%s\n' "$lines" | wc -l)
+choice=$(printf '%s\n' "$lines" | fuzzel --dmenu --prompt "Unblock: " --width $((width + 2)) --lines "$((rows > 10 ? 10 : rows))") || exit 0
+addr=${choice%%  *}
+[ -n "$addr" ] || exit 0
+if tinyhat-root --why "Removing the block of $addr." tinyhat-guard --unblock "$addr"; then
+	text="$addr is not blocked"
+else
+	text="Could not unblock $addr"
+fi
+tinyhat-status --refresh
+exec tinyhat-notice "$text" 4
