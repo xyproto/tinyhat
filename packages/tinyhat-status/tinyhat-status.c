@@ -1,9 +1,11 @@
 #define _GNU_SOURCE
+#include <arpa/inet.h>
 #include <ctype.h>
 #include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <glob.h>
+#include <ifaddrs.h>
 #include <linux/netlink.h>
 #include <linux/rtnetlink.h>
 #include <poll.h>
@@ -270,7 +272,7 @@ static void wifi(char *out, size_t size, char *ip, size_t ipsize)
 	globfree(&g);
 }
 
-static bool online(void)
+static bool online(char *dev, size_t size)
 {
 	char line[256], iface[64], dest[64];
 	bool found = false;
@@ -283,19 +285,34 @@ static bool online(void)
 	f = found ? nullptr : fopen("/proc/net/ipv6_route", "r");
 	if (f) {
 		while (!found && fgets(line, sizeof line, f))
-			found = !strncmp(line, "00000000000000000000000000000000 00 ", 36) && !strstr(line, " lo\n");
+			found = !strncmp(line, "00000000000000000000000000000000 00 ", 36) && !strstr(line, " lo\n")
+				&& sscanf(strrchr(line, ' '), "%63s", iface) == 1;
 		fclose(f);
 	}
+	if (dev)
+		snprintf(dev, size, "%s", found ? iface : "");
 	return found;
 }
 
-static bool wifi_hardware(void)
+static bool netattr(const char *dev, const char *attr)
 {
-	glob_t g;
-	if (glob("/sys/class/ieee80211/*", 0, nullptr, &g))
-		return false;
-	globfree(&g);
-	return true;
+	char path[128];
+	snprintf(path, sizeof path, "/sys/class/net/%s/%s", dev, attr);
+	return !access(path, F_OK);
+}
+
+static void address(const char *dev, char *ip, size_t size)
+{
+	struct ifaddrs *all;
+	snprintf(ip, size, "-");
+	if (getifaddrs(&all))
+		return;
+	for (auto a = all; a; a = a->ifa_next)
+		if (a->ifa_addr && a->ifa_addr->sa_family == AF_INET && !strcmp(a->ifa_name, dev)) {
+			inet_ntop(AF_INET, &((struct sockaddr_in *)a->ifa_addr)->sin_addr, ip, size);
+			break;
+		}
+	freeifaddrs(all);
 }
 
 static void volumefile(char *path, size_t size)
@@ -738,19 +755,25 @@ static void status(char *line, size_t size, const char *rundir, bool cachedvolum
 	if (ssh) {
 		bool atboot = !access("/var/lib/tinyhat/ssh-at-boot", F_OK)
 			|| !access("/etc/systemd/system/multi-user.target.wants/dropbear.service", F_OK);
-		snprintf(item, sizeof item, "K %d %s", (*addr && online()) + 2 * atboot, *addr ? addr : "localhost");
+		snprintf(item, sizeof item, "K %d %s", (*addr && online(nullptr, 0)) + 2 * atboot, *addr ? addr : "localhost");
 		add(line, size, item);
 	}
 	if (guard(item, sizeof item))
 		add(line, size, item);
-	char ip[64];
-	wifi(text, sizeof text, ip, sizeof ip);
+	char ip[64], dev[64];
+	bool up = online(dev, sizeof dev), wireless = up && netattr(dev, "wireless");
+	*text = '\0';
+	if (!up || wireless || !netattr(dev, "device"))
+		wifi(text, sizeof text, ip, sizeof ip);
 	if (*text) {
-		snprintf(item, sizeof item, "W %d %s %s", online() ? 2 : 1, *ip ? ip : "-", text);
-		add(line, size, item);
-	} else if (wifi_hardware() && !online()) {
-		add(line, size, "W");
+		snprintf(item, sizeof item, "W %d %s %s", up ? 2 : 1, *ip ? ip : "-", text);
+	} else if (up) {
+		address(dev, ip, sizeof ip);
+		snprintf(item, sizeof item, "W %d %s %s", wireless ? 2 : 3, ip, dev);
+	} else {
+		snprintf(item, sizeof item, "W 0");
 	}
+	add(line, size, item);
 	char names[MAXBAT][BATNAME];
 	auto nbat = batteries(names);
 	if (nbat > 0) {
@@ -834,7 +857,7 @@ static void ntpsync(const char *rundir)
 	snprintf(stamp, sizeof stamp, "%s/tinyhat-ntp.stamp", rundir);
 	if (!stat(stamp, &st) && st.st_mtime <= now && now - st.st_mtime < 10)
 		return;
-	if (!online())
+	if (!online(nullptr, 0))
 		return;
 	auto f = fopen(stamp, "w");
 	if (f)

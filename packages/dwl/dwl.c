@@ -313,6 +313,7 @@ struct Monitor {
 	int sshx0, sshx1;
 	int guardx0, guardx1;
 	int wifix0, wifix1;
+	int notex0, notex1;
 	int padx0, padx1;
 	int clockx0, clockx1;
 	int quietx0, quietx1;
@@ -681,8 +682,8 @@ static int hotkeyclicked;
 static int hotkeyclick(double x, double y);
 
 static char stext[256];
-static char notice[128];
-static char timednotice[128];
+static char notice[512];
+static char timednotice[sizeof(notice)];
 static struct wl_event_source *noticetimer;
 static Client *closingclient;
 static struct {
@@ -4159,6 +4160,12 @@ iconpixel(int kind, int arg, double x, double y)
 		return fg;
 	}
 	case 'W':
+		if (arg == 3)
+			return (fabs(x - 0.575) < 0.18 && y >= 0.08 && y < 0.38) || (fabs(fabs(x - 0.575) - 0.335) < 0.18 && y >= 0.62 && y < 0.92)
+				|| (fabs(x - 0.575) < 0.04 && y >= 0.38 && y < 0.54) || (fabs(x - 0.575) < 0.375 && y >= 0.46 && y < 0.54)
+				|| (fabs(fabs(x - 0.575) - 0.335) < 0.04 && y >= 0.46 && y < 0.62) ? fg : 0;
+		if (!arg && (d = segdist(x, y, 0.2, 0.94, 0.95, 0.06)) < 0.12)
+			return d < 0.06 ? red : 0;
 		dx = x - 0.575;
 		dy = 0.86 - y;
 		d = hypot(dx, dy);
@@ -4244,7 +4251,7 @@ static void
 iconspan(Monitor *m, int kind, int *l, int *r)
 {
 	static struct { int s, l, r; } cache[128];
-	static const int args[] = { 0, 1, 2, 25, 50, 75, 100, 'c', 'm' };
+	static const int args[] = { 0, 1, 2, 3, 25, 50, 75, 100, 'c', 'm' };
 	int s = m->b.height * 5 / 8, w = iconpx(m, kind), k = kind & 127;
 	if (cache[k].s != s) {
 		cache[k].s = s;
@@ -4687,7 +4694,9 @@ statusitems(Monitor *m, int x, char *s, int draw)
 				case 'W': {
 					char ip[64] = "";
 					int n = 0;
-					if (*text && sscanf(text, "%*d %63s %n", ip, &n) == 1 && n > 0 && text[n])
+					if (atoi(text) == 3 && sscanf(text, "%*d %63s %n", ip, &n) == 1 && n > 0)
+						snprintf(t, sizeof(m->tips[0]), "Connected by cable (%s)", strcmp(ip, "-") ? ip : text + n);
+					else if (atoi(text) && sscanf(text, "%*d %63s %n", ip, &n) == 1 && n > 0 && text[n])
 						snprintf(t, sizeof(m->tips[0]), "Connected to %s (%s)%s", text + n,
 								strcmp(ip, "-") ? ip : "no address yet",
 								atoi(text) == 2 ? "" : ", no internet access");
@@ -6018,7 +6027,7 @@ doodleend(void)
 }
 
 static struct wlr_scene_buffer *tipnode;
-static char tipshown[128];
+static char tipshown[sizeof(notice)];
 
 void
 tipupdate(void)
@@ -6026,6 +6035,8 @@ tipupdate(void)
 	Monitor *m, *hm = NULL;
 	const char *text = NULL;
 	int ix0 = 0, ix1 = 0;
+	static char held[sizeof(notice)];
+	static int held0, held1;
 
 	wl_list_for_each(m, &mons, link) {
 		int cx;
@@ -6043,7 +6054,20 @@ tipupdate(void)
 				ix0 = m->tipx[i][0];
 				ix1 = m->tipx[i][1];
 			}
+		if (!text && !held[0] && cx >= m->notex0 && cx < m->notex1) {
+			snprintf(held, sizeof(held), "%s", notice);
+			held0 = m->notex0;
+			held1 = m->notex1;
+		}
+		if (!text && held[0] && cx >= held0 && cx < held1) {
+			hm = m;
+			text = held;
+			ix0 = held0;
+			ix1 = held1;
+		}
 	}
+	if (text != held)
+		held[0] = '\0';
 	if (voltip[0] && text && strstr(text, "% volume"))
 		text = voltip;
 	else if (!text || !strstr(text, "% volume"))
@@ -6059,19 +6083,43 @@ tipupdate(void)
 		return;
 	{
 		double s = hm->wlr_output->scale;
-		int pad = hm->lrpad / 2, tw = (int)drwl_font_getwidth(hm->drw, text);
-		int bw = tw + 2 * pad + 2, bh = hm->b.height, x, y;
+		enum { MaxLines = 8 };
+		static char lines[MaxLines][sizeof(notice)];
+		int n = 0, tw = 0, pad = hm->lrpad / 2, maxw = hm->b.width - 2 * pad - 2, bw, bh, x, y;
 		uint32_t scheme[3] = { colors[SchemeNorm][ColFg], colors[SchemeNorm][ColBg], colors[SchemeNorm][ColBorder] };
-		WallBuffer *b = wallbuffer(bw, bh, 0);
+		WallBuffer *b;
 		Drwl d = { 0 };
+		for (const char *t = text; *t && n < MaxLines; n++) {
+			size_t len = 0;
+			for (size_t i = 1; ; i++) {
+				if (t[i] && t[i] != ' ')
+					continue;
+				snprintf(lines[n], sizeof(lines[n]), "%.*s", (int)i, t);
+				if (len && (int)drwl_font_getwidth(hm->drw, lines[n]) > maxw)
+					break;
+				len = i;
+				if (!t[i])
+					break;
+			}
+			snprintf(lines[n], sizeof(lines[n]), "%.*s", (int)len, t);
+			tw = MAX(tw, (int)drwl_font_getwidth(hm->drw, lines[n]));
+			t += len;
+			while (*t == ' ')
+				t++;
+		}
+		bw = MIN(tw, maxw) + 2 * pad + 2;
+		bh = hm->b.height + (n - 1) * hm->drw->font->height;
+		b = wallbuffer(bw, bh, 0);
 		d.font = hm->drw->font;
 		drwl_setimage(&d, b->image);
 		drwl_setscheme(&d, (uint32_t[3]){ scheme[2], scheme[2], 0 });
 		drwl_rect(&d, 0, 0, bw, bh, 1, 0);
 		drwl_setscheme(&d, scheme);
-		drwl_text(&d, 1, 1, bw - 2, bh - 2, pad, text, 0);
+		drwl_rect(&d, 1, 1, bw - 2, bh - 2, 1, 1);
+		for (int i = 0; i < n; i++)
+			drwl_text(&d, 1, (bh - (n - 2 * i) * hm->drw->font->height) / 2, bw - 2, hm->drw->font->height, pad, lines[i], 0);
 		x = MAX(0, MIN((ix0 + ix1) / 2 - bw / 2, hm->b.width - bw));
-		y = topbar ? hm->b.height : (int)(hm->m.height * s) - 2 * hm->b.height;
+		y = topbar ? hm->b.height : (int)(hm->m.height * s) - hm->b.height - bh;
 		tipnode = wlr_scene_buffer_create(layers[LyrOverlay], &b->base);
 		wlr_buffer_drop(&b->base);
 		if (!tipnode)
@@ -6080,72 +6128,6 @@ tipupdate(void)
 		wlr_scene_node_set_position(&tipnode->node, hm->m.x + (int)(x / s), hm->m.y + (int)(y / s));
 		snprintf(tipshown, sizeof(tipshown), "%s", text);
 	}
-}
-
-static struct wlr_scene_buffer *noticenode;
-static char noticeshown[128];
-static Monitor *noticemon;
-
-static void
-longnotice(Monitor *m, const char *text)
-{
-	enum { MaxLines = 5 };
-	char lines[MaxLines][128];
-	int n = 0, bw = 0, pad = m->lrpad / 2, maxw = m->b.width - 4 * pad, bh, x, y;
-	double s = m->wlr_output->scale;
-	uint32_t scheme[3] = { colors[SchemeNorm][ColFg], colors[SchemeNorm][ColBg], colors[SchemeNorm][ColBorder] };
-	WallBuffer *b;
-	Drwl d = { 0 };
-
-	if (noticenode && noticemon == m && !strcmp(text, noticeshown))
-		return;
-	if (noticenode) {
-		wlr_scene_node_destroy(&noticenode->node);
-		noticenode = NULL;
-		noticeshown[0] = '\0';
-	}
-	if (!text[0])
-		return;
-	for (const char *t = text; *t && n < MaxLines; n++) {
-		size_t len = 0;
-		for (size_t i = 0; ; i++) {
-			if (t[i] && t[i] != ' ')
-				continue;
-			snprintf(lines[n], sizeof(lines[n]), "%.*s", (int)i, t);
-			if (len && (int)drwl_font_getwidth(m->drw, lines[n]) > maxw)
-				break;
-			len = i;
-			if (!t[i])
-				break;
-		}
-		snprintf(lines[n], sizeof(lines[n]), "%.*s", (int)len, t);
-		bw = MAX(bw, (int)drwl_font_getwidth(m->drw, lines[n]));
-		t += len;
-		while (*t == ' ')
-			t++;
-	}
-	bw = MIN(bw + 2 * pad + 2, m->b.width);
-	bh = n * m->drw->font->height + 2 * pad + 2;
-	b = wallbuffer(bw, bh, 0);
-	d.font = m->drw->font;
-	drwl_setimage(&d, b->image);
-	drwl_setscheme(&d, scheme);
-	drwl_rect(&d, 0, 0, bw, bh, 1, 1);
-	drwl_setscheme(&d, (uint32_t[3]){ scheme[2], scheme[2], 0 });
-	drwl_rect(&d, 0, 0, bw, bh, 0, 0);
-	drwl_setscheme(&d, scheme);
-	for (int i = 0; i < n; i++)
-		drwl_text(&d, 1, 1 + pad + i * m->drw->font->height, bw - 2, m->drw->font->height, pad, lines[i], 0);
-	x = (m->b.width - bw) / 2;
-	y = topbar ? m->b.height : (int)(m->m.height * s) - m->b.height - bh;
-	noticenode = wlr_scene_buffer_create(layers[LyrOverlay], &b->base);
-	wlr_buffer_drop(&b->base);
-	if (!noticenode)
-		return;
-	wlr_scene_buffer_set_dest_size(noticenode, (int)(bw / s + 0.5), (int)(bh / s + 0.5));
-	wlr_scene_node_set_position(&noticenode->node, m->m.x + (int)(x / s), m->m.y + (int)(y / s));
-	snprintf(noticeshown, sizeof(noticeshown), "%s", text);
-	noticemon = m;
 }
 
 static struct {
@@ -6936,11 +6918,8 @@ drawbar(Monitor *m)
 
 	if (m == selmon)
 		selmonsave(m);
-	if (!m->scene_buffer->node.enabled) {
-		if (m == selmon)
-			longnotice(m, "");
+	if (!m->scene_buffer->node.enabled)
 		return;
-	}
 	if (!(buf = bufmon(m)))
 		return;
 
@@ -6948,7 +6927,7 @@ drawbar(Monitor *m)
 	if (m == selmon) { /* status is only drawn on selected monitor */
 		drwl_setscheme(m->drw, colors[SchemeStatus]);
 		tw = statusw(m);
-		m->volx0 = m->volx1 = m->btx0 = m->btx1 = m->sshx0 = m->sshx1 = m->guardx0 = m->guardx1 = m->wifix0 = m->wifix1 = m->padx0 = m->padx1 = m->fanx0 = m->fanx1 = m->quietx0 = m->quietx1 = m->clockx0 = m->clockx1 = m->nlaunch = m->ntray = 0;
+		m->volx0 = m->volx1 = m->btx0 = m->btx1 = m->sshx0 = m->sshx1 = m->guardx0 = m->guardx1 = m->wifix0 = m->wifix1 = m->notex0 = m->notex1 = m->padx0 = m->padx1 = m->fanx0 = m->fanx1 = m->quietx0 = m->quietx1 = m->clockx0 = m->clockx1 = m->nlaunch = m->ntray = 0;
 		drwl_rect(m->drw, m->b.width - tw, 0, tw, m->b.height, 1, 1);
 		drawstext(m, m->b.width - tw, stext);
 	}
@@ -7002,18 +6981,18 @@ drawbar(Monitor *m)
 	x += w;
 
 	if ((w = m->b.width - tw - x) > m->b.height) {
-		int nw = notice[0] ? TEXTW(m, notice) : 0;
-		if (m == selmon)
-			longnotice(m, nw > w ? notice : "");
-		if (nw && nw <= w) {
+		if (notice[0]) {
+			int nw = TEXTW(m, notice);
+			if (nw - m->lrpad / 2 > w) {
+				m->notex0 = x;
+				m->notex1 = x + w;
+			}
 			drwl_setscheme(m->drw, colors[SchemeNorm]);
 			drwl_text(m->drw, x, 0, w, m->b.height, nw < w ? (w - nw) / 2 + m->lrpad / 2 : m->lrpad / 2, notice, 0);
 		} else {
 			drawtasks(m, x, w);
 		}
 	} else {
-		if (m == selmon)
-			longnotice(m, notice);
 		m->ntasks = 0;
 	}
 

@@ -1,6 +1,6 @@
 pkgname = dwl
 pkgver = 0.9
-pkgrel = 135
+pkgrel = 136
 pkgdesc = 'dwm for Wayland, with the Tiny Hat changes'
 arch = i486 i686 x86_64 x86_64_v3 aarch64
 url = https://codeberg.org/dwl/dwl
@@ -21,7 +21,7 @@ source = (
 # After changing dwl.c, drwl.h, ime.h, Makefile or config.h, run: makep -C packages/dwl --updsums
 sha256sums = (
     635c1c352c32f2e69d7acf95053ed6178e8614b51485f221bae78255b0bf3e3d
-    ace17c8f9fe734d486c106e40a4aa46c3278c5ee4642253b670bd3488a9677bf
+    99c74d86ab19af290c0fcd058eebdc03261c544eb5619848613e32e65986eef9
     517433b744d3085471079effc023c6e5a334ac75c554391f3c6d24ff13e16b4e
     710c1e5182062a5dd7e12366096dbd6c8a25b043e7d8db8b914472fc9ca095fd
     f0c7a21779bd42d3ba827af608641aee626a1dea28aaf124610ac1696ade4d33
@@ -37,9 +37,11 @@ prepare {
 
 build {
     cd dwl
-    local hat = $(string replace -r '^#' '' -- "$TINYHAT_THEME_HAT_COLOR")
-    local highlight = $(string replace -r '^#' '' -- "$TINYHAT_THEME_HAT_HIGHLIGHT_COLOR")
-    make PREFIX=/usr CC="$CC" CFLAGS="$CFLAGS -DHAT_COLOR=0x$hat -DHAT_HIGHLIGHT_COLOR=0x$highlight -O3 -DWLR_USE_UNSTABLE -std=c11"
+    local hat = ()
+    if defined TINYHAT_THEME_HAT_COLOR {
+        hat = -DHAT_COLOR=0x$(string replace -r '^#' '' -- "$TINYHAT_THEME_HAT_COLOR")
+    }
+    make PREFIX=/usr CC="$CC" CFLAGS="$CFLAGS $hat -O3 -DWLR_USE_UNSTABLE -std=c11"
 }
 
 package {
