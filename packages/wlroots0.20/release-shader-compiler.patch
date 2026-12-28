@@ -1,0 +1,11 @@
+--- a/render/gles2/renderer.c
++++ b/render/gles2/renderer.c
+@@ -677,6 +677,8 @@
+ 		renderer->shaders.tex_ext.pos_attrib = glGetAttribLocation(prog, "pos");
+ 	}
+ 
++	glReleaseShaderCompiler();
++
+ 	pop_gles2_debug(renderer);
+ 
+ 	wlr_egl_unset_current(renderer->egl);
