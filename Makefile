@@ -1,14 +1,14 @@
-VERSION := 1.0.13
+VERSION := 1.0.14
 
 UNAME := $(shell uname -s)
 
-.PHONY: help all img iso ova up sumcheck tinybuildcheck $(PLATFORMS) $(addsuffix _iso,$(PLATFORMS)) 486 686 64 64v3 arm64 dist dist_nosign dist86 dist86_nosign dist_full dist_full_nosign sign package check scriptcheck bump-patch bump-minor bump-major release verify packages cross orbiton aarch64packages x86_64packages fetch sources licenses lock lock-aarch64 lock-x86_64 lock-check autoupdate latest import srcinfo icons abicheck test compilers compilers_arm patchcheck sourcecheck fuzzelcheck tinyshellcheck run boottest qemutest $(addprefix boottest-,$(PLATFORMS)) status cleantest cleanchroot clean distclean FORCE
+.PHONY: help all img iso ova up sumcheck tinybuildcheck $(PLATFORMS) $(addsuffix _iso,$(PLATFORMS)) 486 686 64 64v3 arm64 dist dist_nosign dist86 dist86_nosign dist_full dist_full_nosign sign package check scriptcheck bump-patch bump-minor bump-major release verify packages cross orbiton aarch64packages x86_64packages fetch sources licenses lock lock-aarch64 lock-x86_64 lock-check autoupdate latest import srcinfo ccheck menucheck abicheck test compilers compilers_arm patchcheck sourcecheck fuzzelcheck tinyshellcheck run boottest qemutest $(addprefix boottest-,$(PLATFORMS)) status cleantest cleanchroot clean distclean FORCE
 
 ifeq ($(UNAME),Darwin)
 include mac/mac.mk
 else
 ifeq ($(MAKELEVEL),0)
-TOOL_GOALS := autoupdate latest import srcinfo icons abicheck lock lock-aarch64 lock-x86_64 lock-check sumcheck tinyshellcheck sourcecheck
+TOOL_GOALS := autoupdate latest import srcinfo ccheck menucheck abicheck lock lock-aarch64 lock-x86_64 lock-check sumcheck tinyshellcheck sourcecheck
 CHECK_GOALS := $(filter-out help status clean distclean cleantest cleanchroot,$(or $(MAKECMDGOALS),help))
 ifneq ($(CHECK_GOALS),)
 HOST_DEPS := bash git python rust
@@ -92,7 +92,7 @@ help:
 	$(call target,up,"after editing or upgrading packages: pkgrel$(comma) checksums$(comma) .SRCINFO$(comma) locks (PKG=\"a b\"$(comma) ALL=1)")
 	$(call target,package,"build one package: make package NAME=foo (ARCH=i486$(comma) x86_64$(comma) aarch64; x86_64 by default)")
 	$(call target,check,"the quick checks to run before a commit or push")
-	$(call target,test,"make check$(comma) plus the slower checks (lock$(comma) patches$(comma) sources$(comma) fuzzel)")
+	$(call target,test,"make check$(comma) plus the slower checks (patches$(comma) sources$(comma) fuzzel)")
 	$(call target,status,"show what still needs building")
 	@printf '\n$(C_GRP)Versions and releases$(C_OFF)\n'
 	$(call target,bump-patch,"$(VERSION) -> the next patch version (also bump-minor and bump-major)")
@@ -115,10 +115,11 @@ help:
 	$(call target,cross,"build the i486 pkgs of [image-orbiton] from TINYBUILDs$(comma) w/ the i486-cross toolchain")
 	$(call target,orbiton,"$(B)/tinyhat-orbiton.img with only GRUB$(comma) Linux and Orbiton$(comma) from those packages")
 	$(call target,sumcheck,"check the checksums of the files in the package directories")
-	$(call target,icons,"draw the Tiny Hat icon theme of tinyhat-desktop (packages/tinyhat-desktop/mkicons.py)")
+	$(call target,ccheck,"compile the C programs in the package directories$(comma) with warnings as errors")
+	$(call target,menucheck,"check that every menu entry gets into the images and has an icon")
 	$(call target,abicheck,"check that our libraries export what Arch's do (ARCH=x86_64 or aarch64)")
 	$(call target,lock,"update distro.lock")
-	$(call target,lock-check,"check that distro.lock is up to date")
+	$(call target,lock-check,"compare distro.lock with the newest packages of Arch Linux")
 	$(call target,lock-x86_64,"lock the prebuilt Arch Linux packages for the x86_64 image")
 	$(call target,autoupdate,"update TINYBUILDs to newer versions")
 	$(call target,latest,"list TINYBUILDs that are behind upstream (pkgctl version check)")
@@ -246,8 +247,11 @@ sumcheck:
 tinybuildcheck:
 	scripts/checktinybuilds.sh
 
-icons:
-	python3 packages/tinyhat-desktop/mkicons.py packages/tinyhat-desktop/root/usr/share/icons/tinyhat
+ccheck:
+	@scripts/ccheck.sh $(PKG)
+
+menucheck: $(filter vendor/src/pixelitos-icon-theme-%,$(SOURCES))
+	@scripts/menucheck.sh
 
 abicheck:
 	scripts/abicheck.sh $(or $(ARCH),x86_64)
@@ -279,9 +283,9 @@ package:
 	@test -n "$(NAME)" || { echo "usage: make package NAME=foo [ARCH=x86_64]" >&2; exit 1; }
 	scripts/rebuild.sh $(or $(ARCH),x86_64) $(NAME)
 
-check: sumcheck tinybuildcheck tinyshellcheck scriptcheck
+check: sumcheck tinybuildcheck tinyshellcheck scriptcheck menucheck ccheck
 
-test: check lock-check patchcheck sourcecheck fuzzelcheck
+test: check patchcheck sourcecheck fuzzelcheck
 
 scriptcheck:
 	@for f in packages/tinyhat-*/root/usr/bin/* scripts/*.sh; do head -1 "$$f" | grep -qE 'fish|tinyshell' || sh -n "$$f" || exit 1; done
