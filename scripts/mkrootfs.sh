@@ -164,8 +164,8 @@ for d in /usr/lib/modules/*/; do
   [ ! -d "$d" ] || [ -f "${d}modules.dep" ] || depmod "$(basename "$d")"
 done
 systemd-sysusers >/dev/null
+rm -f /usr/lib/udev/hwdb.d/20-OUI.hwdb /usr/lib/udev/hwdb.d/20-pci-vendor-model.hwdb
 systemd-hwdb update --usr
-rm -f /usr/lib/udev/hwdb.d/20-*.hwdb
 for d in /usr/share/fonts /usr/local/share/fonts; do
   [ ! -d "$d" ] || find "$d" -type d -exec sh -c '"'"'for d; do touch -m -d "@$(stat -c %Y "$d")" "$d"; done'"'"' sh {} +
 done
@@ -251,7 +251,7 @@ systemctl set-default multi-user.target
     fi
     flock "$(dirname "$sfs")" scripts/x86_64-tool.sh mksquashfs "$root" "$sfs" $comp -b 256K -noappend -quiet -no-progress \
       -xattrs-include '^security\.capability$' -pf "$sfs.caps" \
-      -wildcards -e 'dev/*' 'proc/*' 'sys/*' 'run/*' 'tmp/*'
+      -wildcards -e 'dev/*' 'proc/*' 'sys/*' 'run/*' 'tmp/*' 'usr/lib/udev/hwdb.d/20-*.hwdb'
     rm -f "$sfs.caps"
     ;;
   *)
