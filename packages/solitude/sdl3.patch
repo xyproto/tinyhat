@@ -1272,7 +1272,7 @@ diff -ruN a/utils/src/menu.rs b/utils/src/menu.rs
 +use sdl3::pixels::Color;
 +use sdl3::event::Event;
 +use sdl3::render::{Texture, RenderTarget, TextureCreator};
-+use sdl3::keyboard::{Keycode, Mod};
++use sdl3::keyboard::{Keycode, Mod, Scancode};
 +use sdl3::render::Canvas;
 +use sdl3::rect::Rect;
 +use sdl3::{EventSubsystem};
@@ -1291,7 +1291,8 @@ diff -ruN a/utils/src/menu.rs b/utils/src/menu.rs
              Event::MouseButtonUp { timestamp, window_id, ..} if self.current.is_some() => {
                  if let Some(j) = self.current {
 @@ -274,7 +274,9 @@
-                             scancode: None, 
+-                            scancode: None, 
++                            scancode: Some(Scancode::Unknown), 
                              repeat:false, 
                              timestamp:timestamp,
 -                            window_id:window_id

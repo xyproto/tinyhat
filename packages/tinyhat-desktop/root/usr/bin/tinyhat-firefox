@@ -252,7 +252,7 @@ wine_firefox() {
 		env="env WINEPREFIX=$WINEPREFIX"
 		home=${WINEPREFIX#"$HOME"/}
 	fi
-	case $id:$(uname -m) in win32:x86_64 | win32:aarch64) files='Program Files (x86)' ;; esac
+	case $id:$(uname -m) in win32:x86_64 | win32:aarch64 | esr45:x86_64) files='Program Files (x86)' ;; esac
 	exe=$WINEPREFIX/drive_c/$files/Mozilla\ Firefox/firefox.exe
 	if [ ! -f "$exe" ] || [ "$id" = esr45 ]; then
 		th_network
