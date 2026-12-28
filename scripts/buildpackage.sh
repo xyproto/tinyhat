@@ -180,6 +180,7 @@ if [ -n "$cross" ]; then
       ;;
   esac
 fi
+case $nobuild:$arch in --nobuild:i486 | --nobuild:i686) seed=$top/build/buildroot-x86_64 ;; esac
 case $(uname -m) in x86_64 | i?86) ;; *) personality= ;; esac
 rootarch=$arch
 [ -z "$cross" ] || rootarch=x86_64

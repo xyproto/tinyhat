@@ -264,7 +264,7 @@ compilers_arm: $(NINJA_DEPS)
 
 patchcheck: $(NINJA_DEPS)
 	$(NINJA) $(B)/.buildroot-x86_64 $(B)/.buildroot-aarch64
-	NINJA="$(NINJA)" scripts/patchcheck.sh $(PKG)
+	scripts/patchcheck.sh $(PKG)
 
 sourcecheck:
 	scripts/sourcecheck.sh

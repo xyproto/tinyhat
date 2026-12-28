@@ -37,15 +37,6 @@ check() {
     return 1
   fi
 }
-while IFS= read -r base; do
-  case " $(sed -n 's/^\tarch = //p' "$top/packages/$base/.SRCINFO" 2> /dev/null | tr '\n' ' ') " in
-    *" x86_64 "* | *" any "* | *" aarch64 "*) ;;
-    *)
-      (cd "$top" && { [ -n "${NINJA:-}" ] || make -s build/pkgs.ninja; } && ${NINJA:-ninja -f build/pkgs.ninja} build/.buildroot)
-      break
-      ;;
-  esac
-done < "$top/build/log/patchcheck.list"
 jobs=$(( $(nproc) / 2 ))
 [ "$jobs" -ge 1 ] || jobs=1
 rc=0
