@@ -460,6 +460,7 @@ static void setmaximized(Client *c, int maximized);
 static void client_set_maximized(Client *c, int maximized);
 static void taskhover(void);
 static void tipupdate(void);
+static int dothit(void);
 static void doodledraw(void);
 static void doodleend(void);
 static int doodleclassify(void);
@@ -682,6 +683,11 @@ static int hotkeyclicked;
 static int hotkeyclick(double x, double y);
 
 static char stext[256];
+enum { DotSize = 12, DotInset = 4, DotZone = 28 };
+static struct {
+	struct wlr_scene_buffer *node;
+	Client *c;
+} dot;
 static char notice[512];
 static char timednotice[sizeof(notice)];
 static struct wl_event_source *noticetimer;
@@ -2719,7 +2725,7 @@ buttonpress(struct wl_listener *listener, void *data)
 	struct wlr_surface *surface = NULL;
 	uint32_t mods;
 	Arg arg = {0};
-	Client *c = NULL;
+	Client *c = NULL, *grip = dothit() ? dot.c : NULL;
 	LayerSurface *l = NULL;
 	const Button *b;
 
@@ -2744,6 +2750,7 @@ buttonpress(struct wl_listener *listener, void *data)
 			return;
 		}
 		cursor_mode = CurPressed;
+		tipupdate();
 		selmon = xytomon(cursor->x, cursor->y);
 		if (locked)
 			break;
@@ -2809,12 +2816,10 @@ buttonpress(struct wl_listener *listener, void *data)
 					return;
 				}
 				if (selmon->padx1 > selmon->padx0 && cx >= selmon->padx0 && cx < selmon->padx1) {
-					if (event->button == BTN_LEFT)
+					if (event->button == BTN_LEFT || event->button == BTN_RIGHT)
 						toggleswapab();
-					else if (event->button == BTN_RIGHT)
-						spawn(&(Arg){.v = (const char *[]){ "tinyhat-gamepad", "--toggle", NULL }});
 					else if (event->button == BTN_MIDDLE)
-						spawn(&(Arg){.v = (const char *[]){ "tinyhat-gamepad", "--reset", NULL }});
+						spawn(&(Arg){.v = (const char *[]){ "tinyhat-gamepad", "--toggle", NULL }});
 					return;
 				}
 				for (i = 0; (event->button == BTN_LEFT || event->button == BTN_RIGHT) && i < (unsigned int)selmon->nlaunch; i++)
@@ -2923,6 +2928,10 @@ buttonpress(struct wl_listener *listener, void *data)
 			doodle.y0 = cursor->y;
 			return;
 		}
+		if (event->button == BTN_LEFT && !CLEANMASK(mods) && grip) {
+			movestart(grip, CurResize);
+			return;
+		}
 		for (b = buttons; b < END(buttons); b++) {
 			if (CLEANMASK(mods) == CLEANMASK(b->mod) && event->button == b->button && click == b->click && b->func) {
 				b->func((click == ClkTagBar && b->arg.i == 0) || click == ClkTitle || click == ClkTab ? &arg : &b->arg);
@@ -2940,6 +2949,7 @@ buttonpress(struct wl_listener *listener, void *data)
 		if (doodle.active) {
 			doodleend();
 			cursor_mode = CurNormal;
+			tipupdate();
 			return;
 		}
 		/* If you released any buttons, we exit interactive move/resize mode. */
@@ -2962,9 +2972,11 @@ buttonpress(struct wl_listener *listener, void *data)
 				resize(grabc, grabc->geom, 0);
 			}
 			grabc = NULL;
+			tipupdate();
 			return;
 		}
 		cursor_mode = CurNormal;
+		tipupdate();
 		break;
 	}
 	/* If the event wasn't handled by the compositor, notify the client with
@@ -4633,8 +4645,8 @@ padtip(Monitor *m, int x)
 	if (m->ntips >= (int)LENGTH(m->tips))
 		return;
 	snprintf(m->tips[m->ntips], sizeof(m->tips[0]), "%s", swapab
-		? "Reset A and B (currently swapped), right click to test"
-		: "Swap A and B (currently not swapped), right click to test");
+		? "Reset A and B (currently swapped), middle click to test"
+		: "Swap A and B (currently not swapped), middle click to test");
 	m->tipx[m->ntips][0] = x;
 	m->tipx[m->ntips][1] = x + iconw(m, 'J');
 	m->ntips++;
@@ -6026,6 +6038,73 @@ doodleend(void)
 	}
 }
 
+static void
+dothide(void)
+{
+	if (dot.node)
+		wlr_scene_node_destroy(&dot.node->node);
+	dot.node = NULL;
+	dot.c = NULL;
+}
+
+static void
+dotplace(void)
+{
+	wlr_scene_node_set_position(&dot.node->node,
+			dot.c->geom.x + dot.c->geom.width - (int)dot.c->bw - DotInset - DotSize,
+			dot.c->geom.y + dot.c->geom.height - (int)dot.c->bw - DotInset - DotSize);
+}
+
+static int
+dothit(void)
+{
+	return dot.node && hypot(cursor->x - (dot.node->node.x + DotSize / 2.0),
+			cursor->y - (dot.node->node.y + DotSize / 2.0)) <= DotSize / 2.0 + 3;
+}
+
+static void
+dotupdate(Client *c, struct wlr_surface *surface)
+{
+	enum { Scale = 4, Px = DotSize * Scale };
+	double right, bottom;
+	WallBuffer *b;
+
+	if (c && c->mon) {
+		right = c->geom.x + c->geom.width - (int)c->bw;
+		bottom = c->geom.y + c->geom.height - (int)c->bw;
+	}
+	if (!c || !c->mon || !surface || locked || seat->drag || active_constraint || client_is_unmanaged(c)
+			|| c->isfullscreen || c->ismaximized || c->mon->gameclient == c
+			|| c->geom.width < 4 * DotZone || c->geom.height < 3 * DotZone
+			|| cursor->x < right - DotZone || cursor->x >= right
+			|| cursor->y < bottom - DotZone || cursor->y >= bottom
+			|| wlr_xdg_popup_try_from_wlr_surface(surface)) {
+		dothide();
+		return;
+	}
+	if (!dot.node) {
+		b = wallbuffer(Px, Px, 0);
+		b->format = DRM_FORMAT_ARGB8888;
+		for (int y = 0; y < Px; y++) {
+			uint32_t *row = (uint32_t *)((char *)b->data + (size_t)y * b->stride);
+			for (int x = 0; x < Px; x++) {
+				double d = Px / 2.0 - hypot(x + 0.5 - Px / 2.0, y + 0.5 - Px / 2.0);
+				double cover = MAX(0, MIN(1, d)), white = MAX(0, MIN(1, d - Scale));
+				uint32_t v = (uint32_t)(255 * white), a = (uint32_t)(255 * (white + (1 - white) * cover * 0.6));
+				row[x] = a << 24 | v << 16 | v << 8 | v;
+			}
+		}
+		dot.node = wlr_scene_buffer_create(layers[LyrOverlay], &b->base);
+		wlr_buffer_drop(&b->base);
+		if (!dot.node)
+			return;
+		dot.node->point_accepts_input = doodlenoinput;
+		wlr_scene_buffer_set_dest_size(dot.node, DotSize, DotSize);
+	}
+	dot.c = c;
+	dotplace();
+}
+
 static struct wlr_scene_buffer *tipnode;
 static char tipshown[sizeof(notice)];
 
@@ -6072,6 +6151,8 @@ tipupdate(void)
 		text = voltip;
 	else if (!text || !strstr(text, "% volume"))
 		voltip[0] = '\0';
+	if (cursor_mode != CurNormal)
+		text = NULL;
 	if (text && tipnode && !strcmp(text, tipshown))
 		return;
 	if (tipnode) {
@@ -8731,6 +8812,14 @@ motionnotify(uint32_t time, struct wlr_input_device *device, double dx, double d
 	/* Find the client under the pointer and send the event along. */
 	xytonode(cursor->x, cursor->y, &surface, &c, &l, &sx, &sy);
 
+	if (cursor_mode == CurNormal || !dothit())
+		dotupdate(cursor_mode == CurNormal ? c : NULL, surface);
+	if (dothit()) {
+		wlr_cursor_set_xcursor(cursor, cursor_mgr, "se-resize");
+		pointerfocus(c, l, NULL, sx, sy, time);
+		return;
+	}
+
 	if (cursor_mode == CurPressed && !seat->drag
 			&& surface != seat->pointer_state.focused_surface
 			&& toplevel_from_wlr_surface(seat->pointer_state.focused_surface, &w, &focusedl) >= 0) {
@@ -8829,6 +8918,8 @@ movestart(Client *c, unsigned int mode)
 		wlr_cursor_set_xcursor(cursor, cursor_mgr, "all-scroll");
 		break;
 	case CurResize:
+		if (dot.c != grabc)
+			dothide();
 		grabc->issnapped = 0;
 		grabc->selfsized = 0;
 		if (grabc->ismaximized) {
@@ -9110,6 +9201,12 @@ resize(Client *c, struct wlr_box geo, int interact)
 	client_get_clip(c, &clip);
 	wlr_scene_subsurface_tree_set_clip(&c->scene_surface->node, &clip);
 	tabupdate(c, focustop(selmon));
+	if (c == dot.c) {
+		if (c->isfullscreen || c->ismaximized)
+			dothide();
+		else
+			dotplace();
+	}
 }
 
 void
@@ -10537,6 +10634,8 @@ unmapnotify(struct wl_listener *listener, void *data)
 		grabc = NULL;
 		wlr_scene_node_set_enabled(&snapframe->node, 0);
 	}
+	if (c == dot.c)
+		dothide();
 	if (c == focused_client)
 		focused_client = NULL;
 	if (c == tabdrag.c)
