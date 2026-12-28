@@ -144,7 +144,7 @@ server_busy() {
 sync_tree() {
 	step "copying the source tree to the build server"
 	ssh -o ConnectTimeout=20 build 'mkdir -p packagetest/tree' || die "cannot reach the build server (ssh build)"
-	rsync -a --checksum --no-times --delete --exclude=/build --exclude=/vendor --exclude=/.git \
+	rsync -a --checksum --no-times --delete --exclude=/build --exclude=/vendor --exclude=/work --exclude=/.git \
 		--exclude=/distro.lock --exclude=__pycache__ --exclude='*.core' ./ build:packagetest/tree/ || die "rsync to the build server failed"
 }
 
@@ -270,7 +270,7 @@ run_tests() {
 				;;
 			esac
 			echo "$out" | grep -E '^qemutest:' | grep -vE 'boot: (└|[0-9.]+m?s )|largest processes'
-			[ "$t" = emulated ] || startcheck_failures "build/qmt/tinyhat-$p-bios.serial"
+			[ "$t" = emulated ] || startcheck_failures "build/test/tinyhat-$p-bios/serial.log"
 		done
 		if [ -e "${img%.img}.iso" ]; then
 			step "test: tinyhat-$p.iso"

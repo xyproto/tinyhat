@@ -4,7 +4,7 @@ import functools, http.server, os, re, shutil, socket, subprocess, sys, threadin
 import distro
 
 TOP = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-QMT = os.path.join(TOP, "build", "qmt")
+TESTS = os.path.join(TOP, "build", "test")
 
 
 def monitor(sock, cmd):
@@ -218,19 +218,21 @@ def main():
     boot = "direct kernel" if k["dtb"] else "UEFI" if uefi or not k["x86"] else "BIOS"
     label = f"{os.path.basename(img)} ({boot})"
     tag = f"{os.path.basename(img)[:-4]}-{boot.split()[0].lower()}"
-    os.makedirs(QMT, exist_ok=True)
-    disk = os.path.join(QMT, f"{tag}.img")
-    sock = os.path.join(QMT, f"{tag}.mon")
-    serial = os.path.join(QMT, f"{tag}.serial")
-    shot = os.path.join(QMT, f"{tag}.ppm")
-    web = [os.path.join(QMT, f"{tag}-{name}.ppm") for name in ("search", "lobsters")]
+    work = os.path.join(TESTS, tag)
+    shutil.rmtree(work, ignore_errors=True)
+    os.makedirs(work)
+    disk = os.path.join(work, "disk.img")
+    sock = os.path.join(work, "monitor")
+    serial = os.path.join(work, "serial.log")
+    shot = os.path.join(work, "last.ppm")
+    web = [os.path.join(work, f"{name}.ppm") for name in ("search", "lobsters")]
     subprocess.run(["cp", "--sparse=always", "-f", img, disk], check=True)
     os.truncate(disk, (8 if install else 4) << 30)
     if not k["dtb"]:
         with open(disk, "rb") as f:
             f.seek(446 + 8)
             offset = int.from_bytes(f.read(4), "little") * 512
-        env = os.path.join(QMT, f"{tag}.grubenv")
+        env = os.path.join(work, "grubenv")
         block = "# GRUB Environment Block\nth_cmdline=tinyhat.keyboard=us\n"
         with open(env, "w") as f:
             f.write(block + "#" * (1024 - len(block)))
@@ -302,7 +304,7 @@ def main():
             subprocess.run(["magick", f, f[:-4] + ".png"])
     if ok:
         reached = "the start of the desktop session" if k["dtb"] else "the serial login prompt" if login_only else "the desktop"
-        print(f"qemutest: {label} reached {reached} in {up} s (screenshot and serial log in build/qmt)")
+        print(f"qemutest: {label} reached {reached} in {up} s (screenshot and serial log in build/test/{tag})")
         if k["machine"] == "raspi3b":
             log = open(serial, errors="replace").read()
             found = [d for d in ("Keyboard", "Mouse") if re.search(rf"input: QEMU QEMU USB {d}", log)]
@@ -372,7 +374,7 @@ def main():
                 print(f"qemutest: TinySurf found {results} DuckDuckGo results for \"tiny hat linux\" ({blue[0]} link pixels on screen)")
                 print(f"qemutest: TinySurf {'loaded' if lobsters else 'did not load'} {LOBSTERS} ({blue[1]} link pixels on screen)")
                 if results < 3 or not lobsters or min(blue) < 300:
-                    print("qemutest: TinySurf failed (screenshots in build/qmt)")
+                    print(f"qemutest: TinySurf failed (screenshots in build/test/{tag})")
                     for line in web_report[2]:
                         print("  " + line.strip())
                     ok = False
@@ -391,7 +393,11 @@ def main():
                 if not results or failed:
                     ok = False
     else:
-        print(f"qemutest: {label} did not reach the desktop within {limit} s (last screen in build/qmt)")
+        print(f"qemutest: {label} did not reach the desktop within {limit} s (last screen in build/test/{tag})")
+    if ok:
+        for f in os.listdir(work):
+            if f.startswith("disk"):
+                os.remove(os.path.join(work, f))
     sys.exit(0 if ok else 1)
 
 

@@ -292,8 +292,8 @@ scriptcheck:
 	@for f in *.sh scripts/*.sh scripts/rust-cross/* scripts/makeinfo-stub; do grep -qx 'main() {' "$$f" && [ "$$(tail -n 1 "$$f")" = 'main "$$@"; exit' ] || { echo "$$f: put the script body in main() { ... } and end with: main \"\$$@\"; exit (so that editing it cannot break a running build)" >&2; exit 1; }; done
 	@echo "shell scripts: ok"
 	@if [ -d $(B)/buildroot ] && grub=$$(python3 scripts/pkg.py repofile $(B)/repo i486 grub 2>/dev/null); then \
-		mkdir -p $(B)/qmt/gsc && bsdtar -xf "$$grub" -C $(B)/qmt/gsc usr/bin/grub-script-check && \
-		scripts/inbuildroot.sh $(B)/buildroot --bind $(CURDIR)/config /cfg --bind $(CURDIR)/$(B)/qmt/gsc /gsc /gsc/usr/bin/grub-script-check /cfg/grub.cfg; \
+		mkdir -p $(B)/test/gsc && bsdtar -xf "$$grub" -C $(B)/test/gsc usr/bin/grub-script-check && \
+		scripts/inbuildroot.sh $(B)/buildroot --bind $(CURDIR)/config /cfg --bind $(CURDIR)/$(B)/test/gsc /gsc /gsc/usr/bin/grub-script-check /cfg/grub.cfg; \
 	else grub-script-check config/grub.cfg; fi
 	@echo "grub.cfg: ok"
 	@python3 -c 'import ast, sys; [ast.parse(open(f).read(), f) for f in sys.argv[1:]]' scripts/*.py
@@ -393,7 +393,7 @@ qemutest:
 	$(MAKE) -j1 $(addprefix boottest-,$(filter-out rpi3 gpi1 rpi4 rpi5 rg351v,$(PLATFORMS)))
 
 cleantest:
-	rm -rf $(B)/qmt $(B)/test-usb.img
+	rm -rf $(B)/test $(B)/test-usb.img
 
 cleanchroot:
 	scripts/userns.sh rm -rf $(B)/chroot

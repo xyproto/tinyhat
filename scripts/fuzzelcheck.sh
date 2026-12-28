@@ -13,7 +13,7 @@ if [ -z "$root" ]; then
   echo "fuzzel: skipped (build an image first to check the config)"
   exit 0
 fi
-conf=$top/build/qmt/fuzzelcheck
+conf=$top/build/test/fuzzelcheck
 rm -rf "$conf"
 mkdir -p "$conf/fuzzel"
 cp "$top/packages/fuzzel/fuzzel.ini" "$conf/fuzzel/fuzzel.ini"

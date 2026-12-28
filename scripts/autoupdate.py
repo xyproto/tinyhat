@@ -190,8 +190,8 @@ def usable_sources(entries, report):
 
 
 def scratch():
-    """build/qmt, for temporary files that should not take RAM in /tmp."""
-    d = os.path.join(TOP, "build", "qmt")
+    """build/test, for temporary files that should not take RAM in /tmp."""
+    d = os.path.join(TOP, "build", "test")
     os.makedirs(d, exist_ok=True)
     return d
 
