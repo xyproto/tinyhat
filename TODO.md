@@ -3,13 +3,20 @@
 ### For 1.0.14
 
 - [ ] Check if DOSBox-X + fullscreen is more stable on rpi4 now, and fix it if not (issue #11).
+- [x] Show a notification in the status bar on port scans and SSH brute force attempts.
+- [x] Block addresses that brute force SSH, by default when the SSH server is running.
+
+### For 1.0.15
+
 - [ ] Add a `rg351pm` edition for the Anbernic RG351P and RG351M.
 - [ ] Add a `rk3566` edition for the Anbernic RG353, RG503 and RG ARC.
 - [ ] Add a `rg351mp` edition for the Anbernic RG351MP.
 - [ ] Build the Windows code in Wine with clang.
 - [ ] Support Chinese, Japanese and Korean, including the fonts and ScummVM.
-- [ ] Show a notification in the status bar on port scans and SSH brute force attempts.
-- [ ] Block addresses that brute force SSH, by default when the SSH server is running.
+
+### For 1.0.16
+
+- [ ] Let a running Tiny Hat system offer other PCs to boot Tiny Hat over the network with PXE.
 
 ### For a future release
 
