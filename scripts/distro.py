@@ -255,11 +255,10 @@ def platform_help():
 
 
 def theme_env(base):
-    """Shell exports of the theme for a package directory that sets theme = true in distro.toml, as TINYHAT_THEME_KEY."""
+    """The hat color for a package directory that sets theme = true in distro.toml, as TINYHAT_THEME_HAT_COLOR."""
     if not tables().get(base, {}).get("theme"):
         return ""
-    d = load()
-    return "".join(f"export TINYHAT_THEME_{k.upper()}={shlex.quote(str(d[k]))}\n" for k in THEME if k in d)
+    return f"export TINYHAT_THEME_HAT_COLOR={shlex.quote(load()['hat_color'])}\n"
 
 
 def main():
