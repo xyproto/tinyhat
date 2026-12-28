@@ -142,7 +142,11 @@ _native_clc {
 }
 
 _without_llvm {
-    local export PATH = $srcdir/build/src/compiler/clc $srcdir/build/src/compiler/spirv $srcdir/build/src/panfrost/clc $srcdir/build/src/asahi/clc $PATH
+    local export PATH = (
+        $srcdir/build/src/compiler/clc $srcdir/build/src/compiler/spirv $srcdir/build/src/panfrost/clc $srcdir/build/src/asahi/clc
+        $srcdir/native/src/compiler/clc $srcdir/native/src/compiler/spirv $srcdir/native/src/panfrost/clc $srcdir/native/src/asahi/clc
+        $PATH
+    )
     arch-meson $args[2..] mesa-$_pkgver build-without-llvm --optimization 2 -D b_ndebug=true -D android-libbacktrace=disabled -D llvm=disabled -D amd-use-llvm=false -D draw-use-llvm=false \
         -D mesa-clc=system -D precomp-compiler=system -D gallium-drivers=$args[1] -D vulkan-drivers= -D vulkan-layers= -D freedreno-kmds=msm,virtio -D amdgpu-virtio=true \
         -D intel-virtio-experimental=true -D gallium-extra-hud=true -D gallium-va=disabled -D gallium-mediafoundation=disabled -D gallium-rusticl=false -D gles1=disabled \
