@@ -1667,20 +1667,24 @@
                                 : 0;
    struct itimerspec it = {0};
    if (ms) {
-@@ -1412,12 +2323,18 @@
+@@ -1412,12 +2323,23 @@
  static void shoulder(int i, int down);
  
  static int shoulder_key(int i) {
 -  return mode == IDLE &&
--         extra_key[i ? SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER
++  return mode == IDLE && !focus_menu &&
+          extra_key[i ? SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER
+                      : SDL_GAMEPAD_BUTTON_LEFT_SHOULDER];
+ }
+ 
++static int trigger_key(int i) {
 +  if (mode != IDLE)
 +    return 0;
 +  if (focus_menu)
 +    return i ? KEY_PAGEDOWN : KEY_PAGEUP;
-+  return extra_key[i ? SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER
-                      : SDL_GAMEPAD_BUTTON_LEFT_SHOULDER];
- }
- 
++  return extra_key[i ? PAD_R2 : PAD_L2];
++}
++
  static void tick(void) {
 +  if (hint && now_ms() >= hint_until)
 +    close_overlay();
@@ -1688,7 +1692,7 @@
    if (chord_role >= 0 && now_ms() >= chord_at)
      chord_flush();
    if (close_pid && now_ms() >= close_at) {
-@@ -1428,6 +2345,11 @@
+@@ -1428,6 +2350,11 @@
    if (mode == KEYS) {
      int dir = held_dir();
      uint64_t t = now_ms();
@@ -1700,7 +1704,7 @@
      if (dir < 0) {
        repeat_dir = -1;
      } else if (dir != repeat_dir) {
-@@ -1440,18 +2362,19 @@
+@@ -1440,18 +2367,19 @@
      }
      return;
    }
@@ -1728,7 +1732,7 @@
      zwlr_virtual_pointer_v1_motion(vpointer, (uint32_t)now_ms(),
                                     wl_fixed_from_double(dx * v),
                                     wl_fixed_from_double(dy * v));
-@@ -1459,9 +2382,11 @@
+@@ -1459,9 +2387,11 @@
    } else {
      speed_ramp = 0;
    }
@@ -1741,7 +1745,7 @@
          t >= shoulder_at[i]) {
        shoulder_at[i] = t + 90;
        scroll_steps(i ? 1 : -1);
-@@ -1480,10 +2405,19 @@
+@@ -1480,10 +2410,19 @@
  }
  
  static void shoulder(int i, int down) {
@@ -1763,7 +1767,7 @@
               !shoulder_key(i) &&
               now_ms() < shoulder_at[i] && pointer_allowed() && vpointer) {
      scroll_steps(i ? 1 : -1);
-@@ -1498,6 +2432,29 @@
+@@ -1498,6 +2437,29 @@
    return NULL;
  }
  
@@ -1793,7 +1797,7 @@
  static void pad_added(SDL_JoystickID id) {
    if (npads >= MAXPADS || find_pad(id))
      return;
-@@ -1508,7 +2465,9 @@
+@@ -1508,7 +2470,9 @@
    memset(p, 0, sizeof *p);
    p->gp = gp;
    p->id = id;
@@ -1804,7 +1808,7 @@
    const char *path = SDL_GetGamepadPath(gp);
    if (path) {
      snprintf(p->path, sizeof p->path, "%s", path);
-@@ -1546,6 +2505,8 @@
+@@ -1546,6 +2510,8 @@
      p->role[RY] = SDL_GAMEPAD_BUTTON_WEST;
      p->role[RX] = SDL_GAMEPAD_BUTTON_NORTH;
    }
@@ -1813,7 +1817,7 @@
  }
  
  static void pad_removed(SDL_JoystickID id) {
-@@ -1561,10 +2522,7 @@
+@@ -1561,10 +2527,7 @@
      lx = ly = rx = ry = 0;
      start_down = back_down = combo = 0;
      shoulder_down[0] = shoulder_down[1] = 0;
@@ -1825,7 +1829,7 @@
      if (mode != IDLE)
        close_overlay();
      wl_display_flush(dpy);
-@@ -1581,6 +2539,47 @@
+@@ -1581,6 +2544,47 @@
  }
  
  static void button(pad *p, SDL_GamepadButton b, int down);
@@ -1873,7 +1877,7 @@
  
  static int keypad_bit(const unsigned long *bits, int code) {
    return (int)(bits[code / (8 * sizeof(long))] >> (code % (8 * sizeof(long))) &
-@@ -1712,6 +2711,19 @@
+@@ -1712,6 +2716,19 @@
  }
  
  static void button(pad *p, SDL_GamepadButton b, int down) {
@@ -1893,7 +1897,7 @@
    switch (b) {
    case SDL_GAMEPAD_BUTTON_DPAD_UP:
      dpad[0] = down;
-@@ -1733,19 +2745,32 @@
+@@ -1733,19 +2750,32 @@
      break;
    case SDL_GAMEPAD_BUTTON_LEFT_SHOULDER:
      shoulder(0, down);
@@ -1927,7 +1931,7 @@
      return;
    }
    if (combo) {
-@@ -1755,14 +2780,21 @@
+@@ -1755,14 +2785,21 @@
    }
    int role = role_of(p, b);
    if (b >= 0 && b < SDL_GAMEPAD_BUTTON_COUNT && !down && padkey_sent[b]) {
@@ -1941,7 +1945,7 @@
 +                                                     : extra_key[b];
 +  if (focus_menu && (b == SDL_GAMEPAD_BUTTON_LEFT_SHOULDER ||
 +                     b == SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER))
-+    extra = shoulder_key(b == SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER);
++    extra = 0;
 +  if (down && mode == IDLE && extra == KEY_KEYBOARD) {
 +    open_keys(0);
      return;
@@ -1955,7 +1959,7 @@
      return;
    }
    if (!p->gp && padkeys_active())
-@@ -1777,10 +2809,8 @@
+@@ -1777,10 +2814,8 @@
                 : role == RY                         ? KEY_SPACE
                 : role == RX                         ? KEY_F10
                                                      : 0;
@@ -1968,7 +1972,7 @@
      return;
    }
    if (!down) {
-@@ -1802,13 +2832,21 @@
+@@ -1802,13 +2837,21 @@
      else if ((role == RB || b == SDL_GAMEPAD_BUTTON_START) && menu_sel >= 0) {
        item it = items[menu_sel];
        close_overlay();
@@ -1992,7 +1996,7 @@
        load_items();
        menu_sel = -1;
        draw();
-@@ -1820,6 +2858,23 @@
+@@ -1820,6 +2863,23 @@
        open_keys(0);
      return;
    }
@@ -2016,7 +2020,7 @@
    if (mode == KEYS) {
      if (role == RB)
        press_selected_key();
-@@ -1852,6 +2907,7 @@
+@@ -1852,6 +2912,7 @@
    if (app_owns_pad())
      return;
    if (role == RY) {
@@ -2024,7 +2028,7 @@
      load_items();
      menu_sel = -1;
      open_overlay(MENU);
-@@ -1860,7 +2916,30 @@
+@@ -1860,7 +2921,30 @@
    }
  }
  
@@ -2056,7 +2060,7 @@
    float v = value / 32767.0f;
    switch (a) {
    case SDL_GAMEPAD_AXIS_LEFTX:
-@@ -1875,6 +2954,25 @@
+@@ -1875,6 +2959,25 @@
    case SDL_GAMEPAD_AXIS_RIGHTY:
      ry = v;
      break;
@@ -2068,8 +2072,8 @@
 +      top_button(2 + i, down);
 +    if (!down && padkey_sent[b]) {
 +      padkey_up(b);
-+    } else if (down && !p->trigger[i] && mode == IDLE && extra_key[b]) {
-+      padkey_down(b, extra_key[b]);
++    } else if (down && !p->trigger[i] && trigger_key(i)) {
++      padkey_down(b, trigger_key(i));
 +    } else if (p->handheld && !down && p->trigger[i] && !top_many) {
 +      take_control();
 +      control = SWITCHING;
@@ -2082,7 +2086,7 @@
    default:
      return;
    }
-@@ -1882,17 +2980,17 @@
+@@ -1882,17 +2985,17 @@
        (a == SDL_GAMEPAD_AXIS_LEFTX || a == SDL_GAMEPAD_AXIS_LEFTY))
      menu_aim(lx, ly);
    if (a == SDL_GAMEPAD_AXIS_LEFTX || a == SDL_GAMEPAD_AXIS_LEFTY) {
@@ -2108,7 +2112,7 @@
        stick_key = code;
      }
    }
-@@ -1916,9 +3014,12 @@
+@@ -1916,9 +3019,12 @@
          button(p, (SDL_GamepadButton)e.gbutton.button, e.gbutton.down);
        break;
      }
@@ -2123,7 +2127,7 @@
      default:
        break;
      }
-@@ -1958,6 +3059,87 @@
+@@ -1958,6 +3064,87 @@
  static const struct wl_registry_listener registry_listener = {
      .global = registry_global, .global_remove = registry_remove};
  
@@ -2211,7 +2215,7 @@
  static void setup_keyboard(void) {
    if (!keyboard_mgr || !seat || !keymap)
      return;
-@@ -1988,7 +3170,7 @@
+@@ -1988,7 +3175,7 @@
          if (e->len && !strcmp(e->name, "tinyhat-focus"))
            read_focus();
        } else {
@@ -2220,7 +2224,7 @@
        }
        p += sizeof *e + e->len;
      }
-@@ -2031,6 +3213,8 @@
+@@ -2031,6 +3218,8 @@
                      "virtual pointer or virtual keyboard support\n");
      return 1;
    }
@@ -2229,7 +2233,7 @@
    xkb = xkb_context_new(XKB_CONTEXT_NO_FLAGS);
    keymap_load();
    vpointer =
-@@ -2048,7 +3232,8 @@
+@@ -2048,7 +3237,8 @@
    notify_fd = inotify_init1(IN_NONBLOCK | IN_CLOEXEC);
    inotify_add_watch(notify_fd, "/dev/input", IN_CREATE | IN_DELETE | IN_ATTRIB);
    runtime_wd = inotify_add_watch(notify_fd, rt, IN_MOVED_TO | IN_CLOSE_WRITE);
@@ -2239,7 +2243,7 @@
    pump();
    keypad_scan();
    rearm();
-@@ -2061,12 +3246,17 @@
+@@ -2061,12 +3251,17 @@
      fds[nfds++] = (struct pollfd){.fd = notify_fd, .events = POLLIN};
      for (int i = 0; i < npads; i++)
        if (pads[i].fd >= 0)
@@ -2259,7 +2263,7 @@
      if (wl_display_flush(dpy) < 0 && errno != EAGAIN) {
        wl_display_cancel_read(dpy);
        break;
-@@ -2117,7 +3307,10 @@
+@@ -2117,7 +3312,10 @@
      for (int i = 3; i < keyfds; i++)
        if (fds[i].revents & (POLLIN | POLLERR | POLLHUP)) {
          char drain[1024];
@@ -2271,7 +2275,7 @@
            ;
          activity = 1;
        }
-@@ -2131,6 +3324,7 @@
+@@ -2131,6 +3329,7 @@
          tick();
      }
      keypad_grab();
