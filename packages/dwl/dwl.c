@@ -490,6 +490,7 @@ static void keypress(struct wl_listener *listener, void *data);
 static void keypressmod(struct wl_listener *listener, void *data);
 static int keyrepeat(void *data);
 static void killclient(const Arg *arg);
+static LayerSurface *launcher(void);
 static void locksession(struct wl_listener *listener, void *data);
 static void mapnotify(struct wl_listener *listener, void *data);
 static int isgame(Client *c);
@@ -8387,11 +8388,16 @@ void
 killclient(const Arg *arg)
 {
 	Client *sel = arg->v ? (Client *)arg->v : focustop(selmon);
+	LayerSurface *menu = arg->v ? NULL : launcher();
 	PendingKill *p;
 	long long now = nowms();
 	int game;
 	pid_t pid = 0;
 
+	if (menu) {
+		wlr_layer_surface_v1_destroy(menu->layer_surface);
+		return;
+	}
 	if (!sel)
 		return;
 	client_send_close(sel);
@@ -10205,8 +10211,8 @@ menunotice(void *data)
 	return 0;
 }
 
-static int
-launcheropen(void)
+static LayerSurface *
+launcher(void)
 {
 	Monitor *m;
 	LayerSurface *l;
@@ -10215,8 +10221,8 @@ launcheropen(void)
 		for (i = 0; i < 4; i++)
 			wl_list_for_each(l, &m->layers[i], link)
 				if (l->layer_surface->namespace && !strcmp(l->layer_surface->namespace, "launcher"))
-					return 1;
-	return 0;
+					return l;
+	return NULL;
 }
 
 static void
@@ -10267,7 +10273,7 @@ spawn(const Arg *arg)
 			|| (argv[1] && !strcmp(argv[1], "-c") && argv[2] && !strcmp(argv[2], "tinyhat-menu"));
 	if (plain || !strcmp(base ? base + 1 : argv[0], "tinyhat-menu")
 			|| (argv[1] && !strcmp(argv[1], "-c") && argv[2] && !strncmp(argv[2], "tinyhat-menu ", 13))) {
-		if (plain && !menupending && !launcheropen())
+		if (plain && !menupending && !launcher())
 			arg = selmon && TINY(selmon) ? &tinydirect : &direct;
 		padhelpoffer();
 		menupending = 1;
