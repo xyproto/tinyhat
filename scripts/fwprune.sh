@@ -17,6 +17,15 @@ declare -gA owners=(
     [bnx2]="bnx2"
     [bnx2x]="bnx2x"
     [ath10k]="ath10k_core"
+    ["ath10k/WCN3990"]="ath10k_snoc"
+    ["amdgpu/isp_*"]="amd_isp4*"
+    ["cirrus/cs35l41*"]="snd-hda-scodec-cs35l41*"
+    ["intel/dsp_fw_*"]="snd-soc-avs snd-soc-skl"
+    ["intel/ibt-*-pci.*"]="btintel_pcie"
+    ["hfi1_*"]="hfi1"
+    [ixp4xx]="ixp4xx_eth"
+    ["nvidia/tegra*"]="tegra-drm"
+    ["qca/*v[0-9][0-9]*"]="btqca"
     [ath11k]="ath11k"
     [ath12k]="ath12k"
     [rtw89]="rtw89_core"
@@ -75,6 +84,16 @@ for k in "${kernel[@]}"; do brcm+=("$k"/drivers/net/wireless/broadcom/brcm80211/
 if [ ${#brcm[@]} -gt 0 ] && ! modinfo -F alias "${brcm[@]}" | grep -q '^pci:'; then
     rm -f "$fw"/brcm/brcmfmac*-pcie* "$fw"/cypress/cyfmac*-pcie*
     echo "fwprune.sh: removed the PCIe firmware of brcmfmac, which is built without PCIe support in this image"
+fi
+
+if [ -d "$fw/updates/brcm" ]; then
+    for f in "$fw"/brcm/brcmfmac*-sdio* "$fw"/cypress/cyfmac*-sdio*; do
+        case ${f##*/} in
+            *mac43430* | *mac43436* | *mac43439* | *mac43455* | *mac43456*) ;;
+            *) rm -f "$f" ;;
+        esac
+    done
+    echo "fwprune.sh: removed the SDIO firmware of brcmfmac for chips that no Raspberry Pi has"
 fi
 
 find "$fw" -xtype l -delete
