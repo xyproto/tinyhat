@@ -17,7 +17,7 @@ flags = arch
 # https://github.com/silnrsi/graphite/releases/download/1.3.14/graphite2-1.3.14.sha256sum
 source = (
     "https://github.com/silnrsi/graphite/releases/download/$pkgver/graphite2-$pkgver.tgz"
-    gcc15.patch
+    missing-cstdint-include.patch
 )
 sha256sums = (
     c6bc8b4252724665297f7cad0c55897285c673f9b8e6db3522ace833593fe0b1
@@ -26,7 +26,7 @@ sha256sums = (
 
 prepare {
     cd graphite2-$pkgver
-    patch -Np1 -i ../gcc15.patch  # https://github.com/silnrsi/graphite/pull/97
+    patch -Np1 -i ../missing-cstdint-include.patch  # https://github.com/silnrsi/graphite/pull/97
     if test $CARCH = i486 {
         sed -i 's/add_definitions(-mfpmath=sse -msse2)//' src/CMakeLists.txt
         ! grep -q msse2 src/CMakeLists.txt

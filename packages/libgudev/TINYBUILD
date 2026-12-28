@@ -12,7 +12,7 @@ depends = glib2 glibc libgcc libsystemd
 makedepends = git glib2-devel glibc-locales meson systemd
 source = (
     "git+https://gitlab.gnome.org/GNOME/libgudev.git#tag=$pkgver"
-    libgudev-no-export-dynamic.patch
+    no-export-dynamic.patch
 )
 sha256sums = (
     89d780bf07ab4ae01deab1b31608c8774cf0ae1730827749ce93f84125293346
@@ -22,7 +22,7 @@ flags = arch
 
 prepare {
     cd libgudev
-    patch -Np1 -i ../libgudev-no-export-dynamic.patch
+    patch -Np1 -i ../no-export-dynamic.patch
 }
 
 build {

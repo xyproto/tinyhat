@@ -12,9 +12,9 @@ options = '!buildflags'
 source = (
     "$pkgname-$pkgver.tar.gz::https://github.com/xyproto/monkeyjumpgo/archive/refs/tags/v$pkgver.tar.gz"
     hotkeys.patch
-    bigboard.patch
-    scorewait.patch
-    smallscreens.patch
+    large-board-window.patch
+    score-status.patch
+    small-screens.patch
 )
 sha256sums = (
     3b5c0e9a24f11f5abfb807df9583fee98e97e6b6261574b5ce1a5e58d8dae7a6
@@ -28,9 +28,9 @@ options += network
 
 prepare {
     patch -d $pkgname-$pkgver -Np1 -i "$srcdir/hotkeys.patch"
-    patch -d $pkgname-$pkgver -Np1 -i "$srcdir/bigboard.patch"
-    patch -d $pkgname-$pkgver -Np1 -i "$srcdir/scorewait.patch"
-    patch -d $pkgname-$pkgver -Np1 -i "$srcdir/smallscreens.patch"
+    patch -d $pkgname-$pkgver -Np1 -i "$srcdir/large-board-window.patch"
+    patch -d $pkgname-$pkgver -Np1 -i "$srcdir/score-status.patch"
+    patch -d $pkgname-$pkgver -Np1 -i "$srcdir/small-screens.patch"
 }
 
 build {

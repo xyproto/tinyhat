@@ -12,7 +12,7 @@ makedepends = git python
 checkdepends = docbook-xml
 source = (
     "git+https://gitlab.gnome.org/GNOME/libxslt.git#tag=v$pkgver"
-    0001-runtest-Print-output-causing-failure.patch
+    runtest-print-failures.patch
 )
 b2sums = (
     5370da9c8febd177b3a19e7b2e443674277b5b8e6c88a7563b789fba1c1dbc1ddcfaab5732d42cd8145a57665ee00968e8a3a7e704b4d2f9dcd6eab0791480b3
@@ -23,7 +23,7 @@ flags = arch
 prepare {
     cd libxslt
     # Make test failures easier to fix
-    git apply -3 ../0001-runtest-Print-output-causing-failure.patch
+    git apply -3 ../runtest-print-failures.patch
     NOCONFIGURE=1 ./autogen.sh
 }
 

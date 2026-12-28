@@ -12,7 +12,7 @@ options = lto
 source = (
     "vice-$pkgver.tar.gz::https://sourceforge.net/projects/vice-emu/files/releases/vice-$pkgver.tar.gz/download"
     sdl3.patch
-    driverom.patch
+    quiet-missing-drive-roms.patch
 )
 sha256sums = (
     8e5bac18cbcb9f192380ad3ef881f8790f5b75c41d7b3da65d831985d864d6d1
@@ -23,7 +23,7 @@ sha256sums = (
 prepare {
     cd vice-$pkgver
     patch -p1 -i "$srcdir/sdl3.patch"
-    patch -p1 -i "$srcdir/driverom.patch"
+    patch -p1 -i "$srcdir/quiet-missing-drive-roms.patch"
     autoreconf -fi
     sed -i 's/^    fullscreen-toggle               <Alt>d$/    fullscreen-toggle               <Alt>Return/' data/hotkeys/hotkeys.vhk
     grep -q '^    fullscreen-toggle               <Alt>Return$' data/hotkeys/hotkeys.vhk

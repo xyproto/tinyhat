@@ -12,8 +12,8 @@ provides = libkeyutils.so
 backup = etc/request-key.conf
 source = (
     "git+https://git.kernel.org/pub/scm/linux/kernel/git/dhowells/keyutils.git#tag=v$pkgver?signed"
-    request-key.conf.patch
-    reproducible.patch
+    request-key-usr-bin-paths.patch
+    reproducible-build-date.patch
 )
 sha256sums = (
     fb172bd1100b07e5ea3f4ba899ca369fd25dcd0ccadee88bd162a8e431e78d26
@@ -30,9 +30,9 @@ flags = arch
 prepare {
     cd $pkgname
     # fix paths of binaries in /etc/request-key.conf
-    patch -Np0 -i ../request-key.conf.patch
+    patch -Np0 -i ../request-key-usr-bin-paths.patch
     # make keyutils reproducible
-    patch -Np1 -i ../reproducible.patch
+    patch -Np1 -i ../reproducible-build-date.patch
 }
 
 build {

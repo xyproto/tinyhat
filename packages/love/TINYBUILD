@@ -16,7 +16,7 @@ test $CARCH = i486 || depends += luajit
 flags = arch
 source = (
     "love::git+https://github.com/love2d/love#commit=$_commit"
-    love-openssl4.patch
+    openssl4.patch
 )
 sha512sums = (
     bd159069b1e5dac11110d877d7d64a6606cce63dd77d48c0b8b00f272a1bccf56af044a9f9fa52323696672a4d0bcafe7f6a8134b6056eee15c1b3d1eb4f573f
@@ -24,7 +24,7 @@ sha512sums = (
 )
 
 prepare {
-    patch -Np1 -d love -i "$srcdir/love-openssl4.patch"
+    patch -Np1 -d love -i "$srcdir/openssl4.patch"
     sed -i 's/^\([[:space:]]*highdpi = \)false,$/\1true,/' love/src/modules/love/boot.lua
     grep -q '^[[:space:]]*highdpi = true,$' love/src/modules/love/boot.lua
 }

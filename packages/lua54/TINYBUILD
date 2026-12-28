@@ -11,8 +11,8 @@ license = MIT
 options = '!emptydirs'
 source = (
     "https://www.lua.org/ftp/lua-$pkgver.tar.gz"
-    liblua.so.patch
-    paths.patch
+    shared-library.patch
+    usr-paths.patch
     lua.pc
     license-from-upstream
 )
@@ -26,8 +26,8 @@ sha256sums = (
 flags = arch
 
 prepare {
-    patch -d lua-$pkgver -p1 -i ../liblua.so.patch
-    patch -d lua-$pkgver -p1 -i ../paths.patch
+    patch -d lua-$pkgver -p1 -i ../shared-library.patch
+    patch -d lua-$pkgver -p1 -i ../usr-paths.patch
     cp -r lua-$pkgver lua++-$pkgver
     sed "s/%VER%/$_majorver/g;s/%REL%/$pkgver/g" lua.pc > lua-$pkgver/lua.pc
     sed "s/%VER%/$_majorver/g;s/%REL%/$pkgver/g;s/-llua/-llua++/g" lua.pc > lua++-$pkgver/lua.pc

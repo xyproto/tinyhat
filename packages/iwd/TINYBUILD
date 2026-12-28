@@ -12,11 +12,11 @@ optdepends = 'qrencode: for displaying QR code after DPP is started'
 flags = arch
 source = (
     https://www.kernel.org/pub/linux/network/wireless/iwd-$pkgver.tar.xz
-    0001-use-network-group-for-unprivileged-access.diff
-    0001-rrm-fix-stack-buffer-overflow-in-rrm_report_beacon_r.patch
-    0002-ie-fix-off-by-one-in-HE-Capabilities-Channel-Width-S.patch
-    0003-ft-fix-mde_equal-self-comparison-and-type-mismatch.patch
-    0004-ie-fix-uint8_t-underflow-in-FTE-sub-element-parser.patch
+    network-group-access.patch
+    rrm-beacon-report-overflow.patch
+    he-channel-width-off-by-one.patch
+    ft-mde-comparison.patch
+    fte-parser-underflow.patch
 )
 # https://mirrors.edge.kernel.org/pub/linux/network/wireless/sha256sums.asc
 sha256sums = (
@@ -35,14 +35,14 @@ prepare {
     # replace Debian "netdev" group with existing "network" group
     # for unprivileged access to iwd - avoid also log spam
     # https://gitlab.archlinux.org/archlinux/packaging/packages/iwd/-/issues/2 + #3
-    patch -Np1 -i ../0001-use-network-group-for-unprivileged-access.diff
+    patch -Np1 -i ../network-group-access.patch
 
     # fixes for https://www.openwall.com/lists/oss-security/2026/08/02/2
     # see https://github.com/abhinavagarwal07/iwd-security-poc/blob/main/patches/README.md
-    patch -Np1 -i ../0001-rrm-fix-stack-buffer-overflow-in-rrm_report_beacon_r.patch
-    patch -Np1 -i ../0002-ie-fix-off-by-one-in-HE-Capabilities-Channel-Width-S.patch
-    patch -Np1 -i ../0003-ft-fix-mde_equal-self-comparison-and-type-mismatch.patch
-    patch -Np1 -i ../0004-ie-fix-uint8_t-underflow-in-FTE-sub-element-parser.patch
+    patch -Np1 -i ../rrm-beacon-report-overflow.patch
+    patch -Np1 -i ../he-channel-width-off-by-one.patch
+    patch -Np1 -i ../ft-mde-comparison.patch
+    patch -Np1 -i ../fte-parser-underflow.patch
 
     # https://lore.kernel.org/iwd/20240122105312.66fb4dbf@workstation64.local/T/#u
     # disable one expected test failure - requires a kernel module we cannot load

@@ -10,10 +10,10 @@ url = https://luajit.org/
 nvchecker = source=jq url=https://api.github.com/repos/LuaJIT/LuaJIT/commits/v2.1 'filter="2.1.\(.commit.committer.date | fromdate)+\(.sha[0:7])"'
 license = MIT
 depends = glibc libgcc
-# c7815e1a1b49871e645252bb12e722fb4879df11.patch is applied on i686 only (see prepare)
+# restore-x87-interpreter.patch is applied on i686 only (see prepare)
 source = (
     LuaJIT-871db2c.tar.gz::https://github.com/LuaJIT/LuaJIT/archive/871db2c84ecefd70a850e03a6c340214a81739f0.tar.gz
-    c7815e1a1b49871e645252bb12e722fb4879df11.patch
+    restore-x87-interpreter.patch
 )
 sha256sums = (
     ab3f16d82df6946543565cfb0d2810d387d79a3a43e0431695b03466188e2680
@@ -29,7 +29,7 @@ match $CARCH {
     * {
         prepare {
             cd "LuaJIT-$_commit"*/
-            patch -p1 -i "$srcdir/c7815e1a1b49871e645252bb12e722fb4879df11.patch"
+            patch -p1 -i "$srcdir/restore-x87-interpreter.patch"
         }
     }
 }

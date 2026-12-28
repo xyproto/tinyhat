@@ -11,8 +11,8 @@ makedepends = alsa-lib libpipewire sdl3
 _songs = 9624b43f80e7063ea2649322141af46b4a29be68
 source = (
     "$pkgname-$pkgver.tar.gz::https://github.com/djdiskmachine/LittleGPTracker/archive/refs/tags/$pkgver.tar.gz"
-    littlegptracker-sdl3.patch
-    littlegptracker-pipewire-gamepad.patch
+    sdl3.patch
+    pipewire-and-gamepad.patch
     mapping.xml
     "lgpt-resources-$_songs.tar.gz::https://github.com/djdiskmachine/lgpt-resources/archive/$_songs.tar.gz"
     lgpt
@@ -30,8 +30,8 @@ sha256sums = (
 
 prepare {
     cd LittleGPTracker-$pkgver
-    patch -Np1 -i ../littlegptracker-sdl3.patch
-    patch -Np1 -i ../littlegptracker-pipewire-gamepad.patch
+    patch -Np1 -i ../sdl3.patch
+    patch -Np1 -i ../pipewire-and-gamepad.patch
 }
 
 build {

@@ -10,7 +10,7 @@ nvchecker = source=regex 'url=https://www.ucw.cz/~hubicka/koules/packages/' 'reg
 source = (
     "https://www.ucw.cz/~hubicka/koules/packages/koules$pkgver-src.tar.gz"
     sdl3.patch
-    xdg.patch
+    xdg-config-dir.patch
     koules.desktop
 )
 sha256sums = (
@@ -23,7 +23,7 @@ sha256sums = (
 prepare {
     cd koules$pkgver
     patch -Np1 -i ../sdl3.patch
-    patch -Np1 -i ../xdg.patch
+    patch -Np1 -i ../xdg-config-dir.patch
 }
 
 build {

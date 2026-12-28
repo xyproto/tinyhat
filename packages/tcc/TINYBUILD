@@ -11,8 +11,8 @@ makedepends = git
 options = docs staticlibs '!elfcheck'
 source = (
     'git+https://repo.or.cz/tinycc.git#commit=3d75aa81765c1231b00a54249e3febb3619f0fb0'
-    stack-align.patch
-    armflush-gcc.patch
+    i386-stack-alignment.patch
+    armflush-with-gcc.patch
 )
 sha256sums = (
     4354b2df87034602cdc9c1e3c7e56f56c6c961fbd41c32f5585c448fea92109a
@@ -23,8 +23,8 @@ flags = arch
 _commit = 3d75aa81765c1231b00a54249e3febb3619f0fb0
 
 prepare {
-    patch -d tinycc -Np1 -i "$srcdir/stack-align.patch"
-    patch -d tinycc -Np1 -i "$srcdir/armflush-gcc.patch"
+    patch -d tinycc -Np1 -i "$srcdir/i386-stack-alignment.patch"
+    patch -d tinycc -Np1 -i "$srcdir/armflush-with-gcc.patch"
 }
 
 build {

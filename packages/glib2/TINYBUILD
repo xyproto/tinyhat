@@ -14,8 +14,8 @@ checkdepends = desktop-file-utils glib2
 source = (
     "git+https://gitlab.gnome.org/GNOME/glib.git?signed#tag=$pkgver"
     git+https://gitlab.gnome.org/GNOME/gvdb.git#commit=2b42fc75f09dbe1cd1057580b5782b08f2dcb400
-    0001-glib-compile-schemas-Remove-noisy-deprecation-warnin.patch
-    0002-gdesktopappinfo-Add-more-known-terminals.patch
+    quiet-schema-deprecation-warnings.patch
+    more-known-terminals.patch
     gio-querymodules.hook
     gio-remove-module-cache.hook
     glib-compile-schemas.hook
@@ -36,8 +36,8 @@ documentation = false
 
 prepare {
     cd glib
-    git apply -3 ../0001-glib-compile-schemas-Remove-noisy-deprecation-warnin.patch
-    git apply -3 ../0002-gdesktopappinfo-Add-more-known-terminals.patch
+    git apply -3 ../quiet-schema-deprecation-warnings.patch
+    git apply -3 ../more-known-terminals.patch
     git submodule init
     git submodule set-url subprojects/gvdb "$srcdir/gvdb"
     git -c protocol.file.allow=always -c protocol.allow=never submodule update

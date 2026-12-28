@@ -14,8 +14,8 @@ bootstrap_without = systemd systemd-libs
 flags = arch
 source = (
     https://github.com/bus1/dbus-broker/releases/download/v$pkgver/$pkgbase-$pkgver.tar.xz
-    0001-units-Enable-statically.patch
-    0002-test-sockopt-loosen-verification-of-stale-pidfds.patch
+    enable-units-statically.patch
+    loosen-stale-pidfd-test.patch
 )
 b2sums = (
     151b176882b28190ff23dfdb5c57af18d365a21f7c7fc345df738f4a55388d929331fe4db917bb0dee51f2ebfc872c05f5310dc709cbf5d230944a94d382dd36
@@ -35,10 +35,10 @@ prepare {
     sed -i /test_sockopt/d src/meson.build
     sed -i /test_proc/d src/meson.build
 
-    patch -Np1 -i ../0001-units-Enable-statically.patch
+    patch -Np1 -i ../enable-units-statically.patch
 
     # Fix tests with newer kernels
-    patch -Np1 -i ../0002-test-sockopt-loosen-verification-of-stale-pidfds.patch
+    patch -Np1 -i ../loosen-stale-pidfd-test.patch
 }
 
 build {

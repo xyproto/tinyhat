@@ -11,7 +11,7 @@ makedepends = check git
 makedepends_optional = check
 source = (
     "git+https://git.kernel.org/pub/scm/linux/kernel/git/legion/kbd.git#tag=v$pkgver?signed"
-    fix-euro2.patch
+    euro2-keymap.patch
     vlock.pam
 )
 backup = etc/pam.d/vlock
@@ -37,7 +37,7 @@ prepare {
     mv data/keymaps/i386/fgGIod/trf{,-fgGIod}.map
     mv data/keymaps/i386/colemak/{en-latin9,colemak}.map
     # fix euro2 #28213
-    patch -Np1 -i ../fix-euro2.patch
+    patch -Np1 -i ../euro2-keymap.patch
     autoreconf -if
 }
 

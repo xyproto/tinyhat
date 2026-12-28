@@ -14,8 +14,8 @@ source = (
     "git+https://github.com/liamoc/desktop_games#commit=$_commit"
     "git+https://github.com/liamoc/tesserae#commit=$_tesserae"
     sdl3.patch
-    responsive.patch
-    scaling.patch
+    cache-static-table.patch
+    fractional-scaling.patch
     solitude.desktop
 )
 sha256sums = (
@@ -35,8 +35,8 @@ prepare {
     rm -rf tesserae .cargo
     cp -a ../tesserae tesserae
     patch -Np1 -i ../sdl3.patch
-    patch -Np1 -i ../responsive.patch
-    patch -Np1 -i ../scaling.patch
+    patch -Np1 -i ../cache-static-table.patch
+    patch -Np1 -i ../fractional-scaling.patch
     cargo fetch --locked --target "$(rustc --print host-tuple)"
 }
 

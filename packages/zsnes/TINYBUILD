@@ -12,7 +12,7 @@ depends = sdl3 libglvnd libpng pipewire zlib
 makedepends = mesa
 source = (
     "zsnes-$pkgver.tar.gz::https://github.com/xyproto/zsnes/archive/v$pkgver.tar.gz"
-    keys.patch
+    default-keys.patch
     small-textures.patch
 )
 b2sums = (
@@ -35,7 +35,7 @@ _zsnes_target {
 }
 
 prepare {
-    patch -d zsnes-$pkgver -Np1 -i "$srcdir"/keys.patch
+    patch -d zsnes-$pkgver -Np1 -i "$srcdir"/default-keys.patch
     patch -d zsnes-$pkgver -Np1 -i "$srcdir"/small-textures.patch
     sed -i 's/^CFLAGS += -mno-sse -mno-sse2$/CFLAGS += -mno-sse -mno-sse2 -mfpmath=387/' zsnes-$pkgver/Makefile
     grep -qx 'CFLAGS += -mno-sse -mno-sse2 -mfpmath=387' zsnes-$pkgver/Makefile

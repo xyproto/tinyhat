@@ -11,7 +11,7 @@ depends = glibc sdl3 libpipewire tiny386-bios
 makedepends = pipewire sdl3
 source = (
     "tiny386-$_commit.tar.gz::https://github.com/hchunhui/tiny386/archive/$_commit.tar.gz"
-    tinyhat.patch
+    visible-area-and-partition-boot.patch
     sdl3.c
     config.mk
 )
@@ -24,7 +24,7 @@ sha256sums = (
 
 prepare {
     cd tiny386-$_commit
-    patch -Np1 -i ../tinyhat.patch
+    patch -Np1 -i ../visible-area-and-partition-boot.patch
     cp ../sdl3.c ../config.mk .
 }
 

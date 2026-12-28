@@ -17,7 +17,7 @@ source = (
     virtualbox-guest-utils-nox.preset
     60-vboxguest.rules
     virtualbox-guest-utils.sysusers
-    0012-vbglR3GuestCtrlDetectPeekGetCancelSupport.patch
+    no-peek-get-cancel.patch
     guest-cflags.patch
 )
 sha256sums = (
@@ -48,7 +48,7 @@ _karch {
 
 prepare {
     cd VirtualBox-$pkgver
-    for p in 0012-vbglR3GuestCtrlDetectPeekGetCancelSupport guest-cflags {
+    for p in no-peek-get-cancel guest-cflags {
         patch -Np1 -i ../$p.patch
     }
     cp ../LocalConfig.kmk .

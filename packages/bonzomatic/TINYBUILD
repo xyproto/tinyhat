@@ -11,7 +11,7 @@ depends = alsa-lib fontconfig glew glfw hicolor-icon-theme libglvnd
 makedepends = cmake git glu
 source = (
     'git+https://github.com/Gargaj/bonzomatic#tag=2023-06-15'
-    bonzomatic-fullscreen-size.patch
+    fullscreen-size.patch
 )
 sha256sums = (
     5a2aa89e4cb3d93df7ffd2a550e1311045393044c9fc975b9e11279d9638774e
@@ -20,7 +20,7 @@ sha256sums = (
 flags = arch
 
 prepare {
-    patch -Np1 -d bonzomatic -i "$srcdir/bonzomatic-fullscreen-size.patch"
+    patch -Np1 -d bonzomatic -i "$srcdir/fullscreen-size.patch"
 }
 
 build {

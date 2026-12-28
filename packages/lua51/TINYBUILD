@@ -11,8 +11,8 @@ options = '!makeflags' '!emptydirs'
 source = (
     "https://www.lua.org/ftp/lua-$pkgver.tar.gz"
     cve-2014-5461.patch
-    lua-arch.patch
-    lua-5.1-cflags.diff
+    shared-library-and-usr-paths.patch
+    respect-cflags.patch
 )
 sha512sums = (
     0142fefcbd13afcd9b201403592aa60620011cc8e8559d4d2db2f92739d18186860989f48caa45830ff4f99bfc7483287fd3ff3a16d4dec928e2767ce4d542a9
@@ -25,8 +25,8 @@ flags = arch
 prepare {
     cd lua-$pkgver
     patch -p1 -i ../cve-2014-5461.patch
-    patch -p1 -i ../lua-arch.patch
-    patch -p1 -i ../lua-5.1-cflags.diff
+    patch -p1 -i ../shared-library-and-usr-paths.patch
+    patch -p1 -i ../respect-cflags.patch
     sed -e 's:llua:llua5.1:' -e 's:/include:/include/lua5.1:' -i etc/lua.pc
     sed -r -e '/^LUA_(SO|A|T)=/ s/lua/lua5.1/' -e '/^LUAC_T=/ s/luac/luac5.1/' -i src/Makefile
 }

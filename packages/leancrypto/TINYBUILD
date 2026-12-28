@@ -10,7 +10,7 @@ depends = glibc
 makedepends = meson
 source = (
     "$pkgname-$pkgver.tar.gz::https://github.com/smuellerDD/leancrypto/archive/refs/tags/v$pkgver.tar.gz"
-    leancrypto-respect-b_lto.patch
+    respect-b-lto.patch
 )
 sha256sums = (
     c3fe73e0e164d69e8c88c64b1649513f8e4f41c2f541614a9c4298f6368aa194
@@ -20,7 +20,7 @@ flags = arch
 
 prepare {
     cd $pkgname-$pkgver
-    patch -Np1 -i ../leancrypto-respect-b_lto.patch
+    patch -Np1 -i ../respect-b-lto.patch
 }
 
 build {

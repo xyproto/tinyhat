@@ -10,7 +10,7 @@ depends = sdl3 libedit libpng zlib
 makedepends = cmake ninja
 source = (
     "mgba-$pkgver.tar.gz::https://github.com/mgba-emu/mgba/archive/refs/tags/$pkgver.tar.gz"
-    tinyhat.patch
+    window-scaling-and-keys.patch
     mgba
 )
 sha256sums = (
@@ -20,7 +20,7 @@ sha256sums = (
 )
 
 prepare {
-    patch -d mgba-$pkgver -Np1 -i ../tinyhat.patch
+    patch -d mgba-$pkgver -Np1 -i ../window-scaling-and-keys.patch
 }
 
 build {

@@ -15,7 +15,7 @@ backup = etc/ssl/openssl.cnf
 source = (
     "https://github.com/openssl/openssl/releases/download/openssl-$pkgver/openssl-$pkgver.tar.gz"
     ca-dir.patch
-    openssl-buildinf-prefix-map.patch
+    no-prefix-map-in-buildinf.patch
 )
 sha256sums = (
     cb6a1080edd2f71fd0cf785d57df479fe67998aa166151f407cb50e50db8fc62
@@ -27,7 +27,7 @@ flags = arch
 prepare {
     cd "$srcdir/$pkgname-$pkgver"
     patch -Np1 -i "$srcdir/ca-dir.patch"
-    patch -Np1 -i "$srcdir/openssl-buildinf-prefix-map.patch"
+    patch -Np1 -i "$srcdir/no-prefix-map-in-buildinf.patch"
 }
 
 build {

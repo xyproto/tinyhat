@@ -14,7 +14,7 @@ optdepends = (
 makedepends = git
 source = (
     "git+https://git.kernel.org/pub/scm/fs/xfs/xfsprogs-dev.git?signed#tag=v$pkgver"
-    xfsprogs-toml-config.patch
+    toml-config.patch
 )
 b2sums = (
     a3751f47e837025346aaa4f3fb340fd15362b13c791b1d12c88000446239d5be7f3241d64361f9f0771e0adcc84ace2862094f43835f65f58a61fff8dc6b624f
@@ -23,7 +23,7 @@ b2sums = (
 
 prepare {
     cd $pkgname-dev
-    patch -Np1 -i ../xfsprogs-toml-config.patch
+    patch -Np1 -i ../toml-config.patch
 }
 
 build {

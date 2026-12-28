@@ -10,7 +10,7 @@ depends = glibc libdrm libtsm libxkbcommon systemd-libs freetype2 fontconfig
 makedepends = meson ninja ncurses
 source = (
     "$pkgname-$pkgver.tar.gz::https://github.com/kmscon/kmscon/archive/refs/tags/v$pkgver.tar.gz"
-    hangup.patch
+    close-terminal-hotkey.patch
 )
 sha256sums = (
     e4695251af0ea8584bcd9eb5e426ecdee4b2ef76fb826a9e39c56fc482021e9e
@@ -19,7 +19,7 @@ sha256sums = (
 flags = arch
 
 prepare {
-    patch -d $pkgname-$pkgver -Np1 -i ../hangup.patch
+    patch -d $pkgname-$pkgver -Np1 -i ../close-terminal-hotkey.patch
 }
 
 build {

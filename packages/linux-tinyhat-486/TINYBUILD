@@ -19,11 +19,11 @@ source = (
     x86.fragment
     i686.fragment
     i486.fragment
-    panic.patch
-    sched.patch
-    kswapd.patch
+    guru-meditation-panic.patch
+    scheduler-latency.patch
+    stop-idle-kswapd.patch
     radeon-fixes.patch
-    mglru-fg.patch
+    mglru-folio-refs.patch
     kcheck.py
 )
 sha256sums = (
@@ -71,7 +71,7 @@ _hostenv {
 
 prepare {
     cd linux-$_kver
-    for p in panic sched kswapd radeon-fixes mglru-fg {
+    for p in guru-meditation-panic scheduler-latency stop-idle-kswapd radeon-fixes mglru-folio-refs {
         patch -Np1 -i ../$p.patch
     }
 }

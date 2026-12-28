@@ -12,7 +12,7 @@ depends = glibc
 makedepends = cmake giflib libjpeg-turbo libpng ninja
 source = (
     "https://storage.googleapis.com/downloads.webmproject.org/releases/webp/libwebp-"$(string replace -r -- '([a-z])' '-$1' $pkgver)".tar.gz"
-    0001-cmake-Install-anim-utils.patch
+    install-anim-utils.patch
 )
 sha256sums = (
     e4ab7009bf0629fd11982d4c2aa83964cf244cffba7347ecd39019a9e38c4564
@@ -28,7 +28,7 @@ prepare {
     cd libwebp-$pkgver
     # Install animation utilities
     # https://gitlab.archlinux.org/archlinux/packaging/packages/libwebp/-/merge_requests/1
-    patch -Np1 -i ../0001-cmake-Install-anim-utils.patch
+    patch -Np1 -i ../install-anim-utils.patch
 }
 
 build {

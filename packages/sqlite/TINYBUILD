@@ -14,7 +14,7 @@ makedepends = readline zlib
 options = '!emptydirs'
 source = (
     https://www.sqlite.org/2026/sqlite-src-$_srcver.zip
-    sqlite-lemon-system-template.patch
+    lemon-system-template.patch
     license.txt
 )
 # upstream now switched to sha3sums - currently not supported by makepkg
@@ -28,7 +28,7 @@ flags = arch
 prepare {
     cd sqlite-src-$_srcver
     # Support system-wide template (located at /usr/share/lemon/lempar.c) in lemon.
-    patch -Np1 -i ../sqlite-lemon-system-template.patch
+    patch -Np1 -i ../lemon-system-template.patch
 }
 
 build {

@@ -39,8 +39,8 @@ source = (
     https://src.fedoraproject.org/rpms/unzip/raw/rawhide/f/unzip-zipbomb-part5.patch
     https://src.fedoraproject.org/rpms/unzip/raw/rawhide/f/unzip-zipbomb-part6.patch
     https://src.fedoraproject.org/rpms/unzip/raw/0c458c2af2e8c1f24619f05b1dfcec23f5b7dcd9/f/unzip-zipbomb-switch.patch
-    unzip-6.0_CVE-2021-4217.patch
-    28-cve-2022-0529-and-cve-2022-0530.patch
+    cve-2021-4217.patch
+    cve-2022-0529-and-cve-2022-0530.patch
 )
 sha512sums = (
     0694e403ebc57b37218e00ec1a406cae5cc9c5b52b6798e0d4590840b6cdbf9ddc0d9471f67af783e960f8fa2e620394d51384257dca23d06bcd90224a80ce5d
@@ -107,8 +107,8 @@ prepare {
     patch -p1 -i ../unzip-zipbomb-part5.patch
     patch -p1 -i ../unzip-zipbomb-part6.patch
     patch -p1 -i ../unzip-zipbomb-switch.patch
-    patch -p1 -i ../unzip-6.0_CVE-2021-4217.patch  # FS#73542
-    patch -p1 -F3 -i ../28-cve-2022-0529-and-cve-2022-0530.patch
+    patch -p1 -i ../cve-2021-4217.patch  # FS#73542
+    patch -p1 -F3 -i ../cve-2022-0529-and-cve-2022-0530.patch
 }
 
 build {

@@ -15,8 +15,8 @@ source = (
     'git+https://forge.sourceware.org/gcc/gcc#commit=d564253eb6c859e266d3cae18e82fb4db9a88316'
     c89
     c99
-    gcc-ada-repro.patch
-    tune_branch_prediction_cost.patch
+    reproducible-ada.patch
+    branch-mispredict-cost.patch
 )
 sha256sums = (
     c4def1816bc86f2bb981deb958a572ca63eb0ef784418f0414f1071a4efee44d
@@ -35,8 +35,8 @@ prepare {
         ln -s gcc-$(string replace -- '+' '-' "$pkgver") gcc
     }
     cd gcc
-    patch -Np0 < "$srcdir"/gcc-ada-repro.patch
-    patch -Np1 < ../tune_branch_prediction_cost.patch
+    patch -Np0 < "$srcdir"/reproducible-ada.patch
+    patch -Np1 < ../branch-mispredict-cost.patch
     sed -i '/m64=/s/lib64/lib/' gcc/config/i386/t-linux64
     mkdir -p "$srcdir"/gcc-build
 }

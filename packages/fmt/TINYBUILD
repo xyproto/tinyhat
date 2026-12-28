@@ -13,7 +13,7 @@ makedepends = cmake git ninja
 # upstream fix 588b3a0f (#4813), fixed in releases after 12.2.0
 source = (
     "git+https://github.com/fmtlib/fmt.git#tag=$pkgver"
-    fmt-uint128-operator-not.patch
+    uint128-bitwise-not.patch
 )
 b2sums = (
     165d50cd60b7c495baf580445661c63610a7b02747234956d68904384bbd66eccb89fc4ac5d9258f17147e6e44e7a1f5dce7f612c062fcfce0c964da53f659e7
@@ -22,7 +22,7 @@ b2sums = (
 flags = arch
 
 prepare {
-    patch -Np1 -d fmt -i "$srcdir/fmt-uint128-operator-not.patch"
+    patch -Np1 -d fmt -i "$srcdir/uint128-bitwise-not.patch"
 }
 
 build {

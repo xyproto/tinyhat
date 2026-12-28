@@ -14,7 +14,7 @@ options = '!emptydirs'
 install = tar.install
 source = (
     "https://ftp.gnu.org/gnu/tar/tar-$pkgver.tar.gz"
-    fix-libacl-conflicts.patch
+    libacl-conflicts.patch
 )
 sha256sums = (
     14d55e32063ea9526e057fbf35fcabd53378e769787eff7919c3755b02d2b57e
@@ -26,7 +26,7 @@ prepare {
     cd $pkgbase-$pkgver
     # upstream commit doesn't cherry-pick cleanly to stable
     # 08c3fc2e9337094aff01a511170fd35fdb8f1ee3 Avoid acl_ prefix for functions
-    patch -Np1 -i ../fix-libacl-conflicts.patch
+    patch -Np1 -i ../libacl-conflicts.patch
 }
 
 build {

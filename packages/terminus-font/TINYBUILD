@@ -10,7 +10,7 @@ conflicts = terminus-font-otb
 replaces = terminus-font-otb
 source = (
     "https://downloads.sourceforge.net/project/terminus-font/terminus-font-$(string replace -r '\.1$' '' -- $pkgver)/terminus-font-$pkgver.tar.gz"
-    fix-75-yes-terminus.patch
+    fontconfig-pattern.patch
 )
 sha256sums = (
     d961c1b781627bf417f9b340693d64fc219e0113ad3a3af1a3424c7aa373ef79
@@ -20,7 +20,7 @@ flags = arch
 
 prepare {
     cd terminus-font-$pkgver
-    patch -p1 < "$srcdir"/fix-75-yes-terminus.patch
+    patch -p1 < "$srcdir"/fontconfig-pattern.patch
 }
 
 build {

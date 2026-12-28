@@ -12,8 +12,8 @@ source = (
     "tinyhat-install-$pkgver.tar.gz::https://github.com/xyproto/tinyhat-install/archive/refs/tags/v$pkgver.tar.gz"
     small-screens.patch
     verify-copy.patch
-    languages.patch
-    first-page.patch
+    firstboot-languages.patch
+    install-from-cd.patch
 )
 sha256sums = (
     4fd38c387917cc98c4048d54c4b9d265b58233447358d063d7fc7ea3b708567c
@@ -26,8 +26,8 @@ sha256sums = (
 prepare {
     patch -d tinyhat-install-$pkgver -Np1 -i "$srcdir/small-screens.patch"
     patch -d tinyhat-install-$pkgver -Np1 -i "$srcdir/verify-copy.patch"
-    patch -d tinyhat-install-$pkgver -Np1 -i "$srcdir/languages.patch"
-    patch -d tinyhat-install-$pkgver -Np1 -i "$srcdir/first-page.patch"
+    patch -d tinyhat-install-$pkgver -Np1 -i "$srcdir/firstboot-languages.patch"
+    patch -d tinyhat-install-$pkgver -Np1 -i "$srcdir/install-from-cd.patch"
 }
 
 build {

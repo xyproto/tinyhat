@@ -15,7 +15,7 @@ makedepends_build = docbook-xsl git gperf libxslt meson python-jinja python-lxml
 conflicts = 'mkinitcpio<38-1'
 source = (
     "git+https://github.com/systemd/systemd#tag=v$pkgver?signed"
-    0001-Use-Arch-Linux-device-access-groups.patch
+    arch-device-groups.patch
     arch.conf
     loader.conf
     splash-arch.bmp
@@ -86,7 +86,7 @@ prepare {
         git log --oneline "$_l" "$_c"
         git revert --mainline 1 --no-commit "$_c"
     }
-    patch -Np1 -i ../0001-Use-Arch-Linux-device-access-groups.patch
+    patch -Np1 -i ../arch-device-groups.patch
 }
 
 build {

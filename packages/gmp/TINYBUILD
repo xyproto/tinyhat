@@ -9,7 +9,7 @@ depends = libgcc libstdc++ glibc
 license = GPL-2.0-or-later LGPL-3.0-or-later
 source = (
     https://ftp.gnu.org/gnu/gmp/gmp-$pkgver.tar.lz
-    gmp-gcc-15.patch
+    gcc15-configure-test.patch
 )
 sha256sums = (
     be5c908a7a836c3a9bd9d62aa58563c5e9e7fef94c43a7f42dbc35bb6d02733c
@@ -19,7 +19,7 @@ flags = arch
 
 prepare {
     cd $pkgname-$pkgver
-    patch -p1 < ../gmp-gcc-15.patch  # Fix build with GCC 15
+    patch -p1 < ../gcc15-configure-test.patch  # Fix build with GCC 15
     autoreconf -vif
 }
 

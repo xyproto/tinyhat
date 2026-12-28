@@ -23,7 +23,7 @@ source = (
     kernel-$_repo.zip::https://www.ibiblio.org/pub/micro/pc-stuff/freedos/files/repositories/$_repo/base/kernel.zip
     $_dosgames/dpacman.zip
     main.asm
-    flpybird-com.patch
+    flpybird-video-memory.patch
 )
 noextract = (
     FD$_fdt-FloppyEdition.zip
@@ -95,7 +95,7 @@ build {
     rm -rf flpybird-src
     mkdir flpybird-src
     bsdtar -xOf flpybird-$_repo.zip SOURCE/FLPYBIRD/SOURCES.ZIP | bsdtar -xf - -C flpybird-src
-    patch -d flpybird-src -Np1 -i $srcdir/flpybird-com.patch
+    patch -d flpybird-src -Np1 -i $srcdir/flpybird-video-memory.patch
     env -C flpybird-src nasm -isrc/ -DCOM -f bin -o ../games/GAMES/FLPYBIRD/FLPYBIRD.COM src/com.asm
     _dosfile games/BATLINKS/FLPYBIRD.BAT '@echo off' 'cd %DOSDRV%\GAMES\FLPYBIRD' 'FLPYBIRD.COM' 'cd \'
     mkdir -p games/GAMES/APETOSS

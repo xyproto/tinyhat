@@ -11,7 +11,7 @@ makedepends = git meson
 provides = libwebrtc-audio-coding-1.so libwebrtc-audio-processing-1.so
 source = (
     "git+https://gitlab.freedesktop.org/pulseaudio/webrtc-audio-processing.git?signed#tag=v$pkgver"
-    0001-Fix-compilation-with-GCC-15.patch
+    gcc15.patch
 )
 b2sums = (
     ce5cb5c44474add0beb769b41ca64588dd4b2e164934161360ab71bf5fc520d6aa9cc10b070652a438fc80b00cd7245d7676ed07badb711cba8aa943b2fabbe2
@@ -22,7 +22,7 @@ flags = arch
 prepare {
     cd webrtc-audio-processing
     # Fix compilation with gcc 15
-    git apply -3 ../0001-Fix-compilation-with-GCC-15.patch
+    git apply -3 ../gcc15.patch
 }
 
 build {

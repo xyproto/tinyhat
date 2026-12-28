@@ -13,7 +13,7 @@ makedepends = docbook-xsl git libxslt meson python systemd xmlto
 bootstrap_without = systemd systemd-libs
 source = (
     "git+https://gitlab.freedesktop.org/dbus/dbus.git?signed#tag=dbus-$pkgver"
-    0001-Arch-Linux-tweaks.patch
+    arch-linux-tweaks.patch
     dbus-reload.hook
 )
 b2sums = (
@@ -27,7 +27,7 @@ prepare {
     cd dbus
     # Lock user account
     git cherry-pick -n 2cb5882dda27341011a034feb6d1d2b5a7c61a3a
-    git apply -3 ../0001-Arch-Linux-tweaks.patch
+    git apply -3 ../arch-linux-tweaks.patch
 }
 
 build {

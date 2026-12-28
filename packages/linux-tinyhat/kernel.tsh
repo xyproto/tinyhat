@@ -85,7 +85,7 @@ _dtbs {
 
 prepare {
     cd linux-$_kver
-    for p in panic sched kswapd slab_tiny slab_reclaim mglru-fg {
+    for p in guru-meditation-panic scheduler-latency stop-idle-kswapd slab-tiny-boot-param slab-tiny-keep-reclaimable mglru-folio-refs {
         patch -Np1 -i ../$p.patch
     }
     if test $_variant = rpi5 {

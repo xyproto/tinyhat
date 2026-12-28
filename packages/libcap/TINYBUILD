@@ -12,7 +12,7 @@ provides = libcap.so libpsx.so
 options = '!lto'
 source = (
     "git+https://git.kernel.org/pub/scm/libs/libcap/libcap.git?signed#tag=sig-libcap-$pkgver"
-    libcap-2.73-cgo-flags.patch
+    cgo-flags.patch
 )
 sha256sums = (
     a30c020d0dacd64cea02920ec054b9072f0784486667347ea61764a5b0ae636b
@@ -36,7 +36,7 @@ _tools {
 }
 
 prepare {
-    patch -Np1 -d $pkgname -i ../libcap-2.73-cgo-flags.patch
+    patch -Np1 -d $pkgname -i ../cgo-flags.patch
 }
 
 build {

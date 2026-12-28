@@ -28,12 +28,12 @@ source = (
     no-mono-download.patch
     winewayland-systray.patch
     winewayland-decorations.patch
-    wine-systray-select.patch
+    systray-left-click.patch
     low-res-modes.patch
     tinywine-default.patch
     tinywine-ldt.patch
-    wine-mem-area-wrap.patch
-    staging-quiet.patch
+    mem-area-wraparound.patch
+    quiet-staging-notice.patch
     winebus-joysticks-only.patch
 )
 sha256sums = (
@@ -61,12 +61,12 @@ prepare {
     patch -d wine-$pkgver -Np1 -i "$srcdir/no-mono-download.patch"
     patch -d wine-$pkgver -Np1 -i "$srcdir/winewayland-systray.patch"
     patch -d wine-$pkgver -Np1 -i "$srcdir/winewayland-decorations.patch"
-    patch -d wine-$pkgver -Np1 -i "$srcdir/wine-systray-select.patch"
+    patch -d wine-$pkgver -Np1 -i "$srcdir/systray-left-click.patch"
     patch -d wine-$pkgver -Np1 -i "$srcdir/low-res-modes.patch"
     patch -d wine-$pkgver -Np1 -i "$srcdir/tinywine-default.patch"
     patch -d wine-$pkgver -Np1 -i "$srcdir/tinywine-ldt.patch"
-    patch -d wine-$pkgver -Np1 -i "$srcdir/wine-mem-area-wrap.patch"
-    patch -d wine-$pkgver -Np1 -i "$srcdir/staging-quiet.patch"
+    patch -d wine-$pkgver -Np1 -i "$srcdir/mem-area-wraparound.patch"
+    patch -d wine-$pkgver -Np1 -i "$srcdir/quiet-staging-notice.patch"
     patch -d wine-$pkgver -Np1 -i "$srcdir/winebus-joysticks-only.patch"
     sed -i 's/ -static -Wl,-Ttext=0x7d400000"/ -static -Wl,--image-base=0x7d400000"/' wine-$pkgver/configure
 }

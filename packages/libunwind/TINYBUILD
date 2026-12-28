@@ -17,7 +17,7 @@ match $CARCH {
 }
 source = (
     "https://github.com/libunwind/libunwind/releases/download/v$pkgver/libunwind-$pkgver.tar.gz"
-    'b67d508a.patch'
+    'malloc-prototype-in-test.patch'
 )
 b2sums = (
     13ac888e72c080b9e2588024578740971f721497864c5f2eb930227cbc5bb040551db6280048b0b6f2dde193d5d1719f546088618ebd2e19f96524c2b767fda1
@@ -28,7 +28,7 @@ flags = arch
 
 prepare {
     cd libunwind-$pkgver
-    patch -p1 -i ../b67d508a.patch  # Fix build with GCC 15
+    patch -p1 -i ../malloc-prototype-in-test.patch  # Fix build with GCC 15
     autoreconf -fvi
 }
 

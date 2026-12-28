@@ -10,8 +10,8 @@ depends = glibc ncurses
 flags = arch
 source = (
     "https://ftp.gnu.org/gnu/gnugo/$pkgname-$pkgver.tar.gz"
-    Wformat-security.patch
-    gg_sort-empty.patch
+    format-security.patch
+    sort-empty-array.patch
 )
 sha256sums = (
     da68d7a65f44dcf6ce6e4e630b6f6dd9897249d34425920bfdd4e07ff1866a72
@@ -21,8 +21,8 @@ sha256sums = (
 
 prepare {
     cd $pkgname-$pkgver
-    patch -p1 -i ../Wformat-security.patch  # Fix build with -Wformat-security
-    patch -p1 -i ../gg_sort-empty.patch
+    patch -p1 -i ../format-security.patch  # Fix build with -Wformat-security
+    patch -p1 -i ../sort-empty-array.patch
 }
 
 build {

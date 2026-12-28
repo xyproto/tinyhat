@@ -10,7 +10,7 @@ depends = glibc gtest libgcc libstdc++
 makedepends = cmake
 source = (
     "https://github.com/abseil/abseil-cpp/archive/$pkgver/abseil-cpp-$pkgver.tar.gz"
-    scoped-mock-log.patch
+    install-scoped-mock-log.patch
 )
 sha256sums = (
     f7e05179df39c45434cad433f5783840bb3788ef322976f9138bc6b72b3a107d
@@ -20,7 +20,7 @@ flags = arch
 
 prepare {
     cd "$srcdir/$pkgname-$pkgver"
-    patch -p1 -i ../scoped-mock-log.patch
+    patch -p1 -i ../install-scoped-mock-log.patch
 }
 
 build {

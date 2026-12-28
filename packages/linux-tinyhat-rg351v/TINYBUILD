@@ -16,14 +16,14 @@ source = (
     arm64.fragment
     rg351v.fragment
     nopciewifi.fragment
-    panic.patch
-    sched.patch
-    kswapd.patch
-    slab_tiny.patch
-    slab_reclaim.patch
-    mglru-fg.patch
-    rg351v.patch
-    led.patch
+    guru-meditation-panic.patch
+    scheduler-latency.patch
+    stop-idle-kswapd.patch
+    slab-tiny-boot-param.patch
+    slab-tiny-keep-reclaimable.patch
+    mglru-folio-refs.patch
+    battery-and-second-sd-slot.patch
+    tristate-led.patch
     slab_tiny.fragment
     kcheck.py
 )
@@ -48,7 +48,7 @@ sha256sums = (
 
 prepare {
     cd linux-$_kver
-    for p in panic sched kswapd slab_tiny slab_reclaim mglru-fg rg351v led {
+    for p in guru-meditation-panic scheduler-latency stop-idle-kswapd slab-tiny-boot-param slab-tiny-keep-reclaimable mglru-folio-refs battery-and-second-sd-slot tristate-led {
         patch -Np1 -i ../$p.patch
     }
 }

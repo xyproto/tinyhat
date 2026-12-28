@@ -15,7 +15,7 @@ source = (
     "https://www.lua.org/ftp/lua-$_lua.tar.gz"
     https://downloads.sourceforge.net/project/recoil/recoil/6.4.5/recoil-6.4.5.tar.gz
     https://github.com/redcode/6502/releases/download/v0.1/6502-v0.1.tar.xz
-    grafx2-sdl3.patch
+    sdl3.patch
 )
 noextract = (
     recoil-6.4.5.tar.gz
@@ -33,7 +33,7 @@ prepare {
     cd grafX2-$_commit
     mkdir -p 3rdparty/archives
     cp "$srcdir/recoil-6.4.5.tar.gz" "$srcdir/6502-v0.1.tar.xz" 3rdparty/archives/
-    patch -Np1 -i ../grafx2-sdl3.patch
+    patch -Np1 -i ../sdl3.patch
 }
 
 _grafx2_make {

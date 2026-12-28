@@ -10,7 +10,7 @@ makedepends = git mandoc
 backup = etc/nethack/sysconf
 source = (
     "nethack::git+https://github.com/NetHack/NetHack#tag=NetHack-$pkgver"_Released
-    use-system-lua54.patch
+    system-lua54.patch
     tmpfiles.conf
 )
 sha256sums = (
@@ -22,7 +22,7 @@ flags = arch
 
 prepare {
     cd nethack
-    patch -p1 -i "$srcdir/use-system-lua54.patch"
+    patch -p1 -i "$srcdir/system-lua54.patch"
     sed -e 's|^/\* \(#define LINUX\) \*/|\1|' \
         -e 's|^/\* \(#define TIMED_DELAY\) \*/|\1|' \
         -i include/unixconf.h

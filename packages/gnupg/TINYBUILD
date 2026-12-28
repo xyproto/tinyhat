@@ -36,40 +36,40 @@ source = (
     keyboxd@.service
     keyboxd@.socket
     keyboxd.8
-    gnupg-2.4-avoid_beta_warning.patch
-    0001-gpg-accept-subkeys-with-a-good-revocation-but-no-sel.patch
-    0002-gpg-allow-import-of-previously-known-keys-even-witho.patch
-    0003-tests-add-test-cases-for-import-without-uid.patch
-    0004-gpg-drop-import-clean-from-default-keyserver-import-.patch
-    0005-avoid-systemd-deprecation-warning.patch
-    0006-Add-systemd-support-for-keyboxd.patch
-    0007-Ship-sample-systemd-unit-files.patch
-    0008-gpg-default-El-Gamal-to-3072-bit-keys.patch
-    0009-gpg-Always-support-and-default-to-using-SHA-512.patch
-    0010-gpg-Prefer-SHA-512-and-SHA-384-in-personal-digest-pr.patch
-    0011-Avoid-simple-memory-dumps-via-ptrace.patch
-    0012-Disallow-compressed-signatures-and-certificates.patch
-    0013-ssh-agent-emulation-under-systemd-inject-SSH_AUTH_SO.patch
-    0014-gpg-Sync-compliance-mode-cleanup-with-master.patch
-    0015-gpg-emit-RSA-pubkey-algorithm-when-in-compatibility-.patch
-    0016-gpg-Reintroduce-openpgp-as-distinct-from-rfc4880.patch
-    0017-gpg-Emit-LibrePGP-material-only-in-compliance-gnupg.patch
-    0018-gpg-gpgconf-list-report-actual-compliance-mode.patch
-    0019-gpg-Default-to-compliance-openpgp.patch
-    0020-gpg-Fix-newlines-in-Cleartext-Signature-Framework-CS.patch
-    0021-Add-keyboxd-systemd-support.patch
-    0022-Support-large-RSA-keygen-in-non-batch-mode.patch
-    0023-gpg-Verify-Text-mode-Signatures-over-binary-Literal-.patch
-    0024-gpg-Do-not-use-a-default-when-asking-for-another-out.patch
-    0025-Add-missing-test-files-to-EXTRA_DIST.patch
-    0026-gpg-Fix-edge-case-in-refresh-keys.patch
-    0027-gpgsm-Require-a-minimum-tag-length-for-GCM-decryptio.patch
-    0028-gpg-Fix-handling-with-no-CRC-armor.patch
-    0029-gpg-Fix-armored-input-parsing.patch
-    0030-gpg-Fix-armor-parsing-when-no-CRC-is-found.patch
-    0031-tpm-Fix-possible-buffer-overflow-in-PKDECRYPT.patch
-    0032-agent-Fix-the-regression-in-pkdecrypt-with-TPM-RSA.patch
-    0033-dirmngr-Fix-a-call-of-calloc.patch
+    no-beta-warning.patch
+    accept-revoked-subkeys-without-self-sig.patch
+    import-known-keys-without-uid.patch
+    test-import-without-uid.patch
+    keyserver-no-import-clean.patch
+    no-systemd-deprecation-warning.patch
+    keyboxd-systemd-activation.patch
+    systemd-user-units.patch
+    elgamal-3072-bit-default.patch
+    sha512-default.patch
+    prefer-sha512-and-sha384.patch
+    no-ptrace-memory-dumps.patch
+    disallow-compressed-signatures.patch
+    systemd-ssh-auth-sock.patch
+    compliance-mode-cleanup.patch
+    compliance-emit-rsa-algorithm.patch
+    compliance-openpgp-mode.patch
+    compliance-librepgp-only-in-gnupg-mode.patch
+    compliance-report-actual-mode.patch
+    compliance-openpgp-default.patch
+    cleartext-signature-newlines.patch
+    keyboxd-systemd-units.patch
+    large-rsa-keygen.patch
+    verify-text-signatures-over-binary-data.patch
+    no-default-output-filename.patch
+    ship-missing-test-files.patch
+    refresh-keys-edge-case.patch
+    gpgsm-minimum-gcm-tag-length.patch
+    armor-without-crc.patch
+    armor-input-parsing.patch
+    armor-parsing-without-crc.patch
+    tpm-pkdecrypt-overflow.patch
+    tpm-rsa-pkdecrypt-regression.patch
+    dirmngr-calloc-arguments.patch
 )
 sha256sums = (
     383fd9720a966825b9d5e45a2b49b3b340ebed356252c73cca242b26dffec0ba
