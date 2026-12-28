@@ -85,7 +85,7 @@ _dtbs {
 
 prepare {
     cd linux-$_kver
-    for p in panic sched kswapd slab_tiny slab_reclaim {
+    for p in panic sched kswapd slab_tiny slab_reclaim mglru-fg {
         patch -Np1 -i ../$p.patch
     }
     if test $_variant = rpi5 {

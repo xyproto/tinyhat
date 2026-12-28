@@ -1,6 +1,6 @@
 pkgname = linux-tinyhat-486
 pkgver = 7.0.14
-pkgrel = 4
+pkgrel = 10
 _kver = 7.0.14
 _xpadneo = 0.10.5
 pkgdesc = 'The Tiny Hat Linux kernel for 486 and newer CPUs, its modules and the xpadneo driver'
@@ -23,19 +23,21 @@ source = (
     sched.patch
     kswapd.patch
     radeon-fixes.patch
+    mglru-fg.patch
     kcheck.py
 )
 sha256sums = (
     de9999b784d2293f00d39c62d8f92a08ab8a54bc4e80ffd250a0c09cb07a0f98
     084c1ef57b4567c54cb4e4c01c9ae47b180c59a001457ad1e0ed574fdd09b59b
-    8ae717a2f2fe33c6949184419b41538f2df6f46b9c9d8738ebbc5e33d33a5c4d
+    f43850fbdb33e6dc4021c48674bf3cf24e32b53f10366d0c56b59ef9df9ebbae
     cbeac19d641e057becfae8890994219b83337437ce9740d29df3cf72489c4200
     2b3fb3af3750d7461d22af9e465033f8130ba03ab676f593a92d814340444971
-    485dd764c858ac79a53ca2974ba0dffc193e80713e768e93ac6eafbe84218786
+    feaf930264da8ebd6db633a3c1af3d3f460a99b5ae739d5ee900f693f0836620
     f1213d23b8c39e76816edf47992b3647f9f876fb04c2005078c22a58185d3697
     1c5c8d973ac13445076b0a47db6e28111de7de3e8fb3f6dd8a67547b8abcb717
     06d8fc82deb16f70d72af99bebaa8ac782629efd0017aad0a31c34365342f305
     a8259da80b357b8f6b8e71de303ceb6a9a2b54d2bec9dcd3c888414c0e1602f0
+    5cd5624929dbe3db6081cb2d4ccf2d93482ea79efdfe22343b326f1915da125d
     32c42d976b23768445c9d05f7826dd8ac9d31ff1275881206d5416bfd56d636a
 )
 
@@ -69,7 +71,7 @@ _hostenv {
 
 prepare {
     cd linux-$_kver
-    for p in panic sched kswapd radeon-fixes {
+    for p in panic sched kswapd radeon-fixes mglru-fg {
         patch -Np1 -i ../$p.patch
     }
 }

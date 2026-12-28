@@ -37,3 +37,24 @@
  		.compatible = "ampire,am-1280800n3tzqw-t00h",
  		.data = &ampire_am_1280800n3tzqw_t00h,
  	}, {
+--- a/drivers/gpu/drm/vc4/vc4_dpi.c
++++ b/drivers/gpu/drm/vc4/vc4_dpi.c
+@@ -22,7 +22,8 @@
+ #include <drm/drm_simple_kms_helper.h>
+ #include <linux/clk.h>
+ #include <linux/component.h>
+ #include <linux/media-bus-format.h>
++#include <linux/of.h>
+ #include <linux/platform_device.h>
+ #include "vc4_drv.h"
+ #include "vc4_regs.h"
+@@ -229,6 +230,9 @@
+ 			dpi_c |= DPI_VSYNC_DISABLE;
+ 	}
+ 
++	if (of_machine_is_compatible("retroflag,gpi-case-1"))
++		dpi_c |= DPI_OUTPUT_ENABLE_DISABLE;
++
+ 	if (!drm_dev_enter(dev, &idx))
+ 		return;
+ 
