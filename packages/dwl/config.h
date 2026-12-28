@@ -59,7 +59,7 @@ static int log_level = WLR_ERROR;
 
 static const Rule rules[] = {
     /* app_id             title       tags mask     isfloating   monitor */
-    { NULL,               "DOSBox-X", 0,            1,           -1 },
+    { "dosbox-x",         NULL,       0,            1,           -1 },
     { NULL,               "ScummVM",  0,            1,           -1 },
     { NULL,               "ZSNES",    0,            1,           -1 },
     { NULL,               "TIC-80",   0,            1,           -1 },

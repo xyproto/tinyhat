@@ -311,6 +311,7 @@ struct Monitor {
 	int volx0, volx1;
 	int btx0, btx1;
 	int sshx0, sshx1;
+	int guardx0, guardx1;
 	int wifix0, wifix1;
 	int padx0, padx1;
 	int clockx0, clockx1;
@@ -647,6 +648,7 @@ static struct wlr_xcursor_manager *cursor_mgr;
 
 static struct wlr_scene_rect *root_bg;
 static struct wlr_scene_tree *wall_tree;
+static int wallflat;
 static char wallmode[16], wallpath[PATH_MAX], helppath[PATH_MAX];
 static uint32_t wallrgb;
 static int wallsmalldown;
@@ -815,6 +817,8 @@ typedef struct {
 static Conf conf;
 static int bgindex;
 static int helpshown, infoicon;
+static int swapab;
+static void toggleswapab(void);
 static struct {
 	int sloppy, border, gap, showbar, topbar, rate, delay;
 } confdef;
@@ -1950,6 +1954,7 @@ confinit(void)
 	confdef.rate = repeat_rate;
 	confdef.delay = repeat_delay;
 	infoicon = stateread("info-icon", 1);
+	swapab = stateread("swap-ab", 0);
 	cyanhat = stateread("cyan-hat", 0);
 	bgstate(path, sizeof(path));
 	if ((f = fopen(path, "r"))) {
@@ -2803,8 +2808,10 @@ buttonpress(struct wl_listener *listener, void *data)
 				}
 				if (selmon->padx1 > selmon->padx0 && cx >= selmon->padx0 && cx < selmon->padx1) {
 					if (event->button == BTN_LEFT)
-						spawn(&(Arg){.v = (const char *[]){ "tinyhat-gamepad", "--toggle", NULL }});
+						toggleswapab();
 					else if (event->button == BTN_RIGHT)
+						spawn(&(Arg){.v = (const char *[]){ "tinyhat-gamepad", "--toggle", NULL }});
+					else if (event->button == BTN_MIDDLE)
 						spawn(&(Arg){.v = (const char *[]){ "tinyhat-gamepad", "--reset", NULL }});
 					return;
 				}
@@ -2837,6 +2844,11 @@ buttonpress(struct wl_listener *listener, void *data)
 				if ((event->button == BTN_MIDDLE || event->button == BTN_RIGHT)
 						&& selmon->sshx1 > selmon->sshx0 && cx >= selmon->sshx0 && cx < selmon->sshx1) {
 					spawn(&(Arg){.v = (const char *[]){ "tinyhat-ssh", event->button == BTN_RIGHT ? "--at-boot" : NULL, NULL }});
+					return;
+				}
+				if (selmon->guardx1 > selmon->guardx0 && cx >= selmon->guardx0 && cx < selmon->guardx1) {
+					if (event->button == BTN_LEFT || event->button == BTN_RIGHT)
+						spawn(&(Arg){.v = (const char *[]){ "tinyhat-guard-menu", NULL }});
 					return;
 				}
 				if (event->button == BTN_LEFT && selmon->btx1 > selmon->btx0 && cx >= selmon->btx0 && cx < selmon->btx1) {
@@ -4203,6 +4215,10 @@ iconpixel(int kind, int arg, double x, double y)
 		if ((d > 0.37 && d < 0.46) || hypot(x - 0.5, y - 0.3) < 0.07 || (fabs(x - 0.5) < 0.055 && y > 0.41 && y < 0.74))
 			return arg ? fg : 0x565f89ff;
 		return 0;
+	case 'A':
+		if (y < 0.08 || y > 0.92 || fabs(x - 0.5) > (y - 0.08) / 0.84 * 0.48 + 0.02)
+			return 0;
+		return fabs(x - 0.5) < 0.055 && ((y > 0.36 && y < 0.66) || (y > 0.73 && y < 0.83)) ? 0x1a1b26ff : 0xe0af68ff;
 	case 'H':
 		if (inflame(x, y, 0.40, 0.78, 0.13, 0.50))
 			return 0xffe066ff;
@@ -4284,7 +4300,7 @@ drawicon(Monitor *m, int x, int kind, int arg)
 static int
 statuskind(const char *item)
 {
-	return item[0] && strchr("VMBCHWSKFT", item[0]) && (!item[1] || item[1] == ' ') ? item[0] : 0;
+	return item[0] && strchr("VMBCHWSKFTA", item[0]) && (!item[1] || item[1] == ' ') ? item[0] : 0;
 }
 
 static int
@@ -4595,11 +4611,22 @@ trayclick(int i, uint32_t button)
 }
 
 static void
+toggleswapab(void)
+{
+	swapab = !swapab;
+	statewrite("swap-ab", swapab);
+	spawn(&(Arg){.v = (const char *[]){ "tinyhat-notice", swapab ? "A and B are swapped" : "A and B are not swapped", "3", NULL }});
+	drawbars();
+}
+
+static void
 padtip(Monitor *m, int x)
 {
 	if (m->ntips >= (int)LENGTH(m->tips))
 		return;
-	snprintf(m->tips[m->ntips], sizeof(m->tips[0]), "Test or set up a gamepad/joystick (right click to reset)");
+	snprintf(m->tips[m->ntips], sizeof(m->tips[0]), "%s", swapab
+		? "Reset A and B (currently swapped), right click to test"
+		: "Swap A and B (currently not swapped), right click to test");
 	m->tipx[m->ntips][0] = x;
 	m->tipx[m->ntips][1] = x + iconw(m, 'J');
 	m->ntips++;
@@ -4647,6 +4674,8 @@ statusitems(Monitor *m, int x, char *s, int draw)
 				m->btx0 = x;
 			if (draw && kind == 'K')
 				m->sshx0 = x;
+			if (draw && kind == 'A')
+				m->guardx0 = x;
 			if (draw && kind == 'W')
 				m->wifix0 = x;
 			if (draw)
@@ -4669,6 +4698,7 @@ statusitems(Monitor *m, int x, char *s, int draw)
 				case 'M': snprintf(t, sizeof(m->tips[0]), "%s volume, muted (right click to configure)", text); break;
 				case 'B': snprintf(t, sizeof(m->tips[0]), "Battery %s", text); break;
 				case 'C': snprintf(t, sizeof(m->tips[0]), "Battery %s, charging", text); break;
+				case 'A': snprintf(t, sizeof(m->tips[0]), "%s (click to see)", text); break;
 				case 'H': snprintf(t, sizeof(m->tips[0]), "The computer is too hot"); break;
 				case 'K': {
 					const char *addr = strchr(text, ' ');
@@ -4704,6 +4734,8 @@ statusitems(Monitor *m, int x, char *s, int draw)
 				m->btx1 = x;
 			if (draw && kind == 'K')
 				m->sshx1 = x;
+			if (draw && kind == 'A')
+				m->guardx1 = x;
 			if (draw && kind == 'W')
 				m->wifix1 = x;
 			if (pad && kind == 'T') {
@@ -4717,7 +4749,7 @@ statusitems(Monitor *m, int x, char *s, int draw)
 				x += iconw(m, 'J');
 				pad = 0;
 			}
-			if (strchr("VMBCWFTK", kind))
+			if (strchr("VMBCWFTKA", kind))
 				text = "";
 			else if (*text)
 				x += space;
@@ -4844,14 +4876,20 @@ wallbuffer(int w, int h, int rgb565)
 }
 
 static void
-wallplace(WallBuffer *b, Monitor *m, double x, double y)
+wallplace(WallBuffer *b, Monitor *m, double x, double y, double w, double h)
 {
 	double s = m->wlr_output->scale;
 	struct wlr_scene_buffer *sb = wlr_scene_buffer_create(wall_tree, &b->base);
 	wlr_buffer_drop(&b->base);
 	if (!sb)
 		return;
-	wlr_scene_buffer_set_dest_size(sb, (int)(b->base.width / s + 0.5), (int)(b->base.height / s + 0.5));
+	if (w > 0)
+		wlr_scene_buffer_set_filter_mode(sb, WLR_SCALE_FILTER_NEAREST);
+	else {
+		w = b->base.width;
+		h = b->base.height;
+	}
+	wlr_scene_buffer_set_dest_size(sb, (int)(w / s + 0.5), (int)(h / s + 0.5));
 	wlr_scene_node_set_position(&sb->node, m->m.x + (int)(x / s), m->m.y + (int)(y / s));
 }
 
@@ -5176,8 +5214,13 @@ glitchdraw(void)
 	if (glitch.tree)
 		wlr_scene_node_destroy(&glitch.tree->node);
 	glitch.tree = NULL;
-	if (glitch.frame >= GlitchFrames || !glitch.m)
+	if (glitch.frame >= GlitchFrames || !glitch.m) {
+		if (wallflat) {
+			wallflat = 0;
+			wallupdate();
+		}
 		return;
+	}
 	if (!(glitch.tree = wlr_scene_tree_create(wall_tree->node.parent)))
 		return;
 	wlr_scene_node_place_above(&glitch.tree->node, &wall_tree->node);
@@ -5300,6 +5343,10 @@ glitchstart(Monitor *m)
 		glitch.started = now;
 	else if (now - glitch.started >= GlitchMaxMs)
 		return;
+	if (!wallflat) {
+		wallflat = 1;
+		wallupdate();
+	}
 	glitch.restarted = now;
 	glitch.m = m;
 	glitch.frame = 0;
@@ -6335,12 +6382,64 @@ wallload(const char *path)
 	return image;
 }
 
+static int
+wallgcd(int a, int b)
+{
+	while (b) {
+		int t = a % b;
+		a = b;
+		b = t;
+	}
+	return a;
+}
+
+static int
+wallunit(pixman_image_t *img)
+{
+	const uint32_t *px = pixman_image_get_data(img);
+	int w = pixman_image_get_width(img), h = pixman_image_get_height(img), stride = pixman_image_get_stride(img) / 4;
+	int unit = wallgcd(w, h);
+	for (int y = 0; y < h && unit > 1; y++, px += stride)
+		for (int x = 0; x < w; x++)
+			if ((x % unit && px[x] != px[x - 1]) || (y % unit && px[x] != px[x - stride]))
+				unit = wallgcd(wallgcd(unit, x % unit && px[x] != px[x - 1] ? x : 0), y % unit && px[x] != px[x - stride] ? y : 0);
+	return unit;
+}
+
+static int
+walltile(Monitor *m, pixman_image_t *img, const pixman_color_t *bg)
+{
+	int iw = pixman_image_get_width(img), ih = pixman_image_get_height(img), s = (int)m->wlr_output->scale;
+	int tw = iw * ((255 + iw) / iw), th = ih * ((255 + ih) / ih);
+	WallBuffer *b;
+	if (s != m->wlr_output->scale || tw % s || th % s || tw * 2 > m->m.width * s || th * 2 > m->m.height * s)
+		return 0;
+	b = wallbuffer(tw, th, 1);
+	pixman_image_fill_rectangles(PIXMAN_OP_SRC, b->image, bg, 1, &(pixman_rectangle16_t){ 0, 0, tw, th });
+	pixman_image_set_repeat(img, PIXMAN_REPEAT_NORMAL);
+	pixman_image_composite32(PIXMAN_OP_OVER, img, NULL, b->image, 0, 0, 0, 0, 0, 0, tw, th);
+	for (int y = 0; y < m->m.height; y += th / s) {
+		for (int x = 0; x < m->m.width; x += tw / s) {
+			int w = MIN(tw / s, m->m.width - x), h = MIN(th / s, m->m.height - y);
+			struct wlr_scene_buffer *sb = wlr_scene_buffer_create(wall_tree, &b->base);
+			if (!sb)
+				continue;
+			wlr_scene_buffer_set_source_box(sb, &(struct wlr_fbox){ 0, 0, w * s, h * s });
+			wlr_scene_buffer_set_dest_size(sb, w, h);
+			wlr_scene_node_set_position(&sb->node, m->m.x + x, m->m.y + y);
+		}
+	}
+	wlr_buffer_drop(&b->base);
+	return 1;
+}
+
 static void
 wallimage(Monitor *m, pixman_image_t *img)
 {
 	double s = m->wlr_output->scale, W = m->m.width * s, H = m->m.height * s;
 	double iw = pixman_image_get_width(img), ih = pixman_image_get_height(img);
 	double kx = 1, ky = 1, dx = 0, dy = 0, bx = 0, by = 0, bw = W, bh = H;
+	double w = 0, h = 0;
 	int rgb565 = 0, repeat = 0, tiny = m->m.height <= 240, nparams = 0;
 	pixman_fixed_t *params = NULL;
 	pixman_transform_t t;
@@ -6390,21 +6489,35 @@ wallimage(Monitor *m, pixman_image_t *img)
 	}
 	if ((int)bw < 1 || (int)bh < 1)
 		return;
+	if (repeat && !wallflat && walltile(m, img, &bg))
+		return;
+	if (!repeat && !wallflat && kx == ky && kx >= 1 && bw == iw * kx && bh == ih * ky) {
+		int unit = wallunit(img);
+		if (unit > 1 && unit * kx == floor(unit * kx)) {
+			w = bw;
+			h = bh;
+			bw = iw / unit;
+			bh = ih / unit;
+			kx = ky = 1.0 / unit;
+		}
+	}
 	b = wallbuffer((int)bw, (int)bh, rgb565);
 	pixman_image_fill_rectangles(PIXMAN_OP_SRC, b->image, &bg, 1, &(pixman_rectangle16_t){ 0, 0, (int)bw, (int)bh });
 	pixman_transform_init_scale(&t, pixman_double_to_fixed(1 / kx), pixman_double_to_fixed(1 / ky));
 	pixman_image_set_transform(img, &t);
-	if (tiny && kx < 0.5 && ky < 0.5)
+	if (tiny && w <= 0 && kx < 0.5 && ky < 0.5)
 		params = pixman_filter_create_separable_convolution(&nparams, pixman_double_to_fixed(1 / kx), pixman_double_to_fixed(1 / ky),
 				PIXMAN_KERNEL_LINEAR, PIXMAN_KERNEL_LINEAR, PIXMAN_KERNEL_BOX, PIXMAN_KERNEL_BOX, 4, 4);
-	if (params)
+	if (w > 0)
+		pixman_image_set_filter(img, PIXMAN_FILTER_NEAREST, NULL, 0);
+	else if (params)
 		pixman_image_set_filter(img, PIXMAN_FILTER_SEPARABLE_CONVOLUTION, params, nparams);
 	else
 		pixman_image_set_filter(img, kx == 1 && ky == 1 ? PIXMAN_FILTER_NEAREST : PIXMAN_FILTER_BILINEAR, NULL, 0);
 	free(params);
 	pixman_image_set_repeat(img, repeat ? PIXMAN_REPEAT_NORMAL : PIXMAN_REPEAT_NONE);
 	pixman_image_composite32(PIXMAN_OP_OVER, img, NULL, b->image, (int)-dx, (int)-dy, 0, 0, 0, 0, (int)bw, (int)bh);
-	wallplace(b, m, bx, by);
+	wallplace(b, m, bx, by, w, h);
 }
 
 static uint32_t
@@ -6671,7 +6784,7 @@ wallhelp(Monitor *m)
 		}
 	}
 	fcft_destroy(d.font);
-	wallplace(b, m, x - 1, y - 1);
+	wallplace(b, m, x - 1, y - 1, 0, 0);
 }
 
 static void
@@ -6700,7 +6813,7 @@ wallgone(Monitor *m)
 			if ((r < hats ? hat[r] : skull[r - hats])[c] != '.')
 				pixman_image_fill_rectangles(PIXMAN_OP_SRC, b->image, r >= hats ? &bone : hat[r][c] == 'B' ? &band : &white, 1,
 					&(pixman_rectangle16_t){ c * u, r * u, u, u });
-	wallplace(b, m, (W - 16 * u) / 2, (H - rows * u) / 2);
+	wallplace(b, m, (W - 16 * u) / 2, (H - rows * u) / 2, 0, 0);
 }
 
 static int
@@ -6834,7 +6947,7 @@ drawbar(Monitor *m)
 	if (m == selmon) { /* status is only drawn on selected monitor */
 		drwl_setscheme(m->drw, colors[SchemeStatus]);
 		tw = statusw(m);
-		m->volx0 = m->volx1 = m->btx0 = m->btx1 = m->sshx0 = m->sshx1 = m->wifix0 = m->wifix1 = m->padx0 = m->padx1 = m->fanx0 = m->fanx1 = m->quietx0 = m->quietx1 = m->clockx0 = m->clockx1 = m->nlaunch = m->ntray = 0;
+		m->volx0 = m->volx1 = m->btx0 = m->btx1 = m->sshx0 = m->sshx1 = m->guardx0 = m->guardx1 = m->wifix0 = m->wifix1 = m->padx0 = m->padx1 = m->fanx0 = m->fanx1 = m->quietx0 = m->quietx1 = m->clockx0 = m->clockx1 = m->nlaunch = m->ntray = 0;
 		drwl_rect(m->drw, m->b.width - tw, 0, tw, m->b.height, 1, 1);
 		drawstext(m, m->b.width - tw, stext);
 	}
