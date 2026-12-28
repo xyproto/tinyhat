@@ -108,6 +108,7 @@ copy_dirs() {
 }
 
 create() {
+    systemctl start systemd-udev-trigger.service
     [ "$(blkid -p -s LABEL -o value "$boot")" = TINYHAT ] || return 1
     [ "$(cat "/sys/class/block/${boot#/dev/}/partition")" = 2 ] || return 1
     [ "$(partdev 2)" = "$boot" ] || return 1
@@ -162,6 +163,7 @@ grow() {
     [ "$num" = "$count" ] || return 1
     free=$(sfdisk -F -q "/dev/$disk" 2>/dev/null | awk 'END { print $3 }')
     [ -n "$free" ] && [ $((free / 2048)) -ge $min_mib ] || return 1
+    systemctl start systemd-udev-trigger.service
     msg "enlarging persistent storage (one time only)"
     step 20 "Enlarging persistent storage (one time only)"
     mount -o noatime "$part" /persist || return 1
@@ -342,6 +344,8 @@ machine) ;;
 *) exit 0 ;;
 esac
 
+[ "$mode" != machine ] || systemctl start systemd-udev-trigger.service
+
 mkdir -p /persist
 if [ "$mode" = machine ] && [ "$fixed" = 0 ]; then
     if ! mountpoint -q /run/tinyhat/data; then
@@ -373,10 +377,13 @@ else
         rm -f /persist/.tinyhat-seed
     fi
 fi
-swap=
+set --
 for d in /sys/block/"$disk"/"$disk"*; do
-    [ "$(blkid -s LABEL -o value "/dev/${d##*/}" 2>/dev/null)" = THSWAP ] && swap=/dev/${d##*/}
+    d=/dev/${d##*/}
+    [ -b "$d" ] && [ "$d" != "$boot" ] && [ "$d" != "$part" ] && set -- "$@" "$d"
 done
+swap=
+[ $# -eq 0 ] || swap=$(blkid -o device -t LABEL=THSWAP "$@" 2>/dev/null | tail -n 1)
 if [ -b "$swap" ]; then
     swapon "$swap" 2>/dev/null && ! grep -q '^/dev/zram' /proc/swaps && echo 20 >/proc/sys/vm/swappiness
 fi
@@ -386,8 +393,9 @@ for d in $dirs; do
 done
 mkdir -p $mk
 for d in $dirs; do
-    mount --bind "/persist/${d%%:*}" "${d#*:}"
-done
+    echo "/persist/${d%%:*} ${d#*:} none bind 0 0"
+done >/run/tinyhat/persist.fstab
+mount -a -T /run/tinyhat/persist.fstab
 if [ -d /persist/journal ]; then journalctl --flush 2>/dev/null; fi
 tz=
 { read -r tz </persist/timezone; } 2>/dev/null
@@ -405,7 +413,11 @@ if [ -f /persist/shadow ]; then
 fi
 name=
 { read -r name </persist/username; } 2>/dev/null
-/usr/lib/tinyhat/apply-username "$name"
+user=
+while IFS=: read -r u _ id _; do
+    [ "$id" != 1000 ] || { user=$u; break; }
+done </etc/passwd
+[ -z "$name" ] && [ "$user" = tinyhat ] || /usr/lib/tinyhat/apply-username "$name"
 if [ -f /persist/login-required ]; then
     mkdir -p /etc/tinyhat
     : >/etc/tinyhat/login-required

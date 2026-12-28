@@ -1,0 +1,14 @@
+#!/bin/sh
+grep -q '^/dev/zram' /proc/swaps || exit 0
+cd /sys/fs/cgroup || exit 0
+set -- init.scope system.slice
+focus=
+{ read -r focus </run/user/1000/tinyhat-focus; } 2>/dev/null
+[ "$focus" != "0 0 0 0" ] || set -- "$@" user.slice
+for group in "$@"; do
+	i=0
+	while [ "$i" -lt 32 ] && echo "4M swappiness=max" >"$group/memory.reclaim"; do
+		i=$((i + 1))
+	done 2>/dev/null
+done
+exit 0

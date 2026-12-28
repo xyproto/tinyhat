@@ -70,12 +70,16 @@ windows() {
 
 main() {
 	mode=
-	for arg in $(cat /proc/cmdline); do
+	saved=/var/lib/systemd/timesync/clock
+	if [ "$saved" -nt /proc/self/stat ]; then date -s "@$(stat -c %Y "$saved")" >/dev/null; fi
+	read -r cmdline </proc/cmdline
+	for arg in $cmdline; do
 		case $arg in
 		tinyhat.rtc=local) mode=LOCAL ;;
 		tinyhat.rtc=utc) mode=UTC ;;
 		esac
 	done
+	[ -n "$mode" ] || [ -n "$(disks)" ] || mode=UTC
 	if [ -z "$mode" ]; then
 		sig=$(signature)
 		if mountpoint -q /persist; then
@@ -89,8 +93,10 @@ main() {
 			mountpoint -q /persist && echo "$sig $mode" >"$cache"
 		fi
 	fi
-	rmdir "$probe" 2>/dev/null
-	[ "$(sed -n 3p /etc/adjtime 2>/dev/null)" = "$mode" ] && exit 0
+	[ ! -d "$probe" ] || rmdir "$probe" 2>/dev/null
+	have=
+	{ read -r _ && read -r _ && read -r have; } 2>/dev/null </etc/adjtime
+	[ "$have" = "$mode" ] && exit 0
 	drift="0.0 0 0.0"
 	last=0
 	if [ -f /etc/adjtime ]; then

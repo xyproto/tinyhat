@@ -1,6 +1,6 @@
 pkgname = tinyhat-system tinyhat-sudo
 pkgver = 1
-pkgrel = 72
+pkgrel = 75
 pkgdesc = 'Tiny Hat system services, boot and maintenance scripts, and their configuration'
 arch = any
 url = https://github.com/xyproto/tinyhat
@@ -19,7 +19,7 @@ package_tinyhat-system {
         local pair = $(string split : -- $l)
         ln -s $pair[2] $pkgdir/usr/bin/$pair[1]
     }
-    for u in systemd-vconsole-setup.service systemd-nsresourced.socket systemd-nsresourced.service systemd-boot-update.service systemd-pcrmachine.service systemd-pcrphase.service systemd-pcrphase-sysinit.service ldconfig.service {
+    for u in systemd-vconsole-setup.service systemd-nsresourced.socket systemd-nsresourced.service systemd-boot-update.service systemd-pcrmachine.service systemd-pcrphase.service systemd-pcrphase-sysinit.service ldconfig.service systemd-{creds,factory-reset,firstboot,journalctl,journalctl-metrics,mountfsd,mute-console,sysext,sysinstall,sysupdate-notify-sysext}.socket {
         ln -s /dev/null $pkgdir/etc/systemd/system/$u
     }
     install -d $pkgdir/etc/systemd/user

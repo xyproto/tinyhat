@@ -1,0 +1,10 @@
+[Unit]
+Description=Save the place in a running DOS game when the desktop stops
+After=tinyhat-desktop.service
+PartOf=tinyhat-desktop.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/true
+ExecStop=-/bin/sh -c 'pkill -u 1000 -x dosbox-x && exec timeout 10 pidwait -u 1000 -x dosbox-x'

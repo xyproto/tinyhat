@@ -1,4 +1,6 @@
 #!/bin/sh
 [ -p /run/tinyhat-splash ] || exit 0
-d=$(systemctl show -P Description -- "$1" 2>/dev/null)
-timeout 2 sh -c 'printf "fail %s\n" "$1" >/run/tinyhat-splash' sh "${d:-$1}"
+u=${MONITOR_UNIT:-$(systemctl list-units --failed --plain --no-legend | tail -n 1 | cut -d ' ' -f 1)}
+[ -n "$u" ] || exit 0
+d=$(systemctl show -P Description -- "$u" 2>/dev/null)
+timeout 2 sh -c 'printf "fail %s\n" "$1" >/run/tinyhat-splash' sh "${d:-$u}"

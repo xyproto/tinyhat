@@ -1,0 +1,11 @@
+#!/bin/sh
+conf=/run/systemd/logind.conf.d/zz-powerkey.conf
+[ ! -e "$conf" ] || exit 0
+grep -qw mem /sys/power/state || exit 0
+for s in /sys/class/power_supply/*; do
+	[ "$(cat "$s/type" 2>/dev/null)" = Battery ] || continue
+	[ "$(cat "$s/scope" 2>/dev/null)" != Device ] || continue
+	mkdir -p "${conf%/*}"
+	printf '[Login]\nHandlePowerKey=suspend\nHandlePowerKeyLongPress=poweroff\n' >"$conf"
+	exec systemctl --no-block reload systemd-logind.service
+done

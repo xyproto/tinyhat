@@ -8,6 +8,17 @@ if [ "${1-}" = --can ]; then
 	exit
 fi
 [ "$(id -u)" = 0 ] || exec doas /usr/bin/sleepmode "$@"
+saved=/run/tinyhat-sleep.stamp
+touch "$saved"
+wait=0
+for p in $(pgrep -x dosbox-x); do
+	file=$(tr '\0' '\n' <"/proc/$p/environ" | sed -n 's/^DOSBOX_STATE_FILE=//p')
+	[ -z "$file" ] || kill -RTMIN+2 "$p"
+	while [ -n "$file" ] && [ "$wait" -lt 50 ] && [ -z "$(find "$file.resume" -newer "$saved" 2>/dev/null)" ]; do
+		sleep 0.1
+		wait=$((wait + 1))
+	done
+done
 sync
 if [ -z "$deep" ] && [ -n "$model" ]; then
 	echo s2idle >/sys/power/mem_sleep 2>/dev/null
@@ -25,6 +36,11 @@ else
 	echo mem >/sys/power/state
 fi
 status=$?
+if [ "$status" != 0 ] && [ "${1-}" != --battery ]; then
+	for b in /run/user/*/tinyhat-bar; do
+		[ -p "$b" ] && timeout 1 sh -c 'echo "notice Sleep did not work here" >"$1"' sh "$b"
+	done
+fi
 if [ "${1-}" = --battery ]; then
 	echo 0 >"$alarm"
 	if [ $(($(date +%s) - start)) -ge "$secs" ]; then
