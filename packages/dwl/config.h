@@ -42,6 +42,10 @@ static uint32_t colors[][3]                = {
 #ifndef HAT_COLOR
 #define HAT_COLOR 0x922424
 #endif
+#ifndef HAT_HIGHLIGHT_COLOR
+#define HAT_HIGHLIGHT_COLOR 0xf7768e
+#endif
+#define HATHIGHLIGHT      ((uint32_t)HAT_HIGHLIGHT_COLOR << 8 | 0xff)
 #define HATRGBA           ((uint32_t)HAT_COLOR << 8 | 0xff)
 #define HATCH(to, n, s)   (((HATRGBA >> (s) & 0xff) * (16 - (n)) + ((uint32_t)(to) >> (s) & 0xff) * (n)) / 16 << (s))
 #define HATMIX(to, n)     (HATCH(to, n, 24) | HATCH(to, n, 16) | HATCH(to, n, 8) | 0xff)

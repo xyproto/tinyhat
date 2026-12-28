@@ -3987,7 +3987,7 @@ drawlogo(Monitor *m)
 		for (int r = 0; r < 8; r++)
 			for (int c = 0; c < 9; c++)
 				if (power[r][c] == 'X')
-					inkrect(m, hatframe ? 0xffffffff : 0xf7768eff, hx + c * px, hy + r * px, hx + (c + 1) * px, hy + (r + 1) * px);
+					inkrect(m, hatframe ? 0xffffffff : HATHIGHLIGHT, hx + c * px, hy + r * px, hx + (c + 1) * px, hy + (r + 1) * px);
 		return;
 	}
 	if (heartlogo) {
@@ -3997,7 +3997,7 @@ drawlogo(Monitor *m)
 			int rr = logoflip ? 7 - r : r;
 			for (int c = 0; c < 9; c++)
 				if (heart[rr][c] == 'X')
-					inkrect(m, hatframe ? 0xffffffff : rr < 2 && (c == 1 || c == 6) ? (cyanhat ? 0x7dcfffff : 0xf7768eff)
+					inkrect(m, hatframe ? 0xffffffff : rr < 2 && (c == 1 || c == 6) ? (cyanhat ? 0x7dcfffff : HATHIGHLIGHT)
 						: cyanhat ? colors[SchemeSel][ColBg] : 0xd0304aff,
 						hx + c * px, hy + r * px, hx + (c + 1) * px, hy + (r + 1) * px);
 		}
