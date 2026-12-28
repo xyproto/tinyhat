@@ -110,9 +110,42 @@ text(pixman_image_t *img, struct fcft_font *font, uint32_t argb, int x, int y, c
 }
 
 static void
+draw(pixman_image_t *img, const char *const *art, int x, int y)
+{
+	for (int r = 0; r < 16; r++)
+		for (int c = 0; c < 16; c++)
+			if (art[r][c] != '.')
+				fill(img, art[r][c] == 'G' ? Gold : art[r][c] == 'W' ? 0xfffff4d0 : art[r][c] == 'I' ? Ink : Teal, x + c * 2, y + r * 2, 2, 2);
+}
+
+static void
+warning(pixman_image_t *img, int x, int y)
+{
+	static const char *const art[] = {
+		"................",
+		".......GG.......",
+		"......GGGG......",
+		"......GGGG......",
+		".....GGIIGG.....",
+		".....GGIIGG.....",
+		"....GGGIIGGG....",
+		"....GGGIIGGG....",
+		"...GGGGIIGGGG...",
+		"...GGGGIIGGGG...",
+		"..GGGGGGGGGGGG..",
+		"..GGGGGIIGGGGG..",
+		".GGGGGGIIGGGGGG.",
+		".GGGGGGGGGGGGGG.",
+		"................",
+		"................",
+	};
+	draw(img, art, x, y);
+}
+
+static void
 trophy(pixman_image_t *img, int x, int y)
 {
-	static const char *art[] = {
+	static const char *const art[] = {
 		"................",
 		"...GGGGGGGGGG...",
 		".GGGGGGGGGGGGGG.",
@@ -130,10 +163,7 @@ trophy(pixman_image_t *img, int x, int y)
 		"....TTTTTTTT....",
 		"................",
 	};
-	for (int r = 0; r < 16; r++)
-		for (int c = 0; c < 16; c++)
-			if (art[r][c] != '.')
-				fill(img, art[r][c] == 'G' ? Gold : art[r][c] == 'W' ? 0xfffff4d0 : Teal, x + c * 2, y + r * 2, 2, 2);
+	draw(img, art, x, y);
 }
 
 static pixman_image_t *
@@ -261,7 +291,7 @@ nowms(void)
 static void
 usage(void)
 {
-	fprintf(stderr, "usage: tinyhat-achievement [-i IMAGE.png] [-c CAPTION] [-t SECONDS] TITLE [DESCRIPTION]\n");
+	fprintf(stderr, "usage: tinyhat-achievement [-w | -i IMAGE.png] [-c CAPTION] [-t SECONDS] TITLE [DESCRIPTION]\n");
 	exit(2);
 }
 
@@ -279,10 +309,11 @@ main(int argc, char **argv)
 	struct wl_region *empty;
 	int opt, tw, w, h, f, x, y, lh;
 	long long start, hold, end;
-	int last = 1;
+	int last = 1, warn = 0;
 
-	while ((opt = getopt(argc, argv, "i:c:t:h")) != -1) {
+	while ((opt = getopt(argc, argv, "wi:c:t:h")) != -1) {
 		switch (opt) {
+		case 'w': warn = 1; break;
 		case 'i': icon = optarg; break;
 		case 'c': snprintf(caption, sizeof(caption), "%s", optarg); break;
 		case 't': seconds = atof(optarg); break;
@@ -330,6 +361,8 @@ main(int argc, char **argv)
 		pixman_image_set_transform(pic, &t);
 		pixman_image_set_filter(pic, pw >= 2 * IconSize ? PIXMAN_FILTER_GOOD : PIXMAN_FILTER_NEAREST, NULL, 0);
 		pixman_image_composite32(PIXMAN_OP_OVER, pic, NULL, base, 0, 0, 0, 0, x + 2, y + 2, IconSize, IconSize);
+	} else if (warn) {
+		warning(base, x + 2, y + 2);
 	} else {
 		trophy(base, x + 2, y + 2);
 	}
