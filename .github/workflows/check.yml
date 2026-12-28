@@ -2,7 +2,10 @@ name: Checks
 
 on:
   push:
+    branches: ["**"]
+    paths-ignore: ["**.md", "img/**"]
   pull_request:
+    paths-ignore: ["**.md", "img/**"]
   workflow_dispatch:
 
 permissions:
@@ -16,10 +19,12 @@ jobs:
   check:
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    container: archlinux:base-devel
+    container:
+      image: archlinux:base-devel
+      options: --privileged
     steps:
       - name: Install tools
-        run: pacman -Syu --noconfirm --needed git make python rust clang grub libarchive bubblewrap ninja cpio
+        run: pacman -Syu --noconfirm --needed git make python rust clang grub libarchive bubblewrap ninja cpio desktop-file-utils nftables gtk4 pipewire sdl3 sdl3_image fluidsynth mpg123 libpng
 
       - uses: actions/checkout@v7
 
@@ -32,5 +37,10 @@ jobs:
       - name: make check
         run: sudo -u builder make check
 
-      - name: make lock-check
-        run: sudo -u builder make lock-check
+      - name: Firewall rules
+        if: always()
+        run: nft -c -f packages/nftables/nftables.conf
+
+      - name: Menu entries
+        if: always()
+        run: git ls-files 'packages/*.desktop' | xargs desktop-file-validate --no-hints

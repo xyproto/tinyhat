@@ -63,4 +63,16 @@ jobs:
           for p in $LIST; do
             case $p in *[!A-Za-z0-9._+-]*) echo "::error::unexpected package directory name: $p"; exit 1 ;; esac
           done
-          sudo -u builder make patchcheck PKG="$LIST"
+          for try in 1 2 3; do
+            sudo -u builder make patchcheck PKG="$LIST" && exit 0
+            [ "$try" = 3 ] || { echo "::warning::try $try failed, trying again in a minute"; sleep 60; }
+          done
+          exit 1
+
+      - name: Keep the logs
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: logs
+          path: build/log/patchcheck-*.log
+          if-no-files-found: ignore

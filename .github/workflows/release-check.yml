@@ -2,7 +2,8 @@ name: Release check
 
 # When a release is published (or by hand, for any tag): check the release the way an installed Tiny Hat sees it.
 # SHA256SUMS.asc must be signed by a key in packages/tinyhat-keyring, and every file in SHA256SUMS must be in the release.
-# Only the small files are downloaded.
+# The checksums of the images are compared with the ones GitHub calculates for uploaded files, so only the small files
+# are downloaded.
 on:
   release:
     types: [published]
@@ -31,17 +32,21 @@ jobs:
         run: |
           mkdir rel
           gh release download "$TAG" --dir rel --pattern SHA256SUMS --pattern SHA256SUMS.asc
-          gh release view "$TAG" --json assets --jq '.assets[] | "\(.name) \(.size)"' > assets.txt
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" --jq '.assets[] | "\(.name) \(.digest)"' > assets.txt
 
       - name: The signature, with the keyring that Tiny Hat ships
         run: gpgv --keyring "$PWD/packages/tinyhat-keyring/tinyhat.gpg" rel/SHA256SUMS.asc rel/SHA256SUMS
 
-      - name: Every file in SHA256SUMS is in the release
+      - name: Every file in SHA256SUMS is in the release, with the same checksum
         run: |
           ok=1
           while read -r sum name; do
             name=${name#\*}
-            grep -q "^$name " assets.txt || { echo "::error::$name is in SHA256SUMS, but not in the release"; ok=0; }
+            if grep -qxF "$name sha256:$sum" assets.txt; then
+              echo "$name: ok"
+            else
+              echo "::error::$name is missing from the release, or differs from SHA256SUMS"
+              ok=0
+            fi
           done < rel/SHA256SUMS
-          (cd rel && sha256sum --quiet --ignore-missing -c SHA256SUMS) || ok=0
           [ "$ok" = 1 ]

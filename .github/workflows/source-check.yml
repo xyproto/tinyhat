@@ -1,0 +1,24 @@
+name: Source check
+
+# Every week: check that the source of every package can still be downloaded.
+on:
+  schedule:
+    - cron: "41 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sources:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    container: archlinux:base-devel
+    steps:
+      - name: Install tools
+        run: pacman -Syu --noconfirm --needed git make python rust curl
+
+      - uses: actions/checkout@v7
+
+      - name: make sourcecheck
+        run: make sourcecheck
