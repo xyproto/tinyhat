@@ -8,6 +8,8 @@
 
 - [ ] Add a `rg351pm` edition for the Anbernic RG351P and RG351M.
 - [ ] Build the Windows code in Wine with clang.
+- [ ] Show a white dot in dwl when the mouse is over the lower right corner of a window, and let it be dragged to resize the window.
+- [ ] Open GTK4 windows slightly larger if that avoids a scrollbar and there is room for it on the monitor.
 - [ ] Update screenshots.
 
 ### For a future release
