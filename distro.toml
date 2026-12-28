@@ -1,9 +1,12 @@
 name = "Tiny Hat"
+version = "1.0.14"
 hat_color = "#922424"
 hat_highlight_color = "#f7768e"
 
 [platform.i486]
 label = "486"
+alias = "486"
+summary = "486 and newer"
 arch = "i486"
 kernel = "linux-tinyhat-486"
 build_env = "i486"
@@ -14,9 +17,12 @@ max_mib = 595
 iso_max_mib = 700
 pacman_arch = ["i486"]
 tests = ["kvm", "486"]
+qemu = { system = "i386", timeout = 240 }
 
 [platform.i686]
 label = "686"
+alias = "686"
+summary = "SSE2"
 arch = "i686"
 kernel = "linux-tinyhat"
 build_env = "i486"
@@ -27,9 +33,11 @@ max_mib = 597
 iso_max_mib = 700
 pacman_arch = ["pentium4", "i686"]
 tests = ["kvm"]
+qemu = { system = "i386", timeout = 240 }
 
 [platform.x86_64]
 label = "64"
+alias = "64"
 arch = "x86_64"
 kernel = "linux-tinyhat"
 build_env = "x86_64"
@@ -40,9 +48,12 @@ max_mib = 744
 iso_max_mib = 700
 pacman_arch = ["x86_64"]
 tests = ["kvm"]
+qemu = { system = "x86_64", timeout = 240 }
 
 [platform.x86_64_v3]
 label = "64 v3"
+alias = "64v3"
+summary = "AVX2"
 arch = "x86_64_v3"
 kernel = "linux-tinyhat"
 build_env = "x86_64"
@@ -53,9 +64,12 @@ max_mib = 745
 iso_max_mib = 700
 pacman_arch = ["x86_64", "x86_64_v3"]
 tests = ["kvm"]
+qemu = { system = "x86_64", timeout = 240 }
 
 [platform.aarch64]
 label = "ARM"
+alias = "arm64"
+summary = "UEFI"
 arch = "aarch64"
 kernel = "linux-tinyhat"
 build_env = "aarch64"
@@ -65,6 +79,7 @@ formats = ["img"]
 max_mib = 628
 pacman_arch = ["aarch64"]
 tests = ["emulated"]
+qemu = { system = "aarch64", machine = "virt", timeout = 1200 }
 
 [platform.rpi3]
 label = "Raspberry Pi 3"
@@ -77,6 +92,7 @@ formats = ["img"]
 max_mib = 610
 pacman_arch = ["aarch64"]
 tests = []
+qemu = { system = "aarch64", machine = "raspi3b", dtb = "bcm2837-rpi-3-b.dtb", timeout = 1200 }
 
 [platform.gpi1]
 label = "GPi Case 1"
@@ -101,6 +117,7 @@ formats = ["img"]
 max_mib = 610
 pacman_arch = ["aarch64"]
 tests = ["emulated"]
+qemu = { system = "aarch64", machine = "raspi4b", dtb = "bcm2711-rpi-4-b.dtb", timeout = 1200 }
 
 [platform.rpi5]
 label = "Raspberry Pi 5"
@@ -853,6 +870,10 @@ libjpeg = "libjpeg-turbo"
 lv2-host = "jalv"
 xdg-desktop-portal-impl = "xdg-desktop-portal-tinyhat"
 xdg-desktop-portal = "xdg-desktop-portal-tinyhat"
+
+[arch_mirrors]
+x86_64 = ["https://geo.mirror.pkgbuild.com", "https://mirrors.kernel.org/archlinux"]
+aarch64 = ["http://dk.mirror.archlinuxarm.org/aarch64", "http://de4.mirror.archlinuxarm.org/aarch64", "http://fr.mirror.archlinuxarm.org/aarch64"]
 
 [mirrors]
 "https://ftp.gnu.org/gnu/" = ["https://ftp.fau.de/gnu/", "https://mirror.netcologne.de/gnu/", "https://ftp.halifax.rwth-aachen.de/gnu/"]
