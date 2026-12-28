@@ -1,6 +1,14 @@
 --- a/wayland.c
 +++ b/wayland.c
-@@ -1986,9 +1986,25 @@
+@@ -137,6 +137,7 @@
+     struct font_spec *fonts_low_dpi;
+     size_t font_low_dpi_count;
+     bool font_is_low_dpi;
++    float font_shrink;
+     struct {
+         font_reloaded_t cb;
+         void *data;
+@@ -1986,9 +1987,25 @@
      return tll_front(wayl->monitors).subpixel;
  }
  
@@ -26,11 +34,67 @@
      switch (wayl->conf->dpi_aware) {
      case DPI_AWARE_NO: return false;
      case DPI_AWARE_YES: return true;
-@@ -2087,6 +2103,20 @@
+@@ -2008,7 +2025,7 @@
+ }
+ 
+ static bool
+-reload_font(struct wayland *wayl, float new_dpi, float new_scale)
++load_font(struct wayland *wayl, float new_dpi, float new_scale, float shrink)
+ {
+     struct fcft_font *font = NULL;
+     struct fcft_font *font_bold = NULL;
+@@ -2021,6 +2038,7 @@
+     size_t spec_count = will_low_dpi ? wayl->font_low_dpi_count : wayl->font_count;
+ 
+     bool need_font_reload =
++        wayl->font_shrink != shrink ||
+         was_low_dpi != will_low_dpi ||
+         was_sized_using_dpi != will_size_using_dpi ||
+         (will_size_using_dpi
+@@ -2035,6 +2053,7 @@
+ 
+     wayl->font_is_sized_by_dpi = will_size_using_dpi;
+     wayl->font_is_low_dpi = will_low_dpi;
++    wayl->font_shrink = shrink;
+ 
+     if (need_font_reload) {
+         char **names = xmalloc(spec_count * sizeof(names[0]));
+@@ -2043,7 +2062,7 @@
+         for (size_t i = 0; i < spec_count; i++) {
+             const struct font_spec *spec = &specs[i];
+             const bool use_px_size = spec->px_size > 0;
+-            const float scale = wayl->font_is_sized_by_dpi ? 1. : new_scale;
++            const float scale = (wayl->font_is_sized_by_dpi ? 1. : new_scale) * shrink;
+             if (use_px_size) {
+                 int px = (int)roundf(spec->px_size * scale);
+                 names[i] = xasprintf("%s:pixelsize=%d", spec->pattern, px);
+@@ -2083,12 +2102,43 @@
+             return false;
+     }
+ 
+-    bool ret = render_set_font_and_update_sizes(
++    return render_set_font_and_update_sizes(
          wayl->render, font, font_bold, new_scale, new_dpi,
          wayl->font_is_sized_by_dpi, &wayl->width, &wayl->height);
- 
++}
++
++static bool
++reload_font(struct wayland *wayl, float new_dpi, float new_scale)
++{
++    bool ret = load_font(wayl, new_dpi, new_scale, 1.);
++
 +    const struct monitor *cur = current_monitor(wayl);
++    if (ret && cur != NULL && cur->dim.px_scaled.width > 0) {
++        struct config *conf = (struct config *)wayl->conf;
++        const int available = cur->dim.px_scaled.width * new_scale * 63 / 64;
++
++        for (float shrink = .95; ret && wayl->width > available && shrink >= .5; shrink -= .05)
++            ret = load_font(wayl, new_dpi, new_scale, shrink);
++        while (ret && wayl->width > available && conf->chars > 10) {
++            conf->chars--;
++            render_resized(wayl->render, &wayl->width, &wayl->height);
++        }
++    }
 +    if (ret && cur != NULL && cur->dim.px_scaled.height > 0) {
 +        struct config *conf = (struct config *)wayl->conf;
 +        const int available = cur->dim.px_scaled.height * new_scale * 14 / 15;
@@ -43,7 +107,10 @@
 +        if (conf->lines != lines && wayl->matches != NULL)
 +            matches_max_matches_per_page_set(wayl->matches, conf->lines);
 +    }
-+
-     if (wayl->font_reloaded.cb != NULL)
-         wayl->font_reloaded.cb(wayl, font, wayl->font_reloaded.data);
  
+     if (wayl->font_reloaded.cb != NULL)
+-        wayl->font_reloaded.cb(wayl, font, wayl->font_reloaded.data);
++        wayl->font_reloaded.cb(wayl, NULL, wayl->font_reloaded.data);
+ 
+     return ret;
+ }
