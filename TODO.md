@@ -2,10 +2,6 @@
 
 ### For 1.0.14
 
-- [ ] Show if the system is online with a combined status icon for Wi-Fi, Ethernet and offline. Use the same style of icons.
-- [ ] Make packages build without values from `distro.toml`, with `TINYHAT_THEME_HAT_COLOR` as the only allowed exception, so that upgrading `dwl` from main works.
-- [ ] Shorten long status texts to fit in the status bar again, instead of showing them below it.
-- [ ] Start the shutdown animation earlier and play it slower, until the partitions are unmounted or the unmounting times out.
 - [ ] Update screenshots.
 
 ### For 1.0.15
