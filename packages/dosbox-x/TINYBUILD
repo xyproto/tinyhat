@@ -1,6 +1,6 @@
 pkgname = dosbox-x
 pkgver = 2026.12.27
-pkgrel = 1
+pkgrel = 2
 pkgdesc = 'DOS emulator, Tiny Hat fork using SDL3'
 arch = i486 i686 x86_64 x86_64_v3 aarch64
 url = https://github.com/xyproto/dosbox-x
@@ -10,11 +10,18 @@ options = sstrip
 makedepends_build = elfkickers
 depends = sdl3 libglvnd fluidsynth libslirp libpng zlib alsa-lib ncurses duktape freetype2
 makedepends = autoconf automake
-source = "dosbox-x-$pkgver.tar.gz::https://github.com/xyproto/dosbox-x/archive/refs/tags/$pkgver.tar.gz"
-sha256sums = 40101008145a43767a46bf2091be001786588c25febf731f62245addd8a989b4
+source = (
+    "dosbox-x-$pkgver.tar.gz::https://github.com/xyproto/dosbox-x/archive/refs/tags/$pkgver.tar.gz"
+    game-state.patch
+)
+sha256sums = (
+    40101008145a43767a46bf2091be001786588c25febf731f62245addd8a989b4
+    3156af1df17d248ad99c9e465774e9d7b1368efe83b0a9d9607f996dd54b6143
+)
 
 prepare {
     cd dosbox-x-$pkgver
+    patch -Np1 -i ../game-state.patch
     ./autogen.sh
 }
 
