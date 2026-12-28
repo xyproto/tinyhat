@@ -74,7 +74,7 @@ index e7039fd..0e84bba 100644
  	return returnValue;
  }
 diff --git a/src/pt2_audio.c b/src/pt2_audio.c
-index 0928885..00b740b 100644
+index 07a9632..fd98b28 100644
 --- a/src/pt2_audio.c
 +++ b/src/pt2_audio.c
 @@ -9,7 +9,7 @@
@@ -95,7 +95,7 @@ index 0928885..00b740b 100644
  
  audio_t audio; // globalized
  
-@@ -111,8 +111,8 @@ void toggleLEDFilter(void)
+@@ -107,8 +107,8 @@ void toggleLEDFilter(void)
  
  void lockAudio(void)
  {
@@ -106,7 +106,7 @@ index 0928885..00b740b 100644
  
  	audio.locked = true;
  
-@@ -122,8 +122,8 @@ void lockAudio(void)
+@@ -118,8 +118,8 @@ void lockAudio(void)
  
  void unlockAudio(void)
  {
@@ -117,7 +117,7 @@ index 0928885..00b740b 100644
  
  	audio.resetSyncTickTimeFlag = true;
  	resetChSyncQueue();
-@@ -450,6 +450,26 @@ void updateReplayerTimingMode(void)
+@@ -305,6 +305,26 @@ void updateReplayerTimingMode(void)
  		unlockAudio();
  }
  
@@ -144,7 +144,7 @@ index 0928885..00b740b 100644
  bool setupAudio(void)
  {
  	SDL_AudioSpec want, have;
-@@ -457,19 +477,22 @@ bool setupAudio(void)
+@@ -312,19 +332,22 @@ bool setupAudio(void)
  	audio.callbackOngoing = false;
  
  	want.freq = config.soundFrequency;
@@ -171,9 +171,9 @@ index 0928885..00b740b 100644
 +	have = want;
 +
  	// lower than this is not safe for the BLEP synthesis in the mixer
- 	const int32_t minFreq = (int32_t)(PAULA_PAL_CLK / 113.0 / 2.0)+1; // /2 because we do 2x oversampling
+ 	const int32_t minFreq = (int32_t)round(PAULA_PAL_CLK / 113.0) + 1;
  	if (have.freq < minFreq)
-@@ -478,8 +501,15 @@ bool setupAudio(void)
+@@ -333,8 +356,15 @@ bool setupAudio(void)
  		return false;
  	}
  
@@ -187,10 +187,10 @@ index 0928885..00b740b 100644
  	audio.outputRate = have.freq;
 -	audio.audioBufferSize = have.samples;
 +	audio.audioBufferSize = deviceSamples;
- 	audio.oversamplingFlag = (audio.outputRate < 96000); // we do 2x oversampling if the audio output rate is below 96kHz
  	audio.amigaModel = config.amigaModel;
  
-@@ -517,17 +547,16 @@ bool setupAudio(void)
+ 	uint32_t maxFrequency = audio.outputRate;
+@@ -368,17 +398,16 @@ bool setupAudio(void)
  	audio.tickSampleCounter = 0; // zero tick sample counter so that it will instantly initiate a tick
  	audio.tickSampleCounterFrac = 0;
  
@@ -225,7 +225,7 @@ index f753349..92581b4 100644
  #include <stdbool.h>
  
 diff --git a/src/pt2_header.h b/src/pt2_header.h
-index df8d179..b0934cb 100644
+index bb1c40e..813a72f 100644
 --- a/src/pt2_header.h
 +++ b/src/pt2_header.h
 @@ -1,6 +1,10 @@
