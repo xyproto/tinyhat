@@ -1,6 +1,7 @@
 pkgver = 7.4
 _kver = 7.4
 _xpadneo = 0.10.5
+_wl = 6_30_223_271
 defined _variant[1] || _variant = generic
 
 _karch {
@@ -66,6 +67,19 @@ _hostenv {
     }
 }
 
+_wldir {
+    if test $_variant = generic {
+        match $CARCH {
+            i686 {
+                echo $srcdir/wl-32
+            }
+            x86_64 x86_64_v3 {
+                echo $srcdir/wl-64
+            }
+        }
+    }
+}
+
 _dtbs {
     match $_variant {
         rpi3 {
@@ -84,7 +98,15 @@ _dtbs {
 }
 
 prepare {
+    for d in $(_wldir) {
+        mkdir -p $d
+        tar -xf $srcdir/$(basename $d)-$_wl.tar.gz -C $d
+        patch -d $d -Np1 -i $srcdir/wl-recent-kernels-and-chip-list.patch
+    }
     cd linux-$_kver
+    if test $_variant = generic {
+        patch -Np1 -i ../bcma-leave-chips-to-wl.patch
+    }
     for p in guru-meditation-panic scheduler-latency stop-idle-kswapd slab-tiny-boot-param slab-tiny-keep-reclaimable mglru-folio-refs {
         patch -Np1 -i ../$p.patch
     }
@@ -130,6 +152,9 @@ build {
     python3 ../kcheck.py $frags .config
     _kmake KBUILD_BUILD_USER=tinyhat KBUILD_BUILD_HOST=tinyhat KBUILD_BUILD_TIMESTAMP=@$SOURCE_DATE_EPOCH $targets
     _kmake M=$srcdir/xpadneo-$_xpadneo/hid-xpadneo/src VERSION=v$_xpadneo modules
+    for d in $(_wldir) {
+        _kmake M=$d modules
+    }
 }
 
 package {
@@ -139,6 +164,10 @@ package {
     local modules = $pkgdir/usr/lib/modules/$kver
     _kmake INSTALL_MOD_PATH=$pkgdir/usr INSTALL_MOD_STRIP=1 DEPMOD=/doesnt/exist modules_install
     _kmake M=$srcdir/xpadneo-$_xpadneo/hid-xpadneo/src INSTALL_MOD_PATH=$pkgdir/usr INSTALL_MOD_STRIP=1 DEPMOD=/doesnt/exist modules_install
+    for d in $(_wldir) {
+        _kmake M=$d INSTALL_MOD_PATH=$pkgdir/usr INSTALL_MOD_STRIP=1 DEPMOD=/doesnt/exist modules_install
+        install -Dm644 $d/lib/LICENSE.txt $pkgdir/usr/share/licenses/$pkgname/LICENSE.broadcom-wl
+    }
     rm -f $modules/build
     depmod -b $pkgdir/usr $kver
     if test $CARCH = aarch64 {

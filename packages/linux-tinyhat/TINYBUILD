@@ -1,14 +1,15 @@
 pkgname = linux-tinyhat
 source $here/kernel.tsh
-pkgrel = 9
-pkgdesc = 'The Tiny Hat Linux kernel, its modules and the xpadneo driver'
+pkgrel = 10
+pkgdesc = 'The Tiny Hat Linux kernel, its modules and the xpadneo and Broadcom wl drivers'
 arch = i686 x86_64 x86_64_v3 aarch64
 url = https://www.kernel.org/
 nvchecker = source=regex url=https://www.kernel.org/releases.json 'regex="moniker":\s*"mainline",\s*"version":\s*"([\d.]+(?:-rc\d+)?)"' 'from_pattern=-' 'to_pattern='
-license = GPL-2.0-only
+license = GPL-2.0-only custom:Broadcom
 provides = NTSYNC-MODULE VIRTUALBOX-GUEST-MODULES
 makedepends_build = bc bison cpio flex kmod libelf python xz zstd
 options = '!debug' '!strip'
+noextract = wl-32-$_wl.tar.gz wl-64-$_wl.tar.gz
 source = (
     "linux-$_kver.tar.gz::https://git.kernel.org/torvalds/t/linux-$_kver.tar.gz"
     "xpadneo-$_xpadneo.tar.gz::https://github.com/atar-axis/xpadneo/archive/refs/tags/v$_xpadneo.tar.gz"
@@ -26,6 +27,10 @@ source = (
     mglru-folio-refs.patch
     slab_tiny.fragment
     kcheck.py
+    "wl-32-$_wl.tar.gz::https://docs.broadcom.com/docs-and-downloads/docs/linux_sta/hybrid-v35-nodebug-pcoem-$_wl.tar.gz"
+    "wl-64-$_wl.tar.gz::https://docs.broadcom.com/docs-and-downloads/docs/linux_sta/hybrid-v35_64-nodebug-pcoem-$_wl.tar.gz"
+    wl-recent-kernels-and-chip-list.patch
+    bcma-leave-chips-to-wl.patch
 )
 sha256sums = (
     4e74abad1357a91c265a5ee549d31bb04f79cd80da05d01ab74a490b8e848470
@@ -33,7 +38,7 @@ sha256sums = (
     f43850fbdb33e6dc4021c48674bf3cf24e32b53f10366d0c56b59ef9df9ebbae
     e3c3ac2446a1fe15471484da07e7b06397ad2ce62a050d9ffae4e07c9c516729
     2b3fb3af3750d7461d22af9e465033f8130ba03ab676f593a92d814340444971
-    dbd8389ea55f59c8c5b60a4a187294f9db92918874e56d87b67cd233affae663
+    b1806a7444f1da66c990fb3e0b819e9d6f30480c6ca35f3dc3a5ca9ba8807d08
     ac0370758be653725a12f580160676ba84f24c1c79f4fc007ae8de487e474005
     58d61607d28363c3dcda32e8f9c6bc9623e0e0f461d608d0f88f9cf8b732fdde
     7fc8ede9d5b9b8c69683a2ce8f952b4d87c3018a701acf2a7f709108d96d5b98
@@ -44,4 +49,8 @@ sha256sums = (
     5c5b8fdf5044d4a491a0fb747fcbd6206cfd20cf895a21fd2f44b35100b247c1
     fdf0ad43ded0e3e12875172d69058d7b46df28ccf5c100655a50e51464a34878
     32c42d976b23768445c9d05f7826dd8ac9d31ff1275881206d5416bfd56d636a
+    4f8b70b293ac8cc5c70e571ad5d1878d0f29d133a46fe7869868d9c19b5058cd
+    5f79774d5beec8f7636b59c0fb07a03108eef1e3fd3245638b20858c714144be
+    41799219e35405d5a84f171b5a132bf8b5a905d8d92a476235f6d63ed9184d74
+    47ce6815a9dbefca96bde17dc62a8f06df404bfa0bd7f1cae808c4d1034bae34
 )
