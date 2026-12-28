@@ -1,0 +1,88 @@
+--- a/src/joystick/SDL_gamepad.c
++++ b/src/joystick/SDL_gamepad.c
+@@ -20,6 +20,9 @@
+ */
+ #include "SDL_internal.h"
+ 
++#include <fcntl.h>
++#include <unistd.h>
++
+ // This is the gamepad API for Simple DirectMedia Layer
+ 
+ #include "SDL_sysjoystick.h"
+@@ -144,6 +147,7 @@
+     SDL_GamepadBinding **last_match_axis _guarded;
+     Uint8 *last_hat_mask _guarded;
+     Uint64 guide_button_down _guarded;
++    bool ab_swapped _guarded;
+ 
+     struct SDL_Gamepad *next _guarded; // pointer to next gamepad we have allocated
+ };
+@@ -218,6 +222,7 @@
+ 
+ static GamepadMapping_t *SDL_PrivateAddMappingForGUID(SDL_GUID jGUID, const char *mappingString, bool *existing, SDL_GamepadMappingPriority priority);
+ static void SDL_PrivateLoadButtonMapping(SDL_Gamepad *gamepad, GamepadMapping_t *pGamepadMapping);
++static void SDL_UpdateGamepadSwapAB(SDL_Gamepad *gamepad);
+ static GamepadMapping_t *SDL_PrivateGetGamepadMapping(SDL_JoystickID instance_id, bool create_mapping);
+ static void SDL_SendGamepadAxis(Uint64 timestamp, SDL_Gamepad *gamepad, SDL_GamepadAxis axis, Sint16 value);
+ static void SDL_SendGamepadButton(Uint64 timestamp, SDL_Gamepad *gamepad, SDL_GamepadButton button, bool down);
+@@ -495,6 +500,9 @@
+ 
+         for (gamepad = SDL_gamepads; gamepad; gamepad = gamepad->next) {
+             if (gamepad->joystick->instance_id == event->jbutton.which) {
++                if (event->jbutton.down) {
++                    SDL_UpdateGamepadSwapAB(gamepad);
++                }
+                 HandleJoystickButton(event->common.timestamp, gamepad, event->jbutton.button, event->jbutton.down);
+                 break;
+             }
+@@ -1991,6 +1999,39 @@
+     }
+ }
+ 
++static void SDL_UpdateGamepadSwapAB(SDL_Gamepad *gamepad)
++{
++    const char *path = SDL_getenv_unsafe("SDL_GAMEPAD_SWAP_AB_FILE");
++    bool swap = false;
++    int i;
++
++    SDL_AssertJoysticksLocked();
++
++    if (path && *path) {
++        int fd = open(path, O_RDONLY | O_CLOEXEC);
++        if (fd >= 0) {
++            char c = 0;
++            swap = read(fd, &c, 1) == 1 && c == '1';
++            close(fd);
++        }
++    }
++    if (swap == gamepad->ab_swapped) {
++        return;
++    }
++    gamepad->ab_swapped = swap;
++    for (i = 0; i < gamepad->num_bindings; ++i) {
++        SDL_GamepadBinding *binding = &gamepad->bindings[i];
++        if (binding->output_type != SDL_GAMEPAD_BINDTYPE_BUTTON) {
++            continue;
++        }
++        if (binding->output.button == SDL_GAMEPAD_BUTTON_SOUTH) {
++            binding->output.button = SDL_GAMEPAD_BUTTON_EAST;
++        } else if (binding->output.button == SDL_GAMEPAD_BUTTON_EAST) {
++            binding->output.button = SDL_GAMEPAD_BUTTON_SOUTH;
++        }
++    }
++}
++
+ /*
+  * Make a new button mapping struct
+  */
+@@ -2016,6 +2057,9 @@
+         SDL_FixupHIDAPIMapping(gamepad);
+     }
+ 
++    gamepad->ab_swapped = false;
++    SDL_UpdateGamepadSwapAB(gamepad);
++
+     // Set the zero point for triggers
+     for (i = 0; i < gamepad->num_bindings; ++i) {
+         SDL_GamepadBinding *binding = &gamepad->bindings[i];

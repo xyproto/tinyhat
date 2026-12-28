@@ -1,6 +1,6 @@
 --- a/tinyhat-onscreen.c
 +++ b/tinyhat-onscreen.c
-@@ -36,17 +36,26 @@
+@@ -36,17 +36,33 @@
    ACT_LAYOUT = -5,
    ACT_BREAK = -6,
    LATCH_CTRL = -7,
@@ -10,7 +10,14 @@
 +  LATCH_ALT = -10,
 +  LATCH_SUPER = -11,
 +  ACT_BUTTONS = -12,
-+  PICK_LAYOUT = -100
++  ACT_SAVE = -13,
++  ACT_LOAD = -14,
++  ACT_KEYBOARD = -15,
++  ACT_SAVEQUIT = -16,
++  ACT_SLOWER = -17,
++  ACT_FASTER = -18,
++  PICK_LAYOUT = -100,
++  PICK_SETUP = -200
  };
  
  #define SYM(c) (0x1000 + (c))
@@ -32,7 +39,7 @@
  #define DEADZONE 0.22
  #define TICK_MS 16
  
-@@ -56,6 +65,7 @@
+@@ -56,6 +72,7 @@
    int fd;
    char path[256];
    SDL_GamepadButton role[NROLES];
@@ -40,7 +47,7 @@
  } pad;
  
  typedef struct {
-@@ -94,7 +104,18 @@
+@@ -94,7 +111,18 @@
                                      {"Upper left", "", WIN_TILE_LEFT},
                                      {"Title bars", "", WIN_TITLEBARS}};
  
@@ -60,7 +67,7 @@
  static const keydef row_sym[] = {
      {SYM('@'), 0.78},  {SYM('"'), 0.78}, {SYM('#'), 0.78}, {SYM('$'), 0.78},
      {SYM('%'), 0.78},  {SYM('&'), 0.78}, {SYM('*'), 0.78}, {SYM('|'), 0.78},
-@@ -126,11 +147,21 @@
+@@ -126,11 +154,21 @@
      {KEY_LEFTSHIFT, 1.4}, {KEY_102ND, 1}, {KEY_Z, 1},   {KEY_X, 1},
      {KEY_C, 1},           {KEY_V, 1},     {KEY_B, 1},   {KEY_N, 1},
      {KEY_M, 1},           {KEY_COMMA, 1}, {KEY_DOT, 1}, {KEY_SLASH, 1}};
@@ -84,7 +91,7 @@
                                     {KEY_LEFT, 1},     {KEY_UP, 1},
                                     {KEY_DOWN, 1},     {KEY_RIGHT, 1}};
  static const keydef row_zx0[] = {{KEY_1, 1}, {KEY_2, 1}, {KEY_3, 1}, {KEY_4, 1},
-@@ -152,9 +183,12 @@
+@@ -152,9 +190,12 @@
  
  #define ROW(r) {r, SDL_arraysize(r)}
  static const rowdef rows_normal[] = {ROW(row_game), ROW(row0), ROW(row1),
@@ -99,7 +106,7 @@
                                     ROW(row4_prog)};
  static const rowdef rows_c64[] = {ROW(row_game), ROW(row_c64), ROW(row0),
                                    ROW(row1),     ROW(row2),    ROW(row3),
-@@ -162,22 +196,39 @@
+@@ -162,22 +203,78 @@
  static const rowdef rows_zx[] = {ROW(row_game), ROW(row_zx0), ROW(row_zx1),
                                   ROW(row_zx2),  ROW(row_zx3), ROW(row_zx4)};
  
@@ -111,6 +118,35 @@
 +static const rowdef rows_pick[] = {ROW(row_game_small), ROW(row_pick[0]),
 +                                   ROW(row_pick[1]),    ROW(row_pick[2]),
 +                                   ROW(row_pick[3]),    ROW(row_pick[4])};
++
++static const struct {
++  const char *name, *keys;
++} setups[] = {
++    {"Joystick", " joystick"},
++    {"Arrows + Space", " keys b=space a=space x=enter y=esc start=enter"},
++    {"Arrows + Ctrl/Alt", " keys b=ctrl a=alt x=space y=esc start=enter"},
++    {"Arrows + Enter", " keys b=enter a=esc x=space y=ctrl start=enter"},
++    {"Choose keys…", NULL},
++};
++static const keydef row_setup[][1] = {{{PICK_SETUP, 4.4}},
++                                      {{PICK_SETUP + 1, 4.4}},
++                                      {{PICK_SETUP + 2, 4.4}},
++                                      {{PICK_SETUP + 3, 4.4}},
++                                      {{PICK_SETUP + 4, 4.4}}};
++static const rowdef rows_setup[] = {ROW(row_game_small), ROW(row_setup[0]),
++                                    ROW(row_setup[1]),   ROW(row_setup[2]),
++                                    ROW(row_setup[3]),   ROW(row_setup[4])};
++_Static_assert(SDL_arraysize(setups) == SDL_arraysize(row_setup),
++               "one row for each button setup");
++
++static const keydef row_pause[][1] = {
++    {{ACT_BACK, 4.4}},    {{ACT_SAVE, 4.4}},     {{ACT_LOAD, 4.4}},
++    {{ACT_BUTTONS, 4.4}}, {{ACT_KEYBOARD, 4.4}}, {{ACT_SAVEQUIT, 4.4}},
++    {{ACT_CLOSE, 4.4}}};
++static const keydef row_speed[] = {{ACT_SLOWER, 2.2}, {ACT_FASTER, 2.2}};
++static const rowdef rows_pause[] = {
++    ROW(row_pause[0]), ROW(row_pause[1]), ROW(row_pause[2]), ROW(row_speed),
++    ROW(row_pause[3]), ROW(row_pause[4]), ROW(row_pause[5]), ROW(row_pause[6])};
 +
  static const struct {
    const char *id, *name;
@@ -128,9 +164,11 @@
 +    {"c64", "C64", rows_c64, SDL_arraysize(rows_c64), 15.6},
 +    {"zx", "ZX Spectrum", rows_zx, SDL_arraysize(rows_zx), 15.6},
 +    {NULL, NULL, rows_pick, SDL_arraysize(rows_pick), 4.4},
++    {NULL, NULL, rows_setup, SDL_arraysize(rows_setup), 4.4},
++    {NULL, NULL, rows_pause, SDL_arraysize(rows_pause), 4.4},
  };
 -static int layout;
-+enum { NLAYOUTS = SDL_arraysize(layouts) - 1 };
++enum { NLAYOUTS = SDL_arraysize(layouts) - 3, SETUPS, PAUSE };
 +_Static_assert(NLAYOUTS == SDL_arraysize(row_pick), "one row for each layout");
 +static int layout, picked_from;
 +static double opacity = 0.8;
@@ -138,6 +176,14 @@
 +static double pointer_x, pointer_y;
  
  static void layout_load(void);
++static int is_dosbox(int pid);
++static int is_setup(void);
++static int env_value(int pid, const char *name, char *out, size_t size);
++static void open_pause(void);
++static void state_save(void);
++static void state_quit(void);
++static void speed_step(int dir);
++static void state_load(void);
  
  static const char *default_items[] = {
 -    "tinysurf",         "tinyhat-dosbox", "tinyhat-play",  "tinyhat-mgba",
@@ -145,7 +191,7 @@
      "tinyhat-terminal", "tinyhat-files",  "tinyhat-games", "tinyhat-editor"};
  
  static struct wl_display *dpy;
-@@ -195,7 +246,8 @@
+@@ -195,7 +292,8 @@
  static struct zwlr_layer_surface_v1 *layer_surface;
  static int surf_w, surf_h, surf_scale = 1, configured;
  
@@ -155,7 +201,7 @@
  static int key_row, key_col;
  static item items[MAXITEMS];
  static int nitems, menu_sel = -1, window_menu;
-@@ -219,7 +271,7 @@
+@@ -219,7 +317,7 @@
  static int left_down, right_down, middle_down, chord_role = -1, chord_used;
  static uint64_t chord_at;
  static double speed_ramp, scroll_acc;
@@ -164,7 +210,7 @@
  static uint64_t shoulder_at[2];
  static uint64_t repeat_at;
  static int repeat_dir = -1;
-@@ -227,11 +279,26 @@
+@@ -227,11 +325,32 @@
  
  static int timer_fd = -1, notify_fd = -1, runtime_wd = -1;
  static char focus_path[512];
@@ -183,6 +229,12 @@
 +static int padkey_sent[PAD_KEYS], stick_key;
 +static int extra_key[PAD_KEYS];
 +static int extra_role[4];
++static int hint, paused_pid, saving_pid, speed_pid, speed_steps;
++static uint64_t saving_until;
++static char state_path[512];
++static struct timespec state_before;
++static uint64_t hint_until;
++static char hint_text[2][160];
 +enum { REMAP_OFF, REMAP_BUTTON, REMAP_KEY };
 +static int remap, remap_button, remap_role, remap_pid;
 +static char pad_name[64];
@@ -194,7 +246,7 @@
  
  static uint64_t now_ms(void) {
    struct timespec ts;
-@@ -239,7 +306,7 @@
+@@ -239,7 +358,7 @@
    return (uint64_t)ts.tv_sec * 1000 + (uint64_t)ts.tv_nsec / 1000000;
  }
  
@@ -203,7 +255,7 @@
  
  static int nrows(void) { return layouts[layout].n - row_first(); }
  
-@@ -287,32 +354,37 @@
+@@ -287,41 +406,90 @@
    static const struct {
      int layout, code;
      const char *label;
@@ -253,6 +305,12 @@
 +    snprintf(out, size, "%s%s", i == picked_from ? "✓ " : "", layouts[i].name);
 +    return;
 +  }
++  if (code >= PICK_SETUP && code < PICK_SETUP + (int)SDL_arraysize(setups)) {
++    int i = code - PICK_SETUP;
++    snprintf(out, size, "%s",
++             !i && !is_dosbox(focus_pid) ? "Gamepad" : setups[i].name);
++    return;
++  }
    switch (code) {
    case ACT_LAYOUT:
 -    snprintf(out, size, "⌨ %s", layouts[layout].name);
@@ -260,15 +318,39 @@
      return;
    case ACT_BREAK:
      snprintf(out, size, "Break");
-@@ -320,8 +392,23 @@
-   case ACT_BACK:
-     snprintf(out, size, "Back to game");
      return;
+   case ACT_BACK:
+-    snprintf(out, size, "Back to game");
++    snprintf(out, size, layout == PAUSE ? "Continue" : "Back to game");
++    return;
 +  case ACT_BUTTONS:
-+    snprintf(out, size, "Buttons");
++    snprintf(out, size, "Map keys");
 +    return;
 +  case ACT_MENU:
 +    snprintf(out, size, "Action menu");
++    return;
++  case ACT_SAVE:
++    snprintf(out, size, "Save");
++    return;
++  case ACT_LOAD:
++    snprintf(out, size,
++             access(state_path, R_OK) == 0 ? "Load" : "Nothing saved");
++    return;
++  case ACT_SLOWER:
++  case ACT_FASTER: {
++    int n = code == ACT_FASTER ? speed_steps : -speed_steps;
++    const char *name = code == ACT_FASTER ? "Faster" : "Slower";
++    if (n > 0)
++      snprintf(out, size, "%s %d", name, n);
++    else
++      snprintf(out, size, "%s", name);
++    return;
++  }
++  case ACT_KEYBOARD:
++    snprintf(out, size, "Keyboard");
++    return;
++  case ACT_SAVEQUIT:
++    snprintf(out, size, "Save and quit");
 +    return;
 +  case LATCH_CTRL:
 +    snprintf(out, size, "Ctrl");
@@ -278,14 +360,14 @@
 +    return;
 +  case LATCH_SUPER:
 +    snprintf(out, size, "Super");
-+    return;
+     return;
    case ACT_CLOSE:
 -    snprintf(out, size, "Close game");
-+    snprintf(out, size, "Close window");
++    snprintf(out, size, layout == PAUSE ? "Quit" : "Close window");
      return;
    case ACT_CTRLSPACE:
      snprintf(out, size, "Ctrl+Space");
-@@ -421,6 +508,16 @@
+@@ -421,6 +589,16 @@
    cairo_show_text(cr, s);
  }
  
@@ -302,7 +384,7 @@
  static void text_wrapped(cairo_t *cr, const char *s, double x, double y,
                           double size, double maxw) {
    cairo_select_font_face(cr, "Sans", CAIRO_FONT_SLANT_NORMAL,
-@@ -437,17 +534,23 @@
+@@ -437,17 +615,23 @@
          mid = s + i;
    }
    if (!mid) {
@@ -328,7 +410,7 @@
    int n = nitems > 0 ? nitems : 1;
    double step = 2 * M_PI / n;
    for (int i = 0; i < nitems; i++) {
-@@ -466,23 +569,26 @@
+@@ -466,23 +650,26 @@
      cairo_stroke(cr);
      double r = (ro + ri) / 2;
      cairo_set_source_rgba(cr, 1, 1, 1, 1);
@@ -350,7 +432,7 @@
 +  text_centered(cr, window_menu ? "B Do" : "B Open", c, c - 1.5 * line, small,
 +                0);
 +  text_centered(cr, "A Back", c, c - 0.5 * line, small, 0);
-+  text_centered(cr, window_menu ? "Y Apps" : "Y Window", c, c + 0.5 * line,
++  text_centered(cr, window_menu ? "Y Close" : "Y Window", c, c + 0.5 * line,
 +                small, 0);
    if (!window_menu)
 -    text_centered(cr, "X Keys", c, c + 27, 13, 0);
@@ -363,7 +445,7 @@
    return unit > 64 ? 64 : unit;
  }
  
-@@ -494,30 +600,103 @@
+@@ -494,30 +681,103 @@
  }
  
  static double key_x(int r, int c, double unit) {
@@ -472,7 +554,7 @@
          cairo_set_source_rgba(cr, 1, 1, 1, 0.35);
        else
          cairo_set_source_rgba(cr, 1, 1, 1, k->code < 0 ? 0.24 : 0.15);
-@@ -525,19 +704,22 @@
+@@ -525,19 +785,36 @@
        char label[64];
        key_label(k, label, sizeof label);
        cairo_set_source_rgba(cr, 1, 1, 1, 1);
@@ -495,10 +577,35 @@
 +  cairo_pop_group_to_source(cr);
 +  cairo_paint_with_alpha(cr, opacity);
 +  draw_bar(cr);
++}
++
++static void draw_hint(cairo_t *cr) {
++  double line = 24 * zoom;
++  int two = hint_text[1][0] != 0;
++  rounded(cr, 0, 0, surf_w, surf_h, 12 * zoom);
++  cairo_set_source_rgba(cr, 0.08, 0.08, 0.10, 0.92);
++  cairo_fill(cr);
++  cairo_set_source_rgba(cr, 1, 1, 1, 1);
++  for (int i = 0; i <= two; i++)
++    text_centered(cr, hint_text[i], surf_w / 2.0,
++                  surf_h / 2.0 + (i - two / 2.0) * line,
++                  fit_text(cr, hint_text[i], text_size(15), surf_w - 20 * zoom),
++                  1);
  }
  
  static void draw(void) {
-@@ -644,7 +826,58 @@
+@@ -571,7 +848,9 @@
+   cairo_paint(cr);
+   cairo_set_operator(cr, CAIRO_OPERATOR_OVER);
+   cairo_scale(cr, surf_scale, surf_scale);
+-  if (mode == MENU)
++  if (hint)
++    draw_hint(cr);
++  else if (mode == MENU)
+     draw_menu(cr);
+   else
+     draw_keys(cr);
+@@ -644,7 +923,67 @@
      .preferred_buffer_transform = surface_transform,
  };
  
@@ -551,15 +658,26 @@
 +  }
 +}
 +
++static void resume_game(int sig) {
++  if (paused_pid)
++    kill(paused_pid, sig);
++  paused_pid = 0;
++}
++
++static void resume_at_exit(void) { resume_game(SIGCONT); }
++
  static void close_overlay(void) {
 +  opacity_save();
++  resume_game(SIGCONT);
 +  bar_drag = 0;
    if (layer_surface)
      zwlr_layer_surface_v1_destroy(layer_surface);
    if (surface)
-@@ -653,14 +886,30 @@
+@@ -652,15 +991,32 @@
+   layer_surface = NULL;
    surface = NULL;
    configured = 0;
++  hint = 0;
    mode = IDLE;
 -  shift_latched = ctrl_latched = cbm_latched = 0;
 +  shift_latched = ctrl_latched = cbm_latched = alt_latched = super_latched = 0;
@@ -589,20 +707,21 @@
    mode = m;
    surface = wl_compositor_create_surface(compositor);
    if (compositor_version >= 6)
-@@ -675,12 +924,16 @@
+@@ -675,20 +1031,123 @@
      surf_w = surf_h = MENU_SIZE;
      zwlr_layer_surface_v1_set_size(layer_surface, MENU_SIZE, MENU_SIZE);
    } else {
 -    surf_w = 0;
 -    surf_h = 2 * PAD_EDGE + nrows() * (CAP_H + CAP_GAP) - CAP_GAP;
 -    zwlr_layer_surface_v1_set_size(layer_surface, 0, (uint32_t)surf_h);
-+    int narrow = layouts[layout].cols < 10;
++    int narrow = layouts[layout].cols < 10, centered = layout == PAUSE;
 +    surf_w = narrow ? (int)(layouts[layout].cols * 52 * zoom) + 2 * PAD_EDGE + BAR_W
 +                    : 0;
 +    surf_h = 2 * PAD_EDGE + (nrows() + (remap != 0)) * (CAP_H + CAP_GAP) - CAP_GAP;
 +    zwlr_layer_surface_v1_set_size(layer_surface, (uint32_t)surf_w,
 +                                   (uint32_t)surf_h);
      zwlr_layer_surface_v1_set_anchor(layer_surface,
++                                     centered ? 0 :
                                       ZWLR_LAYER_SURFACE_V1_ANCHOR_BOTTOM |
 -                                         ZWLR_LAYER_SURFACE_V1_ANCHOR_LEFT |
 +                                         (narrow ? 0
@@ -610,15 +729,113 @@
                                           ZWLR_LAYER_SURFACE_V1_ANCHOR_RIGHT);
      zwlr_layer_surface_v1_set_margin(layer_surface, 0, 8, 8, 8);
    }
-@@ -689,6 +942,7 @@
+   wl_surface_commit(surface);
+ }
  
++static void code_label(int code, char *out, size_t size) {
++  keydef k = {.code = code};
++  if (code == KEY_LEFTCTRL)
++    snprintf(out, size, "Ctrl");
++  else if (code == KEY_LEFTALT)
++    snprintf(out, size, "Alt");
++  else
++    key_label(&k, out, size);
++}
++
++static int hint_is_new(void) {
++  char path[512], line[80];
++  const char *state = getenv("XDG_STATE_HOME"), *home = getenv("HOME");
++  if (state && *state)
++    snprintf(path, sizeof path, "%s", state);
++  else
++    snprintf(path, sizeof path, "%s/.local/state", home ? home : "");
++  mkdir(path, 0755);
++  size_t n = strlen(path);
++  snprintf(path + n, sizeof path - n, "/tinyhat");
++  mkdir(path, 0755);
++  n = strlen(path);
++  snprintf(path + n, sizeof path - n, "/pad-hints");
++  FILE *f = fopen(path, "a+");
++  if (!f)
++    return 0;
++  rewind(f);
++  int found = 0;
++  while (!found && fgets(line, sizeof line, f)) {
++    line[strcspn(line, "\n")] = '\0';
++    found = !strcmp(line, pad_name);
++  }
++  if (!found)
++    fprintf(f, "%s\n", pad_name);
++  fclose(f);
++  return !found;
++}
++
++static void open_hint(int ms);
++
++static void show_hint(void) {
++  static const struct {
++    int role, code;
++  } keys[] = {{RB, KEY_ENTER}, {RA, KEY_ESC}, {RX, KEY_F10}, {RY, KEY_SPACE}};
++  size_t n = 0;
++  int setup = is_setup(), dos = is_dosbox(focus_pid);
++  if (mode != IDLE || !npads || !layer_shell || !pad_name[0] ||
++      (!dos && !focus_padkeys) || (dos && !strncmp(pad_name, "dosbox", 6)) ||
++      (!setup && !hint_is_new()))
++    return;
++  hint_text[0][0] = hint_text[1][0] = '\0';
++  if (focus_padkeys)
++    for (size_t i = 0; i < SDL_arraysize(keys) && n < sizeof hint_text[0]; i++) {
++      char label[32];
++      int r = keys[i].role, b = pads[0].role[r],
++          code = extra_role[r]                                ? extra_role[r]
++                 : b >= 0 && b < PAD_KEYS && extra_key[b] ? extra_key[b]
++                                                              : keys[i].code;
++      code_label(code, label, sizeof label);
++      n += (size_t)snprintf(hint_text[0] + n, sizeof hint_text[0] - n,
++                            "%s%c: %s", i ? "   " : "", "ABXY"[r], label);
++    }
++  else
++    snprintf(hint_text[0], sizeof hint_text[0], "The gamepad is a joystick");
++  snprintf(hint_text[1], sizeof hint_text[1], "%s",
++           setup ? "Sound Blaster 16, port 220, IRQ 7, DMA 1 and 5"
++                 : "Start+Select: Menu and Map keys");
++  open_hint(setup ? 8000 : 4000);
++}
++
++static void open_hint(int ms) {
++  if (!layer_shell || !compositor || !shm)
++    return;
++  close_overlay();
++  fit_screen(KEYS);
++  surface = wl_compositor_create_surface(compositor);
++  if (compositor_version >= 6)
++    wl_surface_add_listener(surface, &surface_listener, NULL);
++  struct wl_region *none = wl_compositor_create_region(compositor);
++  wl_surface_set_input_region(surface, none);
++  wl_region_destroy(none);
++  layer_surface = zwlr_layer_shell_v1_get_layer_surface(
++      layer_shell, surface, NULL, ZWLR_LAYER_SHELL_V1_LAYER_OVERLAY,
++      "tinyhat-onscreen");
++  zwlr_layer_surface_v1_add_listener(layer_surface, &layer_listener, NULL);
++  surf_w = (int)(460 * zoom);
++  surf_h = (int)(64 * zoom);
++  zwlr_layer_surface_v1_set_size(layer_surface, (uint32_t)surf_w,
++                                 (uint32_t)surf_h);
++  zwlr_layer_surface_v1_set_anchor(layer_surface,
++                                   ZWLR_LAYER_SURFACE_V1_ANCHOR_BOTTOM);
++  zwlr_layer_surface_v1_set_margin(layer_surface, 0, 0, 12, 0);
++  hint = 1;
++  hint_until = now_ms() + (uint64_t)ms;
++  wl_surface_commit(surface);
++}
++
  static void open_keys(int in_game) {
    game_keys = in_game;
 +  remap = REMAP_OFF;
    keymap_load();
    layout_load();
    key_row = row_first() + (in_game ? 0 : layouts[layout].n > 6 ? 3 : 2);
-@@ -779,9 +1033,7 @@
+@@ -779,9 +1238,7 @@
        load_item(default_items[i]);
  }
  
@@ -629,7 +846,7 @@
    pid_t pid = fork();
    if (pid == 0) {
      signal(SIGCHLD, SIG_DFL);
-@@ -791,6 +1043,12 @@
+@@ -791,6 +1248,12 @@
    }
  }
  
@@ -642,16 +859,16 @@
  static void pointer_button(int button, int down) {
    if (!vpointer)
      return;
-@@ -896,6 +1154,8 @@
+@@ -896,6 +1359,8 @@
  
  static void layout_load(void) {
    char path[512], line[64] = "";
-+  if (layout == NLAYOUTS)
-+    layout = picked_from;
++  if (layout >= NLAYOUTS)
++    layout = picked_from < NLAYOUTS ? picked_from : 0;
    layout_path(path, sizeof path);
    FILE *f = fopen(path, "r");
    if (!f)
-@@ -904,7 +1164,7 @@
+@@ -904,7 +1369,7 @@
      line[0] = '\0';
    fclose(f);
    line[strcspn(line, "\r\n")] = '\0';
@@ -660,7 +877,7 @@
      if (!strcmp(line, layouts[i].id))
        layout = i;
  }
-@@ -940,7 +1200,7 @@
+@@ -940,7 +1405,7 @@
  static void window_action(int act) {
    switch (act) {
    case WIN_MAXIMIZE:
@@ -669,7 +886,7 @@
      break;
    case WIN_FULLSCREEN:
      hotkey(KEY_LEFTALT, KEY_LEFTSHIFT, 0, KEY_F);
-@@ -961,34 +1221,74 @@
+@@ -961,34 +1426,102 @@
      hotkey(KEY_LEFTALT, KEY_LEFTSHIFT, 0, KEY_W);
      break;
    case WIN_TITLEBARS:
@@ -717,6 +934,7 @@
  }
  
 +static void remap_start(void);
++static void pick_setup(int i);
 +
 +static void pick_layout(int i) {
 +  layout = i;
@@ -733,21 +951,48 @@
 +    pick_layout(k->code - PICK_LAYOUT);
 +    return;
 +  }
++  if (k->code >= PICK_SETUP &&
++      k->code < PICK_SETUP + (int)SDL_arraysize(setups)) {
++    pick_setup(k->code - PICK_SETUP);
++    return;
++  }
    switch (k->code) {
    case ACT_BACK:
      close_overlay();
      return;
 +  case ACT_BUTTONS:
-+    remap_start();
++    picked_from = layout;
++    layout = SETUPS;
++    key_row = 1;
++    key_col = 0;
++    open_overlay(KEYS);
 +    return;
 +  case ACT_MENU:
 +    load_window_items();
 +    open_overlay(MENU);
 +    return;
++  case ACT_SAVE:
++    state_save();
++    return;
++  case ACT_SAVEQUIT:
++    state_quit();
++    return;
++  case ACT_LOAD:
++    state_load();
++    return;
++  case ACT_SLOWER:
++    speed_step(-1);
++    return;
++  case ACT_FASTER:
++    speed_step(1);
++    return;
++  case ACT_KEYBOARD:
++    open_keys(1);
++    return;
    case ACT_CLOSE:
      close_game();
      return;
-@@ -997,10 +1297,10 @@
+@@ -997,10 +1530,10 @@
      hotkey(KEY_LEFTCTRL, 0, 0, KEY_SPACE);
      return;
    case ACT_LAYOUT:
@@ -762,7 +1007,7 @@
      key_col = 0;
      open_overlay(KEYS);
      return;
-@@ -1008,6 +1308,14 @@
+@@ -1008,6 +1541,14 @@
      ctrl_latched = !ctrl_latched;
      draw();
      return;
@@ -777,7 +1022,7 @@
    case LATCH_CBM:
      cbm_latched = !cbm_latched;
      draw();
-@@ -1022,6 +1330,10 @@
+@@ -1022,6 +1563,10 @@
    }
    if (ctrl_latched)
      send_key(KEY_LEFTCTRL, 1);
@@ -788,7 +1033,7 @@
    if (cbm_latched)
      send_key(KEY_TAB, 1);
    if (k->code == ACT_BREAK)
-@@ -1032,10 +1344,15 @@
+@@ -1032,10 +1577,15 @@
      tap_key(k->code, shift_latched);
    if (cbm_latched)
      send_key(KEY_TAB, 0);
@@ -806,7 +1051,7 @@
      draw();
    }
  }
-@@ -1122,30 +1439,15 @@
+@@ -1122,30 +1672,15 @@
    return found;
  }
  
@@ -840,7 +1085,7 @@
    uint64_t t = now_ms();
    if (pad_use_checked && t - pad_use_checked < 2000)
      return pad_use_cached;
-@@ -1189,13 +1491,14 @@
+@@ -1189,13 +1724,14 @@
    }
    pad_use_cached = 0;
    for (int i = 0; i < n && !pad_use_cached; i++)
@@ -857,7 +1102,7 @@
    char path[64];
    snprintf(path, sizeof path, "/proc/%d/environ", pid);
    FILE *f = fopen(path, "r");
-@@ -1206,7 +1509,7 @@
+@@ -1206,7 +1742,7 @@
    fclose(f);
    buf[n] = '\0';
    for (size_t i = 0; i < n; i += strlen(buf + i) + 1)
@@ -866,7 +1111,7 @@
        return 1;
    return 0;
  }
-@@ -1228,7 +1531,11 @@
+@@ -1228,7 +1764,11 @@
        {"f7", KEY_F7},           {"f8", KEY_F8},
        {"f9", KEY_F9},           {"f10", KEY_F10},
        {"f11", KEY_F11},         {"f12", KEY_F12},
@@ -878,7 +1123,7 @@
    static const int letters[26] = {
        KEY_A, KEY_B, KEY_C, KEY_D, KEY_E, KEY_F, KEY_G, KEY_H, KEY_I,
        KEY_J, KEY_K, KEY_L, KEY_M, KEY_N, KEY_O, KEY_P, KEY_Q, KEY_R,
-@@ -1246,88 +1553,336 @@
+@@ -1246,91 +1786,459 @@
  }
  
  static int button_named(const char *n, size_t len) {
@@ -904,9 +1149,10 @@
 +    if (strlen(pad_buttons[i].name) == len &&
 +        !strncasecmp(n, pad_buttons[i].name, len))
 +      return pad_buttons[i].b;
-+  return -1;
-+}
-+
+   return -1;
+ }
+ 
+-static void env_extra_keys(int pid) {
 +static int role_named(const char *n, size_t len) {
 +  if (len != 1)
 +    return -1;
@@ -920,10 +1166,9 @@
 +  case 'y':
 +    return RY;
 +  }
-   return -1;
- }
- 
--static void env_extra_keys(int pid) {
++  return -1;
++}
++
 +static void padkeys_release(void);
 +
 +static void parse_pad_keys(const char *s) {
@@ -940,6 +1185,10 @@
 +        extra_role[r] = code;
 +    } else if (len == 4 && !strncmp(s, "keys", 4)) {
 +      focus_padkeys = 1;
++    } else if (len == 8 && !strncmp(s, "joystick", 8)) {
++      memset(extra_key, 0, sizeof extra_key);
++      memset(extra_role, 0, sizeof extra_role);
++      focus_padkeys = 0;
 +    }
 +    s += len;
 +    s += strspn(s, " ,;\n");
@@ -1029,17 +1278,34 @@
 +  return len && !strncmp(line, name, len) && line[len] == ':';
 +}
 +
-+static int file_pad_keys(const char *path, char *out, size_t size) {
++static int is_setup(void) {
++  size_t len = strlen(pad_name);
++  return len > 6 && !strcmp(pad_name + len - 6, "-setup");
++}
++
++static int line_is_like(const char *line) {
++  size_t len = strcspn(line, ":");
++  const char *rest = pad_name + len;
++  return len && line[len] == ':' && !strncmp(line, pad_name, len) &&
++         !isalnum((unsigned char)*rest) && !is_setup();
++}
++
++static int file_pad_keys(const char *path, int loose, char *out, size_t size) {
 +  char line[1024];
++  size_t best = 0;
 +  FILE *f = fopen(path, "r");
 +  out[0] = '\0';
-+  while (f && fgets(line, sizeof line, f))
-+    if (line_is_for(line, pad_name)) {
++  while (f && fgets(line, sizeof line, f)) {
++    size_t len = strcspn(line, ":");
++    if ((loose ? line_is_like(line) : line_is_for(line, pad_name)) &&
++        len >= best) {
 +      line[strcspn(line, "\r\n")] = '\0';
-+      snprintf(out, size, "%s", line + strlen(pad_name) + 1);
++      snprintf(out, size, "%s", line + len + 1);
++      best = len;
      }
 -  if (stick_key)
 -    send_key(stick_key, 0);
++  }
 +  if (f)
 +    fclose(f);
 +  return out[0] != '\0';
@@ -1054,14 +1320,14 @@
 +  if (pid <= 0)
 +    return;
 +  find_pad_name(pid);
-+  if (file_pad_keys("/etc/tinyhat/padkeys", text, sizeof text))
++  if (file_pad_keys("/etc/tinyhat/padkeys", 1, text, sizeof text))
 +    parse_pad_keys(text);
 +  if (env_has(pid, "TINYHAT_PAD=keys"))
 +    focus_padkeys = 1;
 +  if (env_value(pid, "TINYHAT_PAD_KEYS", text, sizeof text))
 +    parse_pad_keys(text);
 +  user_padkeys_path(path, sizeof path);
-+  if (file_pad_keys(path, text, sizeof text))
++  if (file_pad_keys(path, 0, text, sizeof text))
 +    parse_pad_keys(text);
 +}
 +
@@ -1074,14 +1340,32 @@
 +  return base && !strncmp(base + 1, "dosbox", 6);
 +}
 +
-+static void save_pad_key(int code) {
-+  char path[512], tmp[520], old[1024], line[1024], out[1024] = "", name[16];
-+  user_padkeys_path(path, sizeof path);
++static void write_pad_keys(const char *path, const char *keys) {
++  char tmp[520], dir[512], line[1024];
 +  snprintf(tmp, sizeof tmp, "%s.new", path);
-+  char *slash = strrchr(path, '/');
-+  *slash = '\0';
-+  mkdir(path, 0755);
-+  *slash = '/';
++  snprintf(dir, sizeof dir, "%s", path);
++  *strrchr(dir, '/') = '\0';
++  mkdir(dir, 0755);
++  FILE *in = fopen(path, "r"), *f = fopen(tmp, "w");
++  while (f && in && fgets(line, sizeof line, in))
++    if (!line_is_for(line, pad_name))
++      fputs(line, f);
++  if (in)
++    fclose(in);
++  if (!f)
++    return;
++  if (*keys)
++    fprintf(f, "%s:%s\n", pad_name, keys);
++  int bad = ferror(f) | (fflush(f) != 0) | (fsync(fileno(f)) != 0);
++  if ((fclose(f) != 0) | bad)
++    unlink(tmp);
++  else
++    rename(tmp, path);
++}
++
++static void save_pad_key(int code) {
++  char path[512], old[1024], out[1024] = "", name[16] = "";
++  user_padkeys_path(path, sizeof path);
 +  if (remap_role >= 0)
 +    snprintf(name, sizeof name, "%s", role_names[remap_role]);
 +  else
@@ -1089,7 +1373,7 @@
 +      if (pad_buttons[i].b == remap_button)
 +        snprintf(name, sizeof name, "%s", pad_buttons[i].name);
 +  size_t len = strlen(name), n = 0;
-+  file_pad_keys(path, old, sizeof old);
++  file_pad_keys(path, 0, old, sizeof old);
 +  int keys = 0, others = 0;
 +  for (char *save, *w = strtok_r(old, " ", &save); w;
 +       w = strtok_r(NULL, " ", &save)) {
@@ -1108,35 +1392,112 @@
 +    snprintf(out + n, sizeof out - n, " %s=#%d", name, code);
 +    others = 1;
 +  }
-+  FILE *in = fopen(path, "r"), *f = fopen(tmp, "w");
-+  while (f && in && fgets(line, sizeof line, in))
-+    if (!line_is_for(line, pad_name))
-+      fputs(line, f);
-+  if (in)
-+    fclose(in);
-+  if (!f)
++  write_pad_keys(path, others ? out : "");
++}
++
++static int has_state(int pid) {
++  return pid > 0 && is_dosbox(pid) &&
++         env_value(pid, "DOSBOX_STATE_FILE", state_path, sizeof state_path) &&
++         state_path[0];
++}
++
++static void open_pause(void) {
++  game_keys = 1;
++  remap = REMAP_OFF;
++  layout = PAUSE;
++  key_row = key_col = 0;
++  if (speed_pid != focus_pid)
++    speed_steps = 0;
++  speed_pid = focus_pid;
++  open_overlay(KEYS);
++  if (kill(focus_pid, SIGTSTP) == 0)
++    paused_pid = focus_pid;
++}
++
++static void state_time(struct timespec *t) {
++  struct stat st;
++  memset(t, 0, sizeof *t);
++  if (stat(state_path, &st) == 0)
++    *t = st.st_mtim;
++}
++
++static void state_save(void) {
++  int pid = paused_pid;
++  state_time(&state_before);
++  resume_game(SIGUSR1);
++  close_overlay();
++  saving_pid = pid;
++  saving_until = now_ms() + 20000;
++}
++
++static void state_quit(void) {
++  resume_game(SIGTERM);
++  close_overlay();
++}
++
++static void speed_step(int dir) {
++  if (paused_pid && kill(paused_pid, SIGRTMIN + (dir > 0)) == 0)
++    speed_steps += dir;
++  draw();
++}
++
++static void state_load(void) {
++  if (access(state_path, R_OK) != 0)
 +    return;
-+  if (others)
-+    fprintf(f, "%s:%s\n", pad_name, out);
-+  int bad = ferror(f) | (fflush(f) != 0) | (fsync(fileno(f)) != 0);
-+  if ((fclose(f) != 0) | bad)
-+    unlink(tmp);
++  resume_game(SIGUSR2);
++  close_overlay();
++}
++
++static void message(const char *text) {
++  if (mode != IDLE)
++    return;
++  snprintf(hint_text[0], sizeof hint_text[0], "%s", text);
++  hint_text[1][0] = '\0';
++  open_hint(2000);
++}
++
++static void state_poll(void) {
++  struct timespec t;
++  if (!saving_pid)
++    return;
++  state_time(&t);
++  int saved = t.tv_sec != state_before.tv_sec ||
++              t.tv_nsec != state_before.tv_nsec;
++  if (!saved && now_ms() < saving_until && kill(saving_pid, 0) == 0)
++    return;
++  message(saved ? "Saved" : "Could not save");
++  saving_pid = 0;
++}
++
++static void pick_setup(int i) {
++  char path[512], cmd[256], label[64];
++  if (picked_from < NLAYOUTS)
++    layout = picked_from;
 +  else
-+    rename(tmp, path);
++    layout_load();
++  if (!setups[i].keys) {
++    remap_start();
++    open_overlay(KEYS);
++    return;
++  }
++  keydef k = {.code = PICK_SETUP + i};
++  key_label(&k, label, sizeof label);
++  user_padkeys_path(path, sizeof path);
++  if (pad_name[0])
++    write_pad_keys(path, setups[i].keys);
++  close_overlay();
++  padkeys_release();
++  load_pad_keys(focus_pid);
++  snprintf(cmd, sizeof cmd, "exec tinyhat-notice 'Keys: %s' 3", label);
++  run_shell(cmd);
 +}
 +
 +static void remap_done(int code) {
 +  char label[64] = "", cmd[256];
 +  if (code) {
-+    keydef k = {.code = code};
 +    int shift = shift_latched;
 +    shift_latched = 0;
-+    if (code == KEY_LEFTCTRL)
-+      snprintf(label, sizeof label, "Ctrl");
-+    else if (code == KEY_LEFTALT)
-+      snprintf(label, sizeof label, "Alt");
-+    else
-+      key_label(&k, label, sizeof label);
++    code_label(code, label, sizeof label);
 +    shift_latched = shift;
 +    if (strpbrk(label, "'\\"))
 +      snprintf(label, sizeof label, "the key");
@@ -1160,7 +1521,6 @@
 +  remap_pid = focus_pid;
 +  key_row = layouts[layout].n > 6 ? 3 : 2;
 +  key_col = 1;
-+  draw();
 +}
 +
 +static void remap_press(int b, int role) {
@@ -1261,9 +1621,17 @@
 -    env_extra_keys(pid);
 +    load_pad_keys(pid);
    }
++  int changed = pid != focus_pid;
    focus_pid = pid;
    focus_game = game;
-@@ -1338,18 +1893,20 @@
++  if (changed && (hint || paused_pid))
++    close_overlay();
++  if (changed && pid)
++    show_hint();
+   if (focus_game && mode != IDLE && !game_keys)
+     close_overlay();
+ }
+@@ -1338,18 +2246,20 @@
  static int motion_wanted(void) {
    if (close_pid)
      return 1;
@@ -1288,16 +1656,18 @@
  }
  
  static int need_polling(void) {
-@@ -1361,7 +1918,7 @@
+@@ -1361,8 +2271,9 @@
  
  static void rearm(void) {
    int ms = motion_wanted()     ? TICK_MS
 -           : hotplug_pumps > 0 ? 500
 +           : hotplug_pumps > 0 ? 100
             : need_polling()    ? 33
++           : hint || saving_pid ? 100
                                 : 0;
    struct itimerspec it = {0};
-@@ -1412,8 +1969,11 @@
+   if (ms) {
+@@ -1412,12 +2323,18 @@
  static void shoulder(int i, int down);
  
  static int shoulder_key(int i) {
@@ -1311,7 +1681,14 @@
                       : SDL_GAMEPAD_BUTTON_LEFT_SHOULDER];
  }
  
-@@ -1428,6 +1988,11 @@
+ static void tick(void) {
++  if (hint && now_ms() >= hint_until)
++    close_overlay();
++  state_poll();
+   if (chord_role >= 0 && now_ms() >= chord_at)
+     chord_flush();
+   if (close_pid && now_ms() >= close_at) {
+@@ -1428,6 +2345,11 @@
    if (mode == KEYS) {
      int dir = held_dir();
      uint64_t t = now_ms();
@@ -1323,7 +1700,7 @@
      if (dir < 0) {
        repeat_dir = -1;
      } else if (dir != repeat_dir) {
-@@ -1440,18 +2005,19 @@
+@@ -1440,18 +2362,19 @@
      }
      return;
    }
@@ -1351,7 +1728,7 @@
      zwlr_virtual_pointer_v1_motion(vpointer, (uint32_t)now_ms(),
                                     wl_fixed_from_double(dx * v),
                                     wl_fixed_from_double(dy * v));
-@@ -1459,9 +2025,11 @@
+@@ -1459,9 +2382,11 @@
    } else {
      speed_ramp = 0;
    }
@@ -1364,7 +1741,7 @@
          t >= shoulder_at[i]) {
        shoulder_at[i] = t + 90;
        scroll_steps(i ? 1 : -1);
-@@ -1480,10 +2048,19 @@
+@@ -1480,10 +2405,19 @@
  }
  
  static void shoulder(int i, int down) {
@@ -1386,7 +1763,7 @@
               !shoulder_key(i) &&
               now_ms() < shoulder_at[i] && pointer_allowed() && vpointer) {
      scroll_steps(i ? 1 : -1);
-@@ -1498,6 +2075,29 @@
+@@ -1498,6 +2432,29 @@
    return NULL;
  }
  
@@ -1416,7 +1793,7 @@
  static void pad_added(SDL_JoystickID id) {
    if (npads >= MAXPADS || find_pad(id))
      return;
-@@ -1508,7 +2108,9 @@
+@@ -1508,7 +2465,9 @@
    memset(p, 0, sizeof *p);
    p->gp = gp;
    p->id = id;
@@ -1427,7 +1804,7 @@
    const char *path = SDL_GetGamepadPath(gp);
    if (path) {
      snprintf(p->path, sizeof p->path, "%s", path);
-@@ -1546,6 +2148,8 @@
+@@ -1546,6 +2505,8 @@
      p->role[RY] = SDL_GAMEPAD_BUTTON_WEST;
      p->role[RX] = SDL_GAMEPAD_BUTTON_NORTH;
    }
@@ -1436,7 +1813,7 @@
  }
  
  static void pad_removed(SDL_JoystickID id) {
-@@ -1561,10 +2165,7 @@
+@@ -1561,10 +2522,7 @@
      lx = ly = rx = ry = 0;
      start_down = back_down = combo = 0;
      shoulder_down[0] = shoulder_down[1] = 0;
@@ -1448,7 +1825,7 @@
      if (mode != IDLE)
        close_overlay();
      wl_display_flush(dpy);
-@@ -1581,6 +2182,47 @@
+@@ -1581,6 +2539,47 @@
  }
  
  static void button(pad *p, SDL_GamepadButton b, int down);
@@ -1496,7 +1873,7 @@
  
  static int keypad_bit(const unsigned long *bits, int code) {
    return (int)(bits[code / (8 * sizeof(long))] >> (code % (8 * sizeof(long))) &
-@@ -1712,6 +2354,19 @@
+@@ -1712,6 +2711,19 @@
  }
  
  static void button(pad *p, SDL_GamepadButton b, int down) {
@@ -1516,7 +1893,7 @@
    switch (b) {
    case SDL_GAMEPAD_BUTTON_DPAD_UP:
      dpad[0] = down;
-@@ -1733,15 +2388,25 @@
+@@ -1733,19 +2745,32 @@
      break;
    case SDL_GAMEPAD_BUTTON_LEFT_SHOULDER:
      shoulder(0, down);
@@ -1542,7 +1919,15 @@
      if (mode == KEYS)
        close_overlay();
      else
-@@ -1755,14 +2420,21 @@
+-      open_keys(focus_game);
++      if (has_state(focus_pid))
++        open_pause();
++      else
++        open_keys(focus_game);
+     return;
+   }
+   if (combo) {
+@@ -1755,14 +2780,21 @@
    }
    int role = role_of(p, b);
    if (b >= 0 && b < SDL_GAMEPAD_BUTTON_COUNT && !down && padkey_sent[b]) {
@@ -1570,7 +1955,7 @@
      return;
    }
    if (!p->gp && padkeys_active())
-@@ -1777,10 +2449,8 @@
+@@ -1777,10 +2809,8 @@
                 : role == RY                         ? KEY_SPACE
                 : role == RX                         ? KEY_F10
                                                      : 0;
@@ -1583,7 +1968,7 @@
      return;
    }
    if (!down) {
-@@ -1802,12 +2472,18 @@
+@@ -1802,13 +2832,21 @@
      else if ((role == RB || b == SDL_GAMEPAD_BUTTON_START) && menu_sel >= 0) {
        item it = items[menu_sel];
        close_overlay();
@@ -1598,18 +1983,26 @@
          wl_display_flush(dpy);
        } else
          launch(it.exec);
+-    } else if ((role == RA || role == RY) && window_menu) {
 +    } else if (role == RA && game_keys) {
 +      close_overlay();
-     } else if ((role == RA || role == RY) && window_menu) {
++    } else if (role == RY && window_menu) {
++      close_overlay();
++    } else if (role == RA && window_menu) {
        load_items();
        menu_sel = -1;
-@@ -1820,6 +2496,19 @@
+       draw();
+@@ -1820,6 +2858,23 @@
        open_keys(0);
      return;
    }
-+  if (mode == KEYS && layout == NLAYOUTS) {
++  if (mode == KEYS && layout >= NLAYOUTS) {
 +    if (role == RB || b == SDL_GAMEPAD_BUTTON_START)
 +      press_selected_key();
++    else if (role == RA && layout == PAUSE)
++      close_overlay();
++    else if (role == RA && picked_from == PAUSE)
++      open_pause();
 +    else if (role == RA)
 +      pick_layout(picked_from);
 +    else if (role == RX)
@@ -1623,7 +2016,7 @@
    if (mode == KEYS) {
      if (role == RB)
        press_selected_key();
-@@ -1852,6 +2541,7 @@
+@@ -1852,6 +2907,7 @@
    if (app_owns_pad())
      return;
    if (role == RY) {
@@ -1631,7 +2024,7 @@
      load_items();
      menu_sel = -1;
      open_overlay(MENU);
-@@ -1860,7 +2550,30 @@
+@@ -1860,7 +2916,30 @@
    }
  }
  
@@ -1663,7 +2056,7 @@
    float v = value / 32767.0f;
    switch (a) {
    case SDL_GAMEPAD_AXIS_LEFTX:
-@@ -1875,6 +2588,25 @@
+@@ -1875,6 +2954,25 @@
    case SDL_GAMEPAD_AXIS_RIGHTY:
      ry = v;
      break;
@@ -1689,7 +2082,7 @@
    default:
      return;
    }
-@@ -1882,17 +2614,17 @@
+@@ -1882,17 +2980,17 @@
        (a == SDL_GAMEPAD_AXIS_LEFTX || a == SDL_GAMEPAD_AXIS_LEFTY))
      menu_aim(lx, ly);
    if (a == SDL_GAMEPAD_AXIS_LEFTX || a == SDL_GAMEPAD_AXIS_LEFTY) {
@@ -1715,7 +2108,7 @@
        stick_key = code;
      }
    }
-@@ -1916,9 +2648,12 @@
+@@ -1916,9 +3014,12 @@
          button(p, (SDL_GamepadButton)e.gbutton.button, e.gbutton.down);
        break;
      }
@@ -1730,7 +2123,7 @@
      default:
        break;
      }
-@@ -1958,6 +2693,87 @@
+@@ -1958,6 +3059,87 @@
  static const struct wl_registry_listener registry_listener = {
      .global = registry_global, .global_remove = registry_remove};
  
@@ -1818,7 +2211,7 @@
  static void setup_keyboard(void) {
    if (!keyboard_mgr || !seat || !keymap)
      return;
-@@ -1988,7 +2804,7 @@
+@@ -1988,7 +3170,7 @@
          if (e->len && !strcmp(e->name, "tinyhat-focus"))
            read_focus();
        } else {
@@ -1827,7 +2220,7 @@
        }
        p += sizeof *e + e->len;
      }
-@@ -2031,6 +2847,8 @@
+@@ -2031,6 +3213,8 @@
                      "virtual pointer or virtual keyboard support\n");
      return 1;
    }
@@ -1836,16 +2229,17 @@
    xkb = xkb_context_new(XKB_CONTEXT_NO_FLAGS);
    keymap_load();
    vpointer =
-@@ -2048,7 +2866,7 @@
+@@ -2048,7 +3232,8 @@
    notify_fd = inotify_init1(IN_NONBLOCK | IN_CLOEXEC);
    inotify_add_watch(notify_fd, "/dev/input", IN_CREATE | IN_DELETE | IN_ATTRIB);
    runtime_wd = inotify_add_watch(notify_fd, rt, IN_MOVED_TO | IN_CLOSE_WRITE);
 -  hotplug_pumps = 10;
++  atexit(resume_at_exit);
 +  hotplug_pumps = 50;
    pump();
    keypad_scan();
    rearm();
-@@ -2061,12 +2879,17 @@
+@@ -2061,12 +3246,17 @@
      fds[nfds++] = (struct pollfd){.fd = notify_fd, .events = POLLIN};
      for (int i = 0; i < npads; i++)
        if (pads[i].fd >= 0)
@@ -1865,7 +2259,7 @@
      if (wl_display_flush(dpy) < 0 && errno != EAGAIN) {
        wl_display_cancel_read(dpy);
        break;
-@@ -2117,7 +2940,10 @@
+@@ -2117,7 +3307,10 @@
      for (int i = 3; i < keyfds; i++)
        if (fds[i].revents & (POLLIN | POLLERR | POLLHUP)) {
          char drain[1024];
@@ -1877,7 +2271,7 @@
            ;
          activity = 1;
        }
-@@ -2131,6 +2957,7 @@
+@@ -2131,6 +3324,7 @@
          tick();
      }
      keypad_grab();
