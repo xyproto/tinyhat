@@ -36,6 +36,7 @@ TINYHAT_ORBITON=1 TINYHAT_KMSCON=1 /usr/lib/tinyhat/kmscon-console --oneshot --n
 splash=
 [ "$action" = reboot ] && tinyhat-splash --shutdown /run/tinyhat/bootsplash-active 2>/dev/null && splash=1
 /usr/lib/tinyhat/persist stop >/dev/null 2>&1
+[ -n "$splash" ] && [ -p /run/tinyhat-splash ] && timeout 1 sh -c 'echo burst >/run/tinyhat-splash' 2>/dev/null
 i=0
 while [ -n "$splash" ] && [ ! -e /run/tinyhat-splash.done ] && [ "$i" -lt 100 ]; do
 	sleep 0.1

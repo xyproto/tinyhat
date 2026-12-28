@@ -2,7 +2,7 @@
 # shutdown animations. The splash itself is packages/tinyhat-splash
 pkgname = tinyhat-boot-animations
 pkgver = 1.0.4
-pkgrel = 1
+pkgrel = 2
 pkgdesc = 'Tiny Hat Boot Animations gallery, for choosing and previewing boot and shutdown animations'
 arch = i486 i686 x86_64 x86_64_v3 aarch64
 url = https://github.com/xyproto/tinyhat-bootsplash
@@ -14,10 +14,11 @@ sha256sums = e912c550986a4747f4b53a6327aa0c37ea161f0a3dcbb36b0a83bbfa4343476b
 
 build {
     cd tinyhat-bootsplash-$pkgver
-    # The theme colours come from the environment, as #rrggbb
-    local hat = $(string replace -r '^#' '' -- "$TINYHAT_THEME_HAT_COLOR")
-    local highlight = $(string replace -r '^#' '' -- "$TINYHAT_THEME_HAT_HIGHLIGHT_COLOR")
-    make PREFIX=/usr COLORS="-DHAT_COLOR=0x$hat -DHAT_HIGHLIGHT_COLOR=0x$highlight" tinyhat-boot-animations
+    local hat = ()
+    if defined TINYHAT_THEME_HAT_COLOR {
+        hat = -DHAT_COLOR=0x$(string replace -r '^#' '' -- "$TINYHAT_THEME_HAT_COLOR")
+    }
+    make PREFIX=/usr COLORS="$hat" tinyhat-boot-animations
 }
 
 package {
