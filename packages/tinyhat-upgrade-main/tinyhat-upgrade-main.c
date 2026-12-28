@@ -618,7 +618,7 @@ static void fetched(job *j, int status)
 		return;
 	}
 	if (status != 0) {
-		fetch_failed("Could not download the package list of the main branch of Tiny Hat from GitHub. Is the computer online?", j);
+		fetch_failed("Could not download the package list from the main branch of Tiny Hat from GitHub. Is the computer online?", j);
 		return;
 	}
 	gtk_label_set_text(GTK_LABEL(fetch_label), "Comparing the packages with the installed ones…");
