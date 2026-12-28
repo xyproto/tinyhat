@@ -1,12 +1,11 @@
 #!/usr/bin/env python3
 """Update the distro configuration to newer package versions, without building anything.
 
-1. TINYBUILDs ported from Arch PKGBUILDs whose upstream version is newer in the Arch Linux package databases (core and extra)
-   get their pkgver/pkgrel bumped to Arch's version, with checksums regenerated from the upstream sources.
-   Releases that only repackage the same upstream version are reported, not applied.
-2. Tiny Hat's own TINYBUILDs that have nvchecker = ... settings move to the latest upstream release.
-3. TINYBUILDs ported from Arch where upstream (nvchecker) is ahead of Arch are only reported.
-4. The prebuilt package locks of the x86_64 and aarch64 images and build environments are refreshed
+1. TINYBUILDs with nvchecker = ... settings move to the latest upstream release. Pre-releases are skipped, and
+   a package never moves to an older version.
+2. TINYBUILDs ported from Arch PKGBUILDs that Arch has changed since then are reported, not changed: Arch is a source
+   of patches, fixes and dependency changes, not of versions.
+3. The prebuilt package locks of the x86_64 and aarch64 images and build environments are refreshed
    (like "make lock-x86_64 lock-aarch64" with REFRESH=1).
 
 No requests are sent to gitlab.archlinux.org. Updates that would make the image depend on a package in
@@ -38,6 +37,7 @@ ARCH_DB = os.path.join(TOP, "build", "cache", "archdb")
 FORBIDDEN_HOST = "gitlab.archlinux.org"
 # Be gentle with github.com and the other upstream hosts
 NVCHECKER_CONCURRENCY = 4
+PRERELEASE = re.compile(r"(?<![a-z])(alpha|beta|dev|pre|preview|rc)(?![a-z])", re.I)
 
 
 def log(msg):
@@ -141,38 +141,28 @@ def unneeded():
     return set(os.listdir(os.path.join(TOP, "packages"))) - set(p["needed"])
 
 
-def arch_updates(report, only):
-    imports = distro.lock().get("imports", {})
+def current_version(base):
+    m = re.search(r"^pkgver = ['\"]?([^'\"\s#]+)", open(os.path.join(TOP, "packages", base, "TINYBUILD")).read(), re.M)
+    return m.group(1) if m else ""
+
+
+def arch_changes(report, only):
+    """Report the packages that Arch Linux has updated or repackaged since they were ported."""
     tables = distro.tables()
     skipped = distro.skipped() | unneeded()
-    bases = [b for b, r in sorted(imports.items())
-             if (not only or b in only) and b not in skipped and tables.get(b, {}).get("source", "arch") == "arch"
-             and r.get("version") not in (None, "main", "latest") and "version" not in tables.get(b, {})
-             and os.path.isdir(os.path.join(TOP, "packages", b))]
-    log(f"checking {len(bases)} TINYBUILDs ported from Arch against the Arch Linux package databases")
+    ported = {b: r["version"] for b, r in distro.lock().get("imports", {}).items()
+              if (not only or b in only) and b not in skipped and tables.get(b, {}).get("source", "arch") == "arch"
+              and r.get("version") not in (None, "main", "latest") and os.path.isdir(os.path.join(TOP, "packages", b))}
+    log(f"comparing {len(ported)} TINYBUILDs ported from Arch with the Arch Linux package databases")
     try:
         arch = arch_versions()
     except (subprocess.CalledProcessError, OSError, tarfile.TarError) as e:
         report["failed"].append(("Arch Linux", "package databases", str(e)))
         return
-    for base in bases:
-        old, new = imports[base]["version"], arch.get(base)
-        if not new or pkg.vercmp(new, old) <= 0:
-            continue
-        o, n = importpkg.split_version(old), importpkg.split_version(new)
-        if (o[0], o[1]) == (n[0], n[1]):
-            report["repackaged"].append((base, old, new))
-            continue
-
-        def change(base=base, new=new, n=n):
-            bump(base, n[1], n[2])
-            imports = dict(distro.lock().get("imports", {}))
-            imports[base] = dict(imports[base], version=new)
-            distro.write_lock(imports=imports)
-
-        log(f"{base}: {old} → {new}")
-        if apply(base, change, report, f"{old} → {new}"):
-            report["arch"].append((base, old, new))
+    for base, old in sorted(ported.items()):
+        new = arch.get(base)
+        if new and pkg.vercmp(new, old) > 0:
+            report["arch"].append((base, current_version(base), old, new))
 
 
 def nvchecker_entries():
@@ -236,6 +226,9 @@ def run_nvchecker(entries):
 def bump(base, new, pkgrel="1"):
     """Move a TINYBUILD to a new upstream version and regenerate its checksums from the upstream sources."""
     d = os.path.join(TOP, "packages", base)
+    old = current_version(base)
+    if not old or pkg.vercmp(new, old) <= 0:
+        raise ManualUpdate(f"{new} is not newer than {old or 'an unknown version'}")
     if re.search(r"^_(commit|tag|rev) = ", open(os.path.join(d, "TINYBUILD")).read(), re.M):
         raise ManualUpdate("the TINYBUILD pins a commit")
     if FORBIDDEN_HOST in open(os.path.join(d, ".SRCINFO")).read():
@@ -264,27 +257,18 @@ def upstream_updates(report, only, apply_bumps):
     except subprocess.TimeoutExpired as e:
         report["failed"].append(("nvchecker", "upstream versions", str(e)))
         return
-    pkgs = distro.packages()
     for base in sorted(entries):
-        new, e = upstream.get(base), pkgs.get(base, {})
-        if not new:
+        old, new = current_version(base), upstream.get(base)
+        if not old or not new or pkg.vercmp(new, old) <= 0:
             continue
-        if e.get("source") == "sources":
-            tinybuild = os.path.join(TOP, "packages", base, "TINYBUILD")
-            m = re.search(r"^pkgver = ['\"]?([^'\"\s#]+)", open(tinybuild).read(), re.M)
-            old = m.group(1) if m else ""
-            if not old or pkg.vercmp(new, old) <= 0:
-                continue
-            if not apply_bumps:
-                report["upstream"].append((base, old, new))
-                continue
-            log(f"{base}: {old} → {new} (upstream)")
+        if PRERELEASE.search(new) and not PRERELEASE.search(old):
+            report["prerelease"].append((base, old, new))
+        elif not apply_bumps:
+            report["upstream"].append((base, old, new))
+        else:
+            log(f"{base}: {old} → {new}")
             if apply(base, lambda base=base, new=new: bump(base, new), report, f"{old} → {new}"):
                 report["bumped"].append((base, old, new))
-        elif e.get("version") not in (None, "main", "latest"):
-            old = importpkg.split_version(e["version"])[1]
-            if pkg.vercmp(new, old) > 0:
-                report["upstream"].append((base, old, new))
 
 
 LOCKED = [f"{kind}-{arch}" for arch in ("x86_64", "aarch64") for kind in ("image", "buildroot")]
@@ -312,7 +296,7 @@ def refresh_lock(report):
 
 
 def check_prepare(report):
-    names = sorted({r[0] for k in ("arch", "bumped") for r in report[k]})
+    names = sorted({r[0] for r in report["bumped"]})
     if not names:
         return
     if not os.path.exists(os.path.join(TOP, "build", ".buildroot")):
@@ -339,14 +323,15 @@ def table(rows, head):
 def write_report(report):
     parts = ["Automatic package updates. Nothing has been built: build and test before merging.\n"]
     sections = [
-        ("arch", "Updated to the version in Arch Linux (pkgver bumped, previous Arch packaging kept)", ["Package", "Old", "New"]),
-        ("bumped", "Updated to the latest upstream release (Tiny Hat TINYBUILDs)", ["Package", "Old", "New"]),
+        ("bumped", "Updated to the latest upstream release", ["Package", "Old", "New"]),
         ("prepare", "prepare() fails after the update (patches that no longer apply?)", ["Package", "Log"]),
         ("held", "Held back by the [image] deny list", ["Package", "Update", "Would pull in"]),
         ("manual", "Needs a manual update, left unchanged", ["Package", "Update", "Reason"]),
         ("failed", "Failed, left unchanged", ["Package", "Step", "Error"]),
-        ("repackaged", "Repackaged by Arch Linux with the same upstream version (not changed)", ["Package", "Current", "Arch"]),
-        ("upstream", "Newer upstream releases, not packaged by Arch yet (not changed)", ["Package", "Current", "Upstream"]),
+        ("upstream", "Newer upstream releases (not changed)", ["Package", "Current", "Upstream"]),
+        ("prerelease", "Newer pre-releases (not changed)", ["Package", "Current", "Upstream"]),
+        ("arch", "Changed in Arch Linux since the TINYBUILD was ported: patches, fixes and dependencies to look at",
+         ["Package", "Tiny Hat", "Ported from", "Arch"]),
         ("lock", "Prebuilt package locks", ["Package", "Old", "New"]),
     ]
     for key, title, head in sections:
@@ -365,7 +350,7 @@ def main():
     ap.add_argument("packages", nargs="*", help="only check these package directories")
     ap.add_argument("--no-arch", action="store_true", help="do not check the Arch Linux package databases")
     ap.add_argument("--no-upstream", action="store_true", help="do not run nvchecker")
-    ap.add_argument("--no-bump", action="store_true", help="only report new upstream releases of Tiny Hat TINYBUILDs")
+    ap.add_argument("--no-bump", action="store_true", help="only report new upstream releases")
     ap.add_argument("--no-lock", action="store_true", help="do not refresh the prebuilt package locks")
     args = ap.parse_args()
     only = set(args.packages)
@@ -378,15 +363,15 @@ def main():
             sys.exit("autoupdate: FREEZE exists, so only xyproto projects are updated, and none were asked for")
         log(f"FREEZE exists: only the {len(only)} xyproto projects are checked (remove FREEZE to update the rest)")
         args.no_arch = args.no_lock = True
-    report = {k: [] for k in ("arch", "bumped", "prepare", "held", "manual", "failed", "repackaged", "upstream", "lock")}
+    report = {k: [] for k in ("bumped", "prepare", "held", "manual", "failed", "upstream", "prerelease", "arch", "lock")}
     try:
         STATE.append(image_state())
     except SystemExit as e:
         sys.exit(f"autoupdate: the image does not resolve before updating, so updates cannot be checked: {e}")
-    if not args.no_arch:
-        arch_updates(report, only)
     if not args.no_upstream:
         upstream_updates(report, only, not args.no_bump)
+    if not args.no_arch:
+        arch_changes(report, only)
     if not args.no_lock and not only:
         refresh_lock(report)
     check_prepare(report)
