@@ -1,6 +1,7 @@
 #!/bin/sh
 root=/var/lib/tinyhat/steam
-mirror=https://geo.mirror.pkgbuild.com
+mirror=$(sed -n 's|^Server *= *\(https://.*\)/\$repo/os/\$arch.*|\1|p' /etc/pacman.d/mirrorlist | head -n 1)
+mirror=${mirror:-https://geo.mirror.pkgbuild.com}
 fail() {
 	printf '\n%s\nPress Enter to close.\n' "$1"
 	read -r _
