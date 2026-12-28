@@ -18,9 +18,7 @@ static void dialog(const char *title, const char *text)
 
 static int run_tar(const char *dest)
 {
-	const char *home = getenv("HOME");
-	if (!home || !*home)
-		home = "/home/tinyhat";
+	const char *home = g_get_home_dir();
 	char *parent = g_path_get_dirname(home);
 	char *base = g_path_get_basename(home);
 	char *part = g_strconcat(dest, ".part", NULL);
@@ -78,10 +76,9 @@ static void on_saved(GObject *source, GAsyncResult *result, gpointer data)
 	g_object_unref(file);
 	if (!dest)
 		return;
-	char *home = getenv("HOME");
 	char question[512];
 	snprintf(question, sizeof(question), "Back up %s to\n%s?",
-		home ? home : "/home/tinyhat", dest);
+		g_get_home_dir(), dest);
 	GtkAlertDialog *c = gtk_alert_dialog_new("%s", question);
 	const char *buttons[] = { "_No", "_Yes", NULL };
 	gtk_alert_dialog_set_buttons(c, buttons);
