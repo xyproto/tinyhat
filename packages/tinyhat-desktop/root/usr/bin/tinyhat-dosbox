@@ -31,6 +31,21 @@ fi
 if [ -z "${TINYHAT_PAD_NAME-}" ] && [ -n "$prog" ]; then
 	export TINYHAT_PAD_NAME="${prog%%/*}"
 fi
+if [ -n "$prog" ]; then
+	t=${prog%%/*}
+	[ "$t" != "$prog" ] || t=${prog%.*}
+	export DOSBOX_TITLE="$(printf '%s' "$t" | awk '{
+		sub(/[_ ]*[(]?(19|20)[0-9][0-9][)]?$/, "")
+		gsub(/_+/, " ")
+		if ($0 == toupper($0) || $0 == tolower($0)) {
+			n = split(tolower($0), w, / +/)
+			$0 = ""
+			for (i = 1; i <= n; i++) $0 = $0 (i > 1 ? " " : "") toupper(substr(w[i], 1, 1)) substr(w[i], 2)
+		}
+		print
+	}')"
+	[ -n "$DOSBOX_TITLE" ] || DOSBOX_TITLE=$t
+fi
 set -- -conf /etc/tinyhat/dosbox-x.conf -userconf -fastlaunch "$@"
 if read -r width height 2>/dev/null <"${XDG_RUNTIME_DIR:-/nonexistent}/tinyhat-usable" && [ "$width" -lt 720 ]; then
 	set -- "$@" -set "render char9=false"
@@ -100,23 +115,35 @@ if [ -n "$disc" ]; then
 	ae "imgmount d \"$disc\" -t iso"
 	drived="the disc ${disc##*/}"
 fi
-ae "cls" "c:" "echo Tiny Hat DOS" "echo." "echo C:  $drivec"
-[ -z "$drived" ] || ae "echo D:  $drived"
-[ -z "$drivee" ] || ae "echo E:  $drivee"
-[ -z "$drivef" ] || ae "echo F:  $drivef"
-[ ! -f "$tp/TURBO.EXE" ] || ae "echo T:  Turbo Pascal 5.5 (type TURBO to start it)"
-[ -e "${XDG_CONFIG_HOME:-$HOME/.config}/tinyhat/no-first-help" ] ||
-	ae "echo." \
-		"echo DIR lists files, CD NAME enters a folder, CD .. goes back." \
-		"echo K lists the programs here. Type a program name to run it." \
-		"echo Alt+Enter: fullscreen   Ctrl+F10: grab or release the mouse   EXIT: quit"
-ae "echo." "@echo on"
+if [ -n "$prog" ]; then
+	ae "cls"
+else
+	ae "cls" "c:" "echo Tiny Hat DOS" "echo." "echo C:  $drivec"
+	[ -z "$drived" ] || ae "echo D:  $drived"
+	[ -z "$drivee" ] || ae "echo E:  $drivee"
+	[ -z "$drivef" ] || ae "echo F:  $drivef"
+	[ ! -f "$tp/TURBO.EXE" ] || ae "echo T:  Turbo Pascal 5.5 (type TURBO to start it)"
+	[ -e "${XDG_CONFIG_HOME:-$HOME/.config}/tinyhat/no-first-help" ] ||
+		ae "echo." \
+			"echo DIR lists files, CD NAME enters a folder, CD .. goes back." \
+			"echo K lists the programs here. Type a program name to run it." \
+			"echo Alt+Enter: fullscreen   Ctrl+F10: grab or release the mouse   EXIT: quit"
+	ae "echo." "@echo on"
+fi
 export TINYHAT_GAME=1 LD_BIND_NOW=1 SDL_VIDEO_WAYLAND_MODE_SCALING=aspect43
 setup_name() {
 	case $(printf '%s' "$1" | tr 'A-Z' 'a-z') in
 	setup*.exe | setup*.com | setup*.bat | install*.exe | install*.com | install*.bat | config*.exe | setsound*.exe | sndsetup*.exe | soundset*.exe | setmain*.exe | setblast*.exe) return 0 ;;
 	esac
 	return 1
+}
+dos_cd() {
+	d=$(printf '%s' "$1" | tr / '\\')
+	if printf '%s\n' "$1" | tr / '\n' | grep -qvxE '[A-Za-z0-9_~!#$%&@^(){}-]{1,8}(\.[A-Za-z0-9_~!#$%&@^(){}-]{1,3})?'; then
+		printf '@config -set lfn=true >nul\ncd "\\%s"\n@cd >nul\n@config -set lfn=auto >nul\n' "$d"
+	else
+		printf 'cd \\%s\n' "$d"
+	fi
 }
 dos_cmd() {
 	case $1 in
@@ -135,13 +162,13 @@ if [ -n "$prog" ]; then
 	gdir=${prog%/*}
 	[ "$gdir" != "$prog" ] || gdir=
 	cdline=
-	[ -z "$gdir" ] || cdline="cd \\$(printf '%s' "$gdir" | tr / '\\')"
+	[ -z "$gdir" ] || cdline=$(dos_cd "$gdir")
 	name=${prog##*/}
 	mark=${XDG_CACHE_HOME:-$HOME/.cache}/tinyhat/dos-setup/$(printf '%s' "$gdir" | tr / _)
 	if setup_name "$name"; then
 		[ -z "$gdir" ] || { mkdir -p "${mark%/*}" && : >"$mark"; }
 		session "$home:" "$cdline" "$(dos_cmd "$name")" "exit"
-		TINYHAT_PAD=keys exec nice -n -5 dosbox-x "$@"
+		TINYHAT_PAD=keys TINYHAT_PAD_NAME="$TINYHAT_PAD_NAME-setup" exec nice -n -5 dosbox-x "$@"
 	fi
 	if [ -n "$gdir" ] && [ ! -e "$mark" ]; then
 		setup=
@@ -153,7 +180,7 @@ if [ -n "$prog" ]; then
 		mkdir -p "${mark%/*}" && : >"$mark"
 		if [ -n "$setup" ]; then
 			session "$home:" "$cdline" "$(dos_cmd "$setup")" "exit"
-			TINYHAT_PAD=keys nice -n -5 dosbox-x "$@"
+			TINYHAT_PAD=keys TINYHAT_PAD_NAME="$TINYHAT_PAD_NAME-setup" nice -n -5 dosbox-x "$@"
 			tinyhat-notice "Setup is done, starting $name" 5
 		fi
 	fi
@@ -178,22 +205,24 @@ if [ -n "$prog" ]; then
 		done | sort -n | cut -d' ' -f2- | head -n 2)
 		[ -z "$others" ] || cands=$(printf '%s\n%s' "$name" "$others")
 	fi
-	mkdir -p "$done_dir"
+	saves=${XDG_STATE_HOME:-$HOME/.local/state}/tinyhat/dos-saves
+	mkdir -p "$done_dir" "$saves"
+	export DOSBOX_STATE_FILE="$saves/$(printf '%s' "$prog" | tr / _).sav"
 	printf '%s\n' "$cands" | while IFS= read -r c; do
 		rm -f "$done_dir/DONE"
-		session "mount x \"$done_dir\"" "$home:" "$cdline" "$(dos_cmd "$c")" "echo.>X:\\DONE" "exit"
+		session "mount x \"$done_dir\" >nul" "$home:" "$cdline" "$(dos_cmd "$c")" "echo.>X:\\DONE" "exit"
 		t=$(date +%s)
 		nice -n -5 dosbox-x "$@"
 		[ -e "$done_dir/DONE" ] && [ $(($(date +%s) - t)) -lt 8 ] || { rm -f "$done_dir/DONE"; exit 1; }
 	done && {
 		rm -f "$done_dir/DONE"
 		[ -z "${TINYHAT_DOS_ASK-}" ] || exit 3
-		session "$home:" "$cdline" "echo." "echo The game did not keep running. Type DIR to see its files, and a program name to start one." "echo."
+		session "$home:" "$cdline" "@echo on" "echo." "echo The game did not keep running. Type DIR to see its files, and a program name to start one." "echo."
 		exec nice -n -5 dosbox-x "$@"
 	}
 	exit 0
 elif [ -n "$promptdir" ]; then
-	ae "$home:" "cd \\$(printf '%s' "${promptdir#/}" | tr / '\\')" "dir /w"
+	ae "$home:" "$(dos_cd "${promptdir#/}")" "dir /w"
 elif [ -n "$disc" ]; then
 	ae "d:" "dir /w"
 	installer=$(bsdtar -tf "$disc" 2>/dev/null | sed 's|^\./||' | grep -i -m1 -x '\(install\|setup\)\.\(exe\|bat\|com\)')

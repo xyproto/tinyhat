@@ -1,6 +1,6 @@
 pkgname = tinyhat-desktop
 pkgver = 1
-pkgrel = 99
+pkgrel = 101
 pkgdesc = 'Tiny Hat desktop: menu entries, icons, launchers and the dwl configuration'
 arch = any
 url = https://github.com/xyproto/tinyhat
@@ -19,7 +19,11 @@ package {
     find $pkgdir -type d -exec chmod 755 '{}' +
     find $pkgdir -type f -perm -u+x -exec chmod 755 '{}' +
     find $pkgdir -type f ! -perm -u+x -exec chmod 644 '{}' +
+    _link ../../../pixelitos-dark/32/apps/accessories-clock.png appointment-soon x-office-calendar
+    _link ../../../pixelitos-dark/32/apps/applications-games.png input-gaming input-gaming-symbolic
+    _link ../../../pixelitos-dark/32/apps/applications-webbrowsers.png web-browser
     _link ../../../pixelitos-dark/32/apps/computer.png computer-symbolic
+    _link ../../../pixelitos-dark/32/apps/cs-screenlock.png system-lock-screen
     _link ../../../pixelitos-dark/32/apps/drive-removable-media.png drive-removable-media-symbolic x-content-x-generic
     _link ../../../pixelitos-dark/32/apps/security-high.png security-high-symbolic
     _link ../../../pixelitos-dark/32/apps/security-low.png security-low-symbolic
@@ -30,10 +34,12 @@ package {
     _link ../../../pixelitos-dark/32/devices/phone.png phone-symbolic
     _link ../../../pixelitos-dark/32/emblems/emblem-favorite.png starred-symbolic
     _link ../../../pixelitos-dark/32/mimetypes/application-octet-stream.png application-x-generic inode-x-generic model-x-generic multipart-x-generic
+    _link ../../../pixelitos-dark/32/mimetypes/audio-x-generic.png audio-x-generic
+    _link ../../../pixelitos-dark/32/mimetypes/image-x-generic.png insert-image
+    _link ../../../pixelitos-dark/32/mimetypes/package-x-generic.png package-x-generic
     _link ../../../pixelitos-dark/32/mimetypes/text-x-generic.png text-x-generic-template x-office-address-book
-    _link appointment-soon.png x-office-calendar
-    _link bluetooth.png bluetooth-active-symbolic bluetooth-disabled-symbolic bluetooth-hardware-disabled-symbolic
-    _link input-gaming.png input-gaming-symbolic
+    _link ../../../pixelitos-dark/32/devices/bluetooth.png bluetooth-active-symbolic bluetooth-disabled-symbolic bluetooth-hardware-disabled-symbolic
+    _link ../../../pixelitos-dark/32/status/notification-network-wireless.png network-wireless
     _link media-floppy.png media-floppy-symbolic
     ln -s true $pkgdir/usr/bin/ok
 }

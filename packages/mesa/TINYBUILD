@@ -1,7 +1,7 @@
 pkgbase = mesa
 pkgname = mesa vulkan-asahi vulkan-broadcom vulkan-freedreno vulkan-gfxstream vulkan-intel vulkan-panfrost vulkan-powervr vulkan-radeon vulkan-swrast vulkan-virtio vulkan-mesa-implicit-layers vulkan-mesa-layers
 pkgver = 26.3.3
-pkgrel = 1
+pkgrel = 2
 epoch = 1
 pkgdesc = 'Open-source OpenGL drivers'
 arch = i486 i686 x86_64 x86_64_v3 aarch64
@@ -141,6 +141,15 @@ _native_clc {
         src/imagination/pdsc/pdsc_precomp src/panfrost/clc/panfrost_compile src/asahi/clc/asahi_clc
 }
 
+_without_llvm {
+    local export PATH = $srcdir/build/src/compiler/clc $srcdir/build/src/compiler/spirv $srcdir/build/src/panfrost/clc $srcdir/build/src/asahi/clc $PATH
+    arch-meson $args[2..] mesa-$_pkgver build-without-llvm --optimization 2 -D b_ndebug=true -D android-libbacktrace=disabled -D llvm=disabled -D amd-use-llvm=false -D draw-use-llvm=false \
+        -D mesa-clc=system -D precomp-compiler=system -D gallium-drivers=$args[1] -D vulkan-drivers= -D vulkan-layers= -D freedreno-kmds=msm,virtio -D amdgpu-virtio=true \
+        -D intel-virtio-experimental=true -D gallium-extra-hud=true -D gallium-va=disabled -D gallium-mediafoundation=disabled -D gallium-rusticl=false -D gles1=disabled \
+        -D platforms=wayland -D glx=disabled -D xlib-lease=disabled -D html-docs=disabled -D intel-rt=disabled -D libunwind=disabled -D microsoft-clc=disabled -D valgrind=disabled -D video-codecs=all
+    meson compile -C build-without-llvm
+}
+
 match $CARCH {
     x86_64 {
         build {
@@ -148,6 +157,7 @@ match $CARCH {
             global export MESON_PACKAGE_CACHE_DIR = "$srcdir"
             arch-meson mesa-$_pkgver build $meson_options
             meson compile -C build
+            _without_llvm r300,r600,radeonsi,crocus,iris,nouveau,svga,virgl,softpipe
         }
     }
     aarch64 {
@@ -164,6 +174,7 @@ match $CARCH {
             }
             arch-meson mesa-$_pkgver build $meson_options
             meson compile -C build
+            _without_llvm v3d,vc4,freedreno,etnaviv,lima,panfrost,asahi,tegra,nouveau,virgl,softpipe
         }
     }
     * {
@@ -172,6 +183,7 @@ match $CARCH {
             global export MESON_PACKAGE_CACHE_DIR = "$srcdir"
             arch-meson -Dsse2=false mesa-$_pkgver build $meson_options
             meson compile -C build
+            _without_llvm r300,r600,radeonsi,crocus,iris,nouveau,svga,virgl,softpipe -Dsse2=false
         }
     }
 }
@@ -200,6 +212,7 @@ package_mesa {
     conflicts = 'libva-mesa-driver<1:24.2.7-1' 'mesa-libgl<17.0.1-2'
     replaces = 'libva-mesa-driver<1:24.2.7-1' 'mesa-libgl<17.0.1-2'
     meson install -C build --destdir "$pkgdir" --no-rebuild
+    install -Dm755 -t "$pkgdir/usr/lib/mesa-without-llvm" build-without-llvm/src/gallium/targets/dri/libgallium-*.so
     local libdir = usr/lib
     cd "$pkgdir" {
         _pick vkasahi $libdir/libvulkan_asahi.so

@@ -138,14 +138,14 @@ freeline() {
 }
 
 choices() {
-	local wine="in Wine" src="Build Firefox from source (installs development packages, takes hours)"
-	local compat="may replace or downgrade packages"
-	local alpine="Firefox from Alpine Linux (in its own root, system packages untouched)"
-	local deb="Firefox ESR for Linux from Debian (long term support version)"
+	local wine="in Wine" src="Build Firefox from source (takes hours)"
+	local compat="may replace packages"
+	local alpine="Firefox from Alpine Linux (in its own root)"
+	local deb="Firefox ESR for Linux from Debian (long term support)"
 	local w
 	w=$(wineprefix_mib)
 	if low_memory && [ "$(variant)" != aarch64 ] && grep -qw sse2 /proc/cpuinfo; then
-		add esr45 "Firefox 45.9 ESR for Windows, $wine (2017, uses less memory, no security updates, many sites fail)" $((91 + w)) "$HOME"
+		add esr45 "Firefox 45.9 ESR for Windows, $wine (2017, no security updates)" $((91 + w)) "$HOME"
 	fi
 	case $(variant) in
 	i486)
@@ -210,7 +210,7 @@ TinySurf is a small web browser that is already installed." --cancel-label "Canc
 }
 
 menu() {
-	local list n
+	local list n prompt width
 	! low_memory || memory_info
 	for _ in $(seq 20); do
 		pgrep -x -u "$(id -u)" fuzzel >/dev/null || break
@@ -218,7 +218,9 @@ menu() {
 	done
 	list=$(choices)
 	[ -n "$list" ] || { tinyhat-notice "There is no Firefox for this computer" 4; exit 1; }
-	n=$(printf '%s\n' "$list" | cut -f2 | fuzzel --dmenu --index --minimal-lines --width 100 --prompt "Install Firefox, sizes are approximate ($(freeline)) ❯ ") || exit 0
+	prompt="Install Firefox, sizes are approximate ($(freeline)) ❯ "
+	width=$({ printf '%s\n' "$list" | cut -f2; echo "$prompt"; } | wc -L)
+	n=$(printf '%s\n' "$list" | cut -f2 | fuzzel --dmenu --index --minimal-lines --width $((width + 2)) --prompt "$prompt") || exit 0
 	exec foot -T "Install Firefox" "$0" --run "$(printf '%s\n' "$list" | sed -n "$((n + 1))p" | cut -f1)"
 }
 

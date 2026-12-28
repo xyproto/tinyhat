@@ -5,6 +5,44 @@ fi
 if grep -q '^CapAmb:.*[1-9a-f]' /proc/self/status; then
     exec setpriv --inh-caps=-all --ambient-caps=-all "$0" "$@"
 fi
+gl_info() {
+    TINYHAT_GL_LIB=
+    cache=${XDG_CACHE_HOME:-$HOME/.cache}/tinyhat/glinfo
+    read -r kernel </proc/sys/kernel/osrelease
+    key="# $kernel ${LIBGL_ALWAYS_SOFTWARE-}"
+    for f in /usr/lib/libgallium-*.so /sys/class/drm/card*/device/uevent; do
+        case $f in
+        *\**) ;;
+        */uevent) while read -r line; do key="$key $line"; done <"$f" ;;
+        *) key="$key $f" ;;
+        esac
+    done
+    have=
+    { read -r have; } 2>/dev/null <"$cache"
+    if [ "$have" != "$key" ]; then
+        info=$(MESA_SHADER_CACHE_DISABLE=true tinyhat-glinfo 2>/dev/null)
+        case $info in
+        *"RENDERER=''"* | '')
+            rm -f "$cache"
+            eval "$info"
+            return
+            ;;
+        esac
+        lib=/usr/lib/mesa-without-llvm
+        if [ -d "$lib" ]; then
+            light=$(LD_LIBRARY_PATH=$lib MESA_SHADER_CACHE_DISABLE=true tinyhat-glinfo 2>/dev/null)
+            [ "$(echo "$light" | sed '/RENDERER=/d')" = "$(echo "$info" | sed '/RENDERER=/d')" ] &&
+                case $info in *GL_SOFTWARE=0*) info="$info
+TINYHAT_GL_LIB=$lib" ;; esac
+        fi
+        mkdir -p "${cache%/*}"
+        printf '%s\n%s\n' "$key" "$info" >"$cache.new" && mv -f "$cache.new" "$cache"
+        eval "$info"
+        return
+    fi
+    . "$cache"
+}
+
 tinyhat-userdir --setup
 udevadm settle -t 30 2>/dev/null
 tinyhat-soundd &
@@ -12,8 +50,8 @@ tinyhat-soundd &
 : "${EDITOR:=/usr/bin/o}"
 : "${MANPAGER:=/usr/bin/o}"
 export BROWSER EDITOR MANPAGER
-export GTK_A11Y=none WLR_LIBINPUT_NO_DEVICES=1 WLR_XWAYLAND=/usr/bin/Xwayland DOSBOX_CONF=/etc/tinyhat/dosbox-x.conf:/run/tinyhat-bench/dosbox-x.conf EGL_LOG_LEVEL=fatal XDG_SESSION_TYPE=wayland XDG_CURRENT_DESKTOP=dwl SDL_VIDEODRIVER=wayland SDL_FRAMEBUFFER_ACCELERATION=opengles2 SDL_RENDER_DRIVER=software SDL_VIDEO_WAYLAND_MODE_SCALING=aspect O_THEME=xoria SDL_GAMECONTROLLERCONFIG_FILE="${XDG_CONFIG_HOME:-$HOME/.config}/tinyhat/gamecontrollerdb.txt" SDL_GAMECONTROLLERCONFIG="$(cat /etc/tinyhat/gamecontrollerdb.txt)"
-eval "$(MESA_SHADER_CACHE_DISABLE=true tinyhat-glinfo 2>/dev/null)"
+export GTK_A11Y=none WLR_LIBINPUT_NO_DEVICES=1 WLR_XWAYLAND=/usr/bin/Xwayland DOSBOX_CONF=/etc/tinyhat/dosbox-x.conf:/run/tinyhat-bench/dosbox-x.conf EGL_LOG_LEVEL=fatal XDG_SESSION_TYPE=wayland XDG_CURRENT_DESKTOP=dwl SDL_VIDEODRIVER=wayland SDL_FRAMEBUFFER_ACCELERATION=opengles2 SDL_RENDER_DRIVER=software SDL_VIDEO_WAYLAND_MODE_SCALING=aspect O_THEME=xoria SDL_GAMECONTROLLERCONFIG_FILE="${XDG_CONFIG_HOME:-$HOME/.config}/tinyhat/gamecontrollerdb.txt" SDL_GAMEPAD_SWAP_AB_FILE="${XDG_STATE_HOME:-$HOME/.local/state}/tinyhat/swap-ab" SDL_GAMECONTROLLERCONFIG="$(cat /etc/tinyhat/gamecontrollerdb.txt)"
+gl_info
 virt=$(systemd-detect-virt 2>/dev/null)
 run=${XDG_RUNTIME_DIR:-/tmp}
 mkdir -p "$run/tinyhat"
@@ -63,7 +101,7 @@ EOF
 case $virt:$TINYHAT_GL_RENDERER in
 oracle:*SVGA3D*)
     export LIBGL_ALWAYS_SOFTWARE=1
-    eval "$(MESA_SHADER_CACHE_DISABLE=true tinyhat-glinfo 2>/dev/null)"
+    gl_info
     ;;
 esac
 TINYHAT_SDL_RENDER=software
@@ -85,6 +123,7 @@ case $TINYHAT_GL_RENDERER in
 *llvmpipe* | *softpipe*) ;;
 *) export DRAW_USE_LLVM=0 ;;
 esac
+[ -z "${TINYHAT_GL_LIB-}" ] || export LD_LIBRARY_PATH="$TINYHAT_GL_LIB"
 gtk_gl=
 case $TINYHAT_GL_VERSION in 3.[3-9] | 4.* | [5-9].*) gtk_gl=1 ;; esac
 case $TINYHAT_GLES_VERSION in 3.* | [4-9].*) gtk_gl=1 ;; esac
@@ -129,11 +168,13 @@ for try in 1 2 3; do
     [ "$(systemctl is-system-running 2>/dev/null)" = stopping ] && exit 0
     [ $(($(cut -d. -f1 /proc/uptime) - start)) -ge 20 ] && break
     grep -q 'Could not initialize renderer\|Failed to create renderer' "$log" && export WLR_RENDERER=pixman
+    unset LD_LIBRARY_PATH
     sleep 3
 done
 [ -p /run/tinyhat-splash ] && timeout 1 sh -c 'echo quit >/run/tinyhat-splash' 2>/dev/null
 state=${XDG_CACHE_HOME:-$HOME/.cache}/tinyhat
 mkdir -p "$state"
+rm -f "$state/glinfo"
 cp "$log" "$state/dwl.log"
 echo "$try" >"$state/session-failed"
 exec doas systemctl --no-block start tinyhat-console.service
