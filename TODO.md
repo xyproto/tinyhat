@@ -11,6 +11,8 @@
 - [ ] Add a `rg351mp` edition for the Anbernic RG351MP.
 - [ ] Build the Windows code in Wine with clang.
 - [ ] Support multiple fonts and character sets.
+- [ ] Start the shutdown animation earlier and play it slower, until the partitions are unmounted or the unmounting times out.
+- [ ] Show if the system is online, either with a red or cyan line below the status bar, or with one status icon for Wi-Fi, Ethernet and offline (to be decided).
 
 ### For a future release
 
