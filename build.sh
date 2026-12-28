@@ -4,19 +4,19 @@ set -o pipefail
 cd "$(dirname "$(readlink -f "$0")")" || exit 1
 
 usage() {
-	cat <<'EOF'
+	cat <<EOF
 Build Tiny Hat images, test them and prepare a release.
 
   ./build.sh [options] [platform...]
 
-Platforms: the [platform.*] tables in distro.toml: i486 (486 and newer), i686 (SSE2), x86_64, x86_64_v3,
-aarch64, rpi3, gpi1, rpi4, rpi5 and rg351v (also 486, 686, 64, 64v3 and arm64). Default: all of them. The images are build/tinyhat-PLATFORM.img.
+Platforms, from the [platform.*] tables in distro.toml (default: all of them). The images are build/tinyhat-PLATFORM.img.
+
+$(python3 scripts/distro.py platform-help)
 
   (no option)  release build: the files each platform lists in distro.toml (formats), then build/dist
                with SHA256SUMS, ready for "make sign" (all platforms, or just the x86 ones)
   --images     only the .img files of the chosen platforms, for testing and ./burn.sh
-  --test       after building, boot the images in QEMU and check them (486: KVM and an emulated 486,
-               686 and 64: KVM, rpi4 and aarch64: emulated, rpi3, gpi1, rpi5 and rg351v: not tested)
+  --test       after building, boot the images in QEMU and check them, as listed above
   --install-test  with --test: also install packages and run the menu installers in the x86 images
                (needs the network, and takes much longer)
   --local      build on this machine (the default)
@@ -50,33 +50,21 @@ for arg in "$@"; do
 	--test) test=1 ;;
 	--install-test) installtest=--install ;;
 	--force) force=1 ;;
-	486) platforms+=(i486) ;;
-	686) platforms+=(i686) ;;
-	64) platforms+=(x86_64) ;;
-	64v3) platforms+=(x86_64_v3) ;;
-	arm64) platforms+=(aarch64) ;;
-	[a-z]*[0-9]*)
-		python3 scripts/distro.py platform "$arg" arch >/dev/null 2>&1 || {
-			echo "build.sh: unknown platform $arg (see ./build.sh --help)" >&2
-			exit 2
-		}
-		platforms+=("$arg")
-		;;
 	-h | --help)
 		usage
 		exit 0
 		;;
 	*)
-		echo "build.sh: unknown argument $arg (see ./build.sh --help)" >&2
-		exit 2
+		p=$(python3 scripts/distro.py platform-name "$arg" 2>/dev/null) || {
+			echo "build.sh: unknown platform or option $arg (see ./build.sh --help)" >&2
+			exit 2
+		}
+		platforms+=("$p")
 		;;
 	esac
 done
 all_platforms=($(python3 scripts/distro.py platforms))
-x86_platforms=()
-for p in "${all_platforms[@]}"; do
-	case $(python3 scripts/distro.py platform "$p" arch) in i?86 | x86_64*) x86_platforms+=("$p") ;; esac
-done
+x86_platforms=($(python3 scripts/distro.py platforms x86))
 [ ${#platforms[@]} -gt 0 ] || platforms=("${all_platforms[@]}")
 
 img_of() {
@@ -110,8 +98,8 @@ fi
 exec > >(tee build/log/build.sh.log) 2>&1
 
 started=$(date +%s)
-version=$(sed -n 's/^VERSION := //p' Makefile)
-[ -n "$version" ] || { echo "build.sh: no VERSION in the Makefile"; exit 1; }
+version=$(sed -n '/^\[/q; s/^version = "\(.*\)"$/\1/p' distro.toml)
+[ -n "$version" ] || { echo "build.sh: no version in distro.toml"; exit 1; }
 export SOURCE_DATE_EPOCH TINYHAT_VERSION=$version TINYHAT_FAST_COMPRESSION=
 [ "$mode" = images ] && TINYHAT_FAST_COMPRESSION=1
 SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)

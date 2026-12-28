@@ -1,4 +1,4 @@
-VERSION := 1.0.14
+VERSION := $(shell sed -n '/^\[/q; s/^version = "\(.*\)"$$/\1/p' distro.toml)
 
 UNAME := $(shell uname -s)
 
@@ -323,9 +323,9 @@ dist_full_nosign: $(NINJA_DEPS)
 
 bump-patch bump-minor bump-major:
 	@new=$$(echo $(VERSION) | awk -F. -v p=$(@:bump-%=%) '{ if (p == "major") print $$1 + 1 ".0.0"; else if (p == "minor") print $$1 "." $$2 + 1 ".0"; else print $$1 "." $$2 "." $$3 + 1 }'); \
-	sed -i "s/^VERSION := $(VERSION)$$/VERSION := $$new/" Makefile && \
+	sed -i "1,/^\\[/s/^version = \"$(VERSION)\"$$/version = \"$$new\"/" distro.toml && \
 	sed -i "s/^\* Version: $(VERSION)$$/* Version: $$new/" README.md && \
-	echo "Tiny Hat $(VERSION) -> $$new (Makefile and README.md)"
+	echo "Tiny Hat $(VERSION) -> $$new (distro.toml and README.md)"
 
 release: check
 	./build.sh --test
