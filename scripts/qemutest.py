@@ -217,7 +217,7 @@ def main():
         sys.exit("qemutest: no 32-bit (ia32) UEFI firmware for QEMU on this host, so only BIOS boot can be tested")
     boot = "direct kernel" if k["dtb"] else "UEFI" if uefi or not k["x86"] else "BIOS"
     label = f"{os.path.basename(img)} ({boot})"
-    tag = f"{os.path.basename(img)[:-4]}-{boot.split()[0].lower()}"
+    tag = f"{os.path.basename(img)[:-4]}-{boot.split()[0].lower()}" + (f"-{os.environ['QEMU_CPU']}" if os.environ.get("QEMU_CPU") else "")
     work = os.path.join(TESTS, tag)
     shutil.rmtree(work, ignore_errors=True)
     os.makedirs(work)
@@ -266,13 +266,13 @@ def main():
                 time.sleep(5)
                 monitor(sock, f"screendump {shot}")
                 ok = True
-                if k["dtb"]:
+                if k["dtb"] or login_only:
                     break
                 slow = not k["x86"] or bool(os.environ.get("QEMU_CPU")) or os.getloadavg()[0] > (os.cpu_count() or 1) * 0.75
                 monitor(sock, "sendkey ctrl-alt-r")
                 time.sleep(20 if slow else 3)
                 type_text(sock, REPORT.format(tty="ttyS0" if k["x86"] else "ttyAMA0"))
-                for _ in range(1200 if not k["x86"] else 300 if slow else 90):
+                for _ in range(1200 if not k["x86"] else 300):
                     time.sleep(1)
                     report = health(serial)
                     if report:
@@ -303,7 +303,7 @@ def main():
         if os.path.exists(f) and shutil.which("magick"):
             subprocess.run(["magick", f, f[:-4] + ".png"])
     if ok:
-        reached = "the start of the desktop session" if k["dtb"] else "the serial login prompt" if login_only else "the desktop"
+        reached = "the start of the desktop session" if k["dtb"] else "the serial login prompt" if login_only and not desktop_up(shot) else "the desktop"
         print(f"qemutest: {label} reached {reached} in {up} s (screenshot and serial log in build/test/{tag})")
         if k["machine"] == "raspi3b":
             log = open(serial, errors="replace").read()

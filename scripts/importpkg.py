@@ -259,7 +259,8 @@ def ported_diff(base, new):
     a = before.pop("PKGBUILD", (b"", 0))[0].decode(errors="replace")
     b = after.pop("PKGBUILD", (b"", 0))[0].decode(errors="replace")
     o, n = split_version(old), split_version(new)
-    if a and b and o[0] == n[0] and before == after and _without_version(a) == _without_version(b):
+    current = re.search(r"^pkgver = (\S+)", open(os.path.join(TOP, "packages", base, "TINYBUILD")).read(), re.M)
+    if a and b and o[0] == n[0] and before == after and _without_version(a) == _without_version(b) and current and current.group(1) == o[1]:
         bump_tinybuild(base, n[1], n[2])
         imports = dict(distro.lock().get("imports", {}))
         imports[base] = dict(imports[base], version=new)

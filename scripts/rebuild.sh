@@ -2,11 +2,11 @@
 main() {
 set -euo pipefail
 cd "$(dirname "$0")/.."
-[ $# -eq 2 ] || { echo "usage: scripts/rebuild.sh ARCH NAME (as in build/pkg/ARCH/NAME), runs that one build of build/pkgs.ninja now" >&2; exit 2; }
+[ $# -eq 2 ] || [ $# -eq 3 ] || { echo "usage: scripts/rebuild.sh ARCH NAME [DIR] (as in build/pkg/ARCH/NAME), runs that one build of build/pkgs.ninja now, or the same build of another package directory" >&2; exit 2; }
 out=build/pkg/$1/$2
 scripts/plan.sh > /dev/null
 rule=$(awk -v t="build $out:" 'index($0, t) == 1 { print $3; exit }' build/pkgs.ninja)
-if [ "$rule" = fromcross ]; then
+if [ "$rule" = fromcross ] && [ $# -eq 2 ]; then
 	from=$(awk -v t="build $out:" 'index($0, t) == 1 { print $4; exit }' build/pkgs.ninja)
 	from=${from#build/pkg/}
 	"$0" "${from%%/*}" "${from#*/}"
@@ -26,6 +26,16 @@ export PKG_CARGO_JOBS=${PKG_CARGO_JOBS:-$(( cpus / PKG_JOBS > 0 ? cpus / PKG_JOB
 export CCACHE_MAXSIZE=${CCACHE_MAXSIZE:-30G}
 if [ -z "${TINYHAT_DISTCC+x}" ] && compgen -G "build/distcc/sock/*.sock" > /dev/null; then
 	export TINYHAT_DISTCC=1
+fi
+if [ $# -eq 3 ]; then
+	dir=$3 base=$2
+	eval "set -- $args"
+	for a in "$@"; do
+		shift
+		[ "$a" = "packages/$base" ] && a=$dir
+		set -- "$@" "$a"
+	done
+	exec scripts/buildpackage.sh --name "$name-push" "$@"
 fi
 eval "set -- $args"
 exec scripts/buildpackage.sh --stamp "$out" --name "$name" "$@"
