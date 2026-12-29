@@ -2,14 +2,7 @@
 
 ### For 1.0.15
 
-- [ ] Add a `rg351pm` edition for the Anbernic RG351P and RG351M.
-- [ ] Build the Windows code in Wine with clang.
-- [ ] Open GTK4 windows slightly larger if that avoids a scrollbar and there is room for it on the monitor.
 - [ ] Make it smoother and quicker to set up Wi-Fi, then download and play a DOS game like Keen 1 or Gods, on the RG351V, and give the user more control.
-- [ ] Swap X and Y on the gamepad, so that Y opens the on-screen keyboard and X opens the radial menu.
-- [ ] Let no single gamepad button send Esc in games, since pressing Y by accident quits Gods. Only pressing all the L and R buttons should send Esc.
-- [ ] Introduce a better system for mapping, locking and unlocking the keyboard and gamepad, so that Commander Keen can be played on the RG351V.
-- [ ] Update screenshots.
 
 ### For a future release
 
