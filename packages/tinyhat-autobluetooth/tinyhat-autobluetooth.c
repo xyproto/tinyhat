@@ -1,6 +1,8 @@
+#include <fcntl.h>
 #include <gtk/gtk.h>
 #include <math.h>
 #include <string.h>
+#include <sys/file.h>
 
 #define BLUEZ "org.bluez"
 #define DEVICE_IFACE "org.bluez.Device1"
@@ -67,6 +69,14 @@ static gboolean have_input(gboolean keyboards)
 	g_strfreev(lines);
 	g_free(text);
 	return found;
+}
+
+static gboolean already_running(void)
+{
+	char *path = g_build_filename(g_get_user_runtime_dir(), "tinyhat-autobluetooth.lock", NULL);
+	int fd = open(path, O_RDWR | O_CREAT | O_CLOEXEC, 0600);
+	g_free(path);
+	return fd >= 0 && flock(fd, LOCK_EX | LOCK_NB) != 0;
 }
 
 static gboolean have_mouse(void)
@@ -740,6 +750,8 @@ int main(int argc, char **argv)
 			return 2;
 		}
 	}
+	if (!preview && already_running())
+		return 0;
 	if (!preview && !always && (have_mouse_or_keyboard() || !have_adapter() || reconnect_known_input()))
 		return 0;
 	seen = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, NULL);
