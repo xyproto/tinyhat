@@ -499,6 +499,7 @@ static int isgame(Client *c);
 static int hasenv(Client *c, const char *prefix);
 static void shownotice(const char *text, int ms);
 static float clientrenderscale(Client *c);
+static int reducedscale(Client *c);
 static void nearestbuffer(struct wlr_scene_buffer *buffer, int sx, int sy, void *data);
 static void setboost(Client *c, int on);
 static int gamelocked(Client *c);
@@ -683,7 +684,7 @@ static int hotkeyclicked;
 static int hotkeyclick(double x, double y);
 
 static char stext[256];
-enum { DotSize = 12, DotInset = 4, DotZone = 28 };
+enum { DotW = 20, DotH = 14, DotReach = 11, DotZone = 28 };
 static struct {
 	struct wlr_scene_buffer *node;
 	Client *c;
@@ -2896,6 +2897,14 @@ buttonpress(struct wl_listener *listener, void *data)
 			}
 		}
 
+		keyboard = wlr_seat_get_keyboard(seat);
+		mods = keyboard ? wlr_keyboard_get_modifiers(keyboard) : 0;
+		if (event->button == BTN_LEFT && !CLEANMASK(mods) && grip) {
+			focusclient(grip, 1);
+			movestart(grip, CurResize);
+			return;
+		}
+
 		/* Change focus if the button was _pressed_ over a client
 		   or a layer surface with on-demand keyboard interactivity */
 		xytonode(cursor->x, cursor->y, NULL, &c, &l, NULL, NULL);
@@ -2906,8 +2915,6 @@ buttonpress(struct wl_listener *listener, void *data)
 			client_notify_enter(l->layer_surface->surface, seatkeyboard());
 		}
 
-		keyboard = wlr_seat_get_keyboard(seat);
-		mods = keyboard ? wlr_keyboard_get_modifiers(keyboard) : 0;
 		if (click == ClkRoot && event->button == BTN_LEFT && !CLEANMASK(mods)) {
 			doodle.active = 1;
 			doodle.shape = stickgone || doodle.count >= 6 ? 3 : doodle.count < 3 ? 0 : doodle.count < 5 ? 1 : 2;
@@ -2926,10 +2933,6 @@ buttonpress(struct wl_listener *listener, void *data)
 			doodle.m = selmon;
 			doodle.x0 = cursor->x;
 			doodle.y0 = cursor->y;
-			return;
-		}
-		if (event->button == BTN_LEFT && !CLEANMASK(mods) && grip) {
-			movestart(grip, CurResize);
 			return;
 		}
 		for (b = buttons; b < END(buttons); b++) {
@@ -3232,9 +3235,10 @@ commitnotify(struct wl_listener *listener, void *data)
 
 	if (c->isfullscreen && client_surface(c)->mapped)
 		fsoffset(c);
-	if (c->renderscale > 0) {
-		client_set_scale(client_surface(c), c->renderscale);
-		wlr_scene_node_for_each_buffer(&c->scene_surface->node, nearestbuffer, NULL);
+	if (c->renderscale > 0 && c->mon) {
+		client_set_scale(client_surface(c), reducedscale(c) ? c->renderscale : c->mon->wlr_output->scale);
+		if (c->scene_surface && reducedscale(c))
+			wlr_scene_node_for_each_buffer(&c->scene_surface->node, nearestbuffer, NULL);
 	}
 
 	if (c->surface.xdg->initial_commit) {
@@ -3247,7 +3251,7 @@ commitnotify(struct wl_listener *listener, void *data)
 		applyrules(c);
 		c->renderscale = clientrenderscale(c);
 		if (c->mon) {
-			client_set_scale(client_surface(c), c->renderscale > 0 ? c->renderscale : c->mon->wlr_output->scale);
+			client_set_scale(client_surface(c), c->mon->wlr_output->scale);
 			client_set_bounds(c, c->mon->w.width * 19 / 20 - 2 * (int)borderpx,
 					c->mon->w.height * 19 / 20 - 2 * (int)borderpx);
 		}
@@ -4092,6 +4096,12 @@ segdist(double x, double y, double x0, double y0, double x1, double y1)
 	return hypot(x - x0 - t * vx, y - y0 - t * vy);
 }
 
+static int
+injack(double dx, double y, double in)
+{
+	return (dx < 0.47 - in && y >= 0.08 + in && y < 0.70 - in) || (dx < 0.23 - in && y >= 0.5 && y < 0.94 - in);
+}
+
 static uint32_t
 iconpixel(int kind, int arg, double x, double y)
 {
@@ -4172,10 +4182,22 @@ iconpixel(int kind, int arg, double x, double y)
 		return fg;
 	}
 	case 'W':
-		if (arg == 3)
-			return (fabs(x - 0.575) < 0.18 && y >= 0.08 && y < 0.38) || (fabs(fabs(x - 0.575) - 0.335) < 0.18 && y >= 0.62 && y < 0.92)
-				|| (fabs(x - 0.575) < 0.04 && y >= 0.38 && y < 0.54) || (fabs(x - 0.575) < 0.375 && y >= 0.46 && y < 0.54)
-				|| (fabs(fabs(x - 0.575) - 0.335) < 0.04 && y >= 0.46 && y < 0.62) ? fg : 0;
+		if (arg == 3) {
+			dx = fabs(x - 0.575);
+			if (injack(dx, y, 0) && !injack(dx, y, 0.095))
+				return fg;
+			return y >= 0.16 && y < 0.42 && (fabs(dx - 0.09) < 0.042 || fabs(dx - 0.265) < 0.042) ? fg : 0;
+		}
+		if (arg == 4) {
+			dx = fabs(x - 0.575);
+			dy = 0.46 - y;
+			d = hypot(dx, dy);
+			if (dy > 0 && dx <= dy * 1.05 && (fabs(d - 0.19) < 0.06 || fabs(d - 0.40) < 0.06))
+				return fg;
+			dx /= 0.62;
+			dy = (y - 0.45) / 0.58;
+			return injack(dx, dy, 0) && !(dy < 0.36 && fabs(dx - 0.16) < 0.075) ? fg : 0;
+		}
 		if (!arg && (d = segdist(x, y, 0.2, 0.94, 0.95, 0.06)) < 0.12)
 			return d < 0.06 ? red : 0;
 		dx = x - 0.575;
@@ -4263,7 +4285,7 @@ static void
 iconspan(Monitor *m, int kind, int *l, int *r)
 {
 	static struct { int s, l, r; } cache[128];
-	static const int args[] = { 0, 1, 2, 3, 25, 50, 75, 100, 'c', 'm' };
+	static const int args[] = { 0, 1, 2, 3, 4, 25, 50, 75, 100, 'c', 'm' };
 	int s = m->b.height * 5 / 8, w = iconpx(m, kind), k = kind & 127;
 	if (cache[k].s != s) {
 		cache[k].s = s;
@@ -4704,9 +4726,12 @@ statusitems(Monitor *m, int x, char *s, int draw)
 				char *t = m->tips[m->ntips];
 				switch (kind) {
 				case 'W': {
-					char ip[64] = "";
+					char ip[64] = "", wip[64] = "";
 					int n = 0;
-					if (atoi(text) == 3 && sscanf(text, "%*d %63s %n", ip, &n) == 1 && n > 0)
+					if (atoi(text) == 4 && sscanf(text, "%*d %63s %63s %n", ip, wip, &n) == 2 && n > 0 && text[n])
+						snprintf(t, sizeof(m->tips[0]), "Connected by cable (%s) and to %s (%s)", strcmp(ip, "-") ? ip : "no address yet",
+								text + n, strcmp(wip, "-") ? wip : "no address yet");
+					else if (atoi(text) == 3 && sscanf(text, "%*d %63s %n", ip, &n) == 1 && n > 0)
 						snprintf(t, sizeof(m->tips[0]), "Connected by cable (%s)", strcmp(ip, "-") ? ip : text + n);
 					else if (atoi(text) && sscanf(text, "%*d %63s %n", ip, &n) == 1 && n > 0 && text[n])
 						snprintf(t, sizeof(m->tips[0]), "Connected to %s (%s)%s", text + n,
@@ -6050,48 +6075,72 @@ dothide(void)
 static void
 dotplace(void)
 {
-	wlr_scene_node_set_position(&dot.node->node,
-			dot.c->geom.x + dot.c->geom.width - (int)dot.c->bw - DotInset - DotSize,
-			dot.c->geom.y + dot.c->geom.height - (int)dot.c->bw - DotInset - DotSize);
+	Client *c = dot.c;
+	int x = c->geom.x + c->geom.width - ((int)c->bw + 1) / 2 - DotW / 2;
+	int y = c->geom.y + c->geom.height - ((int)c->bw + 1) / 2 - DotH / 2;
+
+	if (c->mon) {
+		x = MIN(x, c->mon->m.x + c->mon->m.width - DotW);
+		y = MIN(y, c->mon->m.y + c->mon->m.height - DotH);
+	}
+	wlr_scene_node_set_position(&dot.node->node, x, y);
 }
 
 static int
 dothit(void)
 {
-	return dot.node && hypot(cursor->x - (dot.node->node.x + DotSize / 2.0),
-			cursor->y - (dot.node->node.y + DotSize / 2.0)) <= DotSize / 2.0 + 3;
+	return dot.node && hypot(cursor->x - (dot.node->node.x + DotW / 2.0),
+			cursor->y - (dot.node->node.y + DotH / 2.0)) <= DotReach;
 }
 
 static void
 dotupdate(Client *c, struct wlr_surface *surface)
 {
-	enum { Scale = 4, Px = DotSize * Scale };
-	double right, bottom;
+	static const char *hat[DotH] = {
+		"....oooooooooooo....",
+		"....ohhhhhhhhhho....",
+		"....ohhhhhhhhhho....",
+		"....ohhhhhhhhhho....",
+		"....ohhhhhhhhhho....",
+		"....ohhhhhhhhhho....",
+		"....ohhhhhhhhhho....",
+		"....obbbbbbbbbbo....",
+		"....obbbbbbbbbbo....",
+		"oooooHHHHHHHHHHooooo",
+		"ohhhhhhhhhhhhhhhhhho",
+		"ohhhhhhhhhhhhhhhhhho",
+		"oooooooooooooooooooo",
+		"....................",
+	};
+	double right = 0, bottom = 0;
+	uint32_t felt;
 	WallBuffer *b;
 
+	if (!c && !surface)
+		c = borderat(cursor->x, cursor->y);
+	else if (!surface)
+		c = NULL;
 	if (c && c->mon) {
-		right = c->geom.x + c->geom.width - (int)c->bw;
-		bottom = c->geom.y + c->geom.height - (int)c->bw;
+		right = c->geom.x + c->geom.width;
+		bottom = c->geom.y + c->geom.height;
 	}
-	if (!c || !c->mon || !surface || locked || seat->drag || active_constraint || client_is_unmanaged(c)
+	if (!c || !c->mon || locked || seat->drag || active_constraint || client_is_unmanaged(c)
 			|| c->isfullscreen || c->ismaximized || c->mon->gameclient == c
 			|| c->geom.width < 4 * DotZone || c->geom.height < 3 * DotZone
-			|| cursor->x < right - DotZone || cursor->x >= right
-			|| cursor->y < bottom - DotZone || cursor->y >= bottom
-			|| wlr_xdg_popup_try_from_wlr_surface(surface)) {
+			|| cursor->x < right - DotZone || cursor->y < bottom - DotZone
+			|| (surface && wlr_xdg_popup_try_from_wlr_surface(surface))) {
 		dothide();
 		return;
 	}
 	if (!dot.node) {
-		b = wallbuffer(Px, Px, 0);
+		felt = (cyanhat ? colors[SchemeSel][ColBg] : HATRGBA) >> 8;
+		b = wallbuffer(DotW, DotH, 0);
 		b->format = DRM_FORMAT_ARGB8888;
-		for (int y = 0; y < Px; y++) {
+		for (int y = 0; y < DotH; y++) {
 			uint32_t *row = (uint32_t *)((char *)b->data + (size_t)y * b->stride);
-			for (int x = 0; x < Px; x++) {
-				double d = Px / 2.0 - hypot(x + 0.5 - Px / 2.0, y + 0.5 - Px / 2.0);
-				double cover = MAX(0, MIN(1, d)), white = MAX(0, MIN(1, d - Scale));
-				uint32_t v = (uint32_t)(255 * white), a = (uint32_t)(255 * (white + (1 - white) * cover * 0.6));
-				row[x] = a << 24 | v << 16 | v << 8 | v;
+			for (int x = 0; x < DotW; x++) {
+				char p = hat[y][x];
+				row[x] = p == '.' ? 0 : 0xff000000 | (p == 'o' ? 0xffffff : p == 'b' ? 0x494949 : felt);
 			}
 		}
 		dot.node = wlr_scene_buffer_create(layers[LyrOverlay], &b->base);
@@ -6099,7 +6148,7 @@ dotupdate(Client *c, struct wlr_surface *surface)
 		if (!dot.node)
 			return;
 		dot.node->point_accepts_input = doodlenoinput;
-		wlr_scene_buffer_set_dest_size(dot.node, DotSize, DotSize);
+		wlr_scene_buffer_set_filter_mode(dot.node, WLR_SCALE_FILTER_NEAREST);
 	}
 	dot.c = c;
 	dotplace();
@@ -8812,11 +8861,11 @@ motionnotify(uint32_t time, struct wlr_input_device *device, double dx, double d
 	/* Find the client under the pointer and send the event along. */
 	xytonode(cursor->x, cursor->y, &surface, &c, &l, &sx, &sy);
 
-	if (cursor_mode == CurNormal || !dothit())
+	if (!dothit() || locked || seat->drag || active_constraint || !dot.c->mon || !VISIBLEON(dot.c, dot.c->mon))
 		dotupdate(cursor_mode == CurNormal ? c : NULL, surface);
 	if (dothit()) {
 		wlr_cursor_set_xcursor(cursor, cursor_mgr, "se-resize");
-		pointerfocus(c, l, NULL, sx, sy, time);
+		pointerfocus(dot.c, NULL, NULL, sx, sy, time);
 		return;
 	}
 
@@ -9182,7 +9231,7 @@ resize(Client *c, struct wlr_box geo, int interact)
 	wlr_scene_node_set_position(&c->scene->node, c->geom.x, c->geom.y);
 	wlr_scene_node_set_position(&c->scene_surface->node, c->bw, c->bw);
 	wlr_scene_node_for_each_buffer(&c->scene_surface->node, setfilter,
-			c->isfullscreen ? &(enum wlr_scale_filter_mode){WLR_SCALE_FILTER_NEAREST}
+			c->isfullscreen || reducedscale(c) ? &(enum wlr_scale_filter_mode){WLR_SCALE_FILTER_NEAREST}
 			: &(enum wlr_scale_filter_mode){WLR_SCALE_FILTER_BILINEAR});
 	fsoffset(c);
 	wlr_scene_rect_set_size(c->border[0], c->geom.width, c->bw);
@@ -9331,6 +9380,12 @@ nearestbuffer(struct wlr_scene_buffer *buffer, int sx, int sy, void *data)
 	(void)sy;
 	(void)data;
 	wlr_scene_buffer_set_filter_mode(buffer, WLR_SCALE_FILTER_NEAREST);
+}
+
+static int
+reducedscale(Client *c)
+{
+	return c->renderscale > 0 && c->geom.width * c->geom.height > 700 * 520;
 }
 
 static float
