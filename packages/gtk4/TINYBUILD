@@ -1,6 +1,6 @@
 pkgname = gtk4
 pkgver = 4.24.2
-pkgrel = 1
+pkgrel = 2
 epoch = 1
 pkgdesc = 'GObject-based multi-platform GUI toolkit'
 arch = i486 i686 x86_64 x86_64_v3 aarch64
@@ -19,6 +19,7 @@ source = (
     gtk-update-icon-cache.script
     gtk4-querymodules.hook
     gtk4-querymodules.script
+    grow-to-avoid-scrollbars.patch
 )
 sha256sums = (
     3e33f7639a0a8a9b199e25fb289a9609c119b84b0c8452137fef216bdcf5a286
@@ -26,6 +27,7 @@ sha256sums = (
     f1d3a0dbfd82f7339301abecdbe5f024337919b48bd0e09296bb0e79863b2541
     a5074ffc057a3041a4f851b4b4674cfc21f3cb9cc90c5414c3e91816a5d205e9
     92d08db5aa30bda276bc3d718e7ff9dd01dc40dcab45b359182dcc290054e24e
+    12427b1f07b10794c415cdd03cd7fee251614b6d2124e21ab5468ae4b40a14aa
 )
 flags = arch
 _d = bash cairo dconf desktop-file-utils fontconfig fribidi gdk-pixbuf2 glib2 glibc graphene harfbuzz libegl libepoxy libgcc libjpeg-turbo libpng libtiff libxkbcommon pango shared-mime-info wayland
@@ -33,6 +35,7 @@ _p = xdg-desktop-portal-gtk
 
 prepare {
     cd gtk
+    patch -Np1 -i ../grow-to-avoid-scrollbars.patch
 }
 
 build {

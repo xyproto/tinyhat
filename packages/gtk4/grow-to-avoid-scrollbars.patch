@@ -1,0 +1,146 @@
+--- a/gtk/gtkwindow.c
++++ b/gtk/gtkwindow.c
+@@ -76,7 +76,10 @@
+ #include <cairo-gobject.h>
+ #include <errno.h>
+ #include <graphene.h>
++#include "gtkadjustment.h"
++#include "gtkscrolledwindow.h"
+ #include <limits.h>
++#include <math.h>
+ #include <string.h>
+ #include <stdlib.h>
+ 
+@@ -294,6 +297,11 @@
+   GdkCursor *resize_cursor;
+ 
+   GtkEventController *menubar_controller;
++
++  gint64 map_time;
++  guint  fit_id;
++  int    bounds_width;
++  int    bounds_height;
+ } GtkWindowPrivate;
+ 
+ enum {
+@@ -4125,6 +4133,7 @@
+ 
+   gtk_widget_realize_at_context (widget);
+ 
++  priv->map_time = g_get_monotonic_time ();
+   gtk_window_present_toplevel (window);
+ 
+   if (priv->minimize_initially)
+@@ -4154,6 +4163,9 @@
+   GtkWindowPrivate *priv = gtk_window_get_instance_private (window);
+   GtkWidget *child = priv->child;
+ 
++  priv->map_time = 0;
++  g_clear_handle_id (&priv->fit_id, g_source_remove);
++
+   GTK_WIDGET_CLASS (gtk_window_parent_class)->unmap (widget);
+   gdk_surface_hide (priv->surface);
+ 
+@@ -4438,6 +4450,8 @@
+   int min_width, min_height;
+ 
+   gdk_toplevel_size_get_bounds (size, &bounds_width, &bounds_height);
++  priv->bounds_width = bounds_width;
++  priv->bounds_height = bounds_height;
+ 
+   gtk_window_compute_default_size (window,
+                                    priv->default_width, priv->default_height,
+@@ -4771,6 +4785,82 @@
+   *allocation_out = child_allocation;
+ }
+ 
++static int
++hidden_part (GtkAdjustment *adjustment)
++{
++  double hidden = gtk_adjustment_get_upper (adjustment)
++                  - gtk_adjustment_get_lower (adjustment)
++                  - gtk_adjustment_get_page_size (adjustment);
++
++  return hidden > 0 && hidden < G_MAXINT ? (int) ceil (hidden) : 0;
++}
++
++static void
++find_hidden_parts (GtkWidget *widget,
++                   int        max_x,
++                   int        max_y,
++                   int       *x,
++                   int       *y)
++{
++  for (GtkWidget *child = gtk_widget_get_first_child (widget);
++       child != NULL;
++       child = gtk_widget_get_next_sibling (child))
++    {
++      if (GTK_IS_NATIVE (child) || !gtk_widget_get_mapped (child))
++        continue;
++
++      if (GTK_IS_SCROLLED_WINDOW (child))
++        {
++          GtkScrolledWindow *scrolled = GTK_SCROLLED_WINDOW (child);
++          GtkPolicyType hpolicy, vpolicy;
++          int hidden;
++
++          gtk_scrolled_window_get_policy (scrolled, &hpolicy, &vpolicy);
++          hidden = hidden_part (gtk_scrolled_window_get_hadjustment (scrolled));
++          if (hpolicy == GTK_POLICY_AUTOMATIC && hidden <= max_x)
++            *x = MAX (*x, hidden);
++          hidden = hidden_part (gtk_scrolled_window_get_vadjustment (scrolled));
++          if (vpolicy == GTK_POLICY_AUTOMATIC && hidden <= max_y)
++            *y = MAX (*y, hidden);
++        }
++      else
++        find_hidden_parts (child, max_x, max_y, x, y);
++    }
++}
++
++static gboolean
++gtk_window_fit_scrolled_content (gpointer data)
++{
++  GtkWindow *window = GTK_WINDOW (data);
++  GtkWidget *widget = GTK_WIDGET (window);
++  GtkWindowPrivate *priv = gtk_window_get_instance_private (window);
++  int width = gtk_widget_get_width (widget);
++  int height = gtk_widget_get_height (widget);
++  int x = 0, y = 0;
++
++  priv->fit_id = 0;
++
++  if (!priv->resizable ||
++      priv->state & (GDK_TOPLEVEL_STATE_FULLSCREEN | GDK_TOPLEVEL_STATE_MAXIMIZED))
++    return G_SOURCE_REMOVE;
++
++  find_hidden_parts (widget,
++                     MIN (width / 3, priv->bounds_width - width),
++                     MIN (height / 3, priv->bounds_height - height),
++                     &x, &y);
++
++  if (x > 0 || y > 0)
++    {
++      width += x;
++      height += y;
++      gtk_window_update_csd_size (window, &width, &height, EXCLUDE_CSD_SIZE);
++      gtk_window_set_default_size_internal (window, TRUE, width, TRUE, height);
++      gtk_widget_queue_resize (widget);
++    }
++
++  return G_SOURCE_REMOVE;
++}
++
+ static void
+ gtk_window_size_allocate (GtkWidget *widget,
+                           int        width,
+@@ -4787,6 +4877,10 @@
+   if (child && gtk_widget_get_visible (child))
+     gtk_widget_size_allocate (child, &child_allocation, -1);
+ 
++  if (priv->fit_id == 0 && priv->map_time != 0 &&
++      g_get_monotonic_time () - priv->map_time < G_USEC_PER_SEC)
++    priv->fit_id = g_idle_add (gtk_window_fit_scrolled_content, window);
++
+   gtk_tooltip_maybe_allocate (GTK_NATIVE (widget));
+ }
+ 
