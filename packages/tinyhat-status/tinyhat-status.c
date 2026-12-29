@@ -301,6 +301,41 @@ static bool netattr(const char *dev, const char *attr)
 	return !access(path, F_OK);
 }
 
+static bool cable(char *dev, size_t size)
+{
+	char line[256], iface[64], dest[64];
+	bool found = false;
+	auto f = fopen("/proc/net/route", "r");
+	if (!f)
+		return false;
+	while (!found && fgets(line, sizeof line, f))
+		found = sscanf(line, "%63s %63s", iface, dest) == 2 && !strcmp(dest, "00000000")
+			&& netattr(iface, "device") && !netattr(iface, "wireless");
+	fclose(f);
+	if (found)
+		snprintf(dev, size, "%s", iface);
+	return found;
+}
+
+static bool radio()
+{
+	glob_t g;
+	bool up = false;
+	if (glob("/sys/class/net/*/wireless", 0, nullptr, &g))
+		return false;
+	for (size_t i = 0; i < g.gl_pathc && !up; i++) {
+		char path[256], state[16] = "";
+		snprintf(path, sizeof path, "%.*s/operstate", (int)(strrchr(g.gl_pathv[i], '/') - g.gl_pathv[i]), g.gl_pathv[i]);
+		auto f = fopen(path, "r");
+		if (!f)
+			continue;
+		up = fgets(state, sizeof state, f) && !strncmp(state, "up", 2);
+		fclose(f);
+	}
+	globfree(&g);
+	return up;
+}
+
 static void address(const char *dev, char *ip, size_t size)
 {
 	struct ifaddrs *all;
@@ -760,14 +795,21 @@ static void status(char *line, size_t size, const char *rundir, bool cachedvolum
 	}
 	if (guard(item, sizeof item))
 		add(line, size, item);
-	char ip[64], dev[64];
-	bool up = online(dev, sizeof dev), wireless = up && netattr(dev, "wireless");
+	char ip[64], dev[64], wired[64], wiredip[64];
+	bool up = online(dev, sizeof dev), wireless = up && netattr(dev, "wireless"), cabled = cable(wired, sizeof wired);
 	*text = '\0';
-	if (!up || wireless || !netattr(dev, "device"))
+	if (cabled ? radio() : !up || wireless || !netattr(dev, "device"))
 		wifi(text, sizeof text, ip, sizeof ip);
-	if (*text) {
+	if (*text && cabled) {
+		address(wired, wiredip, sizeof wiredip);
+		snprintf(item, sizeof item, "W 4 %s %s %s", wiredip, *ip ? ip : "-", text);
+	} else if (*text) {
 		snprintf(item, sizeof item, "W %d %s %s", up ? 2 : 1, *ip ? ip : "-", text);
 	} else if (up) {
+		if (cabled) {
+			snprintf(dev, sizeof dev, "%s", wired);
+			wireless = false;
+		}
 		address(dev, ip, sizeof ip);
 		snprintf(item, sizeof item, "W %d %s %s", wireless ? 2 : 3, ip, dev);
 	} else {
