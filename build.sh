@@ -250,32 +250,71 @@ startcheck_failures() {
 	awk '/TH-START/,/TH-END/' "$1" 2>/dev/null | tr -d '\r' | grep -E '^FAILED' | sed 's/^/  start check: /' | cut -c1-200
 }
 
-run_tests() {
-	local failed=0 p t out img
-	for p in "${platforms[@]}"; do
-		img=$(img_of "$p")
-		for t in $(python3 scripts/distro.py platform "$p" tests); do
-			case $t in
-			kvm)
-				step "test: tinyhat-$p (KVM)"
-				out=$(timeout 9000 python3 scripts/qemutest.py $installtest "$img" 2>&1) || failed=1
-				;;
-			486)
-				step "test: tinyhat-$p on an emulated 486"
-				out=$(QEMU_CPU=486 timeout 14400 python3 scripts/qemutest.py $installtest "$img" 2700 2>&1) || failed=1
-				;;
-			emulated)
-				step "test: tinyhat-$p (emulated)"
-				out=$(timeout 2400 python3 scripts/qemutest.py "$img" 2>&1) || failed=1
-				;;
-			esac
-			echo "$out" | grep -E '^qemutest:' | grep -vE 'boot: (└|[0-9.]+m?s )|largest processes'
-			[ "$t" = emulated ] || startcheck_failures "build/test/tinyhat-$p-bios/serial.log"
-		done
-		if [ -e "${img%.img}.iso" ]; then
-			step "test: tinyhat-$p.iso"
-			timeout 300 python3 scripts/isotest.py "${img%.img}.iso" || failed=1
+run_test() {
+	local p=$1 t=$2 img out rc=0 name
+	img=$(img_of "$p")
+	name="tinyhat-$p"
+	case $t in
+	kvm)
+		name+=" (KVM)"
+		out=$(nice -n 10 timeout 9000 python3 scripts/qemutest.py $installtest "$img" 2>&1) || rc=1
+		;;
+	486)
+		name+=" on an emulated 486"
+		out=$(QEMU_CPU=486 timeout 14400 python3 scripts/qemutest.py $installtest "$img" 2700 2>&1) || rc=1
+		;;
+	emulated)
+		name+=" (emulated)"
+		out=$(timeout 2400 python3 scripts/qemutest.py "$img" 2>&1) || rc=1
+		;;
+	iso)
+		name+=.iso
+		out=$(nice -n 10 timeout 300 python3 scripts/isotest.py "${img%.img}.iso" 2>&1) || rc=1
+		;;
+	esac
+	{
+		step "test: $name: $([ "$rc" = 0 ] && echo passed || echo FAILED)"
+		if [ "$rc" = 0 ] || grep -q '^qemutest:' <<<"$out"; then
+			grep -E '^qemutest:' <<<"$out" | grep -vE 'boot: (└|[0-9.]+m?s )|largest processes'
+		else
+			tail -n 20 <<<"$out"
 		fi
+		[ "$t" != kvm ] || startcheck_failures "build/test/tinyhat-$p-bios/serial.log"
+	} >"build/test/results/$p-$t.out"
+	cat "build/test/results/$p-$t.out"
+	[ "$rc" = 0 ] && touch "build/test/results/$p-$t.ok"
+}
+
+run_tests() {
+	local p t test tests=() late=() slots=4 used need pid failed=0
+	local -A running=()
+	for p in "${platforms[@]}"; do
+		for t in $(python3 scripts/distro.py platform "$p" tests); do
+			[ "$t" != kvm ] && tests+=("$p $t") || late+=("$p $t")
+		done
+		[ ! -e "build/tinyhat-$p.iso" ] || late+=("$p iso")
+	done
+	tests+=("${late[@]}")
+	rm -rf build/test/results
+	mkdir -p build/test/results
+	step "running ${#tests[@]} tests, a few at a time"
+	for test in "${tests[@]}"; do
+		need=1
+		[ "${test#* }" != iso ] || need=2
+		while :; do
+			used=0
+			for pid in "${!running[@]}"; do
+				if kill -0 "$pid" 2>/dev/null; then used=$((used + running[$pid])); else unset "running[$pid]"; fi
+			done
+			[ $((used + need)) -gt "$slots" ] || break
+			sleep 1
+		done
+		run_test ${test% *} "${test#* }" &
+		running[$!]=$need
+	done
+	[ ${#running[@]} -eq 0 ] || wait "${!running[@]}"
+	for test in "${tests[@]}"; do
+		[ -e "build/test/results/${test% *}-${test#* }.ok" ] || failed=1
 	done
 	return $failed
 }
