@@ -3,6 +3,7 @@
 main() {
 DRIVE=${1:-sdN}
 EDITION=${2:-i686}
+KEEP=${3:-}
 DRIVE=${DRIVE#/dev/}
 [ "$DRIVE" != sdcard ] || DRIVE=mmcblk0
 
@@ -10,6 +11,11 @@ fail() {
   echo "REFUSING: $*"
   exit 1
 }
+
+case $KEEP in
+  '' | keep) ;;
+  *) fail "unknown option $KEEP (the third argument can be keep, for keeping the files and settings on the drive)" ;;
+esac
 
 if [ "$DRIVE" = usb ]; then
   DRIVE=$(lsblk -dbnro NAME,TRAN,RM,TYPE,SIZE | awk '$2 == "usb" && $3 == 1 && $4 == "disk" && $5 > 0 { print $1 }' | sort -V | head -n 1)
@@ -62,19 +68,45 @@ case $DRIVE in
     [ "$(lsblk -dno TRAN "/dev/$DRIVE")" = usb ] || [ "$(lsblk -dno RM "/dev/$DRIVE")" = 1 ] || fail "/dev/$DRIVE is not a USB or removable drive"
     ;;
 esac
-[ "$(lsblk -dbno SIZE "/dev/$DRIVE")" -ge "$SIZE" ] || fail "/dev/$DRIVE is too small"
+DRIVE_SIZE=$(lsblk -dbno SIZE "/dev/$DRIVE")
+[ "$DRIVE_SIZE" -ge "$SIZE" ] || fail "/dev/$DRIVE is too small"
 if lsblk -nlo MOUNTPOINTS "/dev/$DRIVE" | grep -q .; then
   lsblk -o NAME,SIZE,MOUNTPOINTS "/dev/$DRIVE"
   fail "/dev/$DRIVE is in use (mounted or swap), unmount it first"
 fi
 
+DATA=
+ADD=
+CLEAR=0
+if [ "$KEEP" = keep ]; then
+  DATA=$(lsblk -bnrpo NAME,PARTN,LABEL,START "/dev/$DRIVE" | awk '$2 == 3 && $3 == "THDATA" { print $4 }')
+  [ -n "$DATA" ] || fail "no saved files and settings (THDATA partition) were found on /dev/$DRIVE, run it without keep"
+  [ $((DATA * 512)) -ge "$SIZE" ] || fail "$IMG is so large that it would overwrite the saved files and settings on /dev/$DRIVE"
+  ADD=1
+  if [ $((DATA * 512)) -eq $((SIZE + 33554432)) ] && [ "$(read_img 2>/dev/null | head -c 512 | od -An -tx1 -j450 -N1 | tr -d ' ')" = 0e ]; then
+    ADD=
+  fi
+else
+  CLEAR=$((DRIVE_SIZE - SIZE))
+  [ "$CLEAR" -le 67108864 ] || CLEAR=67108864
+fi
+
 lsblk -o NAME,SIZE,TRAN,MODEL "/dev/$DRIVE"
 echo
+if [ -n "$DATA" ]; then
+  echo "Keeping the files and settings in the THDATA partition."
+else
+  echo "Files and settings that are saved on the drive are ERASED (add keep as the third argument to keep them)."
+fi
 echo "OVERWRITING /dev/$DRIVE with $IMG, in 7 seconds! Press ctrl-c to cancel."
 for n in 7 6 5 4 3 2 1; do
   echo $n
   sleep 1
 done
-read_img | sudo dd of="/dev/$DRIVE" bs=4M iflag=fullblock oflag=direct conv=fsync status=progress && sync && echo DONE
+{ read_img && head -c "$CLEAR" /dev/zero; } | sudo dd of="/dev/$DRIVE" bs=4M iflag=fullblock oflag=direct conv=fsync status=progress || exit 1
+if [ -n "$ADD" ]; then
+  echo "$DATA,,L" | sudo sfdisk --append --no-reread --wipe never --wipe-partitions never -q "/dev/$DRIVE" || { echo "The THDATA partition starts at sector $DATA, but could not be added again"; exit 1; }
+fi
+sync && echo DONE
 }
 main "$@"; exit
