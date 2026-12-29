@@ -1,0 +1,22 @@
+#!/bin/sh
+main() {
+	card=${1#midiC}
+	card=${card%%D*}
+	case $card in '' | *[!0-9]*) exit 2 ;; esac
+	command -v furnace >/dev/null || exit 0
+	case $(readlink -f "/sys/class/sound/card$card/device") in */usb[0-9]*) ;; *) exit 0 ;; esac
+	sleep 1
+	for pcm in /dev/snd/pcmC"$card"D*; do
+		[ ! -e "$pcm" ] || exit 0
+	done
+	! pgrep -x furnace >/dev/null || exit 0
+	song=${XDG_DATA_HOME:-$HOME/.local/share}/furnace/midi-keyboard.fur
+	if [ ! -e "$song" ]; then
+		mkdir -p "${song%/*}"
+		cp /usr/share/furnace/midi-keyboard.fur "$song"
+	fi
+	read -r name <"/proc/asound/card$card/id"
+	tinyhat-notice "${name:-MIDI keyboard} is ready to play" 4 &
+	exec furnace "$song"
+}
+main "$@"; exit

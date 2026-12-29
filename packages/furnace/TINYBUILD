@@ -1,12 +1,12 @@
 pkgname = furnace
 pkgver = 0.6.8.3
-pkgrel = 5
+pkgrel = 7
 pkgdesc = 'Chiptune tracker for many old sound chips'
 arch = i486 i686 x86_64 x86_64_v3 aarch64
 url = https://tildearrow.org/furnace/
 nvchecker = source=github github=tildearrow/furnace prefix=v use_latest_release=true
 license = GPL-2.0-or-later MIT Unlicense
-depends = sdl3 freetype2 zlib
+depends = sdl3 freetype2 zlib alsa-lib
 makedepends = cmake ninja
 source = (
     "furnace-$pkgver.tar.gz::https://github.com/tildearrow/furnace/archive/refs/tags/v$pkgver.tar.gz"
@@ -15,6 +15,8 @@ source = (
     sdl3.patch
     file-picker.patch
     no-cjk-fonts.patch
+    follow-midi-keyboard.patch
+    midi-keyboard.fur
 )
 noextract = (
     furnace-fmt-e57ca2e3.tar.gz
@@ -27,6 +29,8 @@ sha256sums = (
     60e64cc28eacefe3f03e56657e50dc2b699f3ba0bea72a6d2bc4af2fad25d646
     6b6b844bd0b245169f0516d6f4346dbe0fa018f23c6909566edfc78b491418b9
     d01f7811720956fcba73e986aea52284406f66b15c8f9726f69d4f513a68b263
+    2db68f57dacd78e11f38dcc0117b79720df703f59a3eafecd9d2bf79055ed27a
+    111645a6aa1ff5aef590e7f030fc08bd85ac293ca96988466a4db195c425c31c
 )
 
 prepare {
@@ -34,6 +38,7 @@ prepare {
     patch -Np1 -i ../sdl3.patch
     patch -Np1 -i ../file-picker.patch
     patch -Np1 -i ../no-cjk-fonts.patch
+    patch -Np1 -i ../follow-midi-keyboard.patch
     for m in fmt-e57ca2e3 adpcm-ef7a2171 {
         local dir = extern/$(string replace -r -- '-[^-]*$' '' $m)
         rm -rf $dir
@@ -44,7 +49,7 @@ prepare {
 
 build {
     cmake -S furnace-$pkgver -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_FLAGS_RELEASE=-O2 -DCMAKE_CXX_FLAGS_RELEASE=-Os -DCMAKE_INSTALL_PREFIX=/usr \
-        -DUSE_SDL3=ON -DSYSTEM_ZLIB=ON -DSYSTEM_FREETYPE=ON -DUSE_RTMIDI=OFF -DWITH_JACK=OFF -DWITH_PORTAUDIO=OFF \
+        -DUSE_SDL3=ON -DSYSTEM_ZLIB=ON -DSYSTEM_FREETYPE=ON -DUSE_RTMIDI=ON -DWITH_JACK=OFF -DWITH_PORTAUDIO=OFF \
         -DUSE_BACKWARD=OFF -DWITH_LOCALE=OFF -DWITH_OGG=OFF -DWITH_MPEG=OFF -DWITH_DEMOS=OFF \
         -DWITH_RENDER_SDL=ON -DWITH_RENDER_OPENGL=OFF -DWITH_RENDER_OPENGL1=OFF
     ninja -C build
@@ -53,6 +58,7 @@ build {
 package {
     DESTDIR="$pkgdir" ninja -C build install
     rm -rf "$pkgdir"/usr/share/{locale,doc,applications,icons,metainfo,man}
+    install -Dm644 midi-keyboard.fur -t "$pkgdir/usr/share/furnace/"
     install -Dm644 furnace-$pkgver/LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
     install -Dm644 furnace-$pkgver/extern/fmt/LICENSE.rst "$pkgdir/usr/share/licenses/$pkgname/LICENSE.fmt"
     install -Dm644 furnace-$pkgver/extern/adpcm/LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE.adpcm"

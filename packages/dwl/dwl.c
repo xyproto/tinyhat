@@ -2131,9 +2131,31 @@ padwatch(int fd, unsigned int mask, void *data)
 	return 0;
 }
 
+static int
+midiwatch(int fd, unsigned int mask, void *data)
+{
+	char buf[4096] __attribute__((aligned(__alignof__(struct inotify_event))));
+	ssize_t n;
+
+	while ((n = read(fd, buf, sizeof(buf))) > 0)
+		for (char *p = buf; p < buf + n; p += sizeof(struct inotify_event) + ((struct inotify_event *)p)->len) {
+			struct inotify_event *e = (struct inotify_event *)p;
+			Client *c = focustop(selmon);
+			if (e->len && !strncmp(e->name, "midiC", 5) && strstr(e->name, "D0") && !oneprogram && !(c && c->isfullscreen))
+				spawn(&(Arg){.v = (const char *[]){ "tinyhat-midi", e->name, NULL }});
+		}
+	return 0;
+}
+
 static void
 padinit(void)
 {
+	int midifd;
+
+	if ((midifd = inotify_init1(IN_NONBLOCK | IN_CLOEXEC)) >= 0) {
+		inotify_add_watch(midifd, "/dev/snd", IN_CREATE);
+		wl_event_loop_add_fd(event_loop, midifd, WL_EVENT_READABLE, midiwatch, NULL);
+	}
 	if ((padwatchfd = inotify_init1(IN_NONBLOCK | IN_CLOEXEC)) >= 0) {
 		inotify_add_watch(padwatchfd, "/dev/input", IN_CREATE | IN_ATTRIB | IN_DELETE);
 		wl_event_loop_add_fd(event_loop, padwatchfd, WL_EVENT_READABLE, padwatch, NULL);
@@ -2950,7 +2972,7 @@ buttonpress(struct wl_listener *listener, void *data)
 				}
 				if (selmon->wifix1 > selmon->wifix0 && cx >= selmon->wifix0 && cx < selmon->wifix1
 						&& (event->button == BTN_LEFT || event->button == BTN_RIGHT)) {
-					spawn(&(Arg){.v = (const char *[]){ "tinyhat-wifi", event->button == BTN_RIGHT ? NULL : "--tui", NULL }});
+					spawn(&(Arg){.v = (const char *[]){ "tinyhat-wifi", event->button == BTN_RIGHT ? "--wps" : "--tui", NULL }});
 					return;
 				}
 				if (event->button == BTN_LEFT && selmon->fanx1 > selmon->fanx0 && cx >= selmon->fanx0 && cx < selmon->fanx1) {

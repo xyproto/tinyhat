@@ -1,0 +1,111 @@
+--- a/src/engine/engine.cpp
++++ b/src/engine/engine.cpp
+@@ -3743,6 +3743,26 @@
+   }
+ }
+ 
++void DivEngine::followMidiIn() {
++  if (output==NULL || output->midiIn==NULL) return;
++  if (!getConfString("midiInDevice","").empty()) return;
++  BUSY_BEGIN;
++  std::vector<String> found=output->midiIn->listDevices();
++  String name;
++  for (String& i: found) {
++    if (i.compare(0,12,"Midi Through")!=0) {
++      name=i;
++      break;
++    }
++  }
++  if (name!=autoMidiIn) {
++    if (output->midiIn->isDeviceOpen()) output->midiIn->closeDevice();
++    autoMidiIn=(!name.empty() && output->midiIn->openDevice(name))?name:"";
++    midiIns=found;
++  }
++  BUSY_END;
++}
++
+ void DivEngine::rescanMidiDevices() {
+   if (output!=NULL) {
+     logV("re-scanning midi...");
+@@ -3973,6 +3993,7 @@
+       }
+     } else {
+       logV("no MIDI input device selected.");
++      autoMidiIn="";
+     }
+   }
+   if (output->midiOut) {
+--- a/src/engine/engine.h
++++ b/src/engine/engine.h
+@@ -637,6 +637,7 @@
+ 
+   int loadSampleROM(String path, ssize_t expectedSize, unsigned char*& ret);
+ 
++  String autoMidiIn;
+   bool initAudioBackend();
+   bool deinitAudioBackend(bool dueToSwitchMaster=false);
+ 
+@@ -1211,6 +1212,8 @@
+     /** rescan midi devices */
+     void rescanMidiDevices();
+ 
++    void followMidiIn();
++
+     // set the console mode.
+     void setConsoleMode(bool enable, bool statusOut=true);
+ 
+--- a/src/gui/gui.cpp
++++ b/src/gui/gui.cpp
+@@ -4033,6 +4033,11 @@
+       WAKE_UP;
+     }
+ 
++    if (SDL_GetTicks()-lastMidiFollow>=2000) {
++      lastMidiFollow=SDL_GetTicks();
++      e->followMidiIn();
++    }
++
+     while (true) {
+       midiLock.lock();
+       midiWakeUp=true;
+@@ -4202,7 +4207,7 @@
+ 
+ #ifndef NO_INTRO
+     if (firstFrame && !safeMode && renderBackend!=GUI_BACKEND_SOFTWARE) {
+-      if (!tutorial.introPlayed || settings.alwaysPlayIntro==3 || (settings.alwaysPlayIntro==2 && curFileName.empty())) {
++      if ((!tutorial.introPlayed && curFileName.empty()) || settings.alwaysPlayIntro==3 || (settings.alwaysPlayIntro==2 && curFileName.empty())) {
+         unsigned char* introTemp=new unsigned char[intro_fur_len];
+         memcpy(introTemp,intro_fur,intro_fur_len);
+         e->load(introTemp,intro_fur_len);
+@@ -7041,7 +7046,7 @@
+ #ifdef NO_INTRO
+     introPos=12.0;
+ #else
+-    if ((!tutorial.introPlayed || settings.alwaysPlayIntro!=0) && renderBackend!=GUI_BACKEND_SOFTWARE) {
++    if (((!tutorial.introPlayed && curFileName.empty()) || settings.alwaysPlayIntro!=0) && renderBackend!=GUI_BACKEND_SOFTWARE) {
+       MEASURE_BEGIN(intro);
+       initialScreenWipe=0;
+       if (settings.alwaysPlayIntro==1) {
+Bare i b/src/gui: gui.cpp.orig
+--- a/src/gui/gui.h
++++ b/src/gui/gui.h
+@@ -1671,6 +1671,7 @@
+   bool killGraphics;
+   bool safeMode;
+   bool midiWakeUp;
++  Uint64 lastMidiFollow=0;
+   bool makeDrumkitMode;
+   bool audioEngineChanged, settingsChanged, debugFFT;
+   bool willExport[DIV_MAX_CHIPS];
+Bare i b/src/gui: gui.h.orig
+--- a/src/gui/tutorial.cpp
++++ b/src/gui/tutorial.cpp
+@@ -829,7 +829,7 @@
+ 
+ void FurnaceGUI::drawTutorial() {
+   // welcome
+-  if (!tutorial.protoWelcome) {
++  if (!tutorial.protoWelcome && curFileName.empty()) {
+     ImGui::OpenPopup("Welcome");
+   }
+   if (ImGui::BeginPopupModal("Welcome",NULL,ImGuiWindowFlags_AlwaysAutoResize|ImGuiWindowFlags_NoMove|ImGuiWindowFlags_NoTitleBar)) {
