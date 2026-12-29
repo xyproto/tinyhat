@@ -6,8 +6,6 @@
 
 ### For 1.0.15
 
-- [ ] Use a 512K squashfs block size.
-- [ ] Include the Broadcom `wl` Wi-Fi driver in the x86 images.
 - [ ] Add a `rg351pm` edition for the Anbernic RG351P and RG351M.
 - [ ] Build the Windows code in Wine with clang.
 - [ ] Open GTK4 windows slightly larger if that avoids a scrollbar and there is room for it on the monitor.
