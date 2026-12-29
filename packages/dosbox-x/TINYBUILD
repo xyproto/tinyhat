@@ -1,6 +1,6 @@
 pkgname = dosbox-x
 pkgver = 2026.12.27
-pkgrel = 2
+pkgrel = 3
 pkgdesc = 'DOS emulator, Tiny Hat fork using SDL3'
 arch = i486 i686 x86_64 x86_64_v3 aarch64
 url = https://github.com/xyproto/dosbox-x
@@ -13,15 +13,18 @@ makedepends = autoconf automake
 source = (
     "dosbox-x-$pkgver.tar.gz::https://github.com/xyproto/dosbox-x/archive/refs/tags/$pkgver.tar.gz"
     game-state.patch
+    hide-cursor-in-fullscreen.patch
 )
 sha256sums = (
     40101008145a43767a46bf2091be001786588c25febf731f62245addd8a989b4
     3156af1df17d248ad99c9e465774e9d7b1368efe83b0a9d9607f996dd54b6143
+    589267ff1d5c0e69bb21b5dd12c00191d3d95dcc877771f2e2b852bc57cfa8ee
 )
 
 prepare {
     cd dosbox-x-$pkgver
     patch -Np1 -i ../game-state.patch
+    patch -Np1 -i ../hide-cursor-in-fullscreen.patch
     ./autogen.sh
 }
 
