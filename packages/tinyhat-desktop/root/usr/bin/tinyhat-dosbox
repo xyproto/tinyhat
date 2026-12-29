@@ -194,13 +194,14 @@ if [ -n "$prog" ]; then
 			setup_name "$n" && continue
 			l=$(printf '%s' "$n" | tr 'A-Z' 'a-z')
 			case $l in
-			apogee* | vendor* | order* | readme* | info* | help* | catalog* | register* | uninst* | dos4gw* | cwsdpmi* | pkunz* | unzip* | deice* | loadpats* | mouse* | sound*) continue ;;
+			apogee* | vendor* | order* | readme* | info* | help* | catalog* | register* | uninst* | dos4gw* | cwsdpmi* | pkunz* | unzip* | deice* | loadpats* | mouse* | sound* | *hint.exe | crack* | *crk.com | *crk.exe) continue ;;
 			*.exe) r=2 ;;
 			*.com) r=3 ;;
 			*.bat) r=4 ;;
 			*) continue ;;
 			esac
 			case $l in "$stemname"*) r=$((r - 2)) ;; esac
+			case $l in intro*) r=$((r + 5)) ;; esac
 			printf '%s %s\n' "$r" "$n"
 		done | sort -n | cut -d' ' -f2- | head -n 2)
 		[ -z "$others" ] || cands=$(printf '%s\n%s' "$name" "$others")
