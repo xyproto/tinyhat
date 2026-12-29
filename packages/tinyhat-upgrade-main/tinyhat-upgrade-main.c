@@ -261,7 +261,7 @@ static void append_log(const char *text)
 static void child_setup(gpointer data)
 {
 	(void)data;
-	setpgid(0, 0);
+	setsid();
 }
 
 static void job_free(job *j)
@@ -838,7 +838,7 @@ static void tipi_line(const char *line)
 	} else if (g_str_has_prefix(line, ":: installing as root: ")) {
 		finish_building(BUILT, NULL);
 		in_root = TRUE;
-		gtk_label_set_text(GTK_LABEL(build_label), "Installing. Type your password if it is asked for.");
+		gtk_label_set_text(GTK_LABEL(build_label), "Installing…");
 		gtk_widget_set_sensitive(build_cancel, FALSE);
 	} else if (sscanf(line, ":: installing what building %255s needs", base) == 1) {
 		auto text = g_strdup_printf("Installing what building %s needs…", base);
@@ -1222,7 +1222,7 @@ static void activate(GtkApplication *a, gpointer data)
 		fetch_start();
 	if (geteuid() == 0) {
 		auto d = gtk_alert_dialog_new("Run this as your own user, not as root");
-		gtk_alert_dialog_set_detail(d, "The packages are built as your user. The password is asked for when they are installed.");
+		gtk_alert_dialog_set_detail(d, "The packages are built as your user, and only installed as root.");
 		gtk_alert_dialog_show(d, GTK_WINDOW(win));
 		g_object_unref(d);
 		gtk_widget_set_sensitive(stack, FALSE);
