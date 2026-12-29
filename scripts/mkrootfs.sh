@@ -154,6 +154,13 @@ case $mode in
     term=$(sed -n 's/^term=//p' "$root/etc/xdg/foot/foot.ini")
     [ -f "$root/usr/share/terminfo/${term%"${term#?}"}/$term" ]
 
+    find "$root/usr/share/man" -type l -name "*.gz" | while IFS= read -r l; do
+      t=$(readlink "$l")
+      ln -sfn "${t%.gz}" "${l%.gz}"
+      rm -f "$l"
+    done
+    find "$root/usr/share/man" -name "*.gz" -type f -exec gunzip -f {} +
+
     scripts/inrootfs.sh "$root" /bin/sh -eu -c '
 if [ -z "${TINYHAT_CROSS-}" ]; then
   ldconfig
@@ -216,13 +223,6 @@ systemctl set-default multi-user.target
     python3 scripts/forbidcheck.py "$root"
     python3 scripts/libcheck.py "$root" "$lock" "$like"
     scripts/symcheck.sh "$root"
-
-    find "$root/usr/share/man" -type l -name "*.gz" | while IFS= read -r l; do
-      t=$(readlink "$l")
-      ln -sfn "${t%.gz}" "${l%.gz}"
-      rm -f "$l"
-    done
-    find "$root/usr/share/man" -name "*.gz" -type f -exec gunzip -f {} +
 
     export crushed="$sfs.png"
     mkdir -p "$crushed"
