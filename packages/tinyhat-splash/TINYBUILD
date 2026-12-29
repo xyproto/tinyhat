@@ -2,7 +2,7 @@
 # packaged on its own, by packages/tinyhat-boot-animations, so that the splash needs nothing from GTK
 pkgname = tinyhat-splash
 pkgver = 1.0.4
-pkgrel = 2
+pkgrel = 3
 pkgdesc = 'Tiny Hat boot splash, and the boot and shutdown animations in C'
 arch = i486 i686 x86_64 x86_64_v3 aarch64
 url = https://github.com/xyproto/tinyhat-bootsplash
@@ -17,11 +17,13 @@ source = (
     "tinyhat-bootsplash-$pkgver.tar.gz::https://github.com/xyproto/tinyhat-bootsplash/archive/refs/tags/v$pkgver.tar.gz"
     runtime-dir.patch
     wait-for-unmount.patch
+    rotate-with-the-panel.patch
 )
 sha256sums = (
     e912c550986a4747f4b53a6327aa0c37ea161f0a3dcbb36b0a83bbfa4343476b
     869a8c13c77f85522e3ad4c3e2078429ca521d45ec6e4c03fea32689685cc5e2
     3aa1296e8e009ff7e9a5e885f3df0a25a70c2cb6f27a2d3c0cbd45bf374ba81c
+    b0d614de3e2607aa0bd122e926c90d80054e0091963de56fab515aeda59dd2c2
 )
 
 _animations = tinyhat orbits
@@ -30,6 +32,7 @@ prepare {
     cd tinyhat-bootsplash-$pkgver
     patch -Np1 -i ../runtime-dir.patch
     patch -Np1 -i ../wait-for-unmount.patch
+    patch -Np1 -i ../rotate-with-the-panel.patch
 }
 
 build {

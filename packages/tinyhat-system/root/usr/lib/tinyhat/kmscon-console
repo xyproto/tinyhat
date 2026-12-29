@@ -3,4 +3,10 @@ XKBLAYOUT= XKBVARIANT= XKBOPTIONS= XKBMODEL=
 [ -r /etc/vconsole.conf ] && . /etc/vconsole.conf
 set -- -t xterm-256color --no-switchvt --grab-reboot "<Ctrl><Alt>Delete" ${XKBLAYOUT:+--xkb-layout "$XKBLAYOUT"} ${XKBVARIANT:+--xkb-variant "$XKBVARIANT"} \
 	${XKBOPTIONS:+--xkb-options "$XKBOPTIONS"} ${XKBMODEL:+--xkb-model "$XKBMODEL"} "$@"
+rotation=$(find "${DEVICETREE:-/sys/firmware/devicetree/base}" -path '*/panel*/rotation' -exec od -An -tu1 {} + 2>/dev/null)
+case $rotation in
+*' 90') set -- --screen right "$@" ;;
+*' 180') set -- --screen upside-down "$@" ;;
+*' 1  14') set -- --screen left "$@" ;;
+esac
 exec /usr/bin/kmscon "$@"

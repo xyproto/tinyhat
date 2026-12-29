@@ -46,11 +46,45 @@ if [ -n "$prog" ]; then
 	}')"
 	[ -n "$DOSBOX_TITLE" ] || DOSBOX_TITLE=$t
 fi
+pad_line() {
+	[ -f "$1" ] && [ -n "$2" ] || return 1
+	found=
+	while IFS= read -r line; do
+		key=${line%%:*}
+		case $2 in "$key") ;; "$key"[!a-z0-9]*) [ -n "$3" ] || continue ;; *) continue ;; esac
+		found=${line#*:}
+	done <"$1"
+	[ -n "$found" ]
+}
+pad_name() { printf '%s' "$1" | LC_ALL=C tr 'A-Z' 'a-z' | LC_ALL=C tr -c 'a-z0-9._-' '_'; }
+pad=${TINYHAT_PAD-}
+run=${XDG_RUNTIME_DIR:-/nonexistent}
+if [ -z "$pad" ] && read -r handheld 2>/dev/null <"$run/tinyhat-handheld" && [ "$handheld" = 1 ] &&
+	read -r width height 2>/dev/null <"$run/tinyhat-usable" && [ "$width" -lt 720 ]; then
+	pad=keys
+fi
+padname=$(pad_name "${TINYHAT_PAD_NAME-}")
+stem=${prog##*/}
+if pad_line /etc/tinyhat/padkeys "$padname" loose || pad_line /etc/tinyhat/padkeys "$(pad_name "${stem%.*}")" loose; then
+	pad=keys
+	[ -n "${TINYHAT_PAD_KEYS-}" ] || export TINYHAT_PAD_KEYS="${found# }"
+elif [ "$pad" = keys ] && [ -n "$prog" ] && [ -z "${TINYHAT_PAD_KEYS-}" ]; then
+	export TINYHAT_PAD_KEYS="b=ctrl a=alt x=space y=enter start=enter"
+fi
+if pad_line "${XDG_CONFIG_HOME:-$HOME/.config}/tinyhat/padkeys" "$padname" ""; then
+	case " $found " in
+	*" joystick "*) pad= ;;
+	*" keys "*) pad=keys ;;
+	esac
+fi
+unset TINYHAT_PAD
+[ "$pad" != keys ] || export TINYHAT_PAD=keys
 set -- -conf /etc/tinyhat/dosbox-x.conf -userconf -fastlaunch "$@"
 if read -r width height 2>/dev/null <"${XDG_RUNTIME_DIR:-/nonexistent}/tinyhat-usable" && [ "$width" -lt 720 ]; then
 	set -- "$@" -set "render char9=false"
 fi
 [ ! -f /run/tinyhat-bench/dosbox-x.conf ] || set -- "$@" -conf /run/tinyhat-bench/dosbox-x.conf
+[ "$pad" != keys ] || set -- "$@" -set "joystick joysticktype=none"
 set -- "$@" -set "midi fluid.soundfont=$(tinyhat-soundfont)"
 mt32=${XDG_DATA_HOME:-$HOME/.local/share}/tinyhat/mt32
 if [ -f "$mt32/MT32_CONTROL.ROM" ] || [ -f "$mt32/CM32L_CONTROL.ROM" ]; then
@@ -168,11 +202,11 @@ if [ -n "$prog" ]; then
 	if setup_name "$name"; then
 		[ -z "$gdir" ] || { mkdir -p "${mark%/*}" && : >"$mark"; }
 		session "$home:" "$cdline" "$(dos_cmd "$name")" "exit"
-		TINYHAT_PAD=keys TINYHAT_PAD_NAME="$TINYHAT_PAD_NAME-setup" exec nice -n -5 dosbox-x "$@"
+		TINYHAT_PAD=keys TINYHAT_PAD_KEYS="a=esc" TINYHAT_PAD_NAME="$TINYHAT_PAD_NAME-setup" exec nice -n -5 dosbox-x "$@"
 	fi
 	if [ -n "$gdir" ] && [ ! -e "$mark" ]; then
 		setup=
-		for f in "$dos/$gdir"/*; do
+		for f in "$dos/$gdir"/[Ss][Ee][Tt][Uu][Pp]*; do
 			case $(printf '%s' "${f##*/}" | tr 'A-Z' 'a-z') in
 			setup*.bat | setup*.exe | setup*.com) setup=${f##*/} && break ;;
 			esac
@@ -180,7 +214,7 @@ if [ -n "$prog" ]; then
 		mkdir -p "${mark%/*}" && : >"$mark"
 		if [ -n "$setup" ]; then
 			session "$home:" "$cdline" "$(dos_cmd "$setup")" "exit"
-			TINYHAT_PAD=keys TINYHAT_PAD_NAME="$TINYHAT_PAD_NAME-setup" nice -n -5 dosbox-x "$@"
+			TINYHAT_PAD=keys TINYHAT_PAD_KEYS="a=esc" TINYHAT_PAD_NAME="$TINYHAT_PAD_NAME-setup" nice -n -5 dosbox-x "$@"
 			tinyhat-notice "Setup is done, starting $name" 5
 		fi
 	fi
@@ -188,6 +222,7 @@ if [ -n "$prog" ]; then
 	if [ -n "$gdir" ]; then
 		stemname=$(printf '%s' "${gdir##*/}" | tr 'A-Z' 'a-z' | cut -c1-4)
 		others=$(for f in "$dos/$gdir"/*; do
+			case $f in *.[Ee][Xx][Ee] | *.[Cc][Oo][Mm] | *.[Bb][Aa][Tt]) ;; *) continue ;; esac
 			[ -f "$f" ] || continue
 			n=${f##*/}
 			[ "$n" != "$name" ] || continue

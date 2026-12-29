@@ -20,8 +20,21 @@ main() {
 		sleep 0.5
 	done
 	[ -n "$station" ] || { tinyhat-notice "The Wi-Fi adapter is not ready (is it switched off?)" 6; exit 1; }
+	if [ "$(networks | head -n 2 | wc -l)" = 2 ]; then
+		busctl --system call net.connman.iwd "$station" net.connman.iwd.Station Scan >/dev/null 2>&1 &
+	else
+		search
+	fi
+	while menu; do search; done
+}
+
+search() {
+	tinyhat-notice "Looking for Wi-Fi networks…" 4
 	scan
-	menu
+}
+
+small_screen() {
+	read -r width height 2>/dev/null <"${XDG_RUNTIME_DIR:-/nonexistent}/tinyhat-usable" && [ "$width" -lt 720 ]
 }
 
 stations() {
@@ -35,7 +48,8 @@ prop() {
 }
 
 scan() {
-	busctl --system call net.connman.iwd "$station" net.connman.iwd.Station Scan >/dev/null 2>&1 || return 0
+	busctl --system call net.connman.iwd "$station" net.connman.iwd.Station Scan >/dev/null 2>&1 ||
+		[ "$(prop "$station" net.connman.iwd.Station Scanning)" = true ] || return 0
 	for _ in $(seq 20); do
 		sleep 0.4
 		[ "$(prop "$station" net.connman.iwd.Station Scanning)" = true ] || return 0
@@ -76,14 +90,14 @@ menu() {
 		name=$(ssid "$hex")
 		case $name in *[[:cntrl:]]* | "") continue ;; esac
 		case $kind in
-		psk) what="password" ;;
-		open) what="open, not encrypted" ;;
-		8021x) what="enterprise (right click the Wi-Fi icon)" ;;
-		*) what=$kind ;;
+		psk) what= ;;
+		open) what="  (open, not encrypted)" ;;
+		8021x) what="  (user name, right click the Wi-Fi icon)" ;;
+		*) what="  ($kind)" ;;
 		esac
 		mark=" "
 		[ "$path" = "$connected" ] && mark="✓"
-		lines="$lines$mark $(bars "$signal")  $name  ($what)
+		lines="$lines$mark $(bars "$signal")  $name$what
 "
 		paths="$paths$path
 "
@@ -95,7 +109,8 @@ EOF
 		tinyhat-notice "No Wi-Fi networks were found" 6
 		exit 1
 	fi
-	i=$(printf '%s' "$lines" | fuzzel --dmenu --index --only-match --minimal-lines --lines 12 --prompt "Wi-Fi ❯ ") || exit 0
+	i=$(printf '%s  ↻     Search again\n' "$lines" | fuzzel --dmenu --index --only-match --minimal-lines --lines 12 --prompt "Wi-Fi ❯ ") || exit 0
+	[ "$i" != "$n" ] || return 0
 	path=$(printf '%s' "$paths" | sed -n "$((i + 1))p")
 	[ -n "$path" ] || exit 0
 	if [ "$path" = "$connected" ]; then
@@ -103,6 +118,7 @@ EOF
 	else
 		join_network "$path"
 	fi
+	exit
 }
 
 connected_menu() {
@@ -153,10 +169,12 @@ join_network() {
 		[ "$kind" = psk ] || { tinyhat-notice "Could not connect to $name" 6; exit 1; }
 	fi
 	file=$(savefile "$path")
+	hide=--password
+	! small_screen || hide=
 	for try in 1 2 3; do
 		prompt="Password for $name ❯ "
 		[ "$try" = 1 ] || prompt="Wrong password? Try again ❯ "
-		pw=$(fuzzel --dmenu --prompt-only "$prompt" --password) || exit 0
+		pw=$(fuzzel --dmenu --prompt-only "$prompt" $hide) || exit 0
 		[ -n "$pw" ] || exit 0
 		case ${#pw} in
 		[0-7]) tinyhat-notice "Wi-Fi passwords are at least 8 characters long" 5; continue ;;

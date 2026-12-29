@@ -1,13 +1,20 @@
---- a/arch/arm64/boot/dts/rockchip/rk3326-anbernic-rg351v.dts	2026-12-24 15:00:04.154097204 +0100
-+++ b/arch/arm64/boot/dts/rockchip/rk3326-anbernic-rg351v.dts	2026-12-25 02:34:02.765799479 +0100
-@@ -7,8 +7,32 @@
- 	model = "Anbernic RG351V";
- 	compatible = "anbernic,rg351v", "rockchip,rk3326";
+--- a/arch/arm64/boot/dts/rockchip/rk3326-anbernic-rg351m.dts
++++ b/arch/arm64/boot/dts/rockchip/rk3326-anbernic-rg351m.dts
+@@ -9,7 +9,7 @@
+ #include "rk3326-anbernic-rg351m.dtsi"
  
-+	aliases {
-+		mmc1 = &sdio;
-+	};
-+
+ / {
+-	model = "Anbernic RG351M";
++	model = "Anbernic RG351P/M";
+ 	compatible = "anbernic,rg351m", "rockchip,rk3326";
+ };
+ 
+--- a/arch/arm64/boot/dts/rockchip/rk3326-anbernic-rg351m.dtsi
++++ b/arch/arm64/boot/dts/rockchip/rk3326-anbernic-rg351m.dtsi
+@@ -27,6 +27,24 @@
+ 		pwms = <&pwm1 0 25000 0>;
+ 	};
+ 
 +	battery: battery {
 +		compatible = "simple-battery";
 +		charge-full-design-microamp-hours = <3500000>;
@@ -26,6 +33,53 @@
 +				       <3574170 0>;
 +	};
 +
+ 	/*
+ 	 * LED is a tri-state. Driven high it is red, driven low it is
+ 	 * green, and not driven at all (pin set to input) it is amber.
+@@ -47,9 +65,11 @@
+ 
+ 	rk817-sound {
+ 		compatible = "simple-audio-card";
++		pinctrl-0 = <&hp_det>;
++		pinctrl-names = "default";
+ 		simple-audio-card,name = "rk817_int";
+ 		simple-audio-card,format = "i2s";
+-		simple-audio-card,hp-det-gpios = <&gpio2 RK_PC6 GPIO_ACTIVE_HIGH>;
++		simple-audio-card,hp-det-gpios = <&gpio2 RK_PC6 GPIO_ACTIVE_LOW>;
+ 		simple-audio-card,mclk-fs = <256>;
+ 		simple-audio-card,widgets =
+ 			"Microphone", "Mic Jack",
+@@ -341,6 +361,11 @@
+ 			};
+ 		};
+ 
++		charger {
++			monitored-battery = <&battery>;
++			rockchip,external-charger;
++		};
++
+ 		rk817_codec: codec {
+ 			rockchip,mic-in-differential;
+ 		};
+@@ -446,7 +471,7 @@
+ &pinctrl {
+ 	headphone {
+ 		hp_det: hp-det {
+-			rockchip,pins = <2 RK_PC6 RK_FUNC_GPIO &pcfg_pull_down>;
++			rockchip,pins = <2 RK_PC6 RK_FUNC_GPIO &pcfg_pull_up>;
+ 		};
+ 	};
+ 
+--- a/arch/arm64/boot/dts/rockchip/rk3326-anbernic-rg351v.dts
++++ b/arch/arm64/boot/dts/rockchip/rk3326-anbernic-rg351v.dts
+@@ -7,8 +7,14 @@
+ 	model = "Anbernic RG351V";
+ 	compatible = "anbernic,rg351v", "rockchip,rk3326";
+ 
++	aliases {
++		mmc1 = &sdio;
++	};
++
  	gpio_keys_vol: gpio-keys-vol {
  		compatible = "gpio-keys";
 +		pinctrl-0 = <&vol_keys>;
@@ -33,24 +87,7 @@
  		autorepeat;
  
  		button-vol-down {
-@@ -23,6 +47,16 @@
- 			linux,code = <KEY_VOLUMEUP>;
- 		};
- 	};
-+
-+	rk817-sound {
-+		pinctrl-0 = <&hp_det>;
-+		pinctrl-names = "default";
-+		simple-audio-card,hp-det-gpios = <&gpio2 RK_PC6 GPIO_ACTIVE_LOW>;
-+	};
-+};
-+
-+&hp_det {
-+	rockchip,pins = <2 RK_PC6 RK_FUNC_GPIO &pcfg_pull_up>;
- };
- 
- &internal_display {
-@@ -34,6 +68,46 @@
+@@ -34,6 +40,39 @@
  	vccio1-supply = <&vccio_sd>;
  };
  
@@ -66,13 +103,6 @@
 +		sdcard2_det: sdcard2-det {
 +			rockchip,pins = <3 RK_PB4 RK_FUNC_GPIO &pcfg_pull_up>;
 +		};
-+	};
-+};
-+
-+&rk817 {
-+	charger {
-+		monitored-battery = <&battery>;
-+		rockchip,external-charger;
 +	};
 +};
 +

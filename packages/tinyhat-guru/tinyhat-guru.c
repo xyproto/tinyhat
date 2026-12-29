@@ -33,7 +33,7 @@ static const uint32_t palette[16] = { 0x000000, 0xaa0000, 0x00aa00, 0xaa5500, 0x
     0x555555, 0xff5555, 0x55ff55, 0xffff55, 0x5555ff, 0xff55ff, 0x55ffff, 0xffffff };
 
 static struct {
-    int fd, rows, cols, zoom, x, y;
+    int fd, rows, cols, zoom, x, y, turn;
     uint32_t w, h, pitch, fb;
     uint8_t* map;
     int row, col, fg, bg, bold;
@@ -45,9 +45,17 @@ static struct {
 
 static void fill(int x, int y, int w, int h, uint32_t color)
 {
-    for (int j = y; j < y + h && j < (int)scr.h; j++) {
+    int x1 = x + w < (int)scr.w ? x + w : (int)scr.w, y1 = y + h < (int)scr.h ? y + h : (int)scr.h;
+    int l = x, t = y, r = x1, b = y1;
+    if (scr.turn == 1)
+        l = (int)scr.w - x1, t = (int)scr.h - y1, r = (int)scr.w - x, b = (int)scr.h - y;
+    else if (scr.turn == 2)
+        l = y, t = (int)scr.w - x1, r = y1, b = (int)scr.w - x;
+    else if (scr.turn == 3)
+        l = (int)scr.h - y1, t = x, r = (int)scr.h - y, b = x1;
+    for (int j = t; j < b; j++) {
         uint32_t* p = (uint32_t*)(void*)(scr.map + (size_t)j * scr.pitch);
-        for (int i = x; i < x + w && i < (int)scr.w; i++)
+        for (int i = l; i < r; i++)
             p[i] = color;
     }
 }
@@ -143,6 +151,23 @@ static ssize_t screen_write(void* unused, const char* s, size_t n)
     return (ssize_t)n;
 }
 
+static int panel_turn(int fd, uint32_t conn)
+{
+    uint32_t props[64];
+    uint64_t values[64];
+    struct drm_mode_modeinfo mode;
+    struct drm_mode_get_connector c = { .connector_id = conn, .modes_ptr = (uintptr_t)&mode, .count_modes = 1,
+        .props_ptr = (uintptr_t)props, .prop_values_ptr = (uintptr_t)values, .count_props = 64 };
+    if (ioctl(fd, DRM_IOCTL_MODE_GETCONNECTOR, &c) < 0 || c.count_props > 64)
+        return 0;
+    for (uint32_t i = 0; i < c.count_props; i++) {
+        struct drm_mode_get_property p = { .prop_id = props[i] };
+        if (ioctl(fd, DRM_IOCTL_MODE_GETPROPERTY, &p) == 0 && strcmp(p.name, "panel orientation") == 0)
+            return values[i] <= 3 ? (int)values[i] : 0;
+    }
+    return 0;
+}
+
 static int open_card(const char* path)
 {
     uint32_t conns[32], crtcs[32], encs[32];
@@ -197,8 +222,9 @@ static int open_card(const char* path)
         if (ioctl(fd, DRM_IOCTL_MODE_SETCRTC, &set) < 0)
             continue;
         scr.fd = fd;
-        scr.w = d.width;
-        scr.h = d.height;
+        scr.turn = panel_turn(fd, conns[i]);
+        scr.w = scr.turn >= 2 ? d.height : d.width;
+        scr.h = scr.turn >= 2 ? d.width : d.height;
         scr.pitch = d.pitch;
         scr.fb = fb.fb_id;
         scr.map = p;

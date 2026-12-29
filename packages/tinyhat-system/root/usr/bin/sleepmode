@@ -2,7 +2,7 @@
 model=$(tr -d '\0' 2>/dev/null </sys/firmware/devicetree/base/model)
 alarm=/sys/class/rtc/rtc0/wakealarm
 deep=
-case $model in *RG351V*) deep=1 ;; esac
+case $model in *RG351*) deep=1 ;; esac
 if [ "${1-}" = --can ]; then
 	[ -n "$deep" ] && [ -e "$alarm" ] && echo yes
 	exit
