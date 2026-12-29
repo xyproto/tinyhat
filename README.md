@@ -28,11 +28,11 @@ The supported platforms right now are:
 * `aarch64` (64-bit ARM)
 * `rpi3` (Raspberry Pi 3, 3A+ and 3B+)
 * `rpi4` (Raspberry Pi 4 and 400)
+* `rpi5` (Raspberry Pi 5)
 * `rg351v` (Anbernic RG351V)
 
-And these two are newly added / experimental, and needs more testing:
+And this one is newly added / experimental, and needs more testing:
 
-* `rpi5` (Raspberry Pi 5)
 * `gpi1` (Raspberry Pi Zero 2 W in a Retroflag GPi Case 1)
 
 ### Screenshots
