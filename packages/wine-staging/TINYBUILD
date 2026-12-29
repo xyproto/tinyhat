@@ -1,6 +1,6 @@
 pkgname = wine-staging
 pkgver = 11.23
-pkgrel = 7
+pkgrel = 8
 pkgdesc = 'A compatibility layer for running Windows programs (with the Wine Staging patches)'
 arch = i486 i686 x86_64 x86_64_v3 aarch64
 url = https://wine-staging.com
@@ -10,14 +10,7 @@ provides = wine=$pkgver
 conflicts = wine
 replaces = wine
 depends = alsa-lib dbus fontconfig freetype2 gcc-libs glibc gnutls libunwind libxkbcommon mesa systemd-libs wayland
-match $CARCH {
-    aarch64 {
-        makedepends_build = bison flex clang lld autoconf perl python
-    }
-    * {
-        makedepends_build = bison flex mingw-w64-gcc autoconf perl python
-    }
-}
+makedepends_build = bison flex clang lld llvm autoconf perl python
 options = !lto
 source = (
     "https://dl.winehq.org/wine/source/11.x/wine-$pkgver.tar.xz"
@@ -86,9 +79,9 @@ build {
         --disable-qasf
         --disable-ir50_32
         --enable-build-id
+        --with-mingw=clang
     )
     local _cross = -O2 -pipe
-    local _crossld = -Wl,-O1
     match $CARCH {
         aarch64 {
             in tools {
@@ -100,10 +93,9 @@ build {
                 make nls/locale.nls
             }
             _conf += --host=$CHOST --with-wine-tools=../tools --enable-archs=aarch64,i386,x86_64 --enable-tools PKG_CONFIG=pkg-config
-            _crossld = ''
         }
         i486 {
-            _cross += -march=i586 -mtune=generic
+            _cross += -march=i586 -mno-sse -mno-sse2 -mtune=generic
             _conf += --enable-archs=i386
         }
         x86_64 {
@@ -116,7 +108,7 @@ build {
         }
     }
     in build {
-        env CROSSCFLAGS="$_cross" CROSSLDFLAGS="$_crossld" ../wine-$pkgver/configure $_conf
+        env CROSSCFLAGS="$_cross" ../wine-$pkgver/configure $_conf
         make
     }
 }
