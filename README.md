@@ -17,6 +17,19 @@ One possible use is to buy a cheap x86 machine for younger members of a family, 
 * Tiny Hat also reached the Hacker News front page the 24th of December 2026.
 * Tiny Hat is on [DistroWatch](https://distrowatch.com/table.php?distribution=tinyhat) too.
 
+### Main features
+
+* Uses between 50 and 92 MiB of RAM after booting into the `dwl` desktop.
+* Modern libraries like SDL3, GTK4.
+* Latest Linux kernel, configured and patched specifically for Tiny Hat.
+* Comes with example programs for many platforms and an easy way to open, build and run them.
+* Compiles as much as possible with `clang`.
+* Uses only KMSCON + Wayland, not X.
+* "Homebrew Search" makes it easy to download and run programs.
+* Few distractions: no upgrade notifications and no video streaming out of the box (uses the more limited TinySurf browser, but it's possible to install other browsers).
+* Supports a wide range of devices, from old-ish x86 computers to Raspberry Pi to handhelds.
+* Is mainly about *developing* retro games, but also supports retro gaming.
+
 ### Editions
 
 The supported platforms right now are:
