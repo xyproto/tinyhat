@@ -1,0 +1,27 @@
+#!/bin/sh
+root=/var/lib/tinyhat/waydroid
+fail() {
+	printf '\n%s\nPress Enter to close.\n' "$1"
+	read -r _
+	exit 1
+}
+free=$(df -Pm /var/lib | awk 'NR == 2 { print $4 }')
+printf 'Waydroid runs Android in a container. This downloads about 1.2 GB and uses about 4 GB of space.\n'
+[ "$free" -ge 5000 ] || fail "There is $free MB of free space here. A larger drive, with room for saved files, makes this possible."
+ram=$(awk '/^MemTotal:/ { print int($2 / 1024) }' /proc/meminfo)
+[ "$ram" -ge 1900 ] || printf 'This computer has %s MB of RAM. Android can be slow with less than 2 GB.\n' "$ram"
+printf 'Install it now? [Y/n] '
+read -r answer
+case $answer in [Nn]*) exit 1 ;; esac
+doas mkdir -p "$root"
+doas tipi -r "$root" --config /etc/tipi.conf update || fail "The package lists could not be downloaded."
+doas tipi -y -r "$root" --config /etc/tipi.conf install --needed util-linux kmod iproute2 gawk grep sed findutils procps-ng waydroid || fail "Waydroid could not be installed."
+inroot() {
+	doas bwrap --bind "$root" / --dev-bind /dev /dev --proc /proc --bind /sys /sys --bind /run /run --tmpfs /tmp \
+		--ro-bind /etc/resolv.conf /etc/resolv.conf "$@"
+}
+inroot update-ca-trust || fail "The certificates for secure downloads could not be set up."
+doas systemctl start tinyhat-binder || fail "The Android devices could not be set up."
+inroot waydroid init || fail "The Android images could not be downloaded."
+printf '\nWaydroid is installed and will start now.\n'
+sleep 2

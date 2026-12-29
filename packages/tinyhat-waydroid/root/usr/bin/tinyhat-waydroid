@@ -1,0 +1,55 @@
+#!/bin/sh
+root=/var/lib/tinyhat/waydroid
+inroot() {
+	bwrap --die-with-parent --bind "$root" / --dev-bind /dev /dev --proc /proc --ro-bind /sys /sys --bind /tmp /tmp \
+		--bind /run /run --bind /home /home \
+		--ro-bind /etc/passwd /etc/passwd --ro-bind /etc/group /etc/group --ro-bind /etc/resolv.conf /etc/resolv.conf \
+		--setenv SHELL /bin/sh "$@"
+}
+prop() {
+	pid=$(pgrep -xo system_server) && doas nsenter -t "$pid" -a "/system/bin/$1" "$2" $3
+}
+main() {
+	if ! grep -qw binder /proc/filesystems; then
+		tinyhat-notice "This Linux kernel does not support Android programs" 5
+		exit 1
+	fi
+	if [ "$(uname -m)" = x86_64 ] && ! grep -qw ssse3 /proc/cpuinfo; then
+		tinyhat-notice "Android needs a newer processor than this one (with SSSE3)" 5
+		exit 1
+	fi
+	if [ ! -e "$root/var/lib/waydroid/lxc/waydroid/config" ]; then
+		foot -T "Install Waydroid" /usr/lib/tinyhat/waydroid-install
+		[ -e "$root/var/lib/waydroid/lxc/waydroid/config" ] || exit 1
+	fi
+	if systemctl -q is-active tinyhat-waydroid; then
+		inroot waydroid show-full-ui
+		exit
+	fi
+	tinyhat-notice "Starting Android" 5 &
+	doas systemctl start tinyhat-waydroid || exit 1
+	inroot sh -c '
+		pulse=
+		if [ ! -S "$XDG_RUNTIME_DIR/pulse/native" ]; then pipewire-pulse & pulse=$!; fi
+		waydroid show-full-ui
+		[ -z "$pulse" ] || kill "$pulse"' &
+	session=$!
+	seen=0
+	closed=0
+	while kill -0 $session 2>/dev/null && [ $closed -lt 2 ]; do
+		sleep 4
+		case $(prop getprop waydroid.open_windows) in
+			"") ;;
+			0) closed=$((closed + seen)) ;;
+			*)
+				[ $seen = 1 ] || prop setprop persist.sys.timezone "$(readlink /etc/localtime | sed 's|.*zoneinfo/||')"
+				seen=1
+				closed=0
+				;;
+		esac
+	done
+	inroot waydroid session stop
+	doas systemctl stop tinyhat-waydroid
+	kill $session 2>/dev/null
+}
+main "$@"; exit

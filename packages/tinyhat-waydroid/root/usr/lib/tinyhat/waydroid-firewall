@@ -1,0 +1,15 @@
+#!/bin/sh
+main() {
+	nft list table inet tinyhat >/dev/null 2>&1 || exit 0
+	for chain in input forward; do
+		nft -a list chain inet tinyhat "$chain" | sed -n 's/.*"waydroid0".*# handle //p' | while read -r h; do
+			nft delete rule inet tinyhat "$chain" handle "$h"
+		done
+	done
+	[ "$1" = open ] || exit 0
+	nft insert rule inet tinyhat input iifname waydroid0 udp dport '{ 53, 67 }' accept
+	nft insert rule inet tinyhat input iifname waydroid0 tcp dport 53 accept
+	nft add rule inet tinyhat forward iifname waydroid0 accept
+	nft add rule inet tinyhat forward oifname waydroid0 ct state established,related accept
+}
+main "$@"; exit

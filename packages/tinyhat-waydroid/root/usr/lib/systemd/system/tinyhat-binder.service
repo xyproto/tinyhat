@@ -1,0 +1,9 @@
+[Unit]
+Description=Binder devices for Android programs
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/bin/mkdir -p /dev/binderfs
+ExecStart=/usr/bin/mount -t binder binder /dev/binderfs
+ExecStart=/usr/bin/ln -sfn /dev/binderfs/binder /dev/binderfs/hwbinder /dev/binderfs/vndbinder /dev/

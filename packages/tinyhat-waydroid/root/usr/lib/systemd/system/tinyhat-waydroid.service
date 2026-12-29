@@ -1,0 +1,19 @@
+[Unit]
+Description=Waydroid container
+Requires=tinyhat-binder.service
+After=tinyhat-binder.service
+ConditionPathExists=/var/lib/tinyhat/waydroid/var/lib/waydroid/lxc/waydroid/config
+
+[Service]
+Type=dbus
+BusName=id.waydro.Container
+UMask=0022
+RootDirectory=/var/lib/tinyhat/waydroid
+RootDirectoryStartOnly=yes
+MountAPIVFS=yes
+BindPaths=/dev /sys /run /home
+BindReadOnlyPaths=/etc/resolv.conf
+Delegate=yes
+ExecStartPre=/usr/lib/tinyhat/waydroid-firewall open
+ExecStart=/usr/bin/waydroid container start
+ExecStopPost=/usr/lib/tinyhat/waydroid-firewall close
