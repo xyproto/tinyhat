@@ -3,22 +3,29 @@ usage() {
     echo "usage: ${0##*/} on|off|toggle|status" >&2
     exit 2
 }
+furnacehelp() {
+    [ ! -e "$furnace" ] || sed -i '/^tutIntroPlayed=/d; /^tutProtoWelcome2=/d' "$furnace"
+}
 main() {
     [ -n "${HOME-}" ] || exit 1
     cfg=${XDG_CONFIG_HOME:-$HOME/.config}
     cache=${XDG_CACHE_HOME:-$HOME/.cache}
     state=${XDG_STATE_HOME:-$HOME/.local/state}
     flag=$cfg/tinyhat/no-first-help
+    furnace=$cfg/furnace/furnace.cfg
     case ${1-} in
     off)
-        mkdir -p "$cfg/tinyhat" "$cache/o" "$cfg/monkeyjump" || exit 1
+        mkdir -p "$cfg/tinyhat" "$cache/o" "$cfg/monkeyjump" "$cfg/furnace" || exit 1
         : >"$flag"
         [ -e "$cache/o/quickhelp.txt" ] || printf '0\n' >"$cache/o/quickhelp.txt"
         : >"$cfg/monkeyjump/help-seen"
+        furnacehelp
+        printf 'tutIntroPlayed=true\ntutProtoWelcome2=true\n' >>"$furnace"
         tinyhat-notice "First time help is hidden when starting applications" 4
         ;;
     on)
         rm -f "$flag" "$cache/o/quickhelp.txt" "$cfg/monkeyjump/help-seen"
+        furnacehelp
         rm -rf "$state/tinyhat/hotkeys"
         rm -f "$state/tinyhat/fastfetch-seen" "$state/tinyhat/upgrade-main-warned"
         tinyhat-notice "First time help is shown when starting applications" 4
