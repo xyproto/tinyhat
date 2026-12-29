@@ -1,0 +1,87 @@
+--- a/engine/config.go
++++ b/engine/config.go
+@@ -135,6 +135,8 @@
+ 	openURLAfterServing          bool // open the URL after serving
+ 	onlyLuaMode                  bool // if only using the Lua REPL, and not serving anything
+ 	quitAfterFirstRequest        bool // quit when the first request has been responded to?
++	quitTimer                    *time.Timer
++	quitMut                      sync.Mutex
+ 	markdownMode                 bool
+ 	serveJustQUIC                bool // if only QUIC or HTTP/3
+ 	serveJustHTTP                bool // if only HTTP
+@@ -378,10 +380,15 @@
+ 	os.Exit(0)
+ }
+ 
+-// Quit after a short duration
++// Quit after a short duration, counted from the last request
+ func (ac *Config) quitSoon(msg string, soon time.Duration) {
+-	time.Sleep(soon)
+-	ac.abruptExit(msg)
++	ac.quitMut.Lock()
++	defer ac.quitMut.Unlock()
++	if ac.quitTimer != nil {
++		ac.quitTimer.Reset(soon)
++		return
++	}
++	ac.quitTimer = time.AfterFunc(soon, func() { ac.abruptExit(msg) })
+ }
+ 
+ // Return true of the given file type (extension) should be cached
+--- a/engine/handlers.go
++++ b/engine/handlers.go
+@@ -128,7 +128,7 @@
+ 	}
+ 
+ 	if ac.quitAfterFirstRequest {
+-		go ac.quitSoon("Quit after first request", defaultSoonDuration)
++		defer ac.quitSoon("Quit after first request", defaultSoonDuration)
+ 	}
+ 
+ 	if utils.IsUploaded(filename) {
+--- a/engine/static.go
++++ b/engine/static.go
+@@ -96,10 +96,17 @@
+ 
+ 		// Serve all local images mentioned in the Markdown document.
+ 		// If a file is not found, then the FilePage function will handle it.
++		handled := make(map[string]bool)
+ 		for _, localImage := range localImages {
+-			mux.HandleFunc("/"+localImage, func(w http.ResponseWriter, req *http.Request) {
++			urlpath := "/" + strings.TrimPrefix(localImage, "/")
++			if handled[urlpath] {
++				continue
++			}
++			handled[urlpath] = true
++			imageFilename := filepath.Join(filepath.Dir(filename), localImage)
++			mux.HandleFunc(urlpath, func(w http.ResponseWriter, req *http.Request) {
+ 				w.Header().Set("Server", ac.versionString)
+-				ac.FilePage(w, req, localImage, defaultLuaDataFilename)
++				ac.FilePage(w, req, imageFilename, defaultLuaDataFilename)
+ 			})
+ 		}
+ 	}
+--- a/utils/stringmanip.go
++++ b/utils/stringmanip.go
+@@ -163,7 +163,7 @@
+ // ExtractLocalImagePaths can be used to find local image filenames that are included in the given HTML
+ func ExtractLocalImagePaths(html string) []string {
+ 	// Regular expression to match image paths in <img src="...">
+-	r := regexp.MustCompile(`<img src="([^"]+)"`)
++	r := regexp.MustCompile(`<img\s(?:[^>]*\s)?src="([^"]+)"`)
+ 	matches := r.FindAllStringSubmatch(html, -1)
+ 	paths := make([]string, 0, len(matches))
+ 	for _, match := range matches {
+--- a/utils/stringmanip_test.go
++++ b/utils/stringmanip_test.go
+@@ -149,6 +149,10 @@
+ 			html:     `<img src="localWithoutExtension">`,
+ 			expected: []string{"localWithoutExtension"},
+ 		},
++		{
++			html:     `<a href="https://remote.com"><img alt="0-0" src="img/eyes.png" align="right"></a> <img data-src="no.png">`,
++			expected: []string{"img/eyes.png"},
++		},
+ 	}
+ 	for _, test := range tests {
+ 		result := ExtractLocalImagePaths(test.html)
