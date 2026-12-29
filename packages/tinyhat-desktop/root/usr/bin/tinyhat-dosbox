@@ -3,7 +3,10 @@ windows_exe() {
 	[ "$(head -c 2 "$1" 2>/dev/null)" = MZ ] || return 1
 	off=$(od -An -tu4 -j 60 -N 4 "$1" 2>/dev/null | tr -d ' ')
 	[ -n "$off" ] || return 1
-	case $(od -An -c -j "$off" -N 2 "$1" 2>/dev/null | tr -d ' ') in PE | NE) return 0 ;; esac
+	case $(od -An -c -j "$off" -N 2 "$1" 2>/dev/null | tr -d ' ') in
+	PE) return 0 ;;
+	NE) [ "$(od -An -tu1 -j $((off + 54)) -N 1 "$1" 2>/dev/null | tr -d ' ')" != 1 ] && return 0 ;;
+	esac
 	return 1
 }
 if [ -f "${1-}" ] && windows_exe "$1"; then
