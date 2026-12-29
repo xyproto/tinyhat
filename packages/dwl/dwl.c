@@ -460,7 +460,9 @@ static void setmaximized(Client *c, int maximized);
 static void client_set_maximized(Client *c, int maximized);
 static void taskhover(void);
 static void tipupdate(void);
+static void dothide(void);
 static int dothit(void);
+static void dotupdate(Client *c, struct wlr_surface *surface);
 static void doodledraw(void);
 static void doodleend(void);
 static int doodleclassify(void);
@@ -611,7 +613,9 @@ static struct wl_display *dpy;
 static struct wl_event_loop *event_loop;
 static int cyanhat;
 static int hatframe, launchframe, launchpressed = -1, iconwhite, iconlift, heartlogo, logoflip;
-static struct wl_event_source *hattimer, *launchtimer, *menutimer;
+static struct wl_event_source *hattimer, *launchtimer, *menutimer, *shaketimer;
+static Monitor *shakemon;
+static int64_t shakestart;
 static int menupending;
 static struct wlr_backend *backend;
 static struct wlr_scene *scene;
@@ -684,7 +688,7 @@ static int hotkeyclicked;
 static int hotkeyclick(double x, double y);
 
 static char stext[256];
-enum { DotW = 20, DotH = 14, DotReach = 11, DotZone = 28 };
+enum { DotOut = 4, DotIn = 17, DotW = DotIn + DotOut, DotH = DotW, DotReach = 11, DotZone = 28 };
 static struct {
 	struct wlr_scene_buffer *node;
 	Client *c;
@@ -838,6 +842,7 @@ static int confloaded;
 static char *helptextbuf, *padhelpbuf;
 static int conffd = -1;
 static int handheld = -1, lastinput, padwatchfd = -1, npads;
+static int monunplugged;
 static struct {
 	int fd, num;
 	struct wl_event_source *src;
@@ -968,12 +973,15 @@ ismodel(const char *name)
 {
 	char model[128] = "";
 	int not = name[0] == '!';
+	size_t len = strlen(name + not);
 	FILE *f = fopen("/proc/device-tree/model", "r");
 	if (!f)
 		return not;
 	if (!fgets(model, sizeof(model), f))
 		model[0] = '\0';
 	fclose(f);
+	if (len && name[not + len - 1] == '*')
+		return !strncmp(model, name + not, len - 1) != not;
 	return !strcmp(model, name + not) != not;
 }
 
@@ -2689,7 +2697,7 @@ bufrelease(struct wl_listener *listener, void *data)
 	wl_list_remove(&buf->release.link);
 }
 
-enum { HatFrames = 9, LaunchFrames = 12, FrameMs = 28 };
+enum { HatFrames = 9, LaunchFrames = 12, FrameMs = 28, ShakeCalmMs = 5000, ShakeMoreMs = 10000, ShakeGrowMs = 5000 };
 
 static int
 hatrelease(void *data)
@@ -2699,6 +2707,78 @@ hatrelease(void *data)
 		wl_event_source_timer_update(hattimer, FrameMs);
 	drawbars();
 	return 0;
+}
+
+static Monitor *
+hathover(void)
+{
+	Monitor *m;
+	if (locked || stickgone || cursor_mode != CurNormal)
+		return NULL;
+	wl_list_for_each(m, &mons, link)
+		if (m->wlr_output->enabled && m->scene_buffer->node.enabled && !m->fullscreen_bg->node.enabled
+				&& cursor->x >= m->m.x && (cursor->x - m->m.x) * m->wlr_output->scale < MENUW(m)
+				&& cursor->y >= m->m.y + (topbar ? 0 : m->m.height - m->b.real_height)
+				&& cursor->y < m->m.y + (topbar ? m->b.real_height : m->m.height))
+			return m;
+	return NULL;
+}
+
+static double
+easeinexpo(double t)
+{
+	const double k = 5;
+	return (exp2(k * t) - 1) / (exp2(k) - 1);
+}
+
+static double
+shakeoffset(Monitor *m, int size, int *x, int *y)
+{
+	double ms, unit = MAX(1, size / 15.0), amp, chaos;
+	*x = *y = 0;
+	if (m != shakemon || !shakestart || hatframe)
+		return 0;
+	ms = nowms() - shakestart;
+	chaos = ms < ShakeMoreMs ? 0 : easeinexpo(MIN(1, (ms - ShakeMoreMs) / ShakeGrowMs));
+	amp = unit * (ms < ShakeCalmMs ? 0.52 : 0.65);
+	amp += (size * 0.4 - amp) * chaos;
+	*x = (int)lround(amp * ((1 - 0.4 * chaos) * sin(ms * 0.045) + 0.4 * chaos * sin(ms * 0.0973)));
+	*y = (int)lround(amp * 0.7 * ((1 - 0.4 * chaos) * sin(ms * 0.071) + 0.4 * chaos * sin(ms * 0.1237)));
+	return chaos;
+}
+
+static int
+shaketick(void *data)
+{
+	Monitor *m = shakemon;
+	if (!m || !shakestart)
+		return 0;
+	if (hathover() != m) {
+		shakemon = NULL;
+		shakestart = 0;
+	} else {
+		wl_event_source_timer_update(shaketimer, FrameMs);
+	}
+	drawbar(m);
+	return 0;
+}
+
+static void
+shakeupdate(void)
+{
+	Monitor *m = hathover(), *old = shakemon;
+	if (m == old)
+		return;
+	shakemon = m;
+	shakestart = 0;
+	if (old)
+		drawbar(old);
+	if (!m)
+		return;
+	if (!shaketimer && !(shaketimer = wl_event_loop_add_timer(event_loop, shaketick, NULL)))
+		return;
+	shakestart = nowms();
+	wl_event_source_timer_update(shaketimer, FrameMs);
 }
 
 static int
@@ -2787,6 +2867,7 @@ buttonpress(struct wl_listener *listener, void *data)
 				}
 				click = ClkMenu;
 				hatframe = 1;
+				shakestart = 0;
 				if (!hattimer)
 					hattimer = wl_event_loop_add_timer(event_loop, hatrelease, NULL);
 				if (hattimer)
@@ -2899,6 +2980,12 @@ buttonpress(struct wl_listener *listener, void *data)
 
 		keyboard = wlr_seat_get_keyboard(seat);
 		mods = keyboard ? wlr_keyboard_get_modifiers(keyboard) : 0;
+		if (event->button == BTN_RIGHT && !CLEANMASK(mods) && grip) {
+			toggletabs(NULL);
+			dothide();
+			dotupdate(grip, client_surface(grip));
+			return;
+		}
 		if (event->button == BTN_LEFT && !CLEANMASK(mods) && grip) {
 			focusclient(grip, 1);
 			movestart(grip, CurResize);
@@ -3095,7 +3182,12 @@ cleanupmon(struct wl_listener *listener, void *data)
 	for (i = 0; i < LENGTH(m->sides); i++)
 		wlr_scene_node_destroy(&m->sides[i]->node);
 	wlr_scene_node_destroy(&m->scene_buffer->node);
+	if (shakemon == m) {
+		shakemon = NULL;
+		shakestart = 0;
+	}
 	free(m);
+	monunplugged = 1;
 }
 
 void
@@ -3266,7 +3358,8 @@ commitnotify(struct wl_listener *listener, void *data)
 	}
 
 	if ((c->isfloating || (c->mon && !c->mon->lt[c->mon->sellt]->arrange)) && !c->isfullscreen
-			&& wl_list_empty(&c->surface.xdg->configure_list)) {
+			&& wl_list_empty(&c->surface.xdg->configure_list)
+			&& (c->selfsized || !c->surface.xdg->configure_idle)) {
 		struct wlr_box g;
 		client_get_geometry(c, &g);
 		if (g.width > 0 && g.height > 0
@@ -3649,6 +3742,10 @@ createmon(struct wl_listener *listener, void *data)
 		wlr_output_layout_add_auto(output_layout, wlr_output);
 	else
 		wlr_output_layout_add(output_layout, wlr_output, m->m.x, m->m.y);
+
+	if (monunplugged && !oneprogram && !npads && !kbletters() && !havekeypad() && wl_list_empty(&pointerdevs))
+		spawn(&(Arg){.v = (const char *[]){ "tinyhat-autobluetooth", NULL }});
+	monunplugged = 0;
 }
 
 int
@@ -3992,7 +4089,10 @@ drawlogo(Monitor *m)
 		{ 0, 8, 6, 24, 17 }, { 1, 8, 17, 24, 19 }, { 0, 8, 19, 24, 25 }, { 0, 2, 22, 30, 25 },
 	};
 	static const int hop[HatFrames + 1] = { 0, 2, 2, -1, -3, -4, -3, -1, 1, 0 };
-	int h = m->b.height, s = h * 5 / 8, ox = (MENUW(m) - 28 * s / 19) / 2, oy = (h - s) / 2;
+	int h = m->b.height, s = h * 5 / 8, ox = (MENUW(m) - 28 * s / 19) / 2, oy = (h - s) / 2, dx, dy;
+	double chaos = shakeoffset(m, s, &dx, &dy);
+	ox += dx;
+	oy += dy;
 	if (hatframe) {
 		int u = MAX(1, s / 12);
 		oy += hop[hatframe] * u / 2;
@@ -4022,13 +4122,14 @@ drawlogo(Monitor *m)
 	} else {
 		for (int r = 0; r < 4; r++) {
 			int y0 = (hat[r][2] - 6) * s / 19, y1 = (hat[r][4] - 6) * s / 19;
+			int rx = ox + (int)lround(chaos * s / 8.0 * sin((nowms() - shakestart) * 0.06 + r * 1.7));
 			if (logoflip) {
 				int t = s - y1;
 				y1 = s - y0;
 				y0 = t;
 			}
-			inkrect(m, hatframe ? 0xffffffff : hat[r][0] ? 0x494949ff : cyanhat ? colors[SchemeSel][ColBg] : HATRGBA, ox + (hat[r][1] - 2) * s / 19, oy + y0,
-				ox + (hat[r][3] - 2) * s / 19, oy + y1);
+			inkrect(m, hatframe ? 0xffffffff : hat[r][0] ? 0x494949ff : cyanhat ? colors[SchemeSel][ColBg] : HATRGBA, rx + (hat[r][1] - 2) * s / 19, oy + y0,
+				rx + (hat[r][3] - 2) * s / 19, oy + y1);
 		}
 	}
 	/* Running from RAM: a small cyan feather next to the hat, for the lighter and faster system */
@@ -6076,44 +6177,37 @@ static void
 dotplace(void)
 {
 	Client *c = dot.c;
-	int x = c->geom.x + c->geom.width - ((int)c->bw + 1) / 2 - DotW / 2;
-	int y = c->geom.y + c->geom.height - ((int)c->bw + 1) / 2 - DotH / 2;
+	int x = c->geom.x + c->geom.width - DotIn, y = c->geom.y + c->geom.height - DotIn;
 
-	if (c->mon) {
-		x = MIN(x, c->mon->m.x + c->mon->m.width - DotW);
-		y = MIN(y, c->mon->m.y + c->mon->m.height - DotH);
-	}
 	wlr_scene_node_set_position(&dot.node->node, x, y);
 }
 
 static int
 dothit(void)
 {
-	return dot.node && hypot(cursor->x - (dot.node->node.x + DotW / 2.0),
-			cursor->y - (dot.node->node.y + DotH / 2.0)) <= DotReach;
+	return dot.node && hypot(cursor->x - (dot.node->node.x + DotIn),
+			cursor->y - (dot.node->node.y + DotIn)) <= DotReach;
+}
+
+static uint32_t
+dotpixel(int x, int y, int bw, uint32_t line, uint32_t glow)
+{
+	int out = MAX(x, y), along = -MIN(x, y), depth = -2 - 2 * bw - x - y;
+	if (out >= 0) {
+		if (x + y > DotOut || along > DotIn - 1 - out)
+			return 0;
+		return out == 1 && along >= 4 && along <= 10 ? glow : line;
+	}
+	if (out >= -bw)
+		return line;
+	return depth <= 4 ? line : depth == 7 || depth == 8 ? glow : 0;
 }
 
 static void
 dotupdate(Client *c, struct wlr_surface *surface)
 {
-	static const char *hat[DotH] = {
-		"....oooooooooooo....",
-		"....ohhhhhhhhhho....",
-		"....ohhhhhhhhhho....",
-		"....ohhhhhhhhhho....",
-		"....ohhhhhhhhhho....",
-		"....ohhhhhhhhhho....",
-		"....ohhhhhhhhhho....",
-		"....obbbbbbbbbbo....",
-		"....obbbbbbbbbbo....",
-		"oooooHHHHHHHHHHooooo",
-		"ohhhhhhhhhhhhhhhhhho",
-		"ohhhhhhhhhhhhhhhhhho",
-		"oooooooooooooooooooo",
-		"....................",
-	};
 	double right = 0, bottom = 0;
-	uint32_t felt;
+	uint32_t line, glow;
 	WallBuffer *b;
 
 	if (!c && !surface)
@@ -6133,14 +6227,16 @@ dotupdate(Client *c, struct wlr_surface *surface)
 		return;
 	}
 	if (!dot.node) {
-		felt = (cyanhat ? colors[SchemeSel][ColBg] : HATRGBA) >> 8;
+		line = 0xff000000;
+		for (int i = 0; i < 3; i++)
+			line |= (uint32_t)lround(c->border[0]->color[i] * 255) << (16 - 8 * i);
+		glow = 0xff000000 | ((line >> 1 & 0x7f7f7f) + 0x7f7f7f);
 		b = wallbuffer(DotW, DotH, 0);
 		b->format = DRM_FORMAT_ARGB8888;
 		for (int y = 0; y < DotH; y++) {
 			uint32_t *row = (uint32_t *)((char *)b->data + (size_t)y * b->stride);
 			for (int x = 0; x < DotW; x++) {
-				char p = hat[y][x];
-				row[x] = p == '.' ? 0 : 0xff000000 | (p == 'o' ? 0xffffff : p == 'b' ? 0x494949 : felt);
+				row[x] = dotpixel(x - DotIn, y - DotIn, (int)c->bw, line, glow);
 			}
 		}
 		dot.node = wlr_scene_buffer_create(layers[LyrOverlay], &b->base);
@@ -8044,6 +8140,7 @@ taskhover(void)
 			drawbar(m);
 		}
 	}
+	shakeupdate();
 	tipupdate();
 }
 
@@ -8652,7 +8749,7 @@ mapnotify(struct wl_listener *listener, void *data)
 		if (c->rulesize && !client_is_float_type(c)) {
 			c->geom.width = c->mon->w.width * c->rulesize / 100;
 			c->geom.height = c->mon->w.height * c->rulesize / 100;
-		} else if (!client_is_float_type(c) && !c->ownsize && !isgame(c)) {
+		} else if (conf.winsize && !client_is_float_type(c) && !c->ownsize && !isgame(c)) {
 			int pct = conf.winsize > 0 && conf.winsize <= 100 ? conf.winsize : 80;
 			c->geom.width = c->mon->w.width * pct / 100;
 			c->geom.height = c->mon->w.height * pct / 100;
@@ -9210,7 +9307,7 @@ resize(Client *c, struct wlr_box geo, int interact)
 {
 	struct wlr_box *bbox;
 	struct wlr_box clip;
-	int placing;
+	int placing, ownsize;
 
 	if (!c->mon || !client_surface(c)->mapped)
 		return;
@@ -9219,7 +9316,11 @@ resize(Client *c, struct wlr_box geo, int interact)
 	c->bw = c->isfullscreen || c->ismaximized || soletiled(c) ? 0 : borderpx;
 
 	placing = c->mapping && !c->isfullscreen && (c->isfloating || !c->mon->lt[c->mon->sellt]->arrange);
-	if (!placing)
+	ownsize = c->selfsized && !client_is_x11(c) && !c->isfullscreen && !c->ismaximized && !c->issnapped
+			&& (c->isfloating || !c->mon->lt[c->mon->sellt]->arrange);
+	if (!placing && ownsize)
+		client_set_bounds(c, c->mon->w.width * 19 / 20 - 2 * (int)c->bw, c->mon->w.height * 19 / 20 - 2 * (int)c->bw);
+	else if (!placing)
 		client_set_bounds(c, geo.width - 2 * (int)c->bw, geo.height - 2 * (int)c->bw);
 	c->geom = geo;
 	applybounds(c, bbox);
@@ -9242,8 +9343,7 @@ resize(Client *c, struct wlr_box geo, int interact)
 	wlr_scene_node_set_position(&c->border[2]->node, 0, c->bw);
 	wlr_scene_node_set_position(&c->border[3]->node, c->geom.width - c->bw, c->bw);
 
-	if (!placing && c->selfsized && !client_is_x11(c) && !c->isfullscreen && !c->ismaximized && !c->issnapped
-			&& (c->isfloating || !c->mon->lt[c->mon->sellt]->arrange))
+	if (!placing && ownsize)
 		client_set_size(c, 0, 0);
 	else if (!placing)
 		client_set_size(c, c->geom.width - 2 * c->bw, c->geom.height - 2 * c->bw);
