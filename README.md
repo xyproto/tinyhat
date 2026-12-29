@@ -4,7 +4,7 @@
 
 This is a Linux distro based on Arch Linux, archlinux32 and Arch Linux ARM, with a few custom packages on top.
 
-Tiny Hat uses only around 100MB of RAM after booting, and can be booted from a >= 1GB USB stick.
+Tiny Hat uses only 50 to 92 MiB of RAM after booting (50 for `i686`, 63 for `i486`, 77 for `x86_64` and 92 for `rg351v`, with a terminal and `htop` running), and can be booted from a >= 1GB USB stick.
 
 It comes with a few small games, an easy way to install and run more games and several example programs for getting into retro game development.
 
@@ -46,7 +46,7 @@ And these two are newly added / experimental, and needs more testing:
 
 The goals for this distro are:
 
-* Use less than 100M of memory after booting (at least for the 32-bit edition).
+* Use less than 100 MiB of memory after booting.
 * Use around 700M of disk space (currently uses a bit more, but still usable on a 1GB USB stick).
 * Use modern libraries, frameworks and protocols (SDL3, Wayland).
 * To be possible to use on a 32-bit or 64-bit x86 machine with little ram and disk space, for:
@@ -168,5 +168,5 @@ See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ### General
 
-* Version: 1.0.14
+* Version: 1.0.15
 * License: BSD-3
