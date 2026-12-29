@@ -644,7 +644,7 @@ add = ["tinyhat-steam"]
 # The 64-bit ARM images: [image] packages with these changes, plus the uefi packages for the UEFI
 # image (tinyhat-aarch64.img) or the rpi packages for the Raspberry Pi images (tinyhat-rpi3/4/5.img).
 # Everything is built from our TINYBUILDs; only the build environment comes prebuilt from Arch Linux ARM
-add = ["archlinuxarm-keyring", "pacman", "tinyhat-cgoban", "tinyhat-freedos-launcher", "tinywine"]
+add = ["archlinuxarm-keyring", "pacman", "tinyhat-cgoban", "tinyhat-freedos-launcher", "tinyhat-waydroid", "tinywine"]
 uefi = []
 rpi = ["raspberrypi-bootloader", "firmware-raspberrypi"]
 # Built for the boot partition and the initramfs, not installed in the root file system
@@ -673,7 +673,7 @@ exclude = []
 # The 64-bit x86 image (tinyhat64.img): [image] packages with these changes. It boots the 64-bit kernel and the
 # initramfs of tinyhat64x32.img. Everything is built from our TINYBUILDs; only the build environment comes prebuilt
 # from Arch Linux
-add = ["archlinux-keyring", "pacman", "tinyhat-cgoban", "tinyhat-steam"]
+add = ["archlinux-keyring", "pacman", "tinyhat-cgoban", "tinyhat-steam", "tinyhat-waydroid"]
 remove = ["archlinux32-keyring"]
 # Built for the boot partition, not installed in the root file system
 boot = ["linux-tinyhat"]
@@ -1385,6 +1385,9 @@ source = "sources"
 source = "sources"
 
 [tinyhat-view]
+source = "sources"
+
+[tinyhat-waydroid]
 source = "sources"
 
 [tinyhat-guru]
