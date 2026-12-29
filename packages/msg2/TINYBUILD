@@ -1,0 +1,22 @@
+pkgname = msg2
+pkgver = 1.2.0
+pkgrel = 1
+pkgdesc = 'Prints a blue arrow followed by a bold message'
+arch = i486 i686 x86_64 x86_64_v3 aarch64
+url = https://github.com/xyproto/msg2
+nvchecker = source=git git=https://github.com/xyproto/msg2.git prefix=v
+license = GPL-3.0-only
+depends = libstdc++
+source = "$pkgname-$pkgver.tar.gz::https://github.com/xyproto/msg2/archive/refs/tags/v$pkgver.tar.gz"
+sha256sums = 74d21db20628754064d91578283e6ffc5ae2ee15476cf8c6f4f10ef28156ed87
+
+build {
+    cd msg2-$pkgver
+    $CXX -std=c++20 $CXXFLAGS -o msg2 main.cpp $LDFLAGS
+}
+
+package {
+    cd msg2-$pkgver
+    install -Dm755 msg2 "$pkgdir/usr/bin/msg2"
+    install -Dm644 msg2.1 "$pkgdir/usr/share/man/man1/msg2.1"
+}
