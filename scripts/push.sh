@@ -24,13 +24,15 @@ ctl=$PWD/build/push/ssh-$$
 ssh=(${PUSH_SSH:-ssh} -o ControlMaster=auto -o "ControlPath=$ctl" -o ControlPersist=60 -o ConnectTimeout=10)
 trap '"${ssh[@]}" -O exit "$host" 2> /dev/null || true' EXIT
 platform=$("${ssh[@]}" "$host" sed -n s/^VARIANT_ID=//p /etc/os-release) || { echo "push.sh: cannot reach $host, is the SSH server on?" >&2; exit 1; }
-arch=$(python3 scripts/distro.py platform "$platform" arch)
-echo "push.sh: $host runs the $platform edition ($arch)"
+hostarch=$(python3 scripts/distro.py platform "$platform" arch)
+echo "push.sh: $host runs the $platform edition ($hostarch)"
 exec 5<> build/.build.sh.lock
 flock -n 5 || { echo "push.sh: ./build.sh is running, wait for it to finish" >&2; exit 1; }
 
 for name in "$@"; do
 	started=$EPOCHSECONDS
+	arch=$hostarch
+	! grep -qx "arch = any" "packages/$name/TINYBUILD" || arch=x86_64
 	cache=build/repo/.cache/$arch-$name
 	if [ -n "$src" ]; then
 		frombuild "$name" "$src" "$arch"
