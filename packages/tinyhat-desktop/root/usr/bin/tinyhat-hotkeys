@@ -1,0 +1,8 @@
+#!/bin/sh
+main() {
+	conf=${XDG_CONFIG_HOME:-$HOME/.config}/tinyhat/dwl.toml
+	mkdir -p "${conf%/*}"
+	[ -e "$conf" ] || cp /usr/share/tinyhat/dwl-example.toml "$conf"
+	exec tinyhat-edit "$conf"
+}
+main "$@"; exit
