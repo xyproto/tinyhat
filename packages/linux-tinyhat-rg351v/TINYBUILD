@@ -1,13 +1,13 @@
 pkgname = linux-tinyhat-rg351v
 _variant = rg351v
 source $here/kernel.tsh
-pkgrel = 15
+pkgrel = 18
 pkgdesc = 'The Tiny Hat Linux kernel for the Anbernic RG351V, RG351P and RG351M handhelds, its modules and the xpadneo driver'
 arch = aarch64
 url = https://www.kernel.org/
 license = GPL-2.0-only
 provides = NTSYNC-MODULE
-makedepends_build = bc bison cpio flex kmod libelf python xz zstd
+makedepends_build = bc bison cpio flex kmod libelf python rust rust-bindgen rust-src xz zstd
 options = '!debug' '!strip'
 source = (
     "linux-$_kver.tar.gz::https://git.kernel.org/torvalds/t/linux-$_kver.tar.gz"
@@ -22,6 +22,8 @@ source = (
     slab-tiny-boot-param.patch
     slab-tiny-keep-reclaimable.patch
     mglru-folio-refs.patch
+    rust-on-32-bit-x86.patch
+    wifi-keep-waiting-for-busy-access-point.patch
     battery-and-second-sd-slot.patch
     tristate-led.patch
     slab_tiny.fragment
@@ -30,8 +32,8 @@ source = (
 sha256sums = (
     4e74abad1357a91c265a5ee549d31bb04f79cd80da05d01ab74a490b8e848470
     084c1ef57b4567c54cb4e4c01c9ae47b180c59a001457ad1e0ed574fdd09b59b
-    f43850fbdb33e6dc4021c48674bf3cf24e32b53f10366d0c56b59ef9df9ebbae
-    ac0370758be653725a12f580160676ba84f24c1c79f4fc007ae8de487e474005
+    4d2defbb1a1f8ea9124f59cb4e34a78421c8909b3aa0679f6712dc48d7ffe6a2
+    c4f09590055aa08acac77a83c647bc8bcc06de75873318300f9400c0743d7b9b
     f15374565e9a52c7d052da5e6fa800c35319c05a69406bb3155e6408e8ad7749
     e9a6bcf46ee15402555c971bd3fda33e0bfaffcb078068f7ff8705dbe4ed958b
     7fc8ede9d5b9b8c69683a2ce8f952b4d87c3018a701acf2a7f709108d96d5b98
@@ -40,6 +42,8 @@ sha256sums = (
     abd3654b2b6eccd7f055b702951448b78687545876cbc520e08daddcb4af0802
     9b5d30ebb2d68e3e7ac0e8beb55b40894da296d4419ce1673ef983311699faf3
     5c5b8fdf5044d4a491a0fb747fcbd6206cfd20cf895a21fd2f44b35100b247c1
+    768515ee596a0395b265a9c0ae4e65fc1bdf434b1a67e3d2fa18b66ef2f2ce42
+    78f180d5e23e80f59af154b24fd0f0b8e8324b36a399c1c0087de9e0065547bb
     2eeae5fe232cc23869915bc33cd498ff576b595a974e53be098d7927cd3977ea
     32b56cbb5533768e43917ce0a03027d5cdeaa44068fb119d8e8cd18c304598fd
     fdf0ad43ded0e3e12875172d69058d7b46df28ccf5c100655a50e51464a34878
@@ -52,7 +56,7 @@ _dtbs {
 
 prepare {
     cd linux-$_kver
-    for p in guru-meditation-panic scheduler-latency stop-idle-kswapd slab-tiny-boot-param slab-tiny-keep-reclaimable mglru-folio-refs battery-and-second-sd-slot tristate-led {
+    for p in guru-meditation-panic scheduler-latency stop-idle-kswapd slab-tiny-boot-param slab-tiny-keep-reclaimable mglru-folio-refs wifi-keep-waiting-for-busy-access-point battery-and-second-sd-slot tristate-led {
         patch -Np1 -i ../$p.patch
     }
 }

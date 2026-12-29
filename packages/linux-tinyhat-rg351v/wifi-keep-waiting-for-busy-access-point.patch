@@ -1,0 +1,23 @@
+--- a/net/mac80211/ieee80211_i.h
++++ b/net/mac80211/ieee80211_i.h
+@@ -484,6 +484,7 @@
+ 	bool synced;
+ 	bool timeout_started;
+ 	bool comeback; /* whether the AP has requested association comeback */
++	u8 comebacks;
+ 	bool s1g;
+ 	bool spp_amsdu;
+ 	bool cip;
+--- a/net/mac80211/mlme.c
++++ b/net/mac80211/mlme.c
+@@ -7328,6 +7328,10 @@
+ 		assoc_data->timeout = jiffies + msecs_to_jiffies(ms);
+ 		assoc_data->timeout_started = true;
+ 		assoc_data->comeback = true;
++		if (assoc_data->comebacks < 10) {
++			assoc_data->comebacks++;
++			assoc_data->tries--;
++		}
+ 		if (ms > IEEE80211_ASSOC_TIMEOUT)
+ 			run_again(sdata, assoc_data->timeout);
+ 		goto notify_driver;

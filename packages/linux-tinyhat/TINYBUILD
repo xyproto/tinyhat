@@ -1,13 +1,14 @@
 pkgname = linux-tinyhat
 source $here/kernel.tsh
-pkgrel = 10
+pkgrel = 12
 pkgdesc = 'The Tiny Hat Linux kernel, its modules and the xpadneo and Broadcom wl drivers'
 arch = i686 x86_64 x86_64_v3 aarch64
 url = https://www.kernel.org/
 nvchecker = source=regex url=https://www.kernel.org/releases.json 'regex="moniker":\s*"mainline",\s*"version":\s*"([\d.]+(?:-rc\d+)?)"' 'from_pattern=-' 'to_pattern='
 license = GPL-2.0-only custom:Broadcom
 provides = NTSYNC-MODULE VIRTUALBOX-GUEST-MODULES
-makedepends_build = bc bison cpio flex kmod libelf python xz zstd
+makedepends_build = bc bison cpio flex kmod libelf python rust rust-bindgen rust-src xz zstd
+makedepends_optional = rust rust-bindgen rust-src
 options = '!debug' '!strip'
 noextract = wl-32-$_wl.tar.gz wl-64-$_wl.tar.gz
 source = (
@@ -25,6 +26,7 @@ source = (
     slab-tiny-boot-param.patch
     slab-tiny-keep-reclaimable.patch
     mglru-folio-refs.patch
+    rust-on-32-bit-x86.patch
     slab_tiny.fragment
     kcheck.py
     "wl-32-$_wl.tar.gz::https://docs.broadcom.com/docs-and-downloads/docs/linux_sta/hybrid-v35-nodebug-pcoem-$_wl.tar.gz"
@@ -35,11 +37,11 @@ source = (
 sha256sums = (
     4e74abad1357a91c265a5ee549d31bb04f79cd80da05d01ab74a490b8e848470
     084c1ef57b4567c54cb4e4c01c9ae47b180c59a001457ad1e0ed574fdd09b59b
-    f43850fbdb33e6dc4021c48674bf3cf24e32b53f10366d0c56b59ef9df9ebbae
+    4d2defbb1a1f8ea9124f59cb4e34a78421c8909b3aa0679f6712dc48d7ffe6a2
     e3c3ac2446a1fe15471484da07e7b06397ad2ce62a050d9ffae4e07c9c516729
-    2b3fb3af3750d7461d22af9e465033f8130ba03ab676f593a92d814340444971
-    b1806a7444f1da66c990fb3e0b819e9d6f30480c6ca35f3dc3a5ca9ba8807d08
-    ac0370758be653725a12f580160676ba84f24c1c79f4fc007ae8de487e474005
+    c7fd0c350cb20efc90224a1c8e535f7069ebbfa5c13c727bee9b32b029803dba
+    758fe438b99787412889cf92838c5d66f8c24aa409a8b95ba9a71556775d5dd7
+    c4f09590055aa08acac77a83c647bc8bcc06de75873318300f9400c0743d7b9b
     58d61607d28363c3dcda32e8f9c6bc9623e0e0f461d608d0f88f9cf8b732fdde
     7fc8ede9d5b9b8c69683a2ce8f952b4d87c3018a701acf2a7f709108d96d5b98
     1c5c8d973ac13445076b0a47db6e28111de7de3e8fb3f6dd8a67547b8abcb717
@@ -47,6 +49,7 @@ sha256sums = (
     abd3654b2b6eccd7f055b702951448b78687545876cbc520e08daddcb4af0802
     9b5d30ebb2d68e3e7ac0e8beb55b40894da296d4419ce1673ef983311699faf3
     5c5b8fdf5044d4a491a0fb747fcbd6206cfd20cf895a21fd2f44b35100b247c1
+    768515ee596a0395b265a9c0ae4e65fc1bdf434b1a67e3d2fa18b66ef2f2ce42
     fdf0ad43ded0e3e12875172d69058d7b46df28ccf5c100655a50e51464a34878
     32c42d976b23768445c9d05f7826dd8ac9d31ff1275881206d5416bfd56d636a
     4f8b70b293ac8cc5c70e571ad5d1878d0f29d133a46fe7869868d9c19b5058cd

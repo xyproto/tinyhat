@@ -1,13 +1,13 @@
 pkgname = linux-tinyhat-rpi3
 _variant = rpi3
 source $here/kernel.tsh
-pkgrel = 12
+pkgrel = 14
 pkgdesc = 'The Tiny Hat Linux kernel for the Raspberry Pi 3, 3A+, 3B+, CM3 and Zero 2 W, its modules and the xpadneo driver'
 arch = aarch64
 url = https://www.kernel.org/
 license = GPL-2.0-only
 provides = NTSYNC-MODULE
-makedepends_build = bc bison cpio flex kmod libelf python xz zstd
+makedepends_build = bc bison cpio flex kmod libelf python rust rust-bindgen rust-src xz zstd
 options = '!debug' '!strip'
 source = (
     "linux-$_kver.tar.gz::https://git.kernel.org/torvalds/t/linux-$_kver.tar.gz"
@@ -23,6 +23,7 @@ source = (
     slab-tiny-boot-param.patch
     slab-tiny-keep-reclaimable.patch
     mglru-folio-refs.patch
+    rust-on-32-bit-x86.patch
     gpi1-panel.patch
     bcm2837-rpi-zero-2-w-gpi1.dts
     slab_tiny.fragment
@@ -31,8 +32,8 @@ source = (
 sha256sums = (
     4e74abad1357a91c265a5ee549d31bb04f79cd80da05d01ab74a490b8e848470
     084c1ef57b4567c54cb4e4c01c9ae47b180c59a001457ad1e0ed574fdd09b59b
-    f43850fbdb33e6dc4021c48674bf3cf24e32b53f10366d0c56b59ef9df9ebbae
-    ac0370758be653725a12f580160676ba84f24c1c79f4fc007ae8de487e474005
+    4d2defbb1a1f8ea9124f59cb4e34a78421c8909b3aa0679f6712dc48d7ffe6a2
+    c4f09590055aa08acac77a83c647bc8bcc06de75873318300f9400c0743d7b9b
     939906ff20f216629c525708c0f16a2982b66508ac13941d1024f5d2ef33a372
     82fb96bd7878875e3cf2a0464474573ab727a5267071d15e9c15dbb9a62bc1eb
     e9a6bcf46ee15402555c971bd3fda33e0bfaffcb078068f7ff8705dbe4ed958b
@@ -42,6 +43,7 @@ sha256sums = (
     abd3654b2b6eccd7f055b702951448b78687545876cbc520e08daddcb4af0802
     9b5d30ebb2d68e3e7ac0e8beb55b40894da296d4419ce1673ef983311699faf3
     5c5b8fdf5044d4a491a0fb747fcbd6206cfd20cf895a21fd2f44b35100b247c1
+    768515ee596a0395b265a9c0ae4e65fc1bdf434b1a67e3d2fa18b66ef2f2ce42
     0d447a5abe9d55c48c2047d5e6ed05865731d200e7ceca7143ff08a12ce0fce0
     b7ee8ea3774667e6f0ef6b133d7fc301af294c1a6879132f14cf1311cd4138eb
     fdf0ad43ded0e3e12875172d69058d7b46df28ccf5c100655a50e51464a34878
