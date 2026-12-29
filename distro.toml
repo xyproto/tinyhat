@@ -135,6 +135,20 @@ tests = []
 label = "Anbernic RG351V"
 arch = "aarch64"
 kernel = "linux-tinyhat-rg351v"
+dtb = "rk3326-anbernic-rg351v.dtb"
+build_env = "aarch64"
+packages = "image-aarch64"
+boot = ["rockchip"]
+formats = ["img"]
+max_mib = 616
+pacman_arch = ["aarch64"]
+tests = []
+
+[platform.rg351pm]
+label = "Anbernic RG351P / RG351M"
+arch = "aarch64"
+kernel = "linux-tinyhat-rg351v"
+dtb = "rk3326-anbernic-rg351m.dtb"
 build_env = "aarch64"
 packages = "image-aarch64"
 boot = ["rockchip"]
@@ -246,7 +260,7 @@ packages = [
     "beneath-a-steel-sky", "soltys", "beej-guides", "tinyhat-fennel-book", "tinyhat-sounds", "tinyhat-splash",
     "tinyhat-boot-animations", "fastfetch", "algernon", "libjxl", "gmid", "brightnessctl", "grim", "tinyhat-cc", "patch", "fakeroot", "makep", "tinyshell",
     "wayland-protocols", "tllist", "tomlc17", "ttf-jetbrains-mono", "iputils", "inetutils", "usbutils", "picocom", "iproute2",
-    "mtr", "ldns", "curl", "tipi", "tinyhat-install", "tinyhat-upgrade-main", "tinyhat-guru", "tinyhat-python", "python-pyxel", "python-turtle", "nomarch",
+    "mtr", "ldns", "curl", "msg2", "tipi", "tinyhat-install", "tinyhat-upgrade-main", "tinyhat-guru", "tinyhat-python", "python-pyxel", "python-turtle", "nomarch",
     "strace", "joe", "jomon", "libresprite", "fennel", "bwbasic",
     "love", "tinyhat-view", "zathura", "zathura-pdf-poppler", "bonzomatic", "ccache",
     "arm-none-eabi-compiler-rt", "arm-none-eabi-newlib", "tinysurf", "nftables", "tinyhat-guard",
@@ -1174,6 +1188,9 @@ source = "sources"
 build_from_source = true
 
 [tinysurf]
+source = "sources"
+
+[msg2]
 source = "sources"
 
 [nvi2]
