@@ -16,6 +16,7 @@
 #include <string.h>
 #include <sys/file.h>
 #include <sys/ioctl.h>
+#include <sys/param.h>
 #include <sys/signalfd.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
@@ -23,7 +24,7 @@
 #include <time.h>
 #include <unistd.h>
 
-enum { INTERVAL = 37 };
+enum { INTERVAL = 37, SILENTINTERVAL = 5 };
 
 extern char **environ;
 
@@ -292,6 +293,61 @@ static bool online(char *dev, size_t size)
 	if (dev)
 		snprintf(dev, size, "%s", found ? iface : "");
 	return found;
+}
+
+static in_addr_t gateway()
+{
+	char line[256];
+	in_addr_t addr = 0;
+	auto f = fopen("/proc/net/route", "r");
+	if (!f)
+		return 0;
+	while (!addr && fgets(line, sizeof line, f)) {
+		unsigned dest, gw;
+		if (sscanf(line, "%*s %x %x", &dest, &gw) == 2 && !dest)
+			addr = gw;
+	}
+	fclose(f);
+	return addr;
+}
+
+static void nudge(in_addr_t addr)
+{
+	struct sockaddr_in to = { .sin_family = AF_INET, .sin_port = htons(9), .sin_addr.s_addr = addr };
+	int fd = addr ? socket(AF_INET, SOCK_DGRAM | SOCK_NONBLOCK | SOCK_CLOEXEC, 0) : -1;
+	if (fd < 0)
+		return;
+	sendto(fd, "", 0, 0, (struct sockaddr *)&to, sizeof to);
+	close(fd);
+}
+
+static bool netchanged(int netfd, in_addr_t router, bool *silent)
+{
+	alignas(struct nlmsghdr) char buf[8192];
+	bool changed = false;
+	ssize_t got;
+	while ((got = recv(netfd, buf, sizeof buf, 0)) > 0) {
+		int len = got;
+		for (auto h = (struct nlmsghdr *)buf; NLMSG_OK(h, len); h = NLMSG_NEXT(h, len)) {
+			if (h->nlmsg_type != RTM_NEWNEIGH && h->nlmsg_type != RTM_DELNEIGH) {
+				changed = true;
+				continue;
+			}
+			auto n = (struct ndmsg *)NLMSG_DATA(h);
+			int left = NLMSG_PAYLOAD(h, sizeof *n);
+			if (h->nlmsg_type == RTM_DELNEIGH || n->ndm_family != AF_INET || !(n->ndm_state & (NUD_FAILED | NUD_REACHABLE)))
+				continue;
+			for (auto a = (struct rtattr *)((char *)n + NLMSG_ALIGN(sizeof *n)); RTA_OK(a, left); a = RTA_NEXT(a, left)) {
+				bool failed = n->ndm_state & NUD_FAILED;
+				if (a->rta_type == NDA_DST && RTA_PAYLOAD(a) == sizeof router && !memcmp(RTA_DATA(a), &router, sizeof router)
+						&& failed != *silent) {
+					*silent = failed;
+					changed = true;
+				}
+			}
+		}
+	}
+	return changed;
 }
 
 static bool netattr(const char *dev, const char *attr)
@@ -767,7 +823,7 @@ static void add(char *line, size_t size, const char *item)
 	snprintf(line + len, size - len, "%s%s", len ? "\t" : "", item);
 }
 
-static void status(char *line, size_t size, const char *rundir, bool cachedvolume)
+static void status(char *line, size_t size, const char *rundir, bool cachedvolume, bool silent)
 {
 	char item[512], text[256], path[512];
 	char addr[64] = "";
@@ -804,14 +860,14 @@ static void status(char *line, size_t size, const char *rundir, bool cachedvolum
 		address(wired, wiredip, sizeof wiredip);
 		snprintf(item, sizeof item, "W 4 %s %s %s", wiredip, *ip ? ip : "-", text);
 	} else if (*text) {
-		snprintf(item, sizeof item, "W %d %s %s", up ? 2 : 1, *ip ? ip : "-", text);
+		snprintf(item, sizeof item, "W %d %s %s", up && !silent ? 2 : 1, *ip ? ip : "-", text);
 	} else if (up) {
 		if (cabled) {
 			snprintf(dev, sizeof dev, "%s", wired);
 			wireless = false;
 		}
 		address(dev, ip, sizeof ip);
-		snprintf(item, sizeof item, "W %d %s %s", wireless ? 2 : 3, ip, dev);
+		snprintf(item, sizeof item, "W %d %s %s", !wireless ? 3 : silent ? 1 : 2, ip, dev);
 	} else {
 		snprintf(item, sizeof item, "W 0");
 	}
@@ -973,38 +1029,48 @@ int main(int argc, char *argv[])
 
 	int sigfd = signalfd(-1, &set, SFD_NONBLOCK | SFD_CLOEXEC);
 	int netfd = socket(AF_NETLINK, SOCK_RAW | SOCK_NONBLOCK | SOCK_CLOEXEC, NETLINK_ROUTE);
-	struct sockaddr_nl nl = { .nl_family = AF_NETLINK, .nl_groups = RTMGRP_LINK | RTMGRP_IPV4_IFADDR | RTMGRP_IPV4_ROUTE };
+	struct sockaddr_nl nl = { .nl_family = AF_NETLINK, .nl_groups = RTMGRP_LINK | RTMGRP_NEIGH | RTMGRP_IPV4_IFADDR | RTMGRP_IPV4_ROUTE };
 	if (netfd >= 0 && bind(netfd, (struct sockaddr *)&nl, sizeof nl)) {
 		close(netfd);
 		netfd = -1;
 	}
 
-	bool cachedvolume = false;
+	bool cachedvolume = false, silent = false;
+	in_addr_t router = 0;
 	for (;;) {
 		char line[2048];
-		status(line, sizeof line, rundir, cachedvolume);
+		auto current = gateway();
+		if (current != router) {
+			router = current;
+			silent = false;
+		}
+		status(line, sizeof line, rundir, cachedvolume, silent);
 		if (printf("%s\n", line) < 0 || fflush(stdout))
 			break;
-		struct timespec now, wait = { .tv_sec = INTERVAL };
+		nudge(router);
+		struct timespec now;
 		clock_gettime(CLOCK_REALTIME, &now);
-		long long left = (60 - now.tv_sec % 60) * 1000000000LL - now.tv_nsec;
-		if (left < INTERVAL * 1000000000LL) {
-			wait.tv_sec = left / 1000000000;
-			wait.tv_nsec = left % 1000000000;
-		}
+		long long start = now.tv_sec * 1000000000LL + now.tv_nsec;
+		long long end = MIN(start + (silent ? SILENTINTERVAL : INTERVAL) * 1000000000LL, (now.tv_sec / 60 + 1) * 60000000000LL);
 		struct pollfd fds[] = { { .fd = sigfd, .events = POLLIN }, { .fd = netfd, .events = POLLIN } };
-		int ready = ppoll(fds, 2, &wait, nullptr);
 		struct signalfd_siginfo si = {};
+		bool changed = false;
+		int ready;
+		do {
+			clock_gettime(CLOCK_REALTIME, &now);
+			long long left = end - (now.tv_sec * 1000000000LL + now.tv_nsec);
+			left = left < 0 ? 0 : MIN(left, INTERVAL * 1000000000LL);
+			ready = ppoll(fds, 2, &(struct timespec){ .tv_sec = left / 1000000000, .tv_nsec = left % 1000000000 }, nullptr);
+			changed = ready > 0 && fds[1].revents && netchanged(netfd, router, &silent);
+		} while (ready > 0 && !fds[0].revents && !changed);
 		if (ready > 0 && fds[0].revents && read(sigfd, &si, sizeof si) == sizeof si
 				&& (si.ssi_signo == SIGTERM || si.ssi_signo == SIGINT || si.ssi_signo == SIGHUP))
 			break;
 		cachedvolume = si.ssi_signo == SIGUSR2;
-		if (ready > 0 && fds[1].revents) {
+		if (changed) {
 			// A connection changes in several steps, so wait a little for the rest of them
-			char drain[8192];
 			nanosleep(&(struct timespec){ .tv_nsec = 400000000 }, nullptr);
-			while (recv(netfd, drain, sizeof drain, 0) > 0)
-				;
+			netchanged(netfd, router, &silent);
 			cachedvolume = si.ssi_signo != SIGUSR1;
 		}
 	}

@@ -4307,9 +4307,9 @@ iconpixel(int kind, int arg, double x, double y)
 	case 'W':
 		if (arg == 3) {
 			dx = fabs(x - 0.575);
-			if (injack(dx, y, 0) && !injack(dx, y, 0.095))
+			if (injack(dx, y, 0) && !injack(dx, y, 0.08))
 				return fg;
-			return y >= 0.16 && y < 0.42 && (fabs(dx - 0.09) < 0.042 || fabs(dx - 0.265) < 0.042) ? fg : 0;
+			return y >= 0.16 && y < 0.42 && (fabs(dx - 0.09) < 0.036 || fabs(dx - 0.265) < 0.036) ? fg : 0;
 		}
 		if (arg == 4) {
 			dx = fabs(x - 0.575);
@@ -4861,7 +4861,7 @@ statusitems(Monitor *m, int x, char *s, int draw)
 								strcmp(ip, "-") ? ip : "no address yet",
 								atoi(text) == 2 ? "" : ", no internet access");
 					else
-						snprintf(t, sizeof(m->tips[0]), "Not connected");
+						snprintf(t, sizeof(m->tips[0]), "Not connected (right click to connect with the WPS button on the router)");
 					break;
 				}
 				case 'V': snprintf(t, sizeof(m->tips[0]), "%s volume (right click to configure)", text); break;

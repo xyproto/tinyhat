@@ -20,12 +20,44 @@ main() {
 		sleep 0.5
 	done
 	[ -n "$station" ] || { tinyhat-notice "The Wi-Fi adapter is not ready (is it switched off?)" 6; exit 1; }
+	if [ "${1-}" = --wps ] && [ "$(prop "$station" net.connman.iwd.Station State)" != connected ]; then
+		wps
+		exit
+	fi
 	if [ "$(networks | head -n 2 | wc -l)" = 2 ]; then
 		busctl --system call net.connman.iwd "$station" net.connman.iwd.Station Scan >/dev/null 2>&1 &
 	else
 		search
 	fi
 	while menu; do search; done
+}
+
+wps() {
+	exec 8> "${XDG_RUNTIME_DIR:-/tmp}/tinyhat-wifi-wps.lock"
+	if ! flock -n 8; then
+		busctl --system call net.connman.iwd "$station" net.connman.iwd.SimpleConfiguration Cancel >/dev/null 2>&1
+		return
+	fi
+	tinyhat-notice "Hold the WPS button on the router for 5 seconds to connect" 15 8>&- &
+	error=$(busctl --system --timeout=150 call net.connman.iwd "$station" net.connman.iwd.SimpleConfiguration PushButton 2>&1 >/dev/null)
+	if [ -n "$error" ]; then
+		case $error in
+		*aborted*) tinyhat-notice "Stopped waiting for the router" 4 8>&- ;;
+		*Multiple*) tinyhat-notice "Several routers are in WPS mode, please try again in two minutes" 8 8>&- ;;
+		*PushButton*) tinyhat-notice "No router in WPS mode was found (WPS can be turned off in the router settings)" 8 8>&- ;;
+		*) tinyhat-notice "The router answered, but the connection did not work" 6 8>&- ;;
+		esac
+		return 1
+	fi
+	for _ in $(seq 40); do
+		if [ "$(prop "$station" net.connman.iwd.Station State)" = connected ]; then
+			connected_ok "$(prop "$(prop "$station" net.connman.iwd.Station ConnectedNetwork)" net.connman.iwd.Network Name)" 8>&-
+			return
+		fi
+		sleep 0.5
+	done
+	tinyhat-notice "The router answered, but the connection did not work" 6 8>&-
+	return 1
 }
 
 search() {
@@ -92,7 +124,7 @@ menu() {
 		case $kind in
 		psk) what= ;;
 		open) what="  (open, not encrypted)" ;;
-		8021x) what="  (user name, right click the Wi-Fi icon)" ;;
+		8021x) what="  (user name, click the Wi-Fi icon)" ;;
 		*) what="  ($kind)" ;;
 		esac
 		mark=" "
@@ -109,8 +141,12 @@ EOF
 		tinyhat-notice "No Wi-Fi networks were found" 6
 		exit 1
 	fi
-	i=$(printf '%s  ↻     Search again\n' "$lines" | fuzzel --dmenu --index --only-match --minimal-lines --lines 12 --prompt "Wi-Fi ❯ ") || exit 0
+	i=$(printf '%s  ↻     Search again\n  ◉     Connect with the WPS button on the router\n' "$lines" | fuzzel --dmenu --index --only-match --minimal-lines --lines 12 --prompt "Wi-Fi ❯ ") || exit 0
 	[ "$i" != "$n" ] || return 0
+	if [ "$i" = $((n + 1)) ]; then
+		wps
+		exit
+	fi
 	path=$(printf '%s' "$paths" | sed -n "$((i + 1))p")
 	[ -n "$path" ] || exit 0
 	if [ "$path" = "$connected" ]; then
@@ -160,7 +196,7 @@ join_network() {
 	case $kind in
 	psk | open) ;;
 	*)
-		tinyhat-notice "$name needs a user name too; right click the Wi-Fi icon to connect" 8
+		tinyhat-notice "$name needs a user name too; click the Wi-Fi icon to connect" 8
 		exit 1
 		;;
 	esac
