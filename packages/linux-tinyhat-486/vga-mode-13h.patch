@@ -1,0 +1,31 @@
+--- a/arch/x86/boot/video-bios.c
++++ b/arch/x86/boot/video-bios.c
+@@ -22,7 +22,27 @@
+ 
+ static int bios_set_mode(struct mode_info *mi)
+ {
+-	return set_bios_mode(mi->mode - VIDEO_FIRST_BIOS);
++	u8 mode = mi->mode - VIDEO_FIRST_BIOS;
++	int err = set_bios_mode(mode);
++
++#ifndef _WAKEUP
++	if (!err && mode == 0x13) {
++		boot_params.screen_info.orig_video_isVGA = VIDEO_TYPE_VLFB;
++		boot_params.screen_info.lfb_width = 320;
++		boot_params.screen_info.lfb_height = 200;
++		boot_params.screen_info.lfb_depth = 8;
++		boot_params.screen_info.lfb_linelength = 320;
++		boot_params.screen_info.lfb_base = 0xa0000;
++		boot_params.screen_info.lfb_size = 1;
++		boot_params.screen_info.red_size = 6;
++		boot_params.screen_info.green_size = 6;
++		boot_params.screen_info.blue_size = 6;
++		boot_params.screen_info.capabilities = 0;
++		graphic_mode = 1;
++	}
++#endif
++
++	return err;
+ }
+ 
+ static int set_bios_mode(u8 mode)

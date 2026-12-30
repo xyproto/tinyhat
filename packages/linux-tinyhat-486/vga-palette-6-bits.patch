@@ -1,0 +1,28 @@
+--- a/drivers/gpu/drm/sysfb/vesadrm.c
++++ b/drivers/gpu/drm/sysfb/vesadrm.c
+@@ -90,9 +90,9 @@
+ 				   u16 red, u16 green, u16 blue)
+ {
+ 	u8 i8 = index;
+-	u8 r8 = red >> 8;
+-	u8 g8 = green >> 8;
+-	u8 b8 = blue >> 8;
++	u8 r8 = red >> 10;
++	u8 g8 = green >> 10;
++	u8 b8 = blue >> 10;
+ 
+ 	outb_p(i8, VGA_PEL_IW);
+ 	outb_p(r8, VGA_PEL_D);
+@@ -111,9 +111,9 @@
+ 		u8 r8;
+ 		u8 x8;
+ 	} PaletteEntry = {
+-		blue >> 8,
+-		green >> 8,
+-		red >> 8,
++		blue >> 10,
++		green >> 10,
++		red >> 10,
+ 		0x00,
+ 	};
+ 

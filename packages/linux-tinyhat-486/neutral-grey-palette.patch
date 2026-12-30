@@ -1,0 +1,62 @@
+--- a/drivers/gpu/drm/drm_format_internal.h
++++ b/drivers/gpu/drm/drm_format_internal.h
+@@ -48,9 +48,12 @@
+ 
+ static inline u32 drm_pixel_xrgb8888_to_rgb332(u32 pix)
+ {
+-	return ((pix & 0x00e00000) >> 16) |
+-	       ((pix & 0x0000e000) >> 11) |
+-	       ((pix & 0x000000c0) >> 6);
++	u32 r = (pix >> 16) & 0xff, g = (pix >> 8) & 0xff, b = pix & 0xff;
++
++	if (r == g && g == b)
++		return 216 + ((r * 39 + 128) >> 8);
++
++	return ((r * 5 + 128) >> 8) * 36 + ((g * 5 + 128) >> 8) * 6 + ((b * 5 + 128) >> 8);
+ }
+ 
+ static inline u32 drm_pixel_xrgb8888_to_rgb565(u32 pix)
+--- a/drivers/gpu/drm/drm_color_mgmt.c
++++ b/drivers/gpu/drm/drm_color_mgmt.c
+@@ -817,19 +817,6 @@
+ }
+ EXPORT_SYMBOL(drm_crtc_load_palette_8);
+ 
+-static void fill_palette_332(struct drm_crtc *crtc, u16 r, u16 g, u16 b,
+-			     drm_crtc_set_lut_func set_palette)
+-{
+-	unsigned int i = (r << 5) | (g << 2) | b; /* 8-bit palette index */
+-
+-	/* Expand R (3-bit) G (3-bit) and B (2-bit) values to 16-bit values */
+-	r = (r << 13) | (r << 10) | (r << 7) | (r << 4) | (r << 1) | (r >> 2);
+-	g = (g << 13) | (g << 10) | (g << 7) | (g << 4) | (g << 1) | (g >> 2);
+-	b = (b << 14) | (b << 12) | (b << 10) | (b << 8) | (b << 6) | (b << 4) | (b << 2) | b;
+-
+-	set_palette(crtc, i, r, g, b);
+-}
+-
+ /**
+  * drm_crtc_fill_palette_332 - Programs a default palette for RGB332-like formats
+  * @crtc: The displaying CRTC
+@@ -839,15 +826,12 @@
+  */
+ void drm_crtc_fill_palette_332(struct drm_crtc *crtc, drm_crtc_set_lut_func set_palette)
+ {
+-	unsigned int r, g, b;
+-
+-	/* Limits of 8-8-4 are the maximum number of values for each channel. */
+-	for (r = 0; r < 8; ++r) {
+-		for (g = 0; g < 8; ++g) {
+-			for (b = 0; b < 4; ++b)
+-				fill_palette_332(crtc, r, g, b, set_palette);
+-		}
+-	}
++	unsigned int i;
++
++	for (i = 0; i < 216; ++i)
++		set_palette(crtc, i, i / 36 * 0x3333, i / 6 % 6 * 0x3333, i % 6 * 0x3333);
++	for (i = 0; i < 40; ++i)
++		set_palette(crtc, 216 + i, i * 0xffff / 39, i * 0xffff / 39, i * 0xffff / 39);
+ }
+ EXPORT_SYMBOL(drm_crtc_fill_palette_332);
+ 
