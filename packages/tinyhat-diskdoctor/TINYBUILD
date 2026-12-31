@@ -1,0 +1,21 @@
+pkgname = tinyhat-diskdoctor
+pkgver = 0.0.1
+pkgrel = 1
+pkgdesc = 'Check and repair hard disks, USB sticks and memory cards'
+arch = i486 i686 x86_64 x86_64_v3 aarch64
+url = https://github.com/xyproto/tinyhat-diskdoctor
+license = BSD-3-Clause MIT
+nvchecker = source=github github=xyproto/tinyhat-diskdoctor prefix=v use_max_tag=true
+depends = tinygtk util-linux xfsprogs dosfstools exfatprogs ntfsprogs-plus hfsprogs apfsprogs
+source = "tinyhat-diskdoctor-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz"
+sha256sums = 62719e9d0414b63c3f61e6a3b1d0eabb9ae76d44fed87958621e6e33be3bad78
+
+build {
+    make -C $pkgname-$pkgver CC="$CC" CFLAGS="$CFLAGS" LDFLAGS="$LDFLAGS"
+}
+
+package {
+    make -C $pkgname-$pkgver PREFIX=/usr DESTDIR="$pkgdir" install
+    install -Dm644 $pkgname-$pkgver/LICENSE "$pkgdir"/usr/share/licenses/$pkgname/LICENSE
+    install -Dm644 $pkgname-$pkgver/icons/LICENSE "$pkgdir"/usr/share/licenses/$pkgname/LICENSE.pixelitos
+}

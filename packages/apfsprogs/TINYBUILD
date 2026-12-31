@@ -1,0 +1,21 @@
+pkgname = apfsprogs
+pkgver = 0.2.1
+pkgrel = 1
+pkgdesc = 'Check APFS file systems'
+arch = i486 i686 x86_64 x86_64_v3 aarch64
+url = https://github.com/linux-apfs/apfsprogs
+nvchecker = source=git git=https://github.com/linux-apfs/apfsprogs.git prefix=v
+license = GPL-2.0-only
+depends = glibc
+source = "https://github.com/linux-apfs/apfsprogs/archive/v$pkgver/$pkgname-$pkgver.tar.gz"
+sha256sums = 92cf4beaf0a34182a2ad02a4babf2235c5ae88c819fda22eeca64dc77bb30a52
+
+build {
+    cd $pkgname-$pkgver
+    make -C apfsck CC=$CC GIT_COMMIT=v$pkgver
+}
+
+package {
+    cd $pkgname-$pkgver
+    make -C apfsck DESTDIR="$pkgdir/usr" GIT_COMMIT=v$pkgver install
+}

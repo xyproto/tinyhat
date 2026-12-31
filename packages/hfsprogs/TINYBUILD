@@ -1,0 +1,45 @@
+pkgname = hfsprogs
+pkgver = 540.1
+_release = linux3
+pkgrel = 1
+pkgdesc = 'Check and repair HFS+ file systems'
+arch = i486 i686 x86_64 x86_64_v3 aarch64
+url = https://src.fedoraproject.org/rpms/hfsplus-tools
+license = APSL-2.0
+depends = glibc
+makedepends = util-linux-libs
+_dir = diskdev_cmds-$pkgver.$_release
+source = (
+    https://src.fedoraproject.org/repo/pkgs/hfsplus-tools/$_dir.tar.gz/0435afc389b919027b69616ad1b05709/$_dir.tar.gz
+    build-without-blocks.patch
+    use-stdarg.patch
+    do-not-use-sysctl.patch
+    LICENSE
+)
+sha256sums = (
+    b01b203a97f9a3bf36a027c13ddfc59292730552e62722d690d33bd5c24f5497
+    d78d883f9b485e58d40820595000a8c20ec12f4aff6ca424368b5d1c04b2fe5e
+    fb6556be9af656f7a83841db6de92482c697a9d706145d4c6041b5e284bd2820
+    2ab3de8bb2d4e18dbda89590e32f0fbdbeb4541875ff5726d68cdc5ba25235b6
+    e5881019d8766c1e88a5fe1dbca4ba40c78011d41fcb18f6e9f50df60182685b
+)
+
+prepare {
+    cd $_dir
+    patch -Np1 -i ../build-without-blocks.patch
+    patch -Np1 -i ../use-stdarg.patch
+    patch -Np1 -i ../do-not-use-sysctl.patch
+}
+
+build {
+    cd $_dir
+    make SUBDIRS=fsck_hfs.tproj CC=$CC
+}
+
+package {
+    cd $_dir
+    install -Dm755 fsck_hfs.tproj/fsck_hfs "$pkgdir/usr/bin/fsck.hfsplus"
+    ln -s fsck.hfsplus "$pkgdir/usr/bin/fsck.hfs"
+    install -Dm644 fsck_hfs.tproj/fsck_hfs.8 "$pkgdir/usr/share/man/man8/fsck.hfsplus.8"
+    install -Dm644 ../LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

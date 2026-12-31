@@ -1,0 +1,48 @@
+--- a/fsck/fsck.c
++++ b/fsck/fsck.c
+@@ -1599,6 +1599,7 @@
+ 	bitmap_t *disk_b, *alloc_b, *ohead_b;
+ 	off_t dev_offset;
+ 	unsigned int i, bitmap_bytes, byte_offset, write_bytes;
++	unsigned int missing = 0;
+ 
+ 	dev_offset = exfat_c2o(exfat, exfat->disk_bitmap_clus);
+ 	bitmap_bytes = EXFAT_BITMAP_SIZE(le32_to_cpu(exfat->bs->bsx.clu_count));
+@@ -1607,8 +1608,19 @@
+ 	alloc_b = (bitmap_t *)exfat->alloc_bitmap;
+ 	ohead_b = (bitmap_t *)exfat->ohead_bitmap;
+ 
+-	for (i = 0; i < bitmap_bytes / sizeof(bitmap_t); i++)
++	for (i = 0; i < bitmap_bytes / sizeof(bitmap_t); i++) {
+ 		ohead_b[i] = alloc_b[i] | disk_b[i];
++		missing += __builtin_popcountll(ohead_b[i] ^ disk_b[i]);
++	}
++
++	if (!missing)
++		return 0;
++	exfat_stat.error_count++;
++	if (!exfat_repair_ask(fsck, ER_DE_BITMAP,
++			      "ERROR: %u clusters are in use but marked as free in the allocation bitmap",
++			      missing))
++		return 0;
++	exfat_stat.fixed_count++;
+ 
+ 	i = 0;
+ 	while (i < bitmap_bytes / sizeof(bitmap_t)) {
+@@ -2258,12 +2270,10 @@
+ 
+ 	exfat_set_ioerror_callback(NULL, NULL);
+ 
+-	if (exfat_fsck.options & FSCK_OPTS_REPAIR_WRITE) {
+-		ret = write_bitmap(&exfat_fsck);
+-		if (ret) {
+-			exfat_err("failed to write bitmap\n");
+-			goto out;
+-		}
++	ret = write_bitmap(&exfat_fsck);
++	if (ret) {
++		exfat_err("failed to write bitmap\n");
++		goto out;
+ 	}
+ 
+ 	if (ui.ei.writeable && exfat_fsync(bd.dev_fd)) {

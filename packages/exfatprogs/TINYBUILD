@@ -1,6 +1,6 @@
 pkgname = exfatprogs
 pkgver = 1.4.5
-pkgrel = 1
+pkgrel = 2
 pkgdesc = 'exFAT filesystem userspace utilities for the Linux Kernel exfat driver'
 arch = i486 i686 x86_64 x86_64_v3 aarch64
 url = https://github.com/exfatprogs/exfatprogs
@@ -9,12 +9,16 @@ license = GPL-2.0-or-later
 depends = glibc util-linux-libs
 provides = exfat-utils
 conflicts = exfat-utils
-source = "https://github.com/exfatprogs/exfatprogs/archive/$pkgver/$pkgname-$pkgver.tar.gz"
-b2sums = 8a2515800ffa5181421ffb44fb082d8a4098b4386e2c0ada6d6af9ef30069f9e87f3ffc732a036a5175cc55611ac3698f5cffa8316face19d82fb21a1ca8ccd6
+source = "https://github.com/exfatprogs/exfatprogs/archive/$pkgver/$pkgname-$pkgver.tar.gz" report-used-clusters-marked-as-free.patch
+b2sums = (
+    8a2515800ffa5181421ffb44fb082d8a4098b4386e2c0ada6d6af9ef30069f9e87f3ffc732a036a5175cc55611ac3698f5cffa8316face19d82fb21a1ca8ccd6
+    4895fbbe8c4329e92af7894f73d3f271da11ab7bffadea239cbea6787ab18430957f50e23a7c14c7b63cb1b3b63382bd38d1612024b2d511f37ce371c96ca7c8
+)
 flags = arch
 
 prepare {
     cd exfatprogs-$pkgver
+    patch -Np1 -i ../report-used-clusters-marked-as-free.patch
     ./autogen.sh
 }
 

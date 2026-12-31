@@ -1,0 +1,33 @@
+pkgname = ntfsprogs-plus
+pkgver = 1.0.0+r203+g3fe8904
+_commit = 3fe890434082973aa98fd441d65ae84e5d6e5fc8
+pkgrel = 1
+pkgdesc = 'Check, repair, create and label NTFS file systems'
+arch = i486 i686 x86_64 x86_64_v3 aarch64
+url = https://github.com/ntfsprogs-plus/ntfsprogs-plus
+nvchecker = source=git git=https://github.com/ntfsprogs-plus/ntfsprogs-plus.git
+license = GPL-2.0-or-later
+depends = glibc
+source = "https://github.com/ntfsprogs-plus/ntfsprogs-plus/archive/$_commit/$pkgname-$_commit.tar.gz"
+sha256sums = 05ef1472d8706d3633ce09bb3a10e691f72dc0a1d7d6c4b982ea40d9d296e898
+
+prepare {
+    cd $pkgname-$_commit
+    ./autogen.sh
+}
+
+build {
+    cd $pkgname-$_commit
+    ./configure --prefix=/usr --sbindir=/usr/bin --mandir=/usr/share/man --disable-shared --enable-static
+    make
+}
+
+package {
+    cd $pkgname-$_commit
+    install -Dm755 -t "$pkgdir/usr/bin" src/ntfsck src/mkntfs src/ntfslabel
+    ln -s ntfsck "$pkgdir/usr/bin/fsck.ntfs"
+    ln -s mkntfs "$pkgdir/usr/bin/mkfs.ntfs"
+    for p in ntfsck mkntfs ntfslabel {
+        install -Dm644 -t "$pkgdir/usr/share/man/man8" manpages/$p.8
+    }
+}
