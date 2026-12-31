@@ -4,7 +4,7 @@
 
 This is a Linux distro based on Arch Linux, archlinux32 and Arch Linux ARM, with a few custom packages on top.
 
-Tiny Hat uses only 50 to 92 MiB of RAM after booting (50 for `i686`, 63 for `i486`, 77 for `x86_64` and 92 for the Anbernic RG351V, with a terminal and `htop` running), and can be booted from a >= 1GB USB stick.
+Tiny Hat uses only 50 to 92 MiB of RAM after booting (50 for `i686`, 77 for `x86_64` and 92 for the Anbernic RG351V, with a terminal and `htop` running), and can be booted from a >= 1GB USB stick.
 
 It comes with a few small games, an easy way to install and run more games and several example programs for getting into retro game development.
 
@@ -20,7 +20,7 @@ One possible use is to buy a cheap x86 machine for younger members of a family, 
 ### Main features
 
 * Uses between 50 and 92 MiB of RAM after booting into the `dwl` desktop.
-* Modern libraries like SDL3, GTK4.
+* Modern libraries like SDL3 and GTK4.
 * Latest Linux kernel, configured and patched specifically for Tiny Hat.
 * Comes with example programs for many platforms and an easy way to open, build and run them.
 * Compiles as much as possible with `clang`.
@@ -34,7 +34,6 @@ One possible use is to buy a cheap x86 machine for younger members of a family, 
 
 The supported platforms right now are:
 
-* `i486` (32-bit x86 without SSE or SSE2)
 * `i686` (32-bit x86 with SSE2)
 * `x86_64` (64-bit x86 without AVX2)
 * `x86_64_v3` (64-bit x86 with AVX2)
@@ -42,12 +41,13 @@ The supported platforms right now are:
 * `rpi3` (Raspberry Pi 3, 3A+ and 3B+)
 * `rpi4` (Raspberry Pi 4 and 400)
 * `rpi5` (Raspberry Pi 5)
-* `rk3326` (Anbernic RG351V)
+* `rk3326` (Anbernic RG351V, handheld)
 
 And these are newly added / experimental, and need more testing:
 
 * `gpi1` (Raspberry Pi Zero 2 W in a Retroflag GPi Case 1)
 * `rk3326` on the Anbernic RG351P, RG351M and RG351MP, R36S, ODROID-GO Advance, ODROID-GO Super and GameForce Chi. The model is detected when it starts. If the screen stays black on an R36S or RG351MP, copy one of the files in `screens` on the SD card to `screen.dtbo` next to that folder and try again.
+* `i486` (486 computers and 486 emulators, 320x200 with 256 colors, 32 MiB of RAM or more, lighter applications, more lazy loaded services)
 
 ### Screenshots
 
