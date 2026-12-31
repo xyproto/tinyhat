@@ -31,6 +31,7 @@ else
     64) EDITION=x86_64 ;;
     64v3) EDITION=x86_64_v3 ;;
     arm64) EDITION=aarch64 ;;
+    rg | rk | rg351v) EDITION=rk3326 ;;
   esac
   PLATFORMS=$(python3 scripts/distro.py platforms | tr '\n' ' ')
   case " $PLATFORMS" in
