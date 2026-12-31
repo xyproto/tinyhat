@@ -1,9 +1,9 @@
 pkgname = go-tinyhat
 pkgver = 1.27.3
-pkgrel = 2
+pkgrel = 3
 _chain = 1.22.12 1.24.13 $pkgver
 pkgdesc = 'Go toolchain for building Tiny Hat packages, bootstrapped from source'
-arch = i486 i686
+arch = i486 i686 x86_64
 url = https://go.dev/
 license = BSD-3-Clause
 makedepends = go
@@ -15,6 +15,7 @@ source = (
     "https://go.dev/dl/go$_chain[2].src.tar.gz"
     "https://go.dev/dl/go$_chain[3].src.tar.gz"
     i486.patch
+    time-after-2038.patch
 )
 noextract = $(string replace -r '.*/' '' -- $source[1..3])
 sha256sums = (
@@ -22,6 +23,7 @@ sha256sums = (
     639a6204c2486b137df1eb6e78ee3ed038f9877d0e4b5a465e796a2153f858d7
     6e7749035cf360f06b2575d162ea79df9fda8ef671889e5c375f8e50777f26bb
     3581787eb6a794b5415168fa9ca6728b5acb6bfe78eeb396cc2c874db55020f5
+    4bff5cf29dbb0df6135435d689f80eda5941370852ebf2c982a7a24be787649b
 )
 
 prepare {
@@ -31,16 +33,23 @@ prepare {
         tar --no-same-owner -xf "go$v.src.tar.gz" -C "go$v" --strip-components=1
     }
     patch -d "go$pkgver" -Np1 -i "$srcdir/i486.patch"
+    patch -d "go$pkgver" -Np1 -i "$srcdir/time-after-2038.patch"
 }
 
 build {
     local export GOPATH = "$srcdir/gopath"
     local export GOTOOLCHAIN = local
-    local export GOARCH = 386
+    local export GOARCH = $(test $CARCH = x86_64 && echo amd64 || echo 386)
     local export GO386 = $(test $CARCH = i686 && echo sse2 || echo softfloat)
     local export CGO_ENABLED = 0
     local boot = /usr/lib/go
-    for v in $_chain {
+    local chain = $_chain
+    match $CARCH {
+        x86_64 {
+            chain = $pkgver
+        }
+    }
+    for v in $chain {
         env -C "go$v/src" GOROOT_BOOTSTRAP="$boot" ./make.bash
         boot = "$srcdir/go$v"
     }

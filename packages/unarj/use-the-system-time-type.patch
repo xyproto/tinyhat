@@ -1,0 +1,27 @@
+--- a/environ.c	2026-12-31 00:02:03.849733250 +0100
++++ b/environ.c	2026-12-31 00:02:03.880347196 +0100
+@@ -432,9 +432,6 @@
+ 
+ #include <time.h>
+ 
+-#ifndef time_t
+-#define time_t long
+-#endif
+ 
+ extern struct tm *localtime();
+ extern time_t time();
+@@ -541,12 +538,12 @@
+ #define SEC_IN_DAY    (24L * 60L * 60L)
+ #define INV_VALUE     (SEC_IN_DAY + 1L)
+     static long retval = INV_VALUE;
+-    long now, noon;
++    time_t now, noon;
+     struct tm *noontm;
+ 
+     if (retval != INV_VALUE)
+         return retval;
+-    now = (long) time((long *) 0);
++    now = time((time_t *) 0);
+     /* Find local time for GMT noon today */
+     noon = now - now % SEC_IN_DAY + NOONOFFSET ;
+     noontm = localtime(&noon);

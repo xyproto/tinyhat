@@ -1,0 +1,46 @@
+--- a/src/os/stat_linux.go
++++ b/src/os/stat_linux.go
+@@ -8,12 +8,17 @@
+ 	"internal/filepathlite"
+ 	"syscall"
+ 	"time"
++	"unsafe"
+ )
+ 
+ func fillFileStatFromSys(fs *fileStat, name string) {
+ 	fs.name = filepathlite.Base(name)
+ 	fs.size = fs.sys.Size
+-	fs.modTime = time.Unix(fs.sys.Mtim.Unix())
++	sec, nsec := fs.sys.Mtim.Unix()
++	if unsafe.Sizeof(fs.sys.Mtim.Sec) == 4 && sec < -1<<30 {
++		sec += 1 << 32
++	}
++	fs.modTime = time.Unix(sec, nsec)
+ 	fs.mode = FileMode(fs.sys.Mode & 0777)
+ 	switch fs.sys.Mode & syscall.S_IFMT {
+ 	case syscall.S_IFBLK:
+--- a/src/syscall/zsyscall_linux_386.go
++++ b/src/syscall/zsyscall_linux_386.go
+@@ -178,6 +178,22 @@
+ 	if err != nil {
+ 		return
+ 	}
++	if times != nil {
++		var t [2]struct{ sec, nsec int64 }
++		for i := range times {
++			t[i].sec, t[i].nsec = int64(times[i].Sec), int64(times[i].Nsec)
++			if t[i].sec < -1<<30 {
++				t[i].sec += 1 << 32
++			}
++		}
++		_, _, e1 := Syscall6(412, uintptr(dirfd), uintptr(unsafe.Pointer(_p0)), uintptr(unsafe.Pointer(&t)), uintptr(flag), 0, 0)
++		if e1 == 0 {
++			return
++		}
++		if e1 != ENOSYS {
++			return errnoErr(e1)
++		}
++	}
+ 	_, _, e1 := Syscall6(SYS_UTIMENSAT, uintptr(dirfd), uintptr(unsafe.Pointer(_p0)), uintptr(unsafe.Pointer(times)), uintptr(flag), 0, 0)
+ 	if e1 != 0 {
+ 		err = errnoErr(e1)

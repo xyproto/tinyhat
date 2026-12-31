@@ -1,0 +1,11 @@
+--- a/src/modules/timer/Timer.cpp
++++ b/src/modules/timer/Timer.cpp
+@@ -109,7 +109,7 @@
+ {
+ 	timeval t;
+ 	gettimeofday(&t, NULL);
+-	return timespec { t.tv_sec, t.tv_usec * 1000 };
++	return timespec { t.tv_sec, (long) t.tv_usec * 1000 };
+ }
+ 
+ static timespec getTimeAbsolute()

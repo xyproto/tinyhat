@@ -61,7 +61,7 @@ sed 's|"\.\./include/|"../../../../include/|' "$root/usr/lib/libstdc++.modules.j
   > "$root/usr/lib/gcc/i486-pc-linux-gnu/$gccver/libstdc++.modules.json"
 grep -q '"\.\./\.\./\.\./\.\./include/c++/' "$root/usr/lib/gcc/i486-pc-linux-gnu/$gccver/libstdc++.modules.json"
 for c in clang clang++; do
-  printf '%s\n' -march=i486 "-resource-dir=/host/usr/lib/clang/$clangver" "--gcc-install-dir=/usr/lib/gcc/i486-pc-linux-gnu/$gccver" \
+  printf '%s\n' -march=i486 -D_TIME_BITS=64 -D_FILE_OFFSET_BITS=64 "-resource-dir=/host/usr/lib/clang/$clangver" "--gcc-install-dir=/usr/lib/gcc/i486-pc-linux-gnu/$gccver" \
     --start-no-unused-arguments -fuse-ld=lld --end-no-unused-arguments '$-Wl,--undefined-version' '$-Wl,--push-state,--as-needed,-latomic,--pop-state' > "$root/usr/bin/i486-pc-linux-gnu-$c.cfg"
   ln -s /usr/bin/ccache "$root/usr/lib/ccache/bin/i486-pc-linux-gnu-$c"
   for t in i386-unknown-linux-gnu i486-unknown-linux-gnu i586-unknown-linux-gnu i686-unknown-linux-gnu; do

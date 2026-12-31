@@ -113,6 +113,9 @@ Include = /etc/pacman.d/mirrorlist
         # patch architecture where needed
         sed -i "s@i686@$CARCH@g" "$pkgdir/etc/makepkg.conf"
     }
+    if contains $CARCH i486 i686 {
+        sed -i 's/^CFLAGS="/&-D_TIME_BITS=64 -D_FILE_OFFSET_BITS=64 /' "$pkgdir/etc/makepkg.conf"
+    }
     install -D -m644 "$srcdir/alpm.sysusers" "$pkgdir"/usr/lib/sysusers.d/alpm.conf
     install -m644 "$srcdir/fortran.conf" "$pkgdir/etc/makepkg.conf.d"
     install -m644 "$srcdir/rust.conf" "$pkgdir/etc/makepkg.conf.d"

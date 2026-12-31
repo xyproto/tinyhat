@@ -37,7 +37,7 @@ printf '[source.crates-io]\nreplace-with = "vendored"\n[source.vendored]\ndirect
   > "$work/stdb/home/config.toml"
 bwrap --bind "$root" / --ro-bind "$top/build/buildroot-x86_64" /host --dev /dev --proc /proc --tmpfs /tmp \
   --bind "$work/stdb" /tmp/stdb --unshare-all --clearenv --setenv PATH /usr/bin --setenv HOME /tmp \
-  --setenv CARGO_HOME /tmp/stdb/home --setenv RUSTC /usr/bin/rustc --setenv RUSTC_BOOTSTRAP 1 \
+  --setenv CARGO_HOME /tmp/stdb/home --setenv RUSTC /usr/bin/rustc --setenv RUSTC_BOOTSTRAP 1 --setenv RUST_LIBC_UNSTABLE_GNU_TIME_BITS 64 \
   --setenv RUSTFLAGS "-Zunstable-options -Cembed-bitcode=yes -Zforce-unstable-if-unmarked" --setenv RUST_TARGET_PATH /usr/lib/rustlib/i386-unknown-linux-gnu \
   sh -c 'cd /tmp/stdb && /usr/lib/rustlib/cargo build -q --offline --release -Zbuild-std=std,panic_unwind,panic_abort --target i386-unknown-linux-gnu'
 for f in "$work"/stdb/target/i386-unknown-linux-gnu/release/deps/*.rlib; do

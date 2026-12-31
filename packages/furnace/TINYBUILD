@@ -1,6 +1,6 @@
 pkgname = furnace
 pkgver = 0.6.8.3
-pkgrel = 7
+pkgrel = 8
 pkgdesc = 'Chiptune tracker for many old sound chips'
 arch = i486 i686 x86_64 x86_64_v3 aarch64
 url = https://tildearrow.org/furnace/
@@ -16,6 +16,7 @@ source = (
     file-picker.patch
     no-cjk-fonts.patch
     follow-midi-keyboard.patch
+    pc-speaker-with-64-bit-time.patch
     midi-keyboard.fur
 )
 noextract = (
@@ -30,6 +31,7 @@ sha256sums = (
     6b6b844bd0b245169f0516d6f4346dbe0fa018f23c6909566edfc78b491418b9
     d01f7811720956fcba73e986aea52284406f66b15c8f9726f69d4f513a68b263
     2db68f57dacd78e11f38dcc0117b79720df703f59a3eafecd9d2bf79055ed27a
+    293e83ab5f379cb434e14ed80e41768e1b20b9fe72a383d2c142cdd71965c091
     111645a6aa1ff5aef590e7f030fc08bd85ac293ca96988466a4db195c425c31c
 )
 
@@ -39,6 +41,7 @@ prepare {
     patch -Np1 -i ../file-picker.patch
     patch -Np1 -i ../no-cjk-fonts.patch
     patch -Np1 -i ../follow-midi-keyboard.patch
+    patch -Np1 -i ../pc-speaker-with-64-bit-time.patch
     for m in fmt-e57ca2e3 adpcm-ef7a2171 {
         local dir = extern/$(string replace -r -- '-[^-]*$' '' $m)
         rm -rf $dir

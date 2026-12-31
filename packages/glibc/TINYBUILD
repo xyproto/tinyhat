@@ -69,6 +69,7 @@ build {
     string match -q -- '*clang' $CC && flags += libc_cv_cc_loop_to_function=no
     # _FORTIFY_SOURCE=3 is built in with --enable-fortify-source
     flags CFLAGS remove -Wp,-D_FORTIFY_SOURCE=3
+    flags CFLAGS CXXFLAGS remove -D_TIME_BITS=64 -D_FILE_OFFSET_BITS=64
     flags CFLAGS CXXFLAGS remove -fno-plt
     flags CFLAGS add "-fdebug-prefix-map=$srcdir=/usr/src/debug/$pkgbase"
     cd glibc-build

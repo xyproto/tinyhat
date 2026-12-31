@@ -1,7 +1,7 @@
 pkgname = love
 pkgver = 12.0.r1853.gdef2451
 _commit = def245102c67909f9902095af613b1ae05249b62
-pkgrel = 7
+pkgrel = 8
 pkgdesc = 'An open-source 2D game engine which uses the versatile Lua scripting language to create dynamic gaming experiences'
 arch = i486 i686 x86_64 x86_64_v3 aarch64
 url = http://love2d.org/
@@ -17,14 +17,17 @@ flags = arch
 source = (
     "love::git+https://github.com/love2d/love#commit=$_commit"
     openssl4.patch
+    timer-with-64-bit-time.patch
 )
 sha512sums = (
     bd159069b1e5dac11110d877d7d64a6606cce63dd77d48c0b8b00f272a1bccf56af044a9f9fa52323696672a4d0bcafe7f6a8134b6056eee15c1b3d1eb4f573f
     b8a953972858c962bbf902548da7a119bd00792cfd69be115711c61a409e16861db076f2a62049da26295396345462839e9c73171d800b5965bc75431be5db6a
+    f8b3c7a0396007629279c413fb34db2fbfd0d33010e255d737d21c20e486e576c775baffa1de0d5ade34c31fb50cd16c3dfade0ea0c292ff237a6304f4ab3805
 )
 
 prepare {
     patch -Np1 -d love -i "$srcdir/openssl4.patch"
+    patch -Np1 -d love -i "$srcdir/timer-with-64-bit-time.patch"
     sed -i 's/^\([[:space:]]*highdpi = \)false,$/\1true,/' love/src/modules/love/boot.lua
     grep -q '^[[:space:]]*highdpi = true,$' love/src/modules/love/boot.lua
 }

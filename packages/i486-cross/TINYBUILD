@@ -91,7 +91,7 @@ build {
         --enable-__cxa_atexit --enable-clocale=gnu --enable-default-pie --enable-default-ssp \
         --enable-linker-build-id --enable-gnu-unique-object --enable-plugin --with-linker-hash-style=gnu \
         --disable-libsanitizer --disable-libvtv --disable-libssp --disable-libstdcxx-pch --disable-fixincludes
-    make $jobs
+    make $jobs CXXFLAGS_FOR_TARGET="$CXXFLAGS_FOR_TARGET -D_TIME_BITS=64 -D_FILE_OFFSET_BITS=64"
 }
 
 package {

@@ -1,5 +1,9 @@
 #!/bin/sh
 main() {
+export RUST_LIBC_UNSTABLE_GNU_TIME_BITS=64
+for f in "${CARGO_HOME:-$HOME/.cargo}"/registry/src/*/libc-0.2.*/src/unix/linux_like/linux/gnu/b32/mod.rs; do
+	[ ! -f "$f" ] || sed -i '/cfg(gnu_time_bits64)/,/else if/s/suseconds_t = i32/suseconds_t = i64/' "$f"
+done
 if [ "${1-}" = xtask ] || [ -n "${CARGO_HOST_BUILD-}" ]; then
 	exec /usr/lib/rustlib/cargo "$@"
 fi
