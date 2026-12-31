@@ -1,6 +1,6 @@
 --- a/drivers/gpu/drm/panel/panel-simple.c
 +++ b/drivers/gpu/drm/panel/panel-simple.c
-@@ -5719,8 +5719,36 @@
+@@ -5719,8 +5719,37 @@
  	.bus_format = MEDIA_BUS_FMT_RGB888_1X24,
  };
  
@@ -14,7 +14,7 @@
 +	.vsync_start = 320 + 20,
 +	.vsync_end = 320 + 20 + 4,
 +	.vtotal = 320 + 20 + 4 + 4,
-+	.flags = DRM_MODE_FLAG_NHSYNC,
++	.flags = DRM_MODE_FLAG_NHSYNC | DRM_MODE_FLAG_NVSYNC,
 +};
 +
 +static const struct panel_desc retroflag_gpi_case_1 = {
@@ -26,6 +26,7 @@
 +		.height = 58,
 +	},
 +	.bus_format = MEDIA_BUS_FMT_RGB666_1X24_CPADHI,
++	.bus_flags = DRM_BUS_FLAG_DE_LOW | DRM_BUS_FLAG_PIXDATA_DRIVE_POSEDGE,
 +	.connector_type = DRM_MODE_CONNECTOR_DPI,
 +};
 +
@@ -37,24 +38,3 @@
  		.compatible = "ampire,am-1280800n3tzqw-t00h",
  		.data = &ampire_am_1280800n3tzqw_t00h,
  	}, {
---- a/drivers/gpu/drm/vc4/vc4_dpi.c
-+++ b/drivers/gpu/drm/vc4/vc4_dpi.c
-@@ -22,7 +22,8 @@
- #include <drm/drm_simple_kms_helper.h>
- #include <linux/clk.h>
- #include <linux/component.h>
- #include <linux/media-bus-format.h>
-+#include <linux/of.h>
- #include <linux/platform_device.h>
- #include "vc4_drv.h"
- #include "vc4_regs.h"
-@@ -229,6 +230,9 @@
- 			dpi_c |= DPI_VSYNC_DISABLE;
- 	}
- 
-+	if (of_machine_is_compatible("retroflag,gpi-case-1"))
-+		dpi_c |= DPI_OUTPUT_ENABLE_DISABLE;
-+
- 	if (!drm_dev_enter(dev, &idx))
- 		return;
- 
