@@ -1,0 +1,71 @@
+--- /dev/null
++++ b/board/rockchip/evb_px30/Makefile
+@@ -0,0 +1,3 @@
++# SPDX-License-Identifier: GPL-2.0+
++
++obj-y += evb_px30.o
+--- /dev/null
++++ b/board/rockchip/evb_px30/evb_px30.c
+@@ -0,0 +1,62 @@
++// SPDX-License-Identifier: GPL-2.0+
++
++#include <adc.h>
++#include <env.h>
++#include <stdio.h>
++#include <string.h>
++#include <asm/gpio.h>
++#include <linux/kernel.h>
++
++#define FDT_RG351M	"rk3326-anbernic-rg351m.dtb"
++#define FDT_GO2_V11	"rk3326-odroid-go2-v11.dtb"
++
++static const struct {
++	u32 min;
++	u32 max;
++	const char *fdtfile;
++} models[] = {
++	{ 59, 111, "rk3326-odroid-go3.dtb" },
++	{ 139, 191, "rk3326-gameconsole-r36s.dtb" },
++	{ 449, 496, "rk3326-gameforce-chi.dtb" },
++	{ 651, 703, FDT_RG351M },
++	{ 830, 882, "rk3326-odroid-go2.dtb" },
++};
++
++static bool pin_is_low(const char *name)
++{
++	struct gpio_desc desc;
++	int value;
++
++	if (dm_gpio_lookup_name(name, &desc) || dm_gpio_request(&desc, "model"))
++		return false;
++	dm_gpio_set_dir_flags(&desc, GPIOD_IS_IN);
++	value = dm_gpio_get_value(&desc);
++	dm_gpio_free(desc.dev, &desc);
++
++	return value == 0;
++}
++
++int rk_board_late_init(void)
++{
++	const char *fdtfile = NULL;
++	u32 adc;
++	int i;
++
++	if (adc_channel_single_shot("saradc@ff288000", 0, &adc)) {
++		printf("Model: unknown\n");
++		return 0;
++	}
++
++	for (i = 0; i < ARRAY_SIZE(models); i++)
++		if (adc > models[i].min && adc < models[i].max)
++			fdtfile = models[i].fdtfile;
++	if (fdtfile && !strcmp(fdtfile, FDT_RG351M) && pin_is_low("C22"))
++		fdtfile = FDT_GO2_V11;
++
++	env_set_ulong("model_adc", adc);
++	if (fdtfile)
++		env_set("fdtfile", fdtfile);
++	printf("Model: %u, %s\n", adc, env_get("fdtfile"));
++
++	return 0;
++}

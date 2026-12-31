@@ -1,0 +1,2965 @@
+--- a/arch/arm64/boot/dts/rockchip/Makefile
++++ b/arch/arm64/boot/dts/rockchip/Makefile
+@@ -23,7 +23,15 @@
+ dtb-$(CONFIG_ARCH_ROCKCHIP) += rk3318-a95x-z2.dtb
+ dtb-$(CONFIG_ARCH_ROCKCHIP) += rk3326-anbernic-rg351m.dtb
+ dtb-$(CONFIG_ARCH_ROCKCHIP) += rk3326-anbernic-rg351v.dtb
++dtb-$(CONFIG_ARCH_ROCKCHIP) += rk3326-gameconsole-r36s.dtb
+ dtb-$(CONFIG_ARCH_ROCKCHIP) += rk3326-gameforce-chi.dtb
++dtb-$(CONFIG_ARCH_ROCKCHIP) += rk3326-screen-r36s-0.dtbo
++dtb-$(CONFIG_ARCH_ROCKCHIP) += rk3326-screen-r36s-1.dtbo
++dtb-$(CONFIG_ARCH_ROCKCHIP) += rk3326-screen-r36s-2.dtbo
++dtb-$(CONFIG_ARCH_ROCKCHIP) += rk3326-screen-r36s-3.dtbo
++dtb-$(CONFIG_ARCH_ROCKCHIP) += rk3326-screen-r36s-4-v22.dtbo
++dtb-$(CONFIG_ARCH_ROCKCHIP) += rk3326-screen-r36s-4.dtbo
++dtb-$(CONFIG_ARCH_ROCKCHIP) += rk3326-screen-rg351mp.dtbo
+ dtb-$(CONFIG_ARCH_ROCKCHIP) += rk3326-odroid-go2.dtb
+ dtb-$(CONFIG_ARCH_ROCKCHIP) += rk3326-odroid-go2-v11.dtb
+ dtb-$(CONFIG_ARCH_ROCKCHIP) += rk3326-odroid-go3.dtb
+--- a/arch/arm64/boot/dts/rockchip/rk3326-gameconsole-r36s.dts
++++ b/arch/arm64/boot/dts/rockchip/rk3326-gameconsole-r36s.dts
+@@ -0,0 +1,867 @@
++// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
++/*
++ * # Copyright (C) 2022-24 JELOS (https://github.com/JustEnoughLinuxOS)
++ */
++
++/dts-v1/;
++#include <dt-bindings/gpio/gpio.h>
++#include <dt-bindings/input/input.h>
++#include <dt-bindings/leds/common.h>
++#include <dt-bindings/pinctrl/rockchip.h>
++#include "rk3326.dtsi"
++
++/ {
++	model = "Game Console R36S";
++	compatible = "gameconsole,r36s", "rockchip,rk3326";
++
++       aliases {
++		mmc0 = &sdmmc;
++		mmc1 = &sdio;
++	};
++
++	chosen {
++		stdout-path = "serial2:1500000n8";
++	};
++
++	backlight: backlight {
++		compatible = "pwm-backlight";
++		power-supply = <&vcc_bl>;
++		pwms = <&pwm1 0 25000 0>;
++	};
++
++	gpio-keys-vol {
++		compatible = "gpio-keys";
++		autorepeat;
++		pinctrl-0 = <&btn_pins_vol>;
++		pinctrl-names = "default";
++
++		button-vol-down {
++			gpios = <&gpio2 RK_PA1 GPIO_ACTIVE_LOW>;
++			label = "VOLUMEDOWN";
++			linux,code = <KEY_VOLUMEDOWN>;
++		};
++
++		button-volume-up {
++			gpios = <&gpio2 RK_PA0 GPIO_ACTIVE_LOW>;
++			label = "VOLUMEUP";
++			linux,code = <KEY_VOLUMEUP>;
++		};
++	};
++
++	leds: gpio-leds {
++		compatible = "gpio-leds";
++
++		blue_led: led-0 {
++			color = <LED_COLOR_ID_BLUE>;
++			gpios = <&gpio0 RK_PC1 GPIO_ACTIVE_HIGH>;
++		};
++	};
++
++	joystick_mux_controller: mux-controller {
++		compatible = "gpio-mux";
++		pinctrl-0 = <&mux_en_pins>;
++		pinctrl-names = "default";
++		#mux-control-cells = <0>;
++
++		mux-gpios = <&gpio3 RK_PB3 GPIO_ACTIVE_LOW>,
++			    <&gpio3 RK_PB0 GPIO_ACTIVE_LOW>;
++	};
++
++	joystick_mux: adc-mux {
++		compatible = "io-channel-mux";
++		io-channels = <&saradc 1>;
++		io-channel-names = "parent";
++		#io-channel-cells = <1>;
++
++		mux-controls = <&joystick_mux_controller>;
++		channels = "0", "1", "2", "3";
++	};
++
++	analog_sticks: adc-joystick {
++		compatible = "adc-joystick";
++		io-channels = <&joystick_mux 0>,
++			      <&joystick_mux 1>,
++			      <&joystick_mux 2>,
++			      <&joystick_mux 3>;
++		tinyhat,buttons = <&gamepad_buttons>;
++		pinctrl-0 = <&btn_pins>;
++		pinctrl-names = "default";
++		poll-interval = <10>;
++		#address-cells = <1>;
++		#size-cells = <0>;
++
++		axis@0 {
++			reg = <0>;
++			abs-flat = <10>;
++			abs-fuzz = <10>;
++			abs-range = <800 180>;
++			linux,code = <ABS_X>;
++		};
++
++		axis@1 {
++			reg = <1>;
++			abs-flat = <10>;
++			abs-fuzz = <10>;
++			abs-range = <180 800>;
++			linux,code = <ABS_RX>;
++		};
++
++		axis@2 {
++			reg = <2>;
++			abs-flat = <10>;
++			abs-fuzz = <10>;
++			abs-range = <800 180>;
++			linux,code = <ABS_Y>;
++		};
++
++		axis@3 {
++			reg = <3>;
++			abs-flat = <10>;
++			abs-fuzz = <10>;
++			abs-range = <180 800>;
++			linux,code = <ABS_RY>;
++		};
++	};
++
++	gamepad_buttons: gamepad-buttons {
++		status = "disabled";
++
++		button-up {
++			gpios = <&gpio1 RK_PB4 GPIO_ACTIVE_LOW>;
++			linux,code = <BTN_DPAD_UP>;
++		};
++
++		button-down {
++			gpios = <&gpio1 RK_PB5 GPIO_ACTIVE_LOW>;
++			linux,code = <BTN_DPAD_DOWN>;
++		};
++
++		button-left {
++			gpios = <&gpio1 RK_PB6 GPIO_ACTIVE_LOW>;
++			linux,code = <BTN_DPAD_LEFT>;
++		};
++
++		button-right {
++			gpios = <&gpio1 RK_PB7 GPIO_ACTIVE_LOW>;
++			linux,code = <BTN_DPAD_RIGHT>;
++		};
++
++		button-a {
++			gpios = <&gpio1 RK_PA2 GPIO_ACTIVE_LOW>;
++			linux,code = <BTN_EAST>;
++		};
++
++		button-b {
++			gpios = <&gpio1 RK_PA5 GPIO_ACTIVE_LOW>;
++			linux,code = <BTN_SOUTH>;
++		};
++
++		button-y {
++			gpios = <&gpio1 RK_PA6 GPIO_ACTIVE_LOW>;
++			linux,code = <BTN_WEST>;
++		};
++
++		button-x {
++			gpios = <&gpio1 RK_PA7 GPIO_ACTIVE_LOW>;
++			linux,code = <BTN_NORTH>;
++		};
++
++		button-l3 {
++			gpios = <&gpio2 RK_PA2 GPIO_ACTIVE_LOW>;
++			linux,code = <BTN_THUMBL>;
++		};
++
++		button-r3 {
++			gpios = <&gpio2 RK_PA3 GPIO_ACTIVE_LOW>;
++			linux,code = <BTN_THUMBR>;
++		};
++
++		button-fn {
++			gpios = <&gpio2 RK_PA4 GPIO_ACTIVE_LOW>;
++			linux,code = <BTN_MODE>;
++		};
++
++		button-l1 {
++			gpios = <&gpio2 RK_PA6 GPIO_ACTIVE_LOW>;
++			linux,code = <BTN_TL>;
++		};
++
++		button-r1 {
++			gpios = <&gpio2 RK_PA7 GPIO_ACTIVE_LOW>;
++			linux,code = <BTN_TR>;
++		};
++
++		button-select {
++			gpios = <&gpio3 RK_PB1 GPIO_ACTIVE_LOW>;
++			linux,code = <BTN_SELECT>;
++		};
++
++		button-start {
++			gpios = <&gpio3 RK_PB4 GPIO_ACTIVE_LOW>;
++			linux,code = <BTN_START>;
++		};
++
++		button-l2 {
++			gpios = <&gpio3 RK_PB2 GPIO_ACTIVE_LOW>;
++			linux,code = <BTN_TL2>;
++		};
++
++		button-r2 {
++			gpios = <&gpio3 RK_PB7 GPIO_ACTIVE_LOW>;
++			linux,code = <BTN_TR2>;
++		};
++	};
++
++	dc-charger {
++		compatible = "gpio-charger";
++		charger-type = "mains";
++		gpios = <&gpio0 RK_PB3 GPIO_ACTIVE_HIGH>;
++		pinctrl-0 = <&dc_det>;
++		pinctrl-names = "default";
++	};
++
++	battery: battery {
++		compatible = "simple-battery";
++		charge-full-design-microamp-hours = <3400000>;
++		charge-term-current-microamp = <320000>;
++		constant-charge-current-max-microamp = <2000000>;
++		constant-charge-voltage-max-microvolt = <4200000>;
++		factory-internal-resistance-micro-ohms = <180000>;
++		voltage-max-design-microvolt = <4100000>;
++		voltage-min-design-microvolt = <3400000>;
++
++		ocv-capacity-celsius = <20>;
++		/* OCV curve from BSP */
++		ocv-capacity-table-0 =  <4000000 100>, <3995000 95>, <3990000 90>, <3950000 85>,
++					<3910000 80>, <3870000 75>, <3830000 70>, <3790000 65>,
++					<3750000 60>, <3710000 55>, <3670000 50>, <3630000 45>,
++					<3580000 40>, <3530000 35>, <3480000 30>, <3430000 25>,
++					<3380000 20>, <3330000 15>, <3280000 10>, <3220000 5>,
++					<3165000 0>;
++	};
++
++	rk817-sound {
++		compatible = "simple-audio-card";
++		simple-audio-card,name = "rk817_int";
++		simple-audio-card,format = "i2s";
++		simple-audio-card,mclk-fs = <256>;
++		simple-audio-card,widgets =
++			"Microphone", "Mic Jack",
++			"Headphone", "Headphones",
++			"Speaker", "Speaker";
++		simple-audio-card,routing =
++			"MICL", "Mic Jack",
++			"Headphones", "HPOL",
++			"Headphones", "HPOR",
++			"Speaker", "SPKO";
++
++		simple-audio-card,codec {
++			sound-dai = <&rk817>;
++		};
++
++		simple-audio-card,cpu {
++			sound-dai = <&i2s1_2ch>;
++		};
++	};
++
++	vccsys: vccsys {
++		compatible = "regulator-fixed";
++		regulator-name = "vcc3v8_sys";
++		regulator-always-on;
++		regulator-min-microvolt = <3800000>;
++		regulator-max-microvolt = <3800000>;
++	};
++};
++
++&cpu0 {
++	cpu-supply = <&vdd_arm>;
++};
++
++&cpu1 {
++	cpu-supply = <&vdd_arm>;
++};
++
++&cpu2 {
++	cpu-supply = <&vdd_arm>;
++};
++
++&cpu3 {
++	cpu-supply = <&vdd_arm>;
++};
++
++&cru {
++	assigned-clocks = <&cru PLL_NPLL>,
++		<&cru ACLK_BUS_PRE>, <&cru ACLK_PERI_PRE>,
++		<&cru HCLK_BUS_PRE>, <&cru HCLK_PERI_PRE>,
++		<&cru PCLK_BUS_PRE>, <&cru SCLK_GPU>;
++
++	assigned-clock-rates = <1188000000>,
++		<200000000>, <200000000>,
++		<150000000>, <150000000>,
++		<100000000>, <200000000>;
++};
++
++&display_subsystem {
++	status = "okay";
++};
++
++&dsi {
++	#address-cells = <1>;
++	#size-cells = <0>;
++	status = "okay";
++
++	ports {
++		mipi_out: port@1 {
++			reg = <1>;
++
++			mipi_out_panel: endpoint {
++				remote-endpoint = <&mipi_in_panel>;
++			};
++		};
++	};
++
++	internal_display: panel@0 {
++		reg = <0>;
++		backlight = <&backlight>;
++		reset-gpios = <&gpio3 RK_PC0 GPIO_ACTIVE_LOW>;
++
++		port {
++			mipi_in_panel: endpoint {
++				remote-endpoint = <&mipi_out_panel>;
++			};
++		};
++	};
++};
++
++&dsi_dphy {
++	status = "okay";
++};
++
++&gpu {
++	mali-supply = <&vdd_logic>;
++	status = "okay";
++};
++
++&internal_display {
++	compatible = "rocknix,generic-dsi";
++	panel_description =
++		"G size=52,70 delays=20,150,20,120,20 format=rgb888 lanes=4 flags=0xe03",
++		"M clock=29000 horizontal=640,46,2,44 vertical=480,16,2,14",
++		"M clock=29000 horizontal=640,46,2,44 vertical=480,165,2,14 default=1",
++		"I seq=ff30",
++		"I seq=ff52",
++		"I seq=ff01",
++		"I seq=e300",
++		"I seq=2510",
++		"I seq=286f",
++		"I seq=2901",
++		"I seq=2adf",
++		"I seq=2c22",
++		"I seq=c30f",
++		"I seq=379c",
++		"I seq=38a7",
++		"I seq=3941",
++		"I seq=8020",
++		"I seq=9167",
++		"I seq=9267",
++		"I seq=a055",
++		"I seq=a150",
++		"I seq=a358",
++		"I seq=a49c",
++		"I seq=a702",
++		"I seq=a801",
++		"I seq=a921",
++		"I seq=aafc",
++		"I seq=ab28",
++		"I seq=ac06",
++		"I seq=ad06",
++		"I seq=ae06",
++		"I seq=af03",
++		"I seq=b008",
++		"I seq=b126",
++		"I seq=b228",
++		"I seq=b328",
++		"I seq=b403",
++		"I seq=b508",
++		"I seq=b626",
++		"I seq=b708",
++		"I seq=b826",
++		"I seq=2c22",
++		"I seq=5c40",
++		"I seq=c000",
++		"I seq=c100",
++		"I seq=c200",
++		"I seq=ff30",
++		"I seq=ff52",
++		"I seq=ff02",
++		"I seq=b002",
++		"I seq=d002",
++		"I seq=b10f",
++		"I seq=d110",
++		"I seq=b211",
++		"I seq=d212",
++		"I seq=b332",
++		"I seq=d333",
++		"I seq=b436",
++		"I seq=d436",
++		"I seq=b53c",
++		"I seq=d53c",
++		"I seq=b620",
++		"I seq=d620",
++		"I seq=b73e",
++		"I seq=d73e",
++		"I seq=b80e",
++		"I seq=d80d",
++		"I seq=b905",
++		"I seq=d905",
++		"I seq=ba11",
++		"I seq=da12",
++		"I seq=bb11",
++		"I seq=db11",
++		"I seq=bc13",
++		"I seq=dc14",
++		"I seq=bd14",
++		"I seq=dd14",
++		"I seq=be16",
++		"I seq=de18",
++		"I seq=bf0e",
++		"I seq=df0f",
++		"I seq=c017",
++		"I seq=e017",
++		"I seq=c107",
++		"I seq=e108",
++		"I seq=ff30",
++		"I seq=ff52",
++		"I seq=ff03",
++		"I seq=088a",
++		"I seq=098b",
++		"I seq=3000",
++		"I seq=3100",
++		"I seq=3200",
++		"I seq=3300",
++		"I seq=3461",
++		"I seq=35d4",
++		"I seq=3624",
++		"I seq=3703",
++		"I seq=4086",
++		"I seq=4187",
++		"I seq=4284",
++		"I seq=4385",
++		"I seq=4411",
++		"I seq=45de",
++		"I seq=46dd",
++		"I seq=4711",
++		"I seq=48e0",
++		"I seq=49df",
++		"I seq=5082",
++		"I seq=5183",
++		"I seq=5280",
++		"I seq=5381",
++		"I seq=5411",
++		"I seq=55e2",
++		"I seq=56e1",
++		"I seq=5711",
++		"I seq=58e4",
++		"I seq=59e3",
++		"I seq=820f",
++		"I seq=830f",
++		"I seq=8400",
++		"I seq=850f",
++		"I seq=860f",
++		"I seq=870e",
++		"I seq=880e",
++		"I seq=8906",
++		"I seq=8a06",
++		"I seq=8b07",
++		"I seq=8c07",
++		"I seq=8d04",
++		"I seq=8e04",
++		"I seq=8f05",
++		"I seq=9005",
++		"I seq=980f",
++		"I seq=990f",
++		"I seq=9a00",
++		"I seq=9b0f",
++		"I seq=9c0f",
++		"I seq=9d0e",
++		"I seq=9e0e",
++		"I seq=9f06",
++		"I seq=a006",
++		"I seq=a107",
++		"I seq=a207",
++		"I seq=a304",
++		"I seq=a404",
++		"I seq=a505",
++		"I seq=a605",
++		"I seq=e002",
++		"I seq=e152",
++		"I seq=ff30",
++		"I seq=ff52",
++		"I seq=ff00",
++		"I seq=3602",
++		"I seq=1100",
++		"I seq=2900",
++		"I seq=11 wait=c8",
++		"I seq=29 wait=14";
++	iovcc-supply = <&vcc_lcd>;
++	vdd-supply = <&vcc_lcd>;
++};
++
++&i2c0 {
++	clock-frequency = <400000>;
++	i2c-scl-falling-time-ns = <16>;
++	i2c-scl-rising-time-ns = <280>;
++	status = "okay";
++
++	rk817: pmic@20 {
++		compatible = "rockchip,rk817";
++		reg = <0x20>;
++		interrupt-parent = <&gpio0>;
++		interrupts = <RK_PB2 IRQ_TYPE_LEVEL_LOW>;
++		clock-output-names = "rk808-clkout1", "xin32k";
++		clock-names = "mclk";
++		clocks = <&cru SCLK_I2S1_OUT>;
++		pinctrl-names = "default";
++		pinctrl-0 = <&pmic_int>, <&i2s1_2ch_mclk>;
++		system-power-controller;
++		wakeup-source;
++		#clock-cells = <1>;
++		#sound-dai-cells = <0>;
++
++		vcc1-supply = <&vccsys>;
++		vcc2-supply = <&vccsys>;
++		vcc3-supply = <&vccsys>;
++		vcc4-supply = <&vccsys>;
++		vcc5-supply = <&vccsys>;
++		vcc6-supply = <&vccsys>;
++		vcc7-supply = <&vccsys>;
++		vcc8-supply = <&vccsys>;
++		vcc9-supply = <&usb_midu>;
++
++		regulators {
++			vdd_logic: DCDC_REG1 {
++				regulator-name = "vdd_logic";
++				regulator-min-microvolt = <950000>;
++				regulator-max-microvolt = <1150000>;
++				regulator-ramp-delay = <6001>;
++				regulator-always-on;
++				regulator-boot-on;
++
++				regulator-state-mem {
++					regulator-on-in-suspend;
++					regulator-suspend-microvolt = <950000>;
++				};
++			};
++
++			vdd_arm: DCDC_REG2 {
++				regulator-name = "vdd_arm";
++				regulator-min-microvolt = <950000>;
++				regulator-max-microvolt = <1350000>;
++				regulator-ramp-delay = <6001>;
++				regulator-always-on;
++				regulator-boot-on;
++
++				regulator-state-mem {
++					regulator-off-in-suspend;
++					regulator-suspend-microvolt = <950000>;
++				};
++			};
++
++			vcc_ddr: DCDC_REG3 {
++				regulator-name = "vcc_ddr";
++				regulator-always-on;
++				regulator-boot-on;
++
++				regulator-state-mem {
++					regulator-on-in-suspend;
++				};
++			};
++
++			vcc_3v3: DCDC_REG4 {
++				regulator-name = "vcc_3v3";
++				regulator-min-microvolt = <3300000>;
++				regulator-max-microvolt = <3300000>;
++				regulator-always-on;
++				regulator-boot-on;
++
++				regulator-state-mem {
++					regulator-off-in-suspend;
++					regulator-suspend-microvolt = <3300000>;
++				};
++			};
++
++			vcc_1v8: LDO_REG2 {
++				regulator-name = "vcc_1v8";
++				regulator-min-microvolt = <1800000>;
++				regulator-max-microvolt = <1800000>;
++				regulator-always-on;
++				regulator-boot-on;
++
++				regulator-state-mem {
++					regulator-on-in-suspend;
++					regulator-suspend-microvolt = <1800000>;
++				};
++			};
++
++			vdd_1v0: LDO_REG3 {
++				regulator-name = "vdd_1v0";
++				regulator-min-microvolt = <1000000>;
++				regulator-max-microvolt = <1000000>;
++				regulator-always-on;
++				regulator-boot-on;
++
++				regulator-state-mem {
++					regulator-on-in-suspend;
++					regulator-suspend-microvolt = <1000000>;
++				};
++			};
++
++			vcc3v3_pmu: LDO_REG4 {
++				regulator-name = "vcc3v3_pmu";
++				regulator-min-microvolt = <3300000>;
++				regulator-max-microvolt = <3300000>;
++				regulator-always-on;
++				regulator-boot-on;
++
++				regulator-state-mem {
++					regulator-on-in-suspend;
++					regulator-suspend-microvolt = <3300000>;
++				};
++			};
++
++			vccio_sd: LDO_REG5 {
++				regulator-name = "vccio_sd";
++				regulator-min-microvolt = <1800000>;
++				regulator-max-microvolt = <1800000>;
++				regulator-always-on;
++				regulator-boot-on;
++
++				regulator-state-mem {
++					regulator-on-in-suspend;
++					regulator-suspend-microvolt = <1800000>;
++				};
++			};
++
++			vcc_sd: LDO_REG6 {
++				regulator-name = "vcc_sd";
++				regulator-min-microvolt = <1800000>;
++				regulator-max-microvolt = <3000000>;
++				regulator-boot-on;
++
++				regulator-state-mem {
++					regulator-on-in-suspend;
++					regulator-suspend-microvolt = <3000000>;
++				};
++			};
++
++			vcc_bl: LDO_REG7 {
++				regulator-name = "vcc_bl";
++				regulator-min-microvolt = <3300000>;
++				regulator-max-microvolt = <3300000>;
++
++				regulator-state-mem {
++					regulator-off-in-suspend;
++					regulator-suspend-microvolt = <3300000>;
++				};
++			};
++
++			vcc_lcd: LDO_REG8 {
++				regulator-name = "vcc_lcd";
++				regulator-min-microvolt = <2800000>;
++				regulator-max-microvolt = <2800000>;
++
++				regulator-state-mem {
++					regulator-off-in-suspend;
++					regulator-suspend-microvolt = <2800000>;
++				};
++			};
++
++			LDO_REG9 {
++				/* unused */
++			};
++
++			usb_midu: BOOST {
++				regulator-name = "usb_midu";
++				regulator-min-microvolt = <5000000>;
++				regulator-max-microvolt = <5400000>;
++				regulator-always-on;
++				regulator-boot-on;
++			};
++
++			otg_switch: OTG_SWITCH {
++				regulator-name = "otg_switch";
++				regulator-boot-on;
++			};
++		};
++
++		rk817_charger: charger {
++			rockchip,resistor-sense-micro-ohms = <10000>;
++			rockchip,sleep-enter-current-microamp = <300000>;
++			rockchip,sleep-filter-current-microamp = <100000>;
++		};
++
++		rk817_codec: codec {
++			rockchip,mic-in-differential;
++		};
++	};
++};
++
++&i2s1_2ch {
++	status = "okay";
++};
++
++&io_domains {
++	vccio1-supply = <&vccio_sd>;
++	vccio2-supply = <&vccio_sd>;
++	vccio3-supply = <&vcc_3v3>;
++	vccio4-supply = <&vcc_3v3>;
++	vccio5-supply = <&vcc_3v3>;
++	vccio6-supply = <&vcc_3v3>;
++	status = "okay";
++};
++
++&pmu_io_domains {
++	pmuio1-supply = <&vcc3v3_pmu>;
++	pmuio2-supply = <&vcc3v3_pmu>;
++	status = "okay";
++};
++
++&pwm0 {
++	status = "okay";
++};
++
++&pwm1 {
++	status = "okay";
++};
++
++&saradc {
++	vref-supply = <&vcc_1v8>;
++	status = "okay";
++};
++
++&sdmmc {
++        bus-width = <4>;
++	cap-sd-highspeed;
++	card-detect-delay = <800>;
++	cd-gpios = <&gpio0 RK_PA3 GPIO_ACTIVE_LOW>; /*[> CD GPIO <]*/
++        disable-wp;
++	sd-uhs-sdr12;
++	sd-uhs-sdr25;
++	sd-uhs-sdr50;
++	sd-uhs-sdr104;
++	vmmc-supply = <&vcc_sd>;
++	vqmmc-supply = <&vccio_sd>;
++	status = "okay";
++};
++
++&sdio {
++        bus-width = <4>;
++	cap-sd-highspeed;
++	card-detect-delay = <800>;
++	cd-gpios = <&gpio3 RK_PB6 GPIO_ACTIVE_LOW>; /*[> CD GPIO <]*/
++        disable-wp;
++	sd-uhs-sdr12;
++	sd-uhs-sdr25;
++	sd-uhs-sdr50;
++	sd-uhs-sdr104;
++	vmmc-supply = <&vcc_sd>;
++	vqmmc-supply = <&vccio_sd>;
++	status = "okay";
++};
++
++&tsadc {
++	status = "okay";
++};
++
++&u2phy {
++	status = "okay";
++
++	u2phy_host: host-port {
++		status = "okay";
++	};
++
++	u2phy_otg: otg-port {
++		status = "disabled";
++	};
++};
++
++&usb20_otg {
++	dr_mode = "host";
++	vbus-supply = <&otg_switch>;
++	status = "okay";
++};
++
++&uart2 {
++	pinctrl-names = "default";
++	pinctrl-0 = <&uart2m1_xfer>;
++	status = "okay";
++};
++
++&vopb {
++	status = "okay";
++};
++
++&vopb_mmu {
++	status = "okay";
++};
++
++&rk817_charger {
++	monitored-battery = <&battery>;
++};
++
++&pinctrl {
++	gamepad {
++		btn_pins: btn-pins {
++			rockchip,pins = <1 RK_PB4 RK_FUNC_GPIO &pcfg_pull_up>,
++					<1 RK_PB5 RK_FUNC_GPIO &pcfg_pull_up>,
++					<1 RK_PB6 RK_FUNC_GPIO &pcfg_pull_up>,
++					<1 RK_PB7 RK_FUNC_GPIO &pcfg_pull_up>,
++					<1 RK_PA2 RK_FUNC_GPIO &pcfg_pull_up>,
++					<1 RK_PA5 RK_FUNC_GPIO &pcfg_pull_up>,
++					<1 RK_PA6 RK_FUNC_GPIO &pcfg_pull_up>,
++					<1 RK_PA7 RK_FUNC_GPIO &pcfg_pull_up>,
++					<2 RK_PA2 RK_FUNC_GPIO &pcfg_pull_up>,
++					<2 RK_PA3 RK_FUNC_GPIO &pcfg_pull_up>,
++					<2 RK_PA4 RK_FUNC_GPIO &pcfg_pull_up>,
++					<2 RK_PA6 RK_FUNC_GPIO &pcfg_pull_up>,
++					<2 RK_PA7 RK_FUNC_GPIO &pcfg_pull_up>,
++					<3 RK_PB1 RK_FUNC_GPIO &pcfg_pull_up>,
++					<3 RK_PB4 RK_FUNC_GPIO &pcfg_pull_up>,
++					<3 RK_PB2 RK_FUNC_GPIO &pcfg_pull_up>,
++					<3 RK_PB7 RK_FUNC_GPIO &pcfg_pull_up>;
++		};
++
++		mux_en_pins: mux-pins {
++			rockchip,pins = <3 RK_PB5 RK_FUNC_GPIO &pcfg_output_low>;
++		};
++	};
++
++        btns {
++                btn_pins_vol: btn-pins-vol {
++                                rockchip,pins = <2 RK_PA0 RK_FUNC_GPIO &pcfg_pull_up>,
++                                                <2 RK_PA1 RK_FUNC_GPIO &pcfg_pull_up>;
++                                };
++                };
++
++pmic {
++		dc_det: dc-det {
++			rockchip,pins = <0 RK_PB3 RK_FUNC_GPIO &pcfg_pull_none>;
++		};
++
++		pmic_int: pmic-int {
++			rockchip,pins = <0 RK_PB2 RK_FUNC_GPIO &pcfg_pull_up>;
++		};
++
++		soc_slppin_gpio: soc_slppin_gpio {
++			rockchip,pins = <0 RK_PA4 RK_FUNC_GPIO &pcfg_output_low>;
++		};
++
++		soc_slppin_rst: soc_slppin_rst {
++			rockchip,pins = <0 RK_PA4 2 &pcfg_pull_none>;
++		};
++
++		soc_slppin_slp: soc_slppin_slp {
++			rockchip,pins = <0 RK_PA4 1 &pcfg_pull_none>;
++		};
++	};
++};
+--- a/arch/arm64/boot/dts/rockchip/rk3326-gameforce-chi.dts
++++ b/arch/arm64/boot/dts/rockchip/rk3326-gameforce-chi.dts
+@@ -28,7 +28,10 @@
+ 		compatible = "adc-joystick";
+ 		io-channels = <&saradc 0>,
+ 			      <&saradc 1>;
+-		poll-interval = <100>;
++		tinyhat,buttons = <&gpio_keys>;
++		pinctrl-0 = <&btn_pins_ctrl>;
++		pinctrl-names = "default";
++		poll-interval = <10>;
+ 		#address-cells = <1>;
+ 		#size-cells = <0>;
+ 
+@@ -129,8 +132,7 @@
+ 
+ 	gpio_keys: gpio-keys {
+ 		compatible = "gpio-keys";
+-		pinctrl-0 = <&btn_pins_ctrl>;
+-		pinctrl-names = "default";
++		status = "disabled";
+ 
+ 		button-a {
+ 			gpios = <&gpio2 RK_PB0 GPIO_ACTIVE_LOW>;
+--- a/arch/arm64/boot/dts/rockchip/rk3326-odroid-go2.dts
++++ b/arch/arm64/boot/dts/rockchip/rk3326-odroid-go2.dts
+@@ -16,7 +16,10 @@
+ 		compatible = "adc-joystick";
+ 		io-channels = <&saradc 1>,
+ 			      <&saradc 2>;
+-		poll-interval = <60>;
++		tinyhat,buttons = <&builtin_gamepad>;
++		pinctrl-0 = <&btn_pins>;
++		pinctrl-names = "default";
++		poll-interval = <10>;
+ 		#address-cells = <1>;
+ 		#size-cells = <0>;
+ 
+@@ -57,6 +60,48 @@
+ 	};
+ };
+ 
++/delete-node/ &btn_f3;
++/delete-node/ &btn_f4;
++
++&btn_f1 {
++	linux,code = <BTN_SELECT>;
++};
++
++&btn_f2 {
++	linux,code = <BTN_THUMBL>;
++};
++
++&btn_f5 {
++	linux,code = <BTN_THUMBR>;
++};
++
++&btn_f6 {
++	linux,code = <BTN_START>;
++};
++
++/ {
++	gpio-keys-vol {
++		compatible = "gpio-keys";
++		autorepeat;
++
++		button-vol-down {
++			gpios = <&gpio2 RK_PA2 GPIO_ACTIVE_LOW>;
++			label = "VOLUMEDOWN";
++			linux,code = <KEY_VOLUMEDOWN>;
++		};
++
++		button-vol-up {
++			gpios = <&gpio2 RK_PA3 GPIO_ACTIVE_LOW>;
++			label = "VOLUMEUP";
++			linux,code = <KEY_VOLUMEUP>;
++		};
++	};
++};
++
++&builtin_gamepad {
++	status = "disabled";
++};
++
+ &internal_display {
+ 	compatible = "elida,kd35t133";
+ 	iovcc-supply = <&vcc_lcd>;
+--- a/arch/arm64/boot/dts/rockchip/rk3326-odroid-go2-v11.dts
++++ b/arch/arm64/boot/dts/rockchip/rk3326-odroid-go2-v11.dts
+@@ -20,7 +20,10 @@
+ 		compatible = "adc-joystick";
+ 		io-channels = <&saradc 1>,
+ 			      <&saradc 2>;
+-		poll-interval = <60>;
++		tinyhat,buttons = <&builtin_gamepad>;
++		pinctrl-0 = <&btn_pins>;
++		pinctrl-names = "default";
++		poll-interval = <10>;
+ 		#address-cells = <1>;
+ 		#size-cells = <0>;
+ 
+@@ -68,7 +71,47 @@
+ 	};
+ };
+ 
++/delete-node/ &btn_f3;
++/delete-node/ &btn_f4;
++
++&btn_f1 {
++	linux,code = <BTN_SELECT>;
++};
++
++&btn_f2 {
++	linux,code = <BTN_THUMBL>;
++};
++
++&btn_f5 {
++	linux,code = <BTN_THUMBR>;
++};
++
++&btn_f6 {
++	linux,code = <BTN_START>;
++};
++
++/ {
++	gpio-keys-vol {
++		compatible = "gpio-keys";
++		autorepeat;
++
++		button-vol-down {
++			gpios = <&gpio2 RK_PA2 GPIO_ACTIVE_LOW>;
++			label = "VOLUMEDOWN";
++			linux,code = <KEY_VOLUMEDOWN>;
++		};
++
++		button-vol-up {
++			gpios = <&gpio2 RK_PA3 GPIO_ACTIVE_LOW>;
++			label = "VOLUMEUP";
++			linux,code = <KEY_VOLUMEUP>;
++		};
++	};
++};
++
+ &builtin_gamepad {
++	status = "disabled";
++
+ 	button-sw20 {
+ 		gpios = <&gpio3 RK_PB7 GPIO_ACTIVE_LOW>;
+ 		label = "TOP-LEFT 2";
+--- a/arch/arm64/boot/dts/rockchip/rk3326-odroid-go3.dts
++++ b/arch/arm64/boot/dts/rockchip/rk3326-odroid-go3.dts
+@@ -38,7 +38,10 @@
+ 			      <&joystick_mux 1>,
+ 			      <&joystick_mux 2>,
+ 			      <&joystick_mux 3>;
+-		poll-interval = <60>;
++		tinyhat,buttons = <&builtin_gamepad>;
++		pinctrl-0 = <&btn_pins>;
++		pinctrl-names = "default";
++		poll-interval = <10>;
+ 		#address-cells = <1>;
+ 		#size-cells = <0>;
+ 
+@@ -119,6 +122,8 @@
+ /delete-node/ &btn_f2;
+ 
+ &builtin_gamepad {
++	status = "disabled";
++
+ 	button-sw19 {
+ 		gpios = <&gpio3 RK_PB1 GPIO_ACTIVE_LOW>;
+ 		label = "SELECT";
+--- a/arch/arm64/boot/dts/rockchip/rk3326-screen-r36s-0.dtso
++++ b/arch/arm64/boot/dts/rockchip/rk3326-screen-r36s-0.dtso
+@@ -0,0 +1,38 @@
++// SPDX-License-Identifier: GPL-2.0-only OR MIT
++/dts-v1/;
++
++/ {
++	fragment@0 {
++		target-path = "/dsi@ff450000/panel@0";
++		__overlay__ {
++			compatible = "rocknix,generic-dsi";
++			panel_description =
++				"G size=52,70 delays=20,150,20,120,20 format=rgb888 lanes=4 flags=0xe03",
++				"M clock=50000 horizontal=640,450,46,450 vertical=480,17,5,13 default=1",
++				"I seq=b9f11283",
++				"I seq=b1000000da80",
++				"I seq=b2001370",
++				"I seq=b31010282803ff00000000",
++				"I seq=b480",
++				"I seq=b50a0a",
++				"I seq=b67f7f",
++				"I seq=b82662f063",
++				"I seq=ba338105f90e0e2000000000000000442500900a0000014f01000037",
++				"I seq=bc47",
++				"I seq=bf021100",
++				"I seq=c0737350500000125000",
++				"I seq=c153c0323277e1dddd77773333",
++				"I seq=c68200bfff00ff",
++				"I seq=c7b8000a000000",
++				"I seq=c810401e02",
++				"I seq=cc0b",
++				"I seq=e000070d37353f4144060c0d0f111012141a00070d37353f4144060c0d0f111012141a",
++				"I seq=e307070b0b0b0b00000000ff00c010",
++				"I seq=e9c810020000b0b11131232880b0b127080004020000000004020000008888ba60240888888888888888ba713518888888888800000001000000000000000000",
++				"I seq=ea970a820203070000000000008188ba17538888888888888088ba0642888888888888230000028000000000000000000000000000000000000000000000",
++				"I seq=efffff01",
++				"I seq=11 wait=c8",
++				"I seq=29 wait=32";
++		};
++	};
++};
+--- a/arch/arm64/boot/dts/rockchip/rk3326-screen-r36s-1.dtso
++++ b/arch/arm64/boot/dts/rockchip/rk3326-screen-r36s-1.dtso
+@@ -0,0 +1,40 @@
++// SPDX-License-Identifier: GPL-2.0-only OR MIT
++/dts-v1/;
++
++/ {
++	fragment@0 {
++		target-path = "/dsi@ff450000/panel@0";
++		__overlay__ {
++			compatible = "rocknix,generic-dsi";
++			panel_description =
++				"G size=52,70 delays=20,150,20,120,20 format=rgb888 lanes=4 flags=0xe03",
++				"M clock=29000 horizontal=640,80,20,80 vertical=480,20,4,12",
++				"M clock=29000 horizontal=640,80,20,80 vertical=480,93,4,12 default=1",
++				"I seq=e0abba",
++				"I seq=e1baab",
++				"I seq=b1100147ff",
++				"I seq=b20c0804505014",
++				"I seq=b35612e0",
++				"I seq=b4333004",
++				"I seq=b6b0000010001000",
++				"I seq=b80512294948",
++				"I seq=b97f635245423439243e3d3c59464d3e3d3022007f635245423439243e3d3c59464d3e3d302200",
++				"I seq=c03210123422222222900490040f0000c1",
++				"I seq=c1129f8e89900490045440",
++				"I seq=c2770908890811223344871800",
++				"I seq=c3884a24241e1f120c0e10040624240202020202020202",
++				"I seq=c4090b24241e1f130d0f11050724240202020202020202",
++				"I seq=c64655",
++				"I seq=c8120031423416",
++				"I seq=ca1843",
++				"I seq=cd0e64642c166b06b3",
++				"I seq=d2e32b3808",
++				"I seq=d40001000e04440810000000",
++				"I seq=e68009ffffffffffff",
++				"I seq=f012032000ff",
++				"I seq=f303",
++				"I seq=11 wait=c8",
++				"I seq=29 wait=14";
++		};
++	};
++};
+--- a/arch/arm64/boot/dts/rockchip/rk3326-screen-r36s-2.dtso
++++ b/arch/arm64/boot/dts/rockchip/rk3326-screen-r36s-2.dtso
+@@ -0,0 +1,202 @@
++// SPDX-License-Identifier: GPL-2.0-only OR MIT
++/dts-v1/;
++
++/ {
++	fragment@0 {
++		target-path = "/dsi@ff450000/panel@0";
++		__overlay__ {
++			compatible = "rocknix,generic-dsi";
++			panel_description =
++				"G size=52,70 delays=20,150,20,120,20 format=rgb888 lanes=4 flags=0xe03",
++				"M clock=29000 horizontal=640,46,2,44 vertical=480,16,2,14",
++				"M clock=29000 horizontal=640,46,2,44 vertical=480,164,2,14 default=1",
++				"I seq=ff30",
++				"I seq=ff52",
++				"I seq=ff01",
++				"I seq=e300",
++				"I seq=400a",
++				"I seq=0340",
++				"I seq=0400",
++				"I seq=0503",
++				"I seq=2412",
++				"I seq=251e",
++				"I seq=266f",
++				"I seq=2752",
++				"I seq=2867",
++				"I seq=2901",
++				"I seq=2adf",
++				"I seq=379c",
++				"I seq=38a7",
++				"I seq=3953",
++				"I seq=4400",
++				"I seq=493c",
++				"I seq=59fe",
++				"I seq=5c00",
++				"I seq=8020",
++				"I seq=9177",
++				"I seq=9277",
++				"I seq=a055",
++				"I seq=a150",
++				"I seq=a49c",
++				"I seq=a702",
++				"I seq=a801",
++				"I seq=a921",
++				"I seq=aafc",
++				"I seq=ab28",
++				"I seq=ac06",
++				"I seq=ad06",
++				"I seq=ae06",
++				"I seq=af03",
++				"I seq=b008",
++				"I seq=b126",
++				"I seq=b228",
++				"I seq=b328",
++				"I seq=b433",
++				"I seq=b508",
++				"I seq=b626",
++				"I seq=b708",
++				"I seq=b826",
++				"I seq=ff30",
++				"I seq=ff52",
++				"I seq=ff02",
++				"I seq=b00b",
++				"I seq=b116",
++				"I seq=b217",
++				"I seq=b32c",
++				"I seq=b432",
++				"I seq=b53b",
++				"I seq=b629",
++				"I seq=b740",
++				"I seq=b80d",
++				"I seq=b905",
++				"I seq=ba12",
++				"I seq=bb10",
++				"I seq=bc12",
++				"I seq=bd15",
++				"I seq=be19",
++				"I seq=bf0e",
++				"I seq=c016",
++				"I seq=c10a",
++				"I seq=d00c",
++				"I seq=d117",
++				"I seq=d214",
++				"I seq=d32e",
++				"I seq=d432",
++				"I seq=d53c",
++				"I seq=d622",
++				"I seq=d73d",
++				"I seq=d80d",
++				"I seq=d907",
++				"I seq=da13",
++				"I seq=db13",
++				"I seq=dc11",
++				"I seq=dd15",
++				"I seq=de19",
++				"I seq=df10",
++				"I seq=e017",
++				"I seq=e10a",
++				"I seq=ff30",
++				"I seq=ff52",
++				"I seq=ff03",
++				"I seq=002a",
++				"I seq=012a",
++				"I seq=022a",
++				"I seq=032a",
++				"I seq=0461",
++				"I seq=0580",
++				"I seq=06c7",
++				"I seq=0701",
++				"I seq=0882",
++				"I seq=0983",
++				"I seq=302a",
++				"I seq=312a",
++				"I seq=322a",
++				"I seq=332a",
++				"I seq=34a1",
++				"I seq=35c5",
++				"I seq=3680",
++				"I seq=3723",
++				"I seq=4082",
++				"I seq=4183",
++				"I seq=4280",
++				"I seq=4381",
++				"I seq=4455",
++				"I seq=45e6",
++				"I seq=46e5",
++				"I seq=4755",
++				"I seq=48e8",
++				"I seq=49e7",
++				"I seq=5002",
++				"I seq=5101",
++				"I seq=5204",
++				"I seq=5303",
++				"I seq=5455",
++				"I seq=55ea",
++				"I seq=56e9",
++				"I seq=5755",
++				"I seq=58ec",
++				"I seq=59eb",
++				"I seq=7e02",
++				"I seq=7f80",
++				"I seq=e05a",
++				"I seq=b100",
++				"I seq=b40e",
++				"I seq=b50f",
++				"I seq=b604",
++				"I seq=b707",
++				"I seq=b806",
++				"I seq=b905",
++				"I seq=ba0f",
++				"I seq=c700",
++				"I seq=ca0e",
++				"I seq=cb0f",
++				"I seq=cc04",
++				"I seq=cd07",
++				"I seq=ce06",
++				"I seq=cf05",
++				"I seq=d00f",
++				"I seq=810f",
++				"I seq=840e",
++				"I seq=850f",
++				"I seq=8607",
++				"I seq=8704",
++				"I seq=8805",
++				"I seq=8906",
++				"I seq=8a00",
++				"I seq=970f",
++				"I seq=9a0e",
++				"I seq=9b0f",
++				"I seq=9c07",
++				"I seq=9d04",
++				"I seq=9e05",
++				"I seq=9f06",
++				"I seq=a000",
++				"I seq=ff30",
++				"I seq=ff52",
++				"I seq=ff02",
++				"I seq=0101",
++				"I seq=02da",
++				"I seq=03ba",
++				"I seq=04a8",
++				"I seq=059a",
++				"I seq=0670",
++				"I seq=07ff",
++				"I seq=0891",
++				"I seq=0990",
++				"I seq=0aff",
++				"I seq=0b8f",
++				"I seq=0c60",
++				"I seq=0d58",
++				"I seq=0e48",
++				"I seq=0f38",
++				"I seq=102b",
++				"I seq=ff30",
++				"I seq=ff52",
++				"I seq=ff00",
++				"I seq=3602",
++				"I seq=3a70",
++				"I seq=11 wait=c8",
++				"I seq=29 wait=14";
++		};
++	};
++};
+--- a/arch/arm64/boot/dts/rockchip/rk3326-screen-r36s-3.dtso
++++ b/arch/arm64/boot/dts/rockchip/rk3326-screen-r36s-3.dtso
+@@ -0,0 +1,203 @@
++// SPDX-License-Identifier: GPL-2.0-only OR MIT
++/dts-v1/;
++
++/ {
++	fragment@0 {
++		target-path = "/dsi@ff450000/panel@0";
++		__overlay__ {
++			compatible = "rocknix,generic-dsi";
++			panel_description =
++				"G size=52,70 delays=20,150,20,120,20 format=rgb888 lanes=4 flags=0xe03",
++				"M clock=29000 horizontal=640,46,2,44 vertical=480,16,2,14",
++				"M clock=29000 horizontal=640,150,4,150 vertical=480,16,2,14 default=1",
++				"I seq=ff30",
++				"I seq=ff52",
++				"I seq=ff01",
++				"I seq=e300",
++				"I seq=0400",
++				"I seq=0503",
++				"I seq=2412",
++				"I seq=251e",
++				"I seq=266f",
++				"I seq=2752",
++				"I seq=2867",
++				"I seq=2901",
++				"I seq=2adf",
++				"I seq=379c",
++				"I seq=38a7",
++				"I seq=3953",
++				"I seq=4400",
++				"I seq=493c",
++				"I seq=59fe",
++				"I seq=5c00",
++				"I seq=8020",
++				"I seq=9177",
++				"I seq=9277",
++				"I seq=a055",
++				"I seq=a150",
++				"I seq=a49c",
++				"I seq=a702",
++				"I seq=a801",
++				"I seq=a921",
++				"I seq=aafc",
++				"I seq=ab28",
++				"I seq=ac06",
++				"I seq=ad06",
++				"I seq=ae06",
++				"I seq=af03",
++				"I seq=b008",
++				"I seq=b126",
++				"I seq=b228",
++				"I seq=b328",
++				"I seq=b433",
++				"I seq=b508",
++				"I seq=b626",
++				"I seq=b708",
++				"I seq=b826",
++				"I seq=c000",
++				"I seq=c100",
++				"I seq=c200",
++				"I seq=ff30",
++				"I seq=ff52",
++				"I seq=ff02",
++				"I seq=b00b",
++				"I seq=b116",
++				"I seq=b217",
++				"I seq=b32c",
++				"I seq=b432",
++				"I seq=b53b",
++				"I seq=b629",
++				"I seq=b740",
++				"I seq=b80d",
++				"I seq=b905",
++				"I seq=ba12",
++				"I seq=bb10",
++				"I seq=bc12",
++				"I seq=bd15",
++				"I seq=be19",
++				"I seq=bf0e",
++				"I seq=c016",
++				"I seq=c10a",
++				"I seq=d00c",
++				"I seq=d117",
++				"I seq=d214",
++				"I seq=d32e",
++				"I seq=d432",
++				"I seq=d53c",
++				"I seq=d622",
++				"I seq=d73d",
++				"I seq=d80d",
++				"I seq=d907",
++				"I seq=da13",
++				"I seq=db13",
++				"I seq=dc11",
++				"I seq=dd15",
++				"I seq=de19",
++				"I seq=df10",
++				"I seq=e017",
++				"I seq=e10a",
++				"I seq=ff30",
++				"I seq=ff52",
++				"I seq=ff03",
++				"I seq=002a",
++				"I seq=012a",
++				"I seq=022a",
++				"I seq=032a",
++				"I seq=0461",
++				"I seq=0580",
++				"I seq=06c7",
++				"I seq=0701",
++				"I seq=0882",
++				"I seq=0983",
++				"I seq=302a",
++				"I seq=312a",
++				"I seq=322a",
++				"I seq=332a",
++				"I seq=34a1",
++				"I seq=35c5",
++				"I seq=3680",
++				"I seq=3723",
++				"I seq=4082",
++				"I seq=4183",
++				"I seq=4280",
++				"I seq=4381",
++				"I seq=4455",
++				"I seq=45e6",
++				"I seq=46e5",
++				"I seq=4755",
++				"I seq=48e8",
++				"I seq=49e7",
++				"I seq=5002",
++				"I seq=5101",
++				"I seq=5204",
++				"I seq=5303",
++				"I seq=5455",
++				"I seq=55ea",
++				"I seq=56e9",
++				"I seq=5755",
++				"I seq=58ec",
++				"I seq=59eb",
++				"I seq=7e02",
++				"I seq=7f80",
++				"I seq=e05a",
++				"I seq=b100",
++				"I seq=b40e",
++				"I seq=b50f",
++				"I seq=b604",
++				"I seq=b707",
++				"I seq=b806",
++				"I seq=b905",
++				"I seq=ba0f",
++				"I seq=c700",
++				"I seq=ca0e",
++				"I seq=cb0f",
++				"I seq=cc04",
++				"I seq=cd07",
++				"I seq=ce06",
++				"I seq=cf05",
++				"I seq=d00f",
++				"I seq=810f",
++				"I seq=840e",
++				"I seq=850f",
++				"I seq=8607",
++				"I seq=8704",
++				"I seq=8805",
++				"I seq=8906",
++				"I seq=8a00",
++				"I seq=970f",
++				"I seq=9a0e",
++				"I seq=9b0f",
++				"I seq=9c07",
++				"I seq=9d04",
++				"I seq=9e05",
++				"I seq=9f06",
++				"I seq=a000",
++				"I seq=ff30",
++				"I seq=ff52",
++				"I seq=ff02",
++				"I seq=0101",
++				"I seq=02da",
++				"I seq=03ba",
++				"I seq=04a8",
++				"I seq=059a",
++				"I seq=0670",
++				"I seq=07ff",
++				"I seq=0891",
++				"I seq=0990",
++				"I seq=0aff",
++				"I seq=0b8f",
++				"I seq=0c60",
++				"I seq=0d58",
++				"I seq=0e48",
++				"I seq=0f38",
++				"I seq=102b",
++				"I seq=ff30",
++				"I seq=ff52",
++				"I seq=ff00",
++				"I seq=3602",
++				"I seq=3a70",
++				"I seq=11 wait=c8",
++				"I seq=29 wait=14";
++		};
++	};
++};
+--- a/arch/arm64/boot/dts/rockchip/rk3326-screen-r36s-4.dtso
++++ b/arch/arm64/boot/dts/rockchip/rk3326-screen-r36s-4.dtso
+@@ -0,0 +1,170 @@
++// SPDX-License-Identifier: GPL-2.0-only OR MIT
++/dts-v1/;
++
++/ {
++	fragment@0 {
++		target-path = "/dsi@ff450000/panel@0";
++		__overlay__ {
++			compatible = "rocknix,generic-dsi";
++			panel_description =
++				"G size=52,70 delays=20,150,20,120,20 format=rgb888 lanes=4 flags=0xe03",
++				"M clock=29000 horizontal=640,46,2,44 vertical=480,16,2,14",
++				"M clock=29000 horizontal=640,46,2,44 vertical=480,165,2,14 default=1",
++				"I seq=ff30",
++				"I seq=ff52",
++				"I seq=ff01",
++				"I seq=e300",
++				"I seq=2510",
++				"I seq=286f",
++				"I seq=2901",
++				"I seq=2adf",
++				"I seq=2c22",
++				"I seq=c30f",
++				"I seq=379c",
++				"I seq=38a7",
++				"I seq=3941",
++				"I seq=8020",
++				"I seq=9167",
++				"I seq=9267",
++				"I seq=a055",
++				"I seq=a150",
++				"I seq=a358",
++				"I seq=a49c",
++				"I seq=a702",
++				"I seq=a801",
++				"I seq=a921",
++				"I seq=aafc",
++				"I seq=ab28",
++				"I seq=ac06",
++				"I seq=ad06",
++				"I seq=ae06",
++				"I seq=af03",
++				"I seq=b008",
++				"I seq=b126",
++				"I seq=b228",
++				"I seq=b328",
++				"I seq=b403",
++				"I seq=b508",
++				"I seq=b626",
++				"I seq=b708",
++				"I seq=b826",
++				"I seq=2c22",
++				"I seq=5c40",
++				"I seq=c000",
++				"I seq=c100",
++				"I seq=c200",
++				"I seq=ff30",
++				"I seq=ff52",
++				"I seq=ff02",
++				"I seq=b002",
++				"I seq=d002",
++				"I seq=b10f",
++				"I seq=d110",
++				"I seq=b211",
++				"I seq=d212",
++				"I seq=b332",
++				"I seq=d333",
++				"I seq=b436",
++				"I seq=d436",
++				"I seq=b53c",
++				"I seq=d53c",
++				"I seq=b620",
++				"I seq=d620",
++				"I seq=b73e",
++				"I seq=d73e",
++				"I seq=b80e",
++				"I seq=d80d",
++				"I seq=b905",
++				"I seq=d905",
++				"I seq=ba11",
++				"I seq=da12",
++				"I seq=bb11",
++				"I seq=db11",
++				"I seq=bc13",
++				"I seq=dc14",
++				"I seq=bd14",
++				"I seq=dd14",
++				"I seq=be16",
++				"I seq=de18",
++				"I seq=bf0e",
++				"I seq=df0f",
++				"I seq=c017",
++				"I seq=e017",
++				"I seq=c107",
++				"I seq=e108",
++				"I seq=ff30",
++				"I seq=ff52",
++				"I seq=ff03",
++				"I seq=088a",
++				"I seq=098b",
++				"I seq=3000",
++				"I seq=3100",
++				"I seq=3200",
++				"I seq=3300",
++				"I seq=3461",
++				"I seq=35d4",
++				"I seq=3624",
++				"I seq=3703",
++				"I seq=4086",
++				"I seq=4187",
++				"I seq=4284",
++				"I seq=4385",
++				"I seq=4411",
++				"I seq=45de",
++				"I seq=46dd",
++				"I seq=4711",
++				"I seq=48e0",
++				"I seq=49df",
++				"I seq=5082",
++				"I seq=5183",
++				"I seq=5280",
++				"I seq=5381",
++				"I seq=5411",
++				"I seq=55e2",
++				"I seq=56e1",
++				"I seq=5711",
++				"I seq=58e4",
++				"I seq=59e3",
++				"I seq=820f",
++				"I seq=830f",
++				"I seq=8400",
++				"I seq=850f",
++				"I seq=860f",
++				"I seq=870e",
++				"I seq=880e",
++				"I seq=8906",
++				"I seq=8a06",
++				"I seq=8b07",
++				"I seq=8c07",
++				"I seq=8d04",
++				"I seq=8e04",
++				"I seq=8f05",
++				"I seq=9005",
++				"I seq=980f",
++				"I seq=990f",
++				"I seq=9a00",
++				"I seq=9b0f",
++				"I seq=9c0f",
++				"I seq=9d0e",
++				"I seq=9e0e",
++				"I seq=9f06",
++				"I seq=a006",
++				"I seq=a107",
++				"I seq=a207",
++				"I seq=a304",
++				"I seq=a404",
++				"I seq=a505",
++				"I seq=a605",
++				"I seq=e002",
++				"I seq=e152",
++				"I seq=ff30",
++				"I seq=ff52",
++				"I seq=ff00",
++				"I seq=3602",
++				"I seq=1100",
++				"I seq=2900",
++				"I seq=11 wait=c8",
++				"I seq=29 wait=14";
++		};
++	};
++};
+--- a/arch/arm64/boot/dts/rockchip/rk3326-screen-r36s-4-v22.dtso
++++ b/arch/arm64/boot/dts/rockchip/rk3326-screen-r36s-4-v22.dtso
+@@ -0,0 +1,168 @@
++// SPDX-License-Identifier: GPL-2.0-only OR MIT
++/dts-v1/;
++
++/ {
++	fragment@0 {
++		target-path = "/dsi@ff450000/panel@0";
++		__overlay__ {
++			compatible = "rocknix,generic-dsi";
++			panel_description =
++				"G size=52,70 delays=20,150,20,120,20 format=rgb888 lanes=4 flags=0xe03",
++				"M clock=58000 horizontal=640,300,200,300 vertical=480,17,5,13",
++				"M clock=29000 horizontal=640,46,2,44 vertical=480,165,2,14 default=1",
++				"I seq=ff30",
++				"I seq=ff52",
++				"I seq=ff01",
++				"I seq=e300",
++				"I seq=2510",
++				"I seq=286f",
++				"I seq=2901",
++				"I seq=2adf",
++				"I seq=2c22",
++				"I seq=c30f",
++				"I seq=379c",
++				"I seq=38a7",
++				"I seq=3941",
++				"I seq=8020",
++				"I seq=9167",
++				"I seq=9267",
++				"I seq=a055",
++				"I seq=a150",
++				"I seq=a358",
++				"I seq=a49c",
++				"I seq=a702",
++				"I seq=a801",
++				"I seq=a921",
++				"I seq=aafc",
++				"I seq=ab28",
++				"I seq=ac06",
++				"I seq=ad06",
++				"I seq=ae06",
++				"I seq=af03",
++				"I seq=b008",
++				"I seq=b126",
++				"I seq=b228",
++				"I seq=b328",
++				"I seq=b403",
++				"I seq=b508",
++				"I seq=b626",
++				"I seq=b708",
++				"I seq=b826",
++				"I seq=2c22",
++				"I seq=5c40",
++				"I seq=c000",
++				"I seq=c100",
++				"I seq=c200",
++				"I seq=ff30",
++				"I seq=ff52",
++				"I seq=ff02",
++				"I seq=b002",
++				"I seq=d002",
++				"I seq=b10f",
++				"I seq=d110",
++				"I seq=b211",
++				"I seq=d212",
++				"I seq=b332",
++				"I seq=d333",
++				"I seq=b436",
++				"I seq=d436",
++				"I seq=b53c",
++				"I seq=d53c",
++				"I seq=b620",
++				"I seq=d620",
++				"I seq=b73e",
++				"I seq=d73e",
++				"I seq=b80e",
++				"I seq=d80d",
++				"I seq=b905",
++				"I seq=d905",
++				"I seq=ba11",
++				"I seq=da12",
++				"I seq=bb11",
++				"I seq=db11",
++				"I seq=bc13",
++				"I seq=dc14",
++				"I seq=bd14",
++				"I seq=dd14",
++				"I seq=be16",
++				"I seq=de18",
++				"I seq=bf0e",
++				"I seq=df0f",
++				"I seq=c017",
++				"I seq=e017",
++				"I seq=c107",
++				"I seq=e108",
++				"I seq=ff30",
++				"I seq=ff52",
++				"I seq=ff03",
++				"I seq=088a",
++				"I seq=098b",
++				"I seq=3000",
++				"I seq=3100",
++				"I seq=3200",
++				"I seq=3300",
++				"I seq=3461",
++				"I seq=35d4",
++				"I seq=3624",
++				"I seq=3703",
++				"I seq=4086",
++				"I seq=4187",
++				"I seq=4284",
++				"I seq=4385",
++				"I seq=4411",
++				"I seq=45de",
++				"I seq=46dd",
++				"I seq=4711",
++				"I seq=48e0",
++				"I seq=49df",
++				"I seq=5082",
++				"I seq=5183",
++				"I seq=5280",
++				"I seq=5381",
++				"I seq=5411",
++				"I seq=55e2",
++				"I seq=56e1",
++				"I seq=5711",
++				"I seq=58e4",
++				"I seq=59e3",
++				"I seq=820f",
++				"I seq=830f",
++				"I seq=8400",
++				"I seq=850f",
++				"I seq=860f",
++				"I seq=870e",
++				"I seq=880e",
++				"I seq=8906",
++				"I seq=8a06",
++				"I seq=8b07",
++				"I seq=8c07",
++				"I seq=8d04",
++				"I seq=8e04",
++				"I seq=8f05",
++				"I seq=9005",
++				"I seq=980f",
++				"I seq=990f",
++				"I seq=9a00",
++				"I seq=9b0f",
++				"I seq=9c0f",
++				"I seq=9d0e",
++				"I seq=9e0e",
++				"I seq=9f06",
++				"I seq=a006",
++				"I seq=a107",
++				"I seq=a207",
++				"I seq=a304",
++				"I seq=a404",
++				"I seq=a505",
++				"I seq=a605",
++				"I seq=e002",
++				"I seq=e152",
++				"I seq=ff30",
++				"I seq=ff52",
++				"I seq=ff00",
++				"I seq=3602",
++				"I seq=11 wait=c8",
++				"I seq=29 wait=14";
++		};
++	};
++};
+--- a/arch/arm64/boot/dts/rockchip/rk3326-screen-rg351mp.dtso
++++ b/arch/arm64/boot/dts/rockchip/rk3326-screen-rg351mp.dtso
+@@ -0,0 +1,209 @@
++// SPDX-License-Identifier: GPL-2.0-only OR MIT
++/dts-v1/;
++
++/ {
++	fragment@1 {
++		target-path = "/";
++		__overlay__ {
++			model = "Anbernic RG351MP";
++		};
++	};
++
++	fragment@0 {
++		target-path = "/dsi@ff450000/panel@0";
++		__overlay__ {
++			compatible = "rocknix,generic-dsi";
++			panel_description =
++				"G size=52,70 delays=20,150,20,120,20 format=rgb888 lanes=4 flags=0xe03",
++				"M clock=26400 horizontal=640,119,2,119 vertical=480,13,2,5 default=1",
++				"M clock=26400 horizontal=640,207,2,207 vertical=480,13,2,5",
++				"M clock=26400 horizontal=640,31,2,31 vertical=480,13,2,5",
++				"I seq=ff30",
++				"I seq=ff52",
++				"I seq=ff01",
++				"I seq=e300",
++				"I seq=400a",
++				"I seq=0340",
++				"I seq=0400",
++				"I seq=0503",
++				"I seq=2412",
++				"I seq=251e",
++				"I seq=2628",
++				"I seq=2752",
++				"I seq=2857",
++				"I seq=2901",
++				"I seq=2adf",
++				"I seq=389c",
++				"I seq=39a7",
++				"I seq=3a53",
++				"I seq=4400",
++				"I seq=493c",
++				"I seq=59fe",
++				"I seq=5c00",
++				"I seq=9177",
++				"I seq=9277",
++				"I seq=a055",
++				"I seq=a150",
++				"I seq=a49c",
++				"I seq=a702",
++				"I seq=a801",
++				"I seq=a901",
++				"I seq=aafc",
++				"I seq=ab28",
++				"I seq=ac06",
++				"I seq=ad06",
++				"I seq=ae06",
++				"I seq=af03",
++				"I seq=b008",
++				"I seq=b126",
++				"I seq=b228",
++				"I seq=b328",
++				"I seq=b433",
++				"I seq=b508",
++				"I seq=b626",
++				"I seq=b708",
++				"I seq=b826",
++				"I seq=ff30",
++				"I seq=ff52",
++				"I seq=ff02",
++				"I seq=b00b",
++				"I seq=b116",
++				"I seq=b217",
++				"I seq=b32c",
++				"I seq=b432",
++				"I seq=b53b",
++				"I seq=b629",
++				"I seq=b740",
++				"I seq=b80d",
++				"I seq=b905",
++				"I seq=ba12",
++				"I seq=bb10",
++				"I seq=bc12",
++				"I seq=bd15",
++				"I seq=be19",
++				"I seq=bf0e",
++				"I seq=c016",
++				"I seq=c10a",
++				"I seq=d00c",
++				"I seq=d117",
++				"I seq=d214",
++				"I seq=d32e",
++				"I seq=d432",
++				"I seq=d53c",
++				"I seq=d622",
++				"I seq=d73d",
++				"I seq=d80d",
++				"I seq=d907",
++				"I seq=da13",
++				"I seq=db13",
++				"I seq=dc11",
++				"I seq=dd15",
++				"I seq=de19",
++				"I seq=df10",
++				"I seq=e017",
++				"I seq=e10a",
++				"I seq=ff30",
++				"I seq=ff52",
++				"I seq=ff03",
++				"I seq=002a",
++				"I seq=012a",
++				"I seq=022a",
++				"I seq=032a",
++				"I seq=0461",
++				"I seq=0580",
++				"I seq=06c7",
++				"I seq=0701",
++				"I seq=0882",
++				"I seq=0983",
++				"I seq=302a",
++				"I seq=312a",
++				"I seq=322a",
++				"I seq=332a",
++				"I seq=3461",
++				"I seq=35c5",
++				"I seq=3680",
++				"I seq=3723",
++				"I seq=4082",
++				"I seq=4183",
++				"I seq=4280",
++				"I seq=4381",
++				"I seq=4411",
++				"I seq=45e6",
++				"I seq=46e5",
++				"I seq=4711",
++				"I seq=48e8",
++				"I seq=49e7",
++				"I seq=5002",
++				"I seq=5101",
++				"I seq=5204",
++				"I seq=5303",
++				"I seq=5411",
++				"I seq=55ea",
++				"I seq=56e9",
++				"I seq=5711",
++				"I seq=58ec",
++				"I seq=59eb",
++				"I seq=7e02",
++				"I seq=7f80",
++				"I seq=e05a",
++				"I seq=b100",
++				"I seq=b40e",
++				"I seq=b50f",
++				"I seq=b604",
++				"I seq=b707",
++				"I seq=b806",
++				"I seq=b905",
++				"I seq=ba0f",
++				"I seq=c700",
++				"I seq=ca0e",
++				"I seq=cb0f",
++				"I seq=cc04",
++				"I seq=cd07",
++				"I seq=ce06",
++				"I seq=cf05",
++				"I seq=d00f",
++				"I seq=810f",
++				"I seq=840e",
++				"I seq=850f",
++				"I seq=8607",
++				"I seq=8704",
++				"I seq=8805",
++				"I seq=8906",
++				"I seq=8a00",
++				"I seq=970f",
++				"I seq=9a0e",
++				"I seq=9b0f",
++				"I seq=9c07",
++				"I seq=9d04",
++				"I seq=9e05",
++				"I seq=9f06",
++				"I seq=a000",
++				"I seq=ff30",
++				"I seq=ff52",
++				"I seq=ff02",
++				"I seq=0101",
++				"I seq=02da",
++				"I seq=03ba",
++				"I seq=04a8",
++				"I seq=059a",
++				"I seq=0670",
++				"I seq=07ff",
++				"I seq=0891",
++				"I seq=0990",
++				"I seq=0aff",
++				"I seq=0b8f",
++				"I seq=0c60",
++				"I seq=0d58",
++				"I seq=0e48",
++				"I seq=0f38",
++				"I seq=102b",
++				"I seq=ff30",
++				"I seq=ff52",
++				"I seq=ff00",
++				"I seq=3602",
++				"I seq=3a70",
++				"I seq=11 wait=c8",
++				"I seq=29 wait=a";
++		};
++	};
++};
+--- a/drivers/gpu/drm/panel/Kconfig
++++ b/drivers/gpu/drm/panel/Kconfig
+@@ -605,6 +605,12 @@
+ 	  panel (found on the Zoom2/3/3630 SDP boards). To compile this driver
+ 	  as a module, choose M here.
+ 
++config DRM_PANEL_GENERIC_DSI
++	tristate "MIPI DSI panels described by the device tree"
++	depends on OF
++	depends on DRM_MIPI_DSI
++	depends on BACKLIGHT_CLASS_DEVICE
++
+ config DRM_PANEL_NEWVISION_NV3051D
+ 	tristate "NewVision NV3051D DSI panel"
+ 	depends on OF
+--- a/drivers/gpu/drm/panel/Makefile
++++ b/drivers/gpu/drm/panel/Makefile
+@@ -58,6 +58,7 @@
+ obj-$(CONFIG_DRM_PANEL_MAGNACHIP_D53E6EA8966) += panel-magnachip-d53e6ea8966.o
+ obj-$(CONFIG_DRM_PANEL_MOTOROLA_MOT) += panel-motorola-mot.o
+ obj-$(CONFIG_DRM_PANEL_NEC_NL8048HL11) += panel-nec-nl8048hl11.o
++obj-$(CONFIG_DRM_PANEL_GENERIC_DSI) += panel-generic-dsi.o
+ obj-$(CONFIG_DRM_PANEL_NEWVISION_NV3051D) += panel-newvision-nv3051d.o
+ obj-$(CONFIG_DRM_PANEL_NEWVISION_NV3052C) += panel-newvision-nv3052c.o
+ obj-$(CONFIG_DRM_PANEL_NOVATEK_NT35510) += panel-novatek-nt35510.o
+--- a/drivers/gpu/drm/panel/panel-generic-dsi.c
++++ b/drivers/gpu/drm/panel/panel-generic-dsi.c
+@@ -0,0 +1,715 @@
++// SPDX-License-Identifier: GPL-2.0
++/*
++ * Generic MIPI-DSI panel driver
++ * Copyright (C) 2024 ROCKNIX
++ *
++ * based on
++ *
++ * Rockteck jh057n00900 5.5" MIPI-DSI panel driver
++ * Copyright (C) Purism SPC 2019
++ */
++
++#include <linux/delay.h>
++#include <linux/gpio/consumer.h>
++#include <linux/hex.h>
++#include <linux/media-bus-format.h>
++#include <linux/module.h>
++#include <linux/firmware.h>
++#include <linux/of.h>
++#include <linux/regulator/consumer.h>
++#include <linux/version.h>
++
++#include <video/display_timing.h>
++#include <video/mipi_display.h>
++
++#if (LINUX_VERSION_CODE >= KERNEL_VERSION(7, 3, 0))
++#include <drm/drm_of.h>
++#endif
++#include <drm/drm_mipi_dsi.h>
++#include <drm/drm_modes.h>
++#include <drm/drm_panel.h>
++
++#define DRIVER_NAME "panel-generic-dsi"
++
++static char *descfile = "";
++module_param(descfile,charp,0660);
++MODULE_PARM_DESC(descfile, "Panel description filename in firmware dir");
++
++struct generic_panel_delays {
++    int prepare;
++    int reset;
++    int init;
++    int enable;
++    int ready;
++};
++
++struct generic_panel_size {
++    int width;
++    int height;
++};
++
++struct generic_panel_mode {
++    int clock;
++    int horizontal[5];
++    int vertical[5];
++    int is_default;
++    struct generic_panel_mode *prev;
++};
++
++#define DCS_PSEUDO_CMD_SEQ 0x10000
++struct generic_panel_init_seq {
++    int dcs;
++    int len;
++    int read;
++    int wait;
++    u8 *data;
++    struct generic_panel_init_seq *link;
++};
++
++struct generic_panel {
++    struct device *dev;
++    struct drm_panel panel;
++    struct gpio_desc *enable_gpio;
++    struct gpio_desc *reset_gpio;
++    struct regulator *vdd;
++    struct regulator *iovcc;
++
++    struct generic_panel_delays delays;
++    struct generic_panel_size size;
++    struct generic_panel_mode *modes;
++    struct generic_panel_init_seq *iseq;
++
++    enum drm_panel_orientation orientation;
++    bool prepared;
++};
++
++
++int load_panel_description(struct mipi_dsi_device *dsi, struct generic_panel *ctx);
++int load_panel_description_line(char *data, struct mipi_dsi_device *dsi, struct generic_panel *ctx);
++int load_globals(char *data, struct mipi_dsi_device *dsi, struct generic_panel *ctx);
++int load_mode(char *data, struct mipi_dsi_device *dsi, struct generic_panel *ctx);
++int load_init_seq(char *data, struct mipi_dsi_device *dsi, struct generic_panel *ctx);
++
++
++
++int load_globals(char *data, struct mipi_dsi_device *dsi, struct generic_panel *ctx) {
++    struct device *dev = &dsi->dev;
++    char *param, *val;
++    while (*data) {
++        data = next_arg(data, &param, &val);
++        if (!val) continue;
++        if (strcmp(param, "delays") == 0) {
++            int delays[] = {0, 5, 1, 25, 120, 50};
++            get_options(val, 6, delays);
++            ctx->delays.prepare     = delays[1];
++            ctx->delays.reset       = delays[2];
++            ctx->delays.init        = delays[3];
++            ctx->delays.enable      = delays[4];
++            ctx->delays.ready       = delays[5];
++        } else if (strcmp(param, "size") == 0) {
++            int size[] = {0, -1, -1};
++            get_options(val, 3, size);
++            ctx->size.width         = size[1];
++            ctx->size.height        = size[2];
++        } else if (strcmp(param, "format") == 0) {
++            if (strcmp(val, "rgb888") == 0) {
++                dsi->format = MIPI_DSI_FMT_RGB888;
++            } else if (strcmp(val, "rgb666") == 0) {
++                dsi->format = MIPI_DSI_FMT_RGB666;
++            } else if (strcmp(val, "rgb666_packed") == 0) {
++                dsi->format = MIPI_DSI_FMT_RGB666_PACKED;
++            } else if (strcmp(val, "rgb565") == 0) {
++                dsi->format = MIPI_DSI_FMT_RGB565;
++            } else {
++                dev_info(dev, "bad format %s\n", val);
++            }
++        } else if (strcmp(param, "lanes") == 0) {
++            if (get_option(&val, &dsi->lanes) == 0) {
++                dev_info(dev, "bad lanes %s\n", val);
++            }
++        } else if (strcmp(param, "flags") == 0) {
++            int flags;
++            if (get_option(&val, &flags) == 0) {
++                dev_info(dev, "bad flags %s\n", val);
++            } else {
++                dsi->mode_flags = flags;
++            }
++        } else {
++            dev_info(dev, "unknown param %s\n", param);
++            return -1;
++        }
++    }
++    return 0;
++}
++
++
++int load_mode(char *data, struct mipi_dsi_device *dsi, struct generic_panel *ctx) {
++    struct device *dev = &dsi->dev;
++    struct generic_panel_mode *mode;
++    char *param, *val;
++
++    mode = devm_kzalloc(dev, sizeof(*mode), GFP_KERNEL);
++
++    while (*data) {
++        data = next_arg(data, &param, &val);
++        if (!val) continue;
++        if (strcmp(param, "clock") == 0) {
++            if (get_option(&val, &mode->clock) == 0) {
++                dev_info(dev, "bad clock %s\n", val);
++            }
++        } else if (strcmp(param, "horizontal") == 0) {
++            get_options(val, 5, &mode->horizontal[0]);
++        } else if (strcmp(param, "vertical") == 0) {
++            get_options(val, 5, &mode->vertical[0]);
++        } else if (strcmp(param, "default") == 0) {
++            get_option(&val, &mode->is_default);
++        } else {
++            dev_info(dev, "Mode unhandled %s = %s\n", param, val);
++        }
++    }
++
++    if ((mode->clock > 5000) && (mode->vertical[1] > 0) && (mode->horizontal[1] > 0)) {
++        mode->prev = ctx->modes;
++        ctx->modes = mode;
++        dev_dbg(dev, "Mode %d %d %d  %p -> %p\n", mode->clock, mode->vertical[1], mode->horizontal[1], mode, mode->prev);
++        return 0;
++    }
++    return -1;
++}
++
++int load_init_seq(char *data, struct mipi_dsi_device *dsi, struct generic_panel *ctx) {
++    struct device *dev = &dsi->dev;
++    struct generic_panel_init_seq *item;
++    char *param, *val;
++
++    item = devm_kzalloc(dev, sizeof(*item), GFP_KERNEL);
++    item->dcs = -1;
++    item->len = -1;
++    item->read = 0;
++    item->wait = 0;
++
++    while (*data) {
++        data = next_arg(data, &param, &val);
++        if (!val) continue;
++        if (strcmp(param, "dcs") == 0) {
++            item->dcs = simple_strtoul(val, NULL, 16) & 0xFF;
++            //dev_info(dev, "Init dcs %02x\n", item->dcs);
++        } else if (strcmp(param, "data") == 0) {
++            item->len = (strlen(val)) >> 1;
++            item->data = devm_kzalloc(dev, item->len, GFP_KERNEL);
++            if (hex2bin(item->data, val, item->len) != 0) {
++                dev_info(dev, "bad data %s\n", val);
++                return -1;
++            }
++            //for (int i=0; i < (item->len); i++) { dev_info(dev, " %02x", item->data[i]);};
++            //dev_info(dev, "\n");
++        } else if (strcmp(param, "seq") == 0) {
++            item->dcs = DCS_PSEUDO_CMD_SEQ;
++            item->len = (strlen(val)) >> 1;
++            item->data = devm_kzalloc(dev, item->len, GFP_KERNEL);
++            if (hex2bin(item->data, val, item->len) != 0) {
++                dev_info(dev, "bad seq %s\n", val);
++                return -1;
++            }
++            dev_dbg(dev, "loaded seq len=%d %s\n", item->len, val);
++        } else if (strcmp(param, "read") == 0) {
++            item->read = simple_strtoul(val, NULL, 16);
++        } else if (strcmp(param, "wait") == 0) {
++            item->wait = simple_strtoul(val, NULL, 16);
++        } else {
++            dev_info(dev, "Init unhandled %s = %s\n", param, val);
++        }
++    }
++
++    if (item->dcs >= 0) {
++        item->link = ctx->iseq;
++        ctx->iseq = item;
++        return 0;
++    }
++
++    return -1;
++}
++
++/*
++ * data   is a null-terminated string of panel description
++ */
++int load_panel_description_line(char *data, struct mipi_dsi_device *dsi, struct generic_panel *ctx) {
++    size_t pos;
++    for (pos = 0; data[pos] != 0; pos ++) {
++        if ((data[pos] == '#') || data[pos] == '\n') {
++            data[pos] = 0;
++            break;
++        }
++    }
++    if (pos < 2) return 0;
++
++    switch (data[0]) {
++        case 'G':
++            load_globals(data+1, dsi, ctx);
++            break;
++        case 'M':
++            load_mode(data+1, dsi, ctx);
++            break;
++        case 'I':
++            load_init_seq(data+1, dsi, ctx);
++            break;
++        default:
++            dev_info(NULL, "Unhandled %s\n", data);
++    }
++
++    return 0;
++}
++
++int panel_description_foreach(struct mipi_dsi_device *dsi, struct generic_panel *ctx,
++        int (*handle_line)(char*, struct mipi_dsi_device*, struct generic_panel*));
++
++int panel_description_foreach(struct mipi_dsi_device *dsi, struct generic_panel *ctx,
++        int (*handle_line)(char*, struct mipi_dsi_device*, struct generic_panel*))
++{
++    struct device *dev = &dsi->dev;
++    const struct firmware *fw;
++    int ret;
++
++    if (strlen(descfile) > 0) {
++        ret = request_firmware(&fw, descfile, dev);
++        if (ret) {
++            dev_err(dev, "No config file found (error=%d)\n", ret);
++            return -1;
++        }
++
++        size_t pos = 0, size = fw->size;
++        char *data = (char *)fw->data;
++
++        while (pos < size) {
++            while ((pos < size) && (data[pos] != '\n')) pos++;
++
++            if (pos < size) pos++;
++            data[pos - 1] = 0;
++
++            handle_line(data, dsi, ctx);
++
++            data = &data[pos];
++            size = size - pos;
++            pos = 0;
++        }
++
++        release_firmware(fw);
++    } else {
++        //ret = of_drm_get_panel_orientation(dev->of_node, &ctx->orientation);
++        const char *line;
++        char * buf;
++        size_t linescnt, i;
++
++        linescnt = of_property_count_strings(dev->of_node, "panel_description");
++        if (linescnt < 1) {
++            dev_err(dev, "failed to read panel_description from device tree %ld\n", linescnt);
++            return -1;
++        }
++
++        for (i = 0; i < linescnt; i++) {
++            ret = of_property_read_string_index(dev->of_node, "panel_description", i, &line);
++            if (ret < 0) {
++                dev_err(dev, "failed to read panel_description[%ld] from device tree %d\n", i, ret);
++                return -1;
++            }
++            buf = kstrdup(line, GFP_KERNEL);
++            if (!buf) {
++                dev_err(dev, "kstrdup(of desc line) failed\n");
++                return -1;
++            }
++
++            dev_dbg(dev, "desc[%ld]: %s", i, line);
++            handle_line(buf, dsi, ctx);
++            kfree(buf);
++        }
++    }
++    return 0;
++}
++
++int load_panel_description(struct mipi_dsi_device *dsi, struct generic_panel *ctx) {
++    int ret;
++
++    ret = panel_description_foreach(dsi, ctx, &load_panel_description_line);
++    if (ret < 0) { return ret; }
++
++    // Reverse iseq
++    struct generic_panel_init_seq *rev = ctx->iseq, *fwd = NULL, *tmp = NULL;
++    while (rev) {
++        tmp = rev;
++        rev = tmp->link;
++        tmp->link = fwd;
++        fwd = tmp;
++    }
++    ctx->iseq = fwd;
++
++
++    return 0;
++}
++
++
++static inline struct generic_panel *panel_to_generic_panel(struct drm_panel *panel)
++{
++    return container_of(panel, struct generic_panel, panel);
++}
++
++static int generic_panel_init_sequence(struct generic_panel *ctx)
++{
++    struct mipi_dsi_device *dsi = to_mipi_dsi_device(ctx->dev);
++    struct device *dev = ctx->dev;
++    int ret;
++
++    struct generic_panel_init_seq *iseq = ctx->iseq;
++    while (iseq) {
++        if (iseq->read > 0) {
++            u8 readbuf[8];
++            if (iseq->read > 8) { iseq->read = 8; }
++            ret = mipi_dsi_generic_read(dsi, iseq->data, iseq->len, &readbuf[0], iseq->read);
++            if (ret < 0) {
++                dev_err(ctx->dev, "failed to read: %d\n", ret);
++            } else {
++                for (int i = 0; i < ret; i++) {
++                    dev_info(ctx->dev, "read[%d]: %02x\n", i, readbuf[i]);
++                }
++            }
++        } else if (iseq->dcs == DCS_PSEUDO_CMD_SEQ) {
++            ret = mipi_dsi_dcs_write_buffer(dsi, iseq->data, iseq->len);
++            dev_dbg(dev, "iseq 0x%px len=%d -> %d\n", (void*)iseq, iseq->len, ret);
++        } else {
++            ret = mipi_dsi_dcs_write(dsi, iseq->dcs, iseq->data, iseq->len);
++            dev_dbg(dev, "iseq %02x len=%d -> %d\n", iseq->dcs, iseq->len, ret);
++        }
++        if (iseq->wait) {
++            msleep(iseq->wait);
++        }
++        iseq = iseq->link;
++    }
++
++    dev_dbg(dev, "Panel init sequence done\n");
++
++    return 0;
++}
++
++static int generic_panel_unprepare(struct drm_panel *panel)
++{
++    struct generic_panel *ctx = panel_to_generic_panel(panel);
++    struct mipi_dsi_device *dsi = to_mipi_dsi_device(ctx->dev);
++    int ret;
++
++    if (!ctx->prepared)
++        return 0;
++
++    /* Both DCS writes below are best-effort: a failure must not abort the power-down */
++    ret = mipi_dsi_dcs_set_display_off(dsi);
++    if (ret < 0)
++        dev_err(ctx->dev, "failed to set display off: %d\n", ret);
++
++    ret = mipi_dsi_dcs_enter_sleep_mode(dsi);
++    if (ret < 0)
++        dev_err(ctx->dev, "failed to enter sleep mode: %d\n", ret);
++
++    if (ctx->enable_gpio) { gpiod_set_value_cansleep(ctx->enable_gpio, 0); }
++    gpiod_set_value_cansleep(ctx->reset_gpio, 1);
++
++    regulator_disable(ctx->iovcc);
++    regulator_disable(ctx->vdd);
++
++    ctx->prepared = false;
++
++    return 0;
++}
++
++static int generic_panel_prepare(struct drm_panel *panel)
++{
++    struct generic_panel *ctx = panel_to_generic_panel(panel);
++    struct mipi_dsi_device *dsi = to_mipi_dsi_device(ctx->dev);
++    int ret;
++
++    if (ctx->prepared) {
++        return 0;
++    }
++
++    ret = regulator_enable(ctx->vdd);
++    if (ret < 0) {
++        dev_err(ctx->dev, "Failed to enable vdd supply: %d\n", ret);
++        return ret;
++    }
++
++    ret = regulator_enable(ctx->iovcc);
++    if (ret < 0) {
++        dev_err(ctx->dev, "Failed to enable iovcc supply: %d\n", ret);
++        goto disable_vdd;
++    }
++
++    if (ctx->enable_gpio) { gpiod_set_value_cansleep(ctx->enable_gpio, 1); }
++    msleep(ctx->delays.prepare);
++
++    gpiod_set_value_cansleep(ctx->reset_gpio, 1);
++    msleep(ctx->delays.reset);
++    gpiod_set_value_cansleep(ctx->reset_gpio, 0);
++
++    msleep(ctx->delays.init);
++
++    ret = generic_panel_init_sequence(ctx);
++    if (ret < 0) {
++        dev_err(ctx->dev, "Panel init sequence failed: %d\n", ret);
++        goto disable_iovcc;
++    }
++
++    ret = mipi_dsi_dcs_set_display_on(dsi);
++    if (ret < 0) {
++        dev_err(ctx->dev, "Failed to set display on: %d\n", ret);
++        goto disable_iovcc;
++    }
++
++    ret = mipi_dsi_dcs_exit_sleep_mode(dsi);
++    if (ret < 0) {
++        dev_err(ctx->dev, "Failed to exit sleep mode: %d\n", ret);
++        goto disable_iovcc;
++    }
++
++    msleep(ctx->delays.enable);
++
++    //msleep(ctx->delays.ready);
++
++    ctx->prepared = true;
++
++    return 0;
++
++disable_iovcc:
++    regulator_disable(ctx->iovcc);
++disable_vdd:
++    regulator_disable(ctx->vdd);
++    return ret;
++}
++
++/* drm_display_mode template without clock as it is variable */
++static const struct drm_display_mode mode_template = { };
++
++
++static int generic_panel_get_modes(struct drm_panel *panel,
++                struct drm_connector *connector)
++{
++    struct generic_panel *ctx = panel_to_generic_panel(panel);
++    struct drm_display_mode mode_tmp;
++    struct drm_display_mode *mode;
++    struct generic_panel_mode *genmode = ctx->modes;
++
++    while (genmode) {
++        dev_dbg(ctx->dev, "gen mode %d %dx%d\n", genmode->clock, genmode->horizontal[1], genmode->vertical[1]);
++
++        mode_tmp = mode_template;
++
++        mode_tmp.clock          = genmode->clock;
++
++        mode_tmp.hdisplay       = genmode->horizontal[1];
++        mode_tmp.hsync_start    = mode_tmp.hdisplay + genmode->horizontal[2];
++        mode_tmp.hsync_end      = mode_tmp.hsync_start + genmode->horizontal[3];
++        mode_tmp.htotal         = mode_tmp.hsync_end + genmode->horizontal[4];
++
++        mode_tmp.vdisplay       = genmode->vertical[1];
++        mode_tmp.vsync_start    = mode_tmp.vdisplay + genmode->vertical[2];
++        mode_tmp.vsync_end      = mode_tmp.vsync_start + genmode->vertical[3];
++        mode_tmp.vtotal         = mode_tmp.vsync_end + genmode->vertical[4];
++
++        mode_tmp.width_mm       = ctx->size.width;
++        mode_tmp.height_mm      = ctx->size.height;
++
++        // All tested panels (R36s orig, new-3, new-4; rgb10s) either require no sync or work OK with it.
++        // So for now just always set no sync drm flags
++        // TODO: pass drm flags in mode line if some future panel requires that
++        mode_tmp.flags          = DRM_MODE_FLAG_NHSYNC | DRM_MODE_FLAG_NVSYNC;
++
++        mode = drm_mode_duplicate(connector->dev, &mode_tmp);
++        if (!mode) {
++            dev_err(ctx->dev, "Failed to add mode %u\n",
++                drm_mode_vrefresh(mode));
++            return -ENOMEM;
++        }
++        drm_mode_set_name(mode);
++
++        mode->type = DRM_MODE_TYPE_DRIVER;
++        if (genmode->is_default) { mode->type |= DRM_MODE_TYPE_PREFERRED; };
++
++        drm_mode_probed_add(connector, mode);
++
++        genmode = genmode->prev;
++    }
++
++    connector->display_info.width_mm = ctx->size.width;
++    connector->display_info.height_mm = ctx->size.height;
++
++
++    /*
++     * TODO: Remove once all drm drivers call
++     * drm_connector_set_orientation_from_panel()
++     */
++    drm_connector_set_panel_orientation(connector, ctx->orientation);
++
++    return 1;
++}
++
++static enum drm_panel_orientation generic_panel_get_orientation(struct drm_panel *panel)
++{
++    struct generic_panel *ctx = panel_to_generic_panel(panel);
++
++    return ctx->orientation;
++}
++
++static const struct drm_panel_funcs generic_panel_funcs = {
++    .unprepare  = generic_panel_unprepare,
++    .prepare    = generic_panel_prepare,
++    .get_modes  = generic_panel_get_modes,
++    .get_orientation = generic_panel_get_orientation,
++};
++
++static int generic_panel_probe(struct mipi_dsi_device *dsi)
++{
++    struct device *dev = &dsi->dev;
++    struct generic_panel *ctx;
++    int ret;
++
++    // Some defaults
++    dsi->lanes = 1;
++    dsi->format = MIPI_DSI_FMT_RGB888;
++    dsi->mode_flags = MIPI_DSI_MODE_VIDEO | MIPI_DSI_MODE_VIDEO_BURST |
++              MIPI_DSI_MODE_LPM | MIPI_DSI_MODE_NO_EOT_PACKET |
++              MIPI_DSI_CLOCK_NON_CONTINUOUS;
++
++#if (LINUX_VERSION_CODE < KERNEL_VERSION(7, 2, 0))
++    ctx = devm_kzalloc(dev, sizeof(*ctx), GFP_KERNEL);
++
++    mipi_dsi_set_drvdata(dsi, ctx);
++
++    ctx->dev = dev;
++
++    ret = load_panel_description(dsi, ctx);
++    if (ret < 0) {
++        dev_err(dev, "Failed to load panel description\n");
++        return ret;
++    }
++
++    mipi_dsi_set_drvdata(dsi, ctx);
++
++    dev_info(dev, "lanes %d, format %d, mode %lx\n", dsi->lanes, dsi->format, dsi->mode_flags);
++
++    drm_panel_init(&ctx->panel, &dsi->dev, &generic_panel_funcs,
++               DRM_MODE_CONNECTOR_DSI);
++#else
++    ctx = devm_drm_panel_alloc(&dsi->dev, __typeof(*ctx), panel,
++		    &generic_panel_funcs, DRM_MODE_CONNECTOR_DSI);
++
++    if (IS_ERR(ctx))
++        return PTR_ERR(ctx);
++
++    ret = load_panel_description(dsi, ctx);
++    if (ret < 0) {
++        dev_err(dev, "Failed to load panel description\n");
++        return ret;
++    }
++
++    mipi_dsi_set_drvdata(dsi, ctx);
++
++    ctx->dev = dev;
++    dev_info(dev, "lanes %d, format %d, mode %lx\n", dsi->lanes, dsi->format, dsi->mode_flags);
++#endif
++
++    if (!ctx)
++        return -ENOMEM;
++
++    ctx->enable_gpio = devm_gpiod_get_optional(dev, "enable", GPIOD_OUT_LOW);
++    if (IS_ERR(ctx->enable_gpio)) {
++        dev_err(dev, "cannot get enable gpio\n");
++	ctx->enable_gpio = NULL;
++    }
++
++    ctx->reset_gpio = devm_gpiod_get_optional(dev, "reset", GPIOD_OUT_LOW);
++    if (IS_ERR(ctx->reset_gpio)) {
++        dev_err(dev, "cannot get reset gpio\n");
++        return PTR_ERR(ctx->reset_gpio);
++    }
++
++    ctx->vdd = devm_regulator_get(dev, "vdd");
++    if (IS_ERR(ctx->vdd)) {
++        ret = PTR_ERR(ctx->vdd);
++        if (ret != -EPROBE_DEFER)
++            dev_err(dev, "Failed to request vdd regulator: %d\n", ret);
++        return ret;
++    }
++
++    ctx->iovcc = devm_regulator_get(dev, "iovcc");
++    if (IS_ERR(ctx->iovcc)) {
++        ret = PTR_ERR(ctx->iovcc);
++        if (ret != -EPROBE_DEFER)
++            dev_err(dev, "Failed to request iovcc regulator: %d\n", ret);
++        return ret;
++    }
++
++#if (LINUX_VERSION_CODE >= KERNEL_VERSION(7, 3, 0))
++    ret = drm_of_get_panel_orientation(dev->of_node, &ctx->orientation);
++#else
++    ret = of_drm_get_panel_orientation(dev->of_node, &ctx->orientation);
++#endif
++    if (ret < 0) {
++        dev_err(dev, "%pOF: failed to get orientation %d\n", dev->of_node, ret);
++        return ret;
++    }
++
++    ret = drm_panel_of_backlight(&ctx->panel);
++    if (ret)
++        return ret;
++
++    drm_panel_add(&ctx->panel);
++
++    ret = mipi_dsi_attach(dsi);
++    if (ret < 0) {
++        dev_err(dev, "mipi_dsi_attach failed: %d\n", ret);
++        drm_panel_remove(&ctx->panel);
++        return ret;
++    }
++
++    return 0;
++}
++
++static void generic_panel_shutdown(struct mipi_dsi_device *dsi)
++{
++    struct generic_panel *ctx = mipi_dsi_get_drvdata(dsi);
++
++    drm_panel_unprepare(&ctx->panel);
++
++    drm_panel_disable(&ctx->panel);
++}
++
++static void generic_panel_remove(struct mipi_dsi_device *dsi)
++{
++    struct generic_panel *ctx = mipi_dsi_get_drvdata(dsi);
++    int ret;
++
++    generic_panel_shutdown(dsi);
++
++    ret = mipi_dsi_detach(dsi);
++    if (ret < 0)
++        dev_err(&dsi->dev, "Failed to detach from DSI host: %d\n", ret);
++
++    drm_panel_remove(&ctx->panel);
++}
++
++static const struct of_device_id generic_panel_of_match[] = {
++    { .compatible = "rocknix,generic-dsi" },
++    { /* sentinel */ }
++};
++MODULE_DEVICE_TABLE(of, generic_panel_of_match);
++
++static struct mipi_dsi_driver generic_panel_driver = {
++    .driver = {
++        .name = DRIVER_NAME,
++        .of_match_table = generic_panel_of_match,
++    },
++    .probe  = generic_panel_probe,
++    .remove = generic_panel_remove,
++    .shutdown = generic_panel_shutdown,
++};
++module_mipi_dsi_driver(generic_panel_driver);
++
++MODULE_AUTHOR("Danil Zagoskin <z@gosk.in>");
++MODULE_DESCRIPTION("DRM driver for generic MIPI DSI panel");
++MODULE_LICENSE("GPL v2");
+--- a/drivers/input/joystick/adc-joystick.c
++++ b/drivers/input/joystick/adc-joystick.c
+@@ -4,6 +4,7 @@
+  * Copyright (c) 2019-2020 Artur Rojek <contact@artur-rojek.eu>
+  */
+ #include <linux/ctype.h>
++#include <linux/gpio/consumer.h>
+ #include <linux/input.h>
+ #include <linux/iio/iio.h>
+ #include <linux/iio/consumer.h>
+@@ -18,8 +19,15 @@
+ 	bool inverted;
+ };
+ 
++struct adc_joystick_button {
++	struct gpio_desc *gpio;
++	u32 code;
++};
++
+ struct adc_joystick {
+ 	struct input_dev *input;
++	struct adc_joystick_button *buttons;
++	unsigned int num_buttons;
+ 	struct iio_cb_buffer *buffer;
+ 	struct iio_channel *chans;
+ 	unsigned int num_chans;
+@@ -40,12 +48,18 @@
+ 	struct adc_joystick *joy = input_get_drvdata(input);
+ 	int i, val, ret;
+ 
++	for (i = 0; i < joy->num_buttons; i++) {
++		val = gpiod_get_value_cansleep(joy->buttons[i].gpio);
++		if (val >= 0)
++			input_report_key(input, joy->buttons[i].code, val);
++	}
++
+ 	for (i = 0; i < joy->num_chans; i++) {
+ 		ret = iio_read_channel_raw(&joy->chans[i], &val);
+ 		if (ret < 0)
+-			return;
++			break;
+ 		if (joy->axes[i].inverted)
+-			val = adc_joystick_invert(input, i, val);
++			val = adc_joystick_invert(input, joy->axes[i].code, val);
+ 		input_report_abs(input, joy->axes[i].code, val);
+ 	}
+ 	input_sync(input);
+@@ -95,7 +109,7 @@
+ 		else
+ 			val &= GENMASK(msb, 0);
+ 		if (joy->axes[i].inverted)
+-			val = adc_joystick_invert(joy->input, i, val);
++			val = adc_joystick_invert(joy->input, joy->axes[i].code, val);
+ 		input_report_abs(joy->input, joy->axes[i].code, val);
+ 	}
+ 
+@@ -193,6 +207,43 @@
+ 	return 0;
+ }
+ 
++static int adc_joystick_set_buttons(struct device *dev, struct adc_joystick *joy)
++{
++	struct fwnode_handle *node, *child;
++	unsigned int count;
++	int error = 0;
++
++	node = fwnode_find_reference(dev_fwnode(dev), "tinyhat,buttons", 0);
++	if (IS_ERR(node))
++		return 0;
++
++	count = fwnode_get_child_node_count(node);
++	joy->buttons = devm_kcalloc(dev, count, sizeof(*joy->buttons), GFP_KERNEL);
++	if (!joy->buttons) {
++		fwnode_handle_put(node);
++		return -ENOMEM;
++	}
++
++	fwnode_for_each_child_node(node, child) {
++		struct adc_joystick_button *button = &joy->buttons[joy->num_buttons];
++
++		error = fwnode_property_read_u32(child, "linux,code", &button->code);
++		if (error)
++			break;
++		button->gpio = devm_fwnode_gpiod_get(dev, child, NULL, GPIOD_IN,
++						     fwnode_get_name(child));
++		error = PTR_ERR_OR_ZERO(button->gpio);
++		if (error)
++			break;
++		input_set_capability(joy->input, EV_KEY, button->code);
++		joy->num_buttons++;
++	}
++	if (error)
++		fwnode_handle_put(child);
++	fwnode_handle_put(node);
++
++	return error ? dev_err_probe(dev, error, "Unable to set up the buttons\n") : 0;
++}
+ 
+ static int adc_joystick_count_channels(struct device *dev,
+ 				       const struct iio_channel *chans,
+@@ -278,6 +329,10 @@
+ 	if (error)
+ 		return error;
+ 
++	error = adc_joystick_set_buttons(dev, joy);
++	if (error)
++		return error;
++
+ 	if (poll_interval != 0) {
+ 		input_setup_polling(input, adc_joystick_poll);
+ 		input_set_poll_interval(input, poll_interval);

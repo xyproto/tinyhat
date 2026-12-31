@@ -1,8 +1,8 @@
-pkgname = linux-tinyhat-rg351v
-_variant = rg351v
+pkgname = linux-tinyhat-rk3326
+_variant = rk3326
 source $here/kernel.tsh
-pkgrel = 18
-pkgdesc = 'The Tiny Hat Linux kernel for the Anbernic RG351V, RG351P and RG351M handhelds, its modules and the xpadneo driver'
+pkgrel = 19
+pkgdesc = 'The Tiny Hat Linux kernel for handhelds with the RK3326 chip, its modules and the xpadneo driver'
 arch = aarch64
 url = https://www.kernel.org/
 license = GPL-2.0-only
@@ -14,7 +14,7 @@ source = (
     "xpadneo-$_xpadneo.tar.gz::https://github.com/atar-axis/xpadneo/archive/refs/tags/v$_xpadneo.tar.gz"
     common.fragment
     arm64.fragment
-    rg351v.fragment
+    rk3326.fragment
     nopciewifi.fragment
     guru-meditation-panic.patch
     scheduler-latency.patch
@@ -26,6 +26,7 @@ source = (
     wifi-keep-waiting-for-busy-access-point.patch
     battery-and-second-sd-slot.patch
     tristate-led.patch
+    more-rk3326-handhelds.patch
     slab_tiny.fragment
     kcheck.py
 )
@@ -34,7 +35,7 @@ sha256sums = (
     084c1ef57b4567c54cb4e4c01c9ae47b180c59a001457ad1e0ed574fdd09b59b
     4d2defbb1a1f8ea9124f59cb4e34a78421c8909b3aa0679f6712dc48d7ffe6a2
     c4f09590055aa08acac77a83c647bc8bcc06de75873318300f9400c0743d7b9b
-    f15374565e9a52c7d052da5e6fa800c35319c05a69406bb3155e6408e8ad7749
+    d1ca580ddec31786a27dec142a23b08a7e154614b5c83b16f9f4cbaa61fd578e
     e9a6bcf46ee15402555c971bd3fda33e0bfaffcb078068f7ff8705dbe4ed958b
     7fc8ede9d5b9b8c69683a2ce8f952b4d87c3018a701acf2a7f709108d96d5b98
     1c5c8d973ac13445076b0a47db6e28111de7de3e8fb3f6dd8a67547b8abcb717
@@ -46,17 +47,19 @@ sha256sums = (
     78f180d5e23e80f59af154b24fd0f0b8e8324b36a399c1c0087de9e0065547bb
     2eeae5fe232cc23869915bc33cd498ff576b595a974e53be098d7927cd3977ea
     32b56cbb5533768e43917ce0a03027d5cdeaa44068fb119d8e8cd18c304598fd
+    b035f6e7fb1db2dca0f29b420eb96bb00ed2968ddb3dc1c90238d2380ca3f80a
     fdf0ad43ded0e3e12875172d69058d7b46df28ccf5c100655a50e51464a34878
     32c42d976b23768445c9d05f7826dd8ac9d31ff1275881206d5416bfd56d636a
 )
 
 _dtbs {
-    printf 'rockchip/%s.dtb\n' rk3326-anbernic-rg351v rk3326-anbernic-rg351m
+    printf 'rockchip/rk3326-%s.dtb\n' anbernic-rg351m anbernic-rg351v gameconsole-r36s gameforce-chi odroid-go2 odroid-go2-v11 odroid-go3
+    printf 'rockchip/rk3326-screen-%s.dtbo\n' r36s-0 r36s-1 r36s-2 r36s-3 r36s-4 r36s-4-v22 rg351mp
 }
 
 prepare {
     cd linux-$_kver
-    for p in guru-meditation-panic scheduler-latency stop-idle-kswapd slab-tiny-boot-param slab-tiny-keep-reclaimable mglru-folio-refs wifi-keep-waiting-for-busy-access-point battery-and-second-sd-slot tristate-led {
+    for p in guru-meditation-panic scheduler-latency stop-idle-kswapd slab-tiny-boot-param slab-tiny-keep-reclaimable mglru-folio-refs wifi-keep-waiting-for-busy-access-point battery-and-second-sd-slot tristate-led more-rk3326-handhelds {
         patch -Np1 -i ../$p.patch
     }
 }

@@ -9,17 +9,19 @@ out=$1
 initrd=$2
 rootimg=$3
 kernel=$4
-dtb=$5
 work=$top/build/img/$(basename "$out" .img)
 boot_mib=64
 lead_mib=16
 pkg() { python3 "$top/scripts/pkg.py" repofile "$top/build/repo" aarch64 "$1"; }
 rm -rf "$work"
-mkdir -p "$work/root/tinyhat" "$work/boot/extlinux" "$work/u-boot"
-bsdtar -xf "$(pkg u-boot-rg351v)" -C "$work/u-boot" usr/lib/u-boot/rg351v/u-boot-rockchip.bin
+mkdir -p "$work/root/tinyhat" "$work/boot/extlinux" "$work/boot/screens" "$work/u-boot"
+bsdtar -xf "$(pkg u-boot-rk3326)" -C "$work/u-boot" usr/lib/u-boot/rk3326/u-boot-rockchip.bin
 cp "$kernel" "$work/boot/Image"
-cp "$kernel.dtbs/$dtb" "$work/boot/"
-sed "s|@DTB@|$dtb|" "$top/config/rockchip/extlinux.conf" > "$work/boot/extlinux/extlinux.conf"
+cp "$kernel.dtbs/"rk3326-*.dtb "$work/boot/"
+for screen in "$kernel.dtbs/"rk3326-screen-*.dtbo; do
+  cp "$screen" "$work/boot/screens/${screen##*/rk3326-screen-}"
+done
+cp "$top/config/rockchip/extlinux.conf" "$work/boot/extlinux/"
 cp "$initrd" "$work/boot/initramfs.img"
 cp "$rootimg" "$work/root/tinyhat/root.sfs"
 find "$work" -exec touch -h -d "@$SOURCE_DATE_EPOCH" {} +
@@ -27,7 +29,7 @@ find "$work" -exec touch -h -d "@$SOURCE_DATE_EPOCH" {} +
 rm -f "$out.tmp"
 "$top/scripts/mkdisk.sh" "$out.tmp" "$work/root" "$work/boot.img" c "$boot_mib" \
   "" "" "$lead_mib" first
-uboot=$work/u-boot/usr/lib/u-boot/rg351v/u-boot-rockchip.bin
+uboot=$work/u-boot/usr/lib/u-boot/rk3326/u-boot-rockchip.bin
 [ "$(stat -c %s "$uboot")" -le $((lead_mib * 1048576 - 32768)) ] || { echo "mkimg-rockchip.sh: U-Boot does not fit before the first partition" >&2; exit 1; }
 dd if="$uboot" of="$out.tmp" bs=512 seek=64 conv=notrunc status=none
 mv "$out.tmp" "$out"

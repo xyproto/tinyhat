@@ -839,9 +839,9 @@ def images_ninja(groups):
             cmd = f"TINYHAT_VERSION=\"$version\" scripts/mkimg-rpi.sh {img}.img build/initramfs-aarch64.img {rootimg} {kernel}"
         elif "rockchip" in p["boot"]:
             deps = (f"{kernel} build/initramfs-aarch64.img {rootimg} build/.buildroot-x86_64 "
-                    f"build/pkg/x86_64/mtools build/pkg/aarch64/u-boot-rg351v build/version build/platform-{name}.toml scripts/mkimg-rockchip.sh "
+                    f"build/pkg/x86_64/mtools build/pkg/aarch64/u-boot-rk3326 build/version build/platform-{name}.toml scripts/mkimg-rockchip.sh "
                     f"scripts/mkbootfat.sh scripts/mkdisk.sh scripts/xfsnormalize.py config/rockchip/extlinux.conf")
-            cmd = f"TINYHAT_VERSION=\"$version\" scripts/mkimg-rockchip.sh {img}.img build/initramfs-aarch64.img {rootimg} {kernel} {p['dtb']}"
+            cmd = f"TINYHAT_VERSION=\"$version\" scripts/mkimg-rockchip.sh {img}.img build/initramfs-aarch64.img {rootimg} {kernel}"
         else:
             deps = (f"{kernel} build/initramfs-aarch64.img {rootimg} build/.buildroot-aarch64 "
                     "build/.buildroot-x86_64 build/pkg/x86_64/mtools build/pkg/aarch64/grub "

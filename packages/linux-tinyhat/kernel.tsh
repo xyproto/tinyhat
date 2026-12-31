@@ -34,7 +34,7 @@ _kcflags {
         aarch64-rpi5 {
             echo -mcpu=cortex-a76
         }
-        aarch64-rg351v {
+        aarch64-rk3326 {
             echo -mcpu=cortex-a35
         }
     }
@@ -93,9 +93,6 @@ _dtbs {
         rpi5 {
             printf 'broadcom/%s.dtb\n' bcm2712-rpi-5-b bcm2712-d-rpi-5-b
         }
-        rg351v {
-            echo rockchip/rk3326-anbernic-rg351v.dtb
-        }
     }
 }
 
@@ -144,7 +141,7 @@ build {
             } else {
                 frags += ../$_variant.fragment
             }
-            if contains -- $_variant rpi3 rpi4 rg351v {
+            if contains -- $_variant rpi3 rpi4 rk3326 {
                 frags += ../nopciewifi.fragment
             }
             targets = Image modules $(_dtbs)

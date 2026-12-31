@@ -4,7 +4,7 @@
 
 This is a Linux distro based on Arch Linux, archlinux32 and Arch Linux ARM, with a few custom packages on top.
 
-Tiny Hat uses only 50 to 92 MiB of RAM after booting (50 for `i686`, 63 for `i486`, 77 for `x86_64` and 92 for `rg351v`, with a terminal and `htop` running), and can be booted from a >= 1GB USB stick.
+Tiny Hat uses only 50 to 92 MiB of RAM after booting (50 for `i686`, 63 for `i486`, 77 for `x86_64` and 92 for the Anbernic RG351V, with a terminal and `htop` running), and can be booted from a >= 1GB USB stick.
 
 It comes with a few small games, an easy way to install and run more games and several example programs for getting into retro game development.
 
@@ -42,11 +42,12 @@ The supported platforms right now are:
 * `rpi3` (Raspberry Pi 3, 3A+ and 3B+)
 * `rpi4` (Raspberry Pi 4 and 400)
 * `rpi5` (Raspberry Pi 5)
-* `rg351v` (Anbernic RG351V)
+* `rk3326` (Anbernic RG351V)
 
-And this one is newly added / experimental, and needs more testing:
+And these are newly added / experimental, and need more testing:
 
 * `gpi1` (Raspberry Pi Zero 2 W in a Retroflag GPi Case 1)
+* `rk3326` on the Anbernic RG351P, RG351M and RG351MP, R36S, ODROID-GO Advance, ODROID-GO Super and GameForce Chi. The model is detected when it starts. If the screen stays black on an R36S or RG351MP, copy one of the files in `screens` on the SD card to `screen.dtbo` next to that folder and try again.
 
 ### Screenshots
 
@@ -113,7 +114,7 @@ Building needs an Arch Linux host with `base` and `base-devel`. The other build 
 that the build sets up from prebuilt Arch Linux packages. `make` checks for the packages below and names any that are
 missing.
 
-For `make i486`, `make i686`, `make x86_64`, `make x86_64_v3`, `make aarch64`, `make rpi3`, `make gpi1`, `make rpi4`, `make rpi5` and `make rg351v`:
+For `make i486`, `make i686`, `make x86_64`, `make x86_64_v3`, `make aarch64`, `make rpi3`, `make gpi1`, `make rpi4`, `make rpi5` and `make rk3326`:
 
     bash bubblewrap cpio git ninja python rust
 
@@ -153,7 +154,7 @@ For `make autoupdate`, these packages are needed along with `git` and `python`:
 
 * Just plop the USB drive into the x86 computer you wish to boot and turn on the computer.
 * The `.iso` file can be burned to a CD, or used in a virtual machine.
-* For a Raspberry Pi or RG351V, write `tinyhat-rpi3-1.0.14.img.gz`, `tinyhat-gpi1-1.0.14.img.gz`, `tinyhat-rpi4-1.0.14.img.gz`, `tinyhat-rpi5-1.0.14.img.gz` or `tinyhat-rg351v-1.0.14.img.gz` to an SD card instead (unpacked, as above, or with Raspberry Pi Imager, which unpacks it by itself), and plop that in. `tinyhat-aarch64-1.0.14.img.gz` is for other 64-bit ARM computers with UEFI.
+* For a Raspberry Pi or a handheld, write `tinyhat-rpi3-1.0.14.img.gz`, `tinyhat-gpi1-1.0.14.img.gz`, `tinyhat-rpi4-1.0.14.img.gz`, `tinyhat-rpi5-1.0.14.img.gz` or `tinyhat-rg351v-1.0.14.img.gz` to an SD card instead (unpacked, as above, or with Raspberry Pi Imager, which unpacks it by itself), and plop that in. `tinyhat-aarch64-1.0.14.img.gz` is for other 64-bit ARM computers with UEFI.
 * If needed, press F10, Del or F2 repeatedly at boot to get into the BIOS, where it is possible to select that the system should boot from the USB drive before the harddrive.
 
 ### Tooling
@@ -163,7 +164,7 @@ This `README.md` file, design choices and package selection is human made. AI to
 ### Upgrading
 
 * Currently, the best way to upgrade Tiny Hat is to backup files and then place the latest version on a memory stick or SD card.
-* Upgrading with `pacman` on x86_64, aarch64, rpi3, gpi1, rpi4, rpi5 and rg351v should work.
+* Upgrading with `pacman` on x86_64, aarch64, rpi3, gpi1, rpi4, rpi5 and rk3326 should work.
 * `i486`, `i686` and `x86_64_v3` may rely more on building packages from source, since there are no up to date Arch Linux package repositories for these (archlinux32 requires SSE and some of the packages are out of date).
 * It should also be possible to select "Upgrade Tiny Hat to main" from the menu, but this feature is experimental.
 
