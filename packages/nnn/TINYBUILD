@@ -1,0 +1,30 @@
+pkgname = nnn
+pkgver = 5.3
+pkgrel = 2
+pkgdesc = 'Terminal file manager'
+arch = i486 i686 x86_64 x86_64_v3 aarch64
+url = https://github.com/jarun/nnn
+nvchecker = source=github github=jarun/nnn prefix=v use_max_tag=true
+license = BSD-2-Clause
+depends = glibc ncurses readline
+source = (
+    "nnn-$pkgver.tar.gz::https://github.com/jarun/nnn/archive/refs/tags/v$pkgver.tar.gz"
+    open-text-files-in-editor.patch
+)
+sha256sums = (
+    79ee69f3ced7c0778d207df76b4d4d680636975ccda002eeb19d0917fcba3d36
+    0e18b7ed18e315b681f54f9d411b9a6e303b8b1bc8c67664bc720e81c7306e2d
+)
+
+prepare {
+    patch -d nnn-$pkgver -Np1 -i $srcdir/open-text-files-in-editor.patch
+}
+
+build {
+    make -C nnn-$pkgver
+}
+
+package {
+    make -C nnn-$pkgver DESTDIR=$pkgdir PREFIX=/usr install
+    install -Dm644 nnn-$pkgver/LICENSE -t $pkgdir/usr/share/licenses/nnn/
+}

@@ -1,0 +1,11 @@
+--- a/src/nnn.c
++++ b/src/nnn.c
+@@ -10601,6 +10601,8 @@
+ 	/* An all-CLI opener overrides option -e) */
+ 	if (cfg.cliopener)
+ 		cfg.useeditor = 0;
++	else if (xgetenv(envs[ENV_VISUAL], NULL) || xgetenv(envs[ENV_EDITOR], NULL))
++		cfg.useeditor = 1;
+ 
+ 	/* Get VISUAL/EDITOR */
+ 	enveditor = xgetenv(envs[ENV_EDITOR], utils[UTIL_VI]);
