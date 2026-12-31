@@ -1,21 +1,26 @@
 ## Plans
 
-### For 1.0.15
+### For 1.0.16
 
-- [ ] Make it smoother and quicker to set up Wi-Fi, then download and play a DOS game like Keen 1 or Gods, on the RG351V, and give the user more control.
+- [ ] Add a `h700` edition for the Anbernic RG35XX Plus, H, SP and 2024.
+- [ ] Write a simpler gamepad test application.
+
+### For 1.0.17
+
+- [ ] Add support for Tinyverse, for sharing pixel art, music and gemini:// posts.
+- [ ] Make the boot and shutdown animations configurable and shareable.
 
 ### For a future release
 
-- [ ] Write a gamepad test application.
-- [ ] Write a graphical Wi-Fi application, or find a good one.
 - [ ] Write a tutorial for each platform, including music and graphics.
-- [ ] Add a `rk3566` edition for the Anbernic RG353, RG503 and RG ARC.
+- [ ] Add a `h618` edition for the Orange Pi Zero 2, Zero 2W and Zero 3.
 - [ ] Support multiple languages and character sets.
-- [ ] Make the boot and shutdown animation programs configurable and shareable.
-- [ ] Let the desktop colors be configurable, including the window tab.
-- [ ] Add support for Tinyverse, for sharing pixel art, music and gemini:// posts.
+
+### Related applications
+
+- [ ] Make `tinywin16` more capable.
+- [ ] Make `tinysurf` more capable.
 
 ### Maybe
 
-- [ ] Move all Tiny Hat utilities to their own repositories.
-- [ ] Make the Tiny Hat desktop installable on Arch Linux.
+- [ ] Make the Tiny Hat desktop installable on Arch Linux too.
