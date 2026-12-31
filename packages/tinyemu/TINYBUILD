@@ -1,0 +1,33 @@
+pkgname = tinyemu
+_tiny386 = 10003c36b948662e5851cff5ca448aaeea78c207
+pkgver = 0.0.1
+pkgrel = 2
+pkgdesc = 'Runs text mode DOS programs in the terminal'
+arch = i486 i686 x86_64 x86_64_v3 aarch64
+url = https://github.com/xyproto/tinyemu
+nvchecker = source=github github=xyproto/tinyemu prefix=v use_max_tag=true
+license = GPL-2.0-or-later BSD-3-Clause
+depends = glibc
+provides = emu2
+conflicts = emu2
+source = (
+    "tinyemu-$pkgver.tar.gz::https://github.com/xyproto/tinyemu/archive/refs/tags/v$pkgver.tar.gz"
+    "tiny386-$_tiny386.tar.gz::https://github.com/hchunhui/tiny386/archive/$_tiny386.tar.gz"
+)
+sha256sums = (
+    4b8b23d2b165e03867fec8bf5e1b40078aeaf818c32f9aa1de48b746bc927d4f
+    201a6bada66bb2e52256cdb89e76f4372d877b53835d1e2afa02e5a609d4b900
+)
+
+build {
+    test $CARCH = i486 && local export CFLAGS = $CFLAGS -O3
+    make -C tinyemu-$pkgver CC="$CC" TINY386="$srcdir/tiny386-$_tiny386"
+}
+
+package {
+    install -Dm755 tinyemu-$pkgver/tinyemu -t $pkgdir/usr/bin/
+    ln -s tinyemu $pkgdir/usr/bin/emu2
+    ln -s tinyemu $pkgdir/usr/bin/trun
+    install -Dm644 tinyemu-$pkgver/LICENSE -t $pkgdir/usr/share/licenses/$pkgname/
+    install -Dm644 tiny386-$_tiny386/LICENSE $pkgdir/usr/share/licenses/$pkgname/LICENSE.tiny386
+}
