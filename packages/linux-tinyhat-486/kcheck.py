@@ -1,1 +1,1 @@
-../linux-tinyhat-nosse/kcheck.py
+../linux-tinyhat/kcheck.py

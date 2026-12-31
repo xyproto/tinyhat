@@ -1,0 +1,14 @@
+--- a/arch/x86/boot/video.c
++++ b/arch/x86/boot/video.c
+@@ -331,6 +331,11 @@
+ 		if (!set_mode(mode))
+ 			break;
+ 
++		if (mode >= VIDEO_FIRST_VESA && mode < VIDEO_FIRST_V7) {
++			mode = VIDEO_FIRST_BIOS + 0x13;
++			continue;
++		}
++
+ 		printf("Undefined video mode number: %x\n", mode);
+ 		mode = ASK_VGA;
+ 	}
