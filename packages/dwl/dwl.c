@@ -205,7 +205,7 @@ typedef struct {
 	unsigned int bw;
 	uint32_t tags;
 	int isfloating, isurgent, isfullscreen, isminimized, desktophidden, wasfullscreen;
-	int rulesize, ownsize;
+	int rulesize, ownsize, smallfull;
 	struct wlr_box presnap, startgeom;
 	int issnapped, ismaximized, maxfloating, isrulefloat, nofocus;
 	long long closeasked;
@@ -573,7 +573,8 @@ static void tag(const Arg *arg);
 static void tagmon(const Arg *arg);
 static void tile(Monitor *m);
 static void togglebar(const Arg *arg);
-static void togglehatcolor(const Arg *arg);
+static int loadtick(void *data);
+static void togglehatload(const Arg *arg);
 static void togglefloating(const Arg *arg);
 static int cursoroutside;
 static int stickgone;
@@ -616,7 +617,9 @@ static void *exclusive_focus;
 static Client *focused_client;
 static struct wl_display *dpy;
 static struct wl_event_loop *event_loop;
-static int cyanhat;
+static int hatload;
+static double loadlevel, loadtarget, loadphase;
+static struct wl_event_source *loadtimer;
 static int hatframe, launchframe, launchpressed = -1, iconwhite, iconlift, heartlogo, logoflip;
 static struct wl_event_source *hattimer, *launchtimer, *menutimer, *shaketimer;
 static Monitor *shakemon;
@@ -794,6 +797,7 @@ typedef struct {
 	int size;
 	int nofocus;
 	int ownsize;
+	int smallfull;
 } ConfRule;
 
 typedef struct {
@@ -813,7 +817,7 @@ typedef struct {
 	struct wl_listener destroy;
 	struct wl_listener key;
 	struct wl_list link;
-	int letters, arrows;
+	int letters, arrows, controller;
 } MemberKb;
 
 typedef struct {
@@ -860,17 +864,24 @@ static struct wl_event_source *onetagtimer;
 static void handheldupdate(void);
 static void writestate(const char *name, const char *text);
 static int onetagupdate(void *data);
+static void onetagcheck(void);
 static int padbuttons(const char *namepath);
 static int padcheck(void);
 static void padinit(void);
 static void inputseen(int kind);
 
 static int
+hasletters(MemberKb *m)
+{
+	return m->letters && !(m->controller && npads > 0);
+}
+
+static int
 kbletters(void)
 {
 	MemberKb *m;
 	wl_list_for_each(m, &memberkbs, link)
-		if (m->letters)
+		if (hasletters(m))
 			return 1;
 	return 0;
 }
@@ -880,7 +891,7 @@ havekeypad(void)
 {
 	MemberKb *m;
 	wl_list_for_each(m, &memberkbs, link)
-		if (m->arrows && !m->letters)
+		if (m->arrows && !hasletters(m))
 			return 1;
 	return 0;
 }
@@ -1332,7 +1343,7 @@ confparse(Conf *c, const char *path, char *err, size_t errlen)
 	confint(&c->dwt, r.toptab, "touchpad.disable_while_typing");
 	list = toml_get(r.toptab, "rule");
 	for (int i = 0; list.type == TOML_ARRAY && i < list.u.arr.size; i++) {
-		toml_datum_t t = list.u.arr.elem[i], fl, dk, sz, fo, os;
+		toml_datum_t t = list.u.arr.elem[i], fl, dk, sz, fo, os, sf;
 		ConfRule *nr;
 		if (t.type != TOML_TABLE)
 			continue;
@@ -1346,6 +1357,8 @@ confparse(Conf *c, const char *path, char *err, size_t errlen)
 		fo = toml_get(t, "focus");
 		os = toml_get(t, "own_size");
 		nr->ownsize = os.type == TOML_BOOLEAN && os.u.boolean;
+		sf = toml_get(t, "small_screen_fullscreen");
+		nr->smallfull = sf.type == TOML_BOOLEAN && sf.u.boolean;
 		nr->nofocus = fo.type == TOML_BOOLEAN && !fo.u.boolean;
 		nr->isfloating = fl.type == TOML_BOOLEAN ? fl.u.boolean : 0;
 		nr->tags = dk.type == TOML_INT64 && dk.u.int64 > 0 ? 1u << (dk.u.int64 - 1) : 0;
@@ -2002,7 +2015,8 @@ confinit(void)
 	confdef.delay = repeat_delay;
 	infoicon = stateread("info-icon", 1);
 	swapab = stateread("swap-ab", 0);
-	cyanhat = stateread("cyan-hat", 0);
+	if ((hatload = stateread("hat-load", 0)))
+		loadtick(NULL);
 	bgstate(path, sizeof(path));
 	if ((f = fopen(path, "r"))) {
 		if (fscanf(f, "%d", &bgindex) != 1)
@@ -2056,6 +2070,7 @@ handheldupdate(void)
 	if (k != letters) {
 		letters = k;
 		writestate("keyboard", k ? "1\n" : "0\n");
+		onetagcheck();
 	}
 	if (h == handheld)
 		return;
@@ -2270,6 +2285,7 @@ applyrules(Client *c)
 			if (conf.rules[i].size)
 				c->rulesize = conf.rules[i].size;
 			c->ownsize |= conf.rules[i].ownsize;
+			c->smallfull |= conf.rules[i].smallfull;
 			nofocus |= conf.rules[i].nofocus;
 		}
 	}
@@ -2776,6 +2792,12 @@ hatrelease(void *data)
 	return 0;
 }
 
+static int
+barvisible(Monitor *m)
+{
+	return m->wlr_output->enabled && m->scene_buffer->node.enabled && !m->fullscreen_bg->node.enabled;
+}
+
 static Monitor *
 hathover(void)
 {
@@ -2783,8 +2805,7 @@ hathover(void)
 	if (locked || stickgone || cursor_mode != CurNormal)
 		return NULL;
 	wl_list_for_each(m, &mons, link)
-		if (m->wlr_output->enabled && m->scene_buffer->node.enabled && !m->fullscreen_bg->node.enabled
-				&& cursor->x >= m->m.x && (cursor->x - m->m.x) * m->wlr_output->scale < MENUW(m)
+		if (barvisible(m) && cursor->x >= m->m.x && (cursor->x - m->m.x) * m->wlr_output->scale < MENUW(m)
 				&& cursor->y >= m->m.y + (topbar ? 0 : m->m.height - m->b.real_height)
 				&& cursor->y < m->m.y + (topbar ? m->b.real_height : m->m.height))
 			return m;
@@ -2812,6 +2833,94 @@ shakeoffset(Monitor *m, int size, int *x, int *y)
 	*x = (int)lround(amp * ((1 - 0.4 * chaos) * sin(ms * 0.045) + 0.4 * chaos * sin(ms * 0.0973)));
 	*y = (int)lround(amp * 0.7 * ((1 - 0.4 * chaos) * sin(ms * 0.071) + 0.4 * chaos * sin(ms * 0.1237)));
 	return chaos;
+}
+
+static double
+loadoffset(Monitor *m, int size, int *x, int *y)
+{
+	double amp;
+	if (!hatload || loadlevel <= 0 || hatframe || (m == shakemon && shakestart))
+		return 0;
+	amp = MAX(0.6, size * 0.22 * loadlevel);
+	*x = (int)lround(amp * sin(loadphase));
+	*y = (int)lround(amp * 0.6 * sin(loadphase * 1.58));
+	return loadlevel;
+}
+
+static double
+systemload(void)
+{
+	static unsigned long long oldbusy, oldtotal, oldidle, oldwait;
+	static double oldms, oldown;
+	unsigned long long v[8] = {0}, busy, total, wait = 0;
+	double ms = nowms(), dt = ms - oldms, own, cpu = 0, io = 0, ticks = sysconf(_SC_CLK_TCK);
+	struct rusage ru;
+	FILE *f;
+
+	if (!(f = fopen("/proc/stat", "r")))
+		return 0;
+	if (fscanf(f, "cpu %llu %llu %llu %llu %llu %llu %llu %llu", v, v + 1, v + 2, v + 3, v + 4, v + 5, v + 6, v + 7) < 4) {
+		fclose(f);
+		return 0;
+	}
+	fclose(f);
+	busy = v[0] + v[1] + v[2] + v[5] + v[6] + v[7];
+	total = busy + v[3] + v[4];
+	if ((f = fopen("/proc/pressure/io", "r"))) {
+		if (fscanf(f, "some avg10=%*f avg60=%*f avg300=%*f total=%llu", &wait) != 1)
+			wait = 0;
+		fclose(f);
+	}
+	getrusage(RUSAGE_SELF, &ru);
+	own = (ru.ru_utime.tv_sec + ru.ru_stime.tv_sec) * ticks + (ru.ru_utime.tv_usec + ru.ru_stime.tv_usec) * ticks / 1e6;
+	if (oldms > 0 && dt > 0 && dt < 5000 && total > oldtotal) {
+		cpu = (busy - oldbusy - (own - oldown)) / (total - oldtotal);
+		io = wait ? (wait - oldwait) / (dt * 1000) : (double)(v[4] - MIN(v[4], oldidle)) / (total - oldtotal);
+	}
+	oldbusy = busy;
+	oldtotal = total;
+	oldidle = v[4];
+	oldwait = wait;
+	oldms = ms;
+	oldown = own;
+	return MIN(1, MAX(0, MAX(cpu, io)));
+}
+
+static int
+loadtick(void *data)
+{
+	static double sampled;
+	double ms = nowms();
+	int visible = 0, step = gpuslow ? 90 : 50;
+	Monitor *m;
+
+	if (!hatload || (!loadtimer && !(loadtimer = wl_event_loop_add_timer(event_loop, loadtick, NULL))))
+		return 0;
+	wl_list_for_each(m, &mons, link)
+		visible |= barvisible(m);
+	if (!visible || locked || stickgone) {
+		loadlevel = loadtarget = 0;
+		wl_event_source_timer_update(loadtimer, 1000);
+		return 0;
+	}
+	if (ms - sampled >= 500) {
+		double load = systemload();
+		loadtarget = load < (loadtarget > 0 ? 0.05 : 0.08) ? 0 : sqrt(load);
+		sampled = ms;
+	}
+	if (loadlevel <= 0 && loadtarget <= 0) {
+		wl_event_source_timer_update(loadtimer, 500);
+		return 0;
+	}
+	loadlevel += (loadtarget - loadlevel) * step / 600.0;
+	if (loadtarget <= 0 && loadlevel < 0.08)
+		loadlevel = 0;
+	loadphase = fmod(loadphase + step / 1000.0 * (5 + 22 * loadlevel), 200 * M_PI);
+	wl_list_for_each(m, &mons, link)
+		if (barvisible(m))
+			drawbar(m);
+	wl_event_source_timer_update(loadtimer, step);
+	return 0;
 }
 
 static int
@@ -3571,7 +3680,9 @@ createkeyboard(struct wlr_keyboard *keyboard)
 		m->letters = libinput_device_keyboard_has_key(dev, KEY_A) > 0 && libinput_device_keyboard_has_key(dev, KEY_Z) > 0;
 		m->arrows = libinput_device_keyboard_has_key(dev, KEY_UP) > 0 && libinput_device_keyboard_has_key(dev, KEY_DOWN) > 0
 			&& libinput_device_keyboard_has_key(dev, KEY_LEFT) > 0 && libinput_device_keyboard_has_key(dev, KEY_RIGHT) > 0;
-		if (m->arrows && !m->letters) {
+		const char *name = libinput_device_get_name(dev);
+		m->controller = strstr(name, "Controller") || strstr(name, "Gamepad") || strstr(name, "Joystick");
+		if (m->arrows && (!m->letters || m->controller)) {
 			int keys = 0;
 			for (int code = 1; code <= KEY_MAX && keys <= 64; code++)
 				keys += libinput_device_keyboard_has_key(dev, code) > 0;
@@ -4180,7 +4291,7 @@ drawlogo(Monitor *m)
 	};
 	static const int hop[HatFrames + 1] = { 0, 2, 2, -1, -3, -4, -3, -1, 1, 0 };
 	int h = m->b.height, s = h * 5 / 8, ox = (MENUW(m) - 28 * s / 19) / 2, oy = (h - s) / 2, dx, dy;
-	double chaos = shakeoffset(m, s, &dx, &dy);
+	double chaos = shakeoffset(m, s, &dx, &dy), wriggle = loadoffset(m, s, &dx, &dy);
 	ox += dx;
 	oy += dy;
 	if (hatframe) {
@@ -4205,20 +4316,19 @@ drawlogo(Monitor *m)
 			int rr = logoflip ? 7 - r : r;
 			for (int c = 0; c < 9; c++)
 				if (heart[rr][c] == 'X')
-					inkrect(m, hatframe ? 0xffffffff : rr < 2 && (c == 1 || c == 6) ? (cyanhat ? 0x7dcfffff : HATHIGHLIGHT)
-						: cyanhat ? colors[SchemeSel][ColBg] : 0xd0304aff,
+					inkrect(m, hatframe ? 0xffffffff : rr < 2 && (c == 1 || c == 6) ? HATHIGHLIGHT : 0xd0304aff,
 						hx + c * px, hy + r * px, hx + (c + 1) * px, hy + (r + 1) * px);
 		}
 	} else {
 		for (int r = 0; r < 4; r++) {
 			int y0 = (hat[r][2] - 6) * s / 19, y1 = (hat[r][4] - 6) * s / 19;
-			int rx = ox + (int)lround(chaos * s / 8.0 * sin((nowms() - shakestart) * 0.06 + r * 1.7));
+			int rx = ox + (int)lround(chaos * s / 8.0 * sin((nowms() - shakestart) * 0.06 + r * 1.7) + wriggle * s / 9.0 * sin(loadphase * 1.3 + r * 1.7));
 			if (logoflip) {
 				int t = s - y1;
 				y1 = s - y0;
 				y0 = t;
 			}
-			inkrect(m, hatframe ? 0xffffffff : hat[r][0] ? 0x494949ff : cyanhat ? colors[SchemeSel][ColBg] : HATRGBA, rx + (hat[r][1] - 2) * s / 19, oy + y0,
+			inkrect(m, hatframe ? 0xffffffff : hat[r][0] ? 0x494949ff : HATRGBA, rx + (hat[r][1] - 2) * s / 19, oy + y0,
 				rx + (hat[r][3] - 2) * s / 19, oy + y1);
 		}
 	}
@@ -4235,10 +4345,13 @@ drawlogo(Monitor *m)
 }
 
 static void
-togglehatcolor(const Arg *arg)
+togglehatload(const Arg *arg)
 {
-	cyanhat = !cyanhat;
-	statewrite("cyan-hat", cyanhat);
+	hatload = !hatload;
+	statewrite("hat-load", hatload);
+	loadlevel = hatload ? 0.7 : 0;
+	if (hatload)
+		loadtick(NULL);
 	drawbars();
 }
 
@@ -8423,7 +8536,7 @@ memberkey(struct wl_listener *listener, void *data)
 	MemberKb *m = wl_container_of(listener, m, key);
 	struct wlr_keyboard_key_event *event = data;
 	if (event->state == WL_KEYBOARD_KEY_STATE_PRESSED && event->keycode < KEY_MUTE)
-		inputseen(m->letters ? 1 : 2);
+		inputseen(hasletters(m) ? 1 : 2);
 }
 
 void
@@ -8878,7 +8991,7 @@ mapnotify(struct wl_listener *listener, void *data)
 	c->mapping = 0;
 	if (c->type == XDGShell && !c->isfloating)
 		client_set_tiled(c, WLR_EDGE_TOP | WLR_EDGE_BOTTOM | WLR_EDGE_LEFT | WLR_EDGE_RIGHT);
-	toosmall = c->mon && COMPACT(c->mon) && isgame(c) && (askedw > c->mon->w.width || askedh > c->mon->w.height);
+	toosmall = c->mon && COMPACT(c->mon) && (c->smallfull || (isgame(c) && (askedw > c->mon->w.width || askedh > c->mon->w.height)));
 	if (c->mon && !c->isfullscreen && (c->isfloating || !c->mon->lt[c->mon->sellt]->arrange)) {
 		Client *o;
 		int moved = 1, step = 32, th;
