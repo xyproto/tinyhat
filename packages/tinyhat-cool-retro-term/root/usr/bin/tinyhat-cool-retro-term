@@ -1,0 +1,23 @@
+#!/bin/sh
+close() {
+	printf '\n%s\nPress Enter to close.\n' "$1"
+	read -r _
+	exit "$2"
+}
+install() {
+	printf 'Cool Retro Term looks like an old monitor. This downloads about 80 MB and uses about 340 MB of space.\n'
+	free=$(df -Pm / | tail -n 1 | tr -s ' ' | cut -d ' ' -f 4)
+	[ "$free" -ge 450 ] || close "There is $free MB of free space here, and 450 MB is needed." 1
+	! tinyhat-state slow-gpu || printf 'The graphics of this computer are slow, so the effects can be slow too.\n'
+	printf '\n'
+	doas tipi install cool-retro-term && command -v cool-retro-term >/dev/null || close "Cool Retro Term was not installed." 1
+}
+main() {
+	if [ "${1-}" = --install ]; then
+		install
+		exit
+	fi
+	command -v cool-retro-term >/dev/null || foot -T "Install Cool Retro Term" "$0" --install
+	command -v cool-retro-term >/dev/null && exec cool-retro-term
+}
+main "$@"; exit

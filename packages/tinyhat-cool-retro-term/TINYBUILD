@@ -1,0 +1,15 @@
+pkgname = tinyhat-cool-retro-term
+pkgver = 1
+pkgrel = 1
+pkgdesc = 'Tiny Hat menu entry and installer for Cool Retro Term, a terminal that looks like an old monitor'
+arch = x86_64 x86_64_v3 aarch64
+url = https://github.com/xyproto/tinyhat
+license = BSD-3-Clause
+depends = tinyhat-desktop tinyhat-system foot tipi
+
+package {
+    cp -a $startdir/root/. $pkgdir/
+    find $pkgdir -type d -exec chmod 755 '{}' +
+    find $pkgdir -type f -perm -u+x -exec chmod 755 '{}' +
+    find $pkgdir -type f ! -perm -u+x -exec chmod 644 '{}' +
+}
