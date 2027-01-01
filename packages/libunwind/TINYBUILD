@@ -1,6 +1,6 @@
 pkgname = libunwind
-pkgver = 1.8.3
-pkgrel = 2
+pkgver = 1.8.4
+pkgrel = 1
 pkgdesc = 'Determine and manipulate the call-chain of a program'
 url = https://www.nongnu.org/libunwind/
 nvchecker = source=git git=https://github.com/libunwind/libunwind.git prefix=v 'include_regex=v1\.8[\d\.]*'
@@ -17,18 +17,13 @@ match $CARCH {
 }
 source = (
     "https://github.com/libunwind/libunwind/releases/download/v$pkgver/libunwind-$pkgver.tar.gz"
-    'malloc-prototype-in-test.patch'
 )
-b2sums = (
-    13ac888e72c080b9e2588024578740971f721497864c5f2eb930227cbc5bb040551db6280048b0b6f2dde193d5d1719f546088618ebd2e19f96524c2b767fda1
-    3cfbdbcd477db42d3dcdb2a91f9c7144514bd5f2acbba3fc7744e35980e8109e9d8c2fbc68f0b3dd0404a5a261ac48e2924bc9ee061785d4ed6c9f038a699080
-)
+b2sums = bfa3b092921fb1f7d1de046fe6707705b822fd2127990462ae7c6f8a93ff00e9843702ff0393efa4fa0e36ea7a5590ff05bd9a6c35b52bfaae2b0ccc2e47eef3
 flags = arch
 # No documentation (--disable-documentation), so texlive-binextra (latex2man) is not needed
 
 prepare {
     cd libunwind-$pkgver
-    patch -p1 -i ../malloc-prototype-in-test.patch  # Fix build with GCC 15
     autoreconf -fvi
 }
 
