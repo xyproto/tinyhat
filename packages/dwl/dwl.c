@@ -761,6 +761,7 @@ static struct wlr_xwayland *xwayland;
 
 /* configuration, allows nested code to access above variables */
 #include "config.h"
+#include "burnfont.h"
 
 typedef struct {
 	Key key;
@@ -770,6 +771,7 @@ typedef struct {
 	char *hotkey;
 	char *shown;
 	char *description;
+	char *brief;
 	int separator;
 	int bound;
 	int removed;
@@ -839,7 +841,8 @@ static struct wl_list pointerdevs;
 static struct wl_list memberkbs = { &memberkbs, &memberkbs };
 static pixman_image_t *wallload(const char *path);
 static int confloaded;
-static char *helptextbuf, *padhelpbuf;
+static char *helptextbuf, *padhelpbuf, *shorthelpbuf;
+static size_t helpfooter;
 static int conffd = -1;
 static int handheld = -1, lastinput, padwatchfd = -1, npads;
 static int monunplugged;
@@ -1180,6 +1183,7 @@ confentry(ConfKey *k, toml_datum_t t, char *err, size_t errlen)
 	k->hotkey = tomlstr(t, "hotkey");
 	k->shown = tomlstr(t, "shown");
 	k->description = tomlstr(t, "description");
+	k->brief = tomlstr(t, "short");
 	k->cmd = tomlstr(t, "run");
 	k->desktop = tomlstr(t, "desktop");
 	if (k->hotkey && !confhotkey(k->hotkey, &mod, &sym)) {
@@ -1421,6 +1425,7 @@ confparse(Conf *c, const char *path, char *err, size_t errlen)
 			free(old->hotkey);
 			free(old->shown);
 			free(old->description);
+			free(old->brief);
 			memcpy(old, &k, sizeof(k));
 			if (!k.hotkey && (!k.description || !*k.description))
 				old->removed = 1;
@@ -1437,7 +1442,7 @@ static void
 confhelp(void)
 {
 	size_t len = 0, cap = 4096;
-	int described = 0;
+	int described = 0, gap = 0;
 	char *b = malloc(cap);
 
 	size_t titlelen = 0;
@@ -1446,6 +1451,8 @@ confhelp(void)
 	helptextbuf = NULL;
 	free(padhelpbuf);
 	padhelpbuf = NULL;
+	free(shorthelpbuf);
+	shorthelpbuf = NULL;
 	if (!b)
 		return;
 	b[0] = '\0';
@@ -1488,6 +1495,22 @@ confhelp(void)
 	}
 	for (int i = 0; i < conf.n; i++) {
 		ConfKey *k = &conf.keys[i];
+		gap |= k->separator;
+		if (!k->removed && k->brief && *k->brief) {
+			if (gap)
+				APPEND("\n");
+			gap = 0;
+			APPEND("%s\t%s\n", k->shown ? k->shown : k->hotkey ? k->hotkey : "", k->brief);
+			described = 1;
+		}
+	}
+	if (described)
+		shorthelpbuf = strdup(b);
+	described = 0;
+	len = titlelen;
+	b[len] = '\0';
+	for (int i = 0; i < conf.n; i++) {
+		ConfKey *k = &conf.keys[i];
 		if (k->removed)
 			continue;
 		if (k->separator)
@@ -1497,6 +1520,7 @@ confhelp(void)
 			described = 1;
 		}
 	}
+	helpfooter = len;
 	if (conf.footer)
 		APPEND("%s%s", conf.footer, len && conf.footer[0] && conf.footer[strlen(conf.footer) - 1] != '\n' ? "\n" : "");
 #undef APPEND
@@ -6785,6 +6809,55 @@ barzoom(Monitor *m)
 	return o->width / o->scale > 2560 ? 2 : 1;
 }
 
+static int
+burntext(WallBuffer *b, int x, int y, const char *text, uint32_t bg, uint32_t fg)
+{
+	int start = x;
+	for (const unsigned char *p = (const unsigned char *)text; *p;) {
+		uint32_t rune = *p++;
+		size_t i;
+		if (rune >= 0xc0) {
+			rune &= rune >= 0xe0 ? 0x0f : 0x1f;
+			while ((*p & 0xc0) == 0x80)
+				rune = rune << 6 | (*p++ & 0x3f);
+		}
+		for (i = 0; i < LENGTH(burnfont) && burnfont[i].rune != rune; i++);
+		if (i == LENGTH(burnfont)) {
+			x += 4;
+			continue;
+		}
+		for (int r = 0; b && r < 6 && y + r < b->base.height; r++) {
+			uint16_t *row = (uint16_t *)((char *)b->data + (y + r) * b->stride);
+			for (int k = 0; k < burnfont[i].width && x + k < b->base.width; k++) {
+				int v = burnfont[i].rows[r] >> 2 * k & 3;
+				uint32_t c = wallmix(bg, fg, v == 3 ? 1 : 0.25);
+				if (v)
+					row[x + k] = (c >> 8 & 0xf800) | (c >> 5 & 0x07e0) | (c >> 3 & 0x001f);
+			}
+		}
+		x += burnfont[i].width + 1;
+	}
+	return x - start;
+}
+
+static int
+helpwidth(Drwl *d, const char *text)
+{
+	return d->font ? (int)drwl_font_getwidth(d, text) : burntext(NULL, 0, 0, text, 0, 0);
+}
+
+static void
+helpdraw(Drwl *d, WallBuffer *b, int x, int y, int lineh, const char *text, uint32_t bg, uint32_t fg)
+{
+	uint32_t scheme[3] = { fg << 8 | 0xff, bg << 8 | 0xff, 0 };
+	if (!d->font) {
+		burntext(b, x, y, text, bg, fg);
+		return;
+	}
+	drwl_setscheme(d, scheme);
+	drwl_text(d, x, y, helpwidth(d, text) + 1, lineh, 0, text, 0);
+}
+
 static void
 helpmeasure(Drwl *d, char lines[][160], int from, int to, double *keyw, double *descw, double *headw)
 {
@@ -6793,11 +6866,11 @@ helpmeasure(Drwl *d, char lines[][160], int from, int to, double *keyw, double *
 		char *tab = strchr(lines[i], '\t');
 		if (tab) {
 			*tab = '\0';
-			*keyw = MAX(*keyw, drwl_font_getwidth(d, lines[i]));
-			*descw = MAX(*descw, drwl_font_getwidth(d, tab + 1));
+			*keyw = MAX(*keyw, helpwidth(d, lines[i]));
+			*descw = MAX(*descw, helpwidth(d, tab + 1));
 			*tab = '\t';
 		} else {
-			*headw = MAX(*headw, drwl_font_getwidth(d, lines[i]));
+			*headw = MAX(*headw, helpwidth(d, lines[i]));
 		}
 	}
 }
@@ -6850,7 +6923,7 @@ helpwrap(Drwl *d, char text[][160], int ntext, char lines[][160], double maxw)
 	int n = 0;
 	for (int i = 0; i < ntext && n < 48; i++) {
 		const char *p = text[i];
-		if (strchr(p, '\t') || drwl_font_getwidth(d, text[i]) <= maxw) {
+		if (strchr(p, '\t') || helpwidth(d, text[i]) <= maxw) {
 			snprintf(lines[n++], sizeof(lines[0]), "%s", p);
 			continue;
 		}
@@ -6859,7 +6932,7 @@ helpwrap(Drwl *d, char text[][160], int ntext, char lines[][160], double maxw)
 			for (;;) {
 				int sp = cut - 1;
 				snprintf(buf, sizeof(buf), "%.*s", cut, p);
-				if (drwl_font_getwidth(d, buf) <= maxw)
+				if (helpwidth(d, buf) <= maxw)
 					break;
 				while (sp > 0 && p[sp] != ' ')
 					sp--;
@@ -6912,7 +6985,7 @@ wallhelp(Monitor *m)
 	double size = MAX(9, H / 72), pad = size, gap = size * 1.5, margin = size * 2, r = size * 0.8;
 	double w, pw, ph, x, y;
 	static const int tersizes[] = { 28, 24, 22, 20, 18, 16, 14, 12 };
-	int tiny = MAX(W, H) <= 400, small = MAX(W, H) < 1024, lowres = small || lowdpi(m);
+	int tiny = MAX(W, H) < 640 || MIN(W, H) < 480, small = MAX(W, H) < 1024, lowres = small || lowdpi(m);
 	int ti = small && handheld > 0 && padhelpbuf ? 0 : 5;
 	const char *names[] = { lowres ? "Terminus" : "JetBrains Mono NL" };
 	char attrs[32];
@@ -6923,8 +6996,8 @@ wallhelp(Monitor *m)
 	int bw, bh, lineh;
 	double top, maxh;
 
-	const char *ht = handheld > 0 && padhelpbuf ? padhelpbuf : helptextbuf;
-	if (!strcmp(helppath, "on") ? !ht || !(f = fmemopen((char *)ht, strlen(ht), "r"))
+	const char *ht = handheld > 0 && padhelpbuf ? padhelpbuf : tiny && shorthelpbuf ? shorthelpbuf : helptextbuf;
+	if (!strcmp(helppath, "on") ? !ht || !(f = fmemopen((char *)ht, tiny && ht == helptextbuf ? helpfooter : strlen(ht), "r"))
 			: !(f = fopen(helppath, "r")))
 		return;
 	while (ntext < 48 && fgets(text[ntext], sizeof(text[ntext]), f)) {
@@ -6935,22 +7008,22 @@ wallhelp(Monitor *m)
 	if (!ntext)
 		return;
 	if (lowres)
-		size = tersizes[ti];
+		size = tiny ? 8 : tersizes[ti];
 	for (;;) {
-		pad = tiny ? size / 2 : size, gap = tiny ? size : size * 1.5, margin = tiny ? 6 : size * 2, r = size * 0.8;
+		pad = tiny ? size / 2 : size, gap = tiny ? 5 : size * 1.5, margin = tiny ? 6 : size * 2, r = size * 0.8;
 		top = tiny ? (topbar ? m->b.real_height * s : 0) + margin : margin * 1.5;
 		maxh = tiny ? H - top - margin : H - margin * 2.5;
 		snprintf(attrs, sizeof(attrs), "pixelsize=%d", (int)(size + 0.5));
-		if (!(d.font = fcft_from_name(1, names, attrs)))
+		if (!tiny && !(d.font = fcft_from_name(1, names, attrs)))
 			return;
-		lineh = d.font->height;
+		lineh = tiny ? 8 : d.font->height;
 		n = helpwrap(&d, text, ntext, lines, W - margin * 2 - pad * 2);
 		rows = helplayout(&d, lines, n, 0, gap, W - margin * 2 - pad * 2, pos, &w);
 		if (rows * lineh + 2 * pad > maxh || w + 2 * pad > W - margin * 2)
 			rows = helplayout(&d, lines, n, 1, gap, W - margin * 2 - pad * 2, pos, &w);
 		pw = w + 2 * pad;
 		ph = rows * lineh + 2 * pad;
-		if ((lowres ? ti == LENGTH(tersizes) - 1 : size <= 9) || (ph <= maxh && pw <= W - margin * 2))
+		if (tiny || (lowres ? ti == LENGTH(tersizes) - 1 : size <= 9) || (ph <= maxh && pw <= W - margin * 2))
 			break;
 		fcft_destroy(d.font);
 		size = lowres ? tersizes[++ti] : size - 1;
@@ -7001,20 +7074,16 @@ wallhelp(Monitor *m)
 	for (int i = 0; i < n; i++) {
 		int tx = 1 + (int)(pad + pos[i].x), ty = 1 + (int)pad + pos[i].row * lineh;
 		char *tab = strchr(lines[i], '\t');
-		uint32_t key[3] = { 0x7dcfffff, panel << 8 | 0xff, 0 }, desc[3] = { 0xc0caf5ff, panel << 8 | 0xff, 0 };
-		uint32_t head[3] = { i == 0 ? 0x1a9e96ff : 0xa9b1d6ff, panel << 8 | 0xff, 0 };
 		if (tab) {
 			*tab = '\0';
-			drwl_setscheme(&d, key);
-			drwl_text(&d, tx, ty, drwl_font_getwidth(&d, lines[i]) + 1, lineh, 0, lines[i], 0);
-			drwl_setscheme(&d, desc);
-			drwl_text(&d, tx + (int)(pos[i].keyw + gap), ty, drwl_font_getwidth(&d, tab + 1) + 1, lineh, 0, tab + 1, 0);
+			helpdraw(&d, b, tx, ty, lineh, lines[i], panel, 0x7dcfff);
+			helpdraw(&d, b, tx + (int)(pos[i].keyw + gap), ty, lineh, tab + 1, panel, 0xc0caf5);
 		} else if (lines[i][0]) {
-			drwl_setscheme(&d, head);
-			drwl_text(&d, tx, ty, drwl_font_getwidth(&d, lines[i]) + 1, lineh, 0, lines[i], 0);
+			helpdraw(&d, b, tx, ty, lineh, lines[i], panel, i == 0 ? 0x1a9e96 : 0xa9b1d6);
 		}
 	}
-	fcft_destroy(d.font);
+	if (d.font)
+		fcft_destroy(d.font);
 	wallplace(b, m, x - 1, y - 1, 0, 0);
 }
 

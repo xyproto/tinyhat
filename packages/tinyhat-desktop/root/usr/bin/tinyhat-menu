@@ -3,9 +3,13 @@ main() {
 	if pkill -x -u "$(id -u)" fuzzel; then
 		sleep 0.2
 	fi
+	size="--line-height=38px --lines=12"
+	case $(cat /sys/class/drm/card*-*/modes 2>/dev/null | head -n 1) in
+	320x2* | 400x*) size="--font=Terminus:pixelsize=12 --line-height=16px --lines=9 --width=36" ;;
+	esac
 	if [ "${1-}" = --from-bar ]; then
-		exec fuzzel --line-height=38px --lines=12 --anchor top-left --x-margin 8 --y-margin 5
+		exec fuzzel $size --anchor top-left --x-margin 8 --y-margin 5
 	fi
-	exec fuzzel --line-height=38px --lines=12
+	exec fuzzel $size
 }
 main "$@"; exit

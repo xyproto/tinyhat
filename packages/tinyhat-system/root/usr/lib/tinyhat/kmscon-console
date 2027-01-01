@@ -9,4 +9,14 @@ case $rotation in
 *' 180') set -- --screen upside-down "$@" ;;
 *' 1  14') set -- --screen left "$@" ;;
 esac
+for modes in /sys/class/drm/card*-*/modes; do
+	mode=
+	[ -r "$modes" ] && read -r mode <"$modes"
+	height=${mode#*x}
+	height=${height%%[!0-9]*}
+	if [ -n "$mode" ] && { [ "${mode%%x*}" -le 240 ] || [ "$height" -le 240 ]; }; then
+		set -- --font-name burnfont --font-size 7 "$@"
+		break
+	fi
+done
 exec /usr/bin/kmscon "$@"
