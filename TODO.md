@@ -4,6 +4,7 @@
 
 - [ ] Add a `h700` edition for the Anbernic RG35XX Plus, H, SP and 2024.
 - [ ] Write a simpler gamepad test application.
+- [ ] Use LuaJIT instead of Lua where possible, and drop `lua51` and `lua54`.
 
 ### For 1.0.17
 
