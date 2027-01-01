@@ -573,6 +573,7 @@ static void tile(Monitor *m);
 static void togglebar(const Arg *arg);
 static void togglehatcolor(const Arg *arg);
 static void togglefloating(const Arg *arg);
+static int cursoroutside;
 static int stickgone;
 static struct wl_event_source *sticktimer;
 static void togglefullscreen(const Arg *arg);
@@ -9075,6 +9076,8 @@ motionnotify(uint32_t time, struct wlr_input_device *device, double dx, double d
 
 	/* Find the client under the pointer and send the event along. */
 	xytonode(cursor->x, cursor->y, &surface, &c, &l, &sx, &sy);
+	cursoroutside = !surface || !c || c != focused_client || dothit();
+	notefocus();
 
 	if (!dothit() || locked || seat->drag || active_constraint || !dot.c->mon || !VISIBLEON(dot.c, dot.c->mon))
 		dotupdate(cursor_mode == CurNormal ? c : NULL, surface);
@@ -10092,8 +10095,9 @@ notefocus(void)
 	const char *dir = getenv("XDG_RUNTIME_DIR");
 	Client *c = focused_client;
 	FILE *f;
-	snprintf(line, sizeof(line), "%d %d %d %d\n", c ? (int)clientpid(c) : 0, c && (c->isfullscreen || isgame(c)),
-			c && c->isfullscreen, exclusive_focus && ((LayerSurface *)exclusive_focus)->type == LayerShell);
+	snprintf(line, sizeof(line), "%d %d %d %d%s\n", c ? (int)clientpid(c) : 0, c && (c->isfullscreen || isgame(c)),
+			c && c->isfullscreen, exclusive_focus && ((LayerSurface *)exclusive_focus)->type == LayerShell,
+			c && cursoroutside ? " 1" : "");
 	if (!dir || !strcmp(line, last))
 		return;
 	snprintf(path, sizeof(path), "%s/tinyhat-focus", dir);

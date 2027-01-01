@@ -209,7 +209,7 @@ for try in 1 2 3; do
         exit 0
     fi
     [ "$(systemctl is-system-running 2>/dev/null)" = stopping ] && exit 0
-    [ $(($(cut -d. -f1 /proc/uptime) - start)) -ge 20 ] && break
+    [ $(($(cut -d. -f1 /proc/uptime) - start)) -ge 20 ] && ! grep -q "couldn't create backend" "$log" && break
     grep -q 'Could not initialize renderer\|Failed to create renderer' "$log" && export WLR_RENDERER=pixman
     unset LD_LIBRARY_PATH
     sleep 3

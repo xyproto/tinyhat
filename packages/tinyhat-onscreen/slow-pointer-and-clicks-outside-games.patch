@@ -1,0 +1,190 @@
+diff --git a/tinyhat-onscreen.c b/tinyhat-onscreen.c
+index e419182..dc897e0 100644
+--- a/tinyhat-onscreen.c
++++ b/tinyhat-onscreen.c
+@@ -380,6 +380,7 @@ static int hotplug_pumps;
+ static int timer_fd = -1, notify_fd = -1, runtime_wd = -1;
+ static char focus_path[512];
+ static int focus_pid, focus_game, focus_padkeys, focus_handheld, focus_menu;
++static int pointer_outside, stick_moved, focus_dos;
+ static int top_held[4], top_many, top_combo, top_esc;
+ static uint64_t fullscreen_pressed;
+ enum { PAD_L2 = SDL_GAMEPAD_BUTTON_COUNT, PAD_R2, PAD_STICK, PAD_KEYS };
+@@ -2302,6 +2303,7 @@ static void load_pad_keys(int pid) {
+   pad_name[0] = '\0';
+   if (pid <= 0)
+     return;
++  focus_dos = is_dosbox(pid);
+   find_pad_name(pid);
+   if (file_pad_keys("/etc/tinyhat/padkeys", 1, text, sizeof text))
+     parse_pad_keys(text);
+@@ -2586,14 +2588,25 @@ static int have_handheld(void) {
+   return 0;
+ }
+ 
+-static int stick_points(void) { return mode == IDLE && have_handheld(); }
++static int stick_keys(void) {
++  return padkeys_active() && focus_dos && focus_handheld && focus_game;
++}
++
++static int stick_points(void) {
++  return mode == IDLE && have_handheld() && !stick_keys();
++}
++
++static int stick_clicks(void) {
++  return stick_points() && pointer_outside && stick_moved;
++}
+ 
+ static void read_focus(void) {
+   int pid = 0, game = 0, fullscreen = -1;
+-  focus_menu = 0;
++  focus_menu = pointer_outside = 0;
+   FILE *f = fopen(focus_path, "r");
+   if (f) {
+-    if (fscanf(f, "%d %d %d %d", &pid, &game, &fullscreen, &focus_menu) < 2)
++    if (fscanf(f, "%d %d %d %d %d", &pid, &game, &fullscreen, &focus_menu,
++               &pointer_outside) < 2)
+       pid = game = 0;
+     fclose(f);
+   }
+@@ -2621,6 +2634,8 @@ static void read_focus(void) {
+     load_pad_keys(pid);
+   }
+   int changed = pid != focus_pid;
++  if (game != focus_game)
++    padkeys_release();
+   focus_pid = pid;
+   focus_game = game;
+   if (changed && !asking && (hint || paused_pid))
+@@ -2637,10 +2652,10 @@ static int motion_wanted(void) {
+   int stick = fabsf(lx) > DEADZONE || fabsf(ly) > DEADZONE;
+   if (stick && stick_points())
+     return 1;
+-  if (padkeys_active())
+-    return 0;
+   if (chord_role >= 0)
+     return 1;
++  if (padkeys_active() && !stick_clicks())
++    return 0;
+   int held = dpad[0] || dpad[1] || dpad[2] || dpad[3];
+   if (mode == KEYS)
+     return held || shoulder_down[0] || shoulder_down[1] || fabsf(lx) > 0.5f ||
+@@ -2715,6 +2730,8 @@ static int shoulder_key(int i) {
+     return 0;
+   if (focus_menu)
+     return i ? KEY_PAGEDOWN : KEY_PAGEUP;
++  if (stick_clicks())
++    return 0;
+   return extra_key[i ? SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER
+                      : SDL_GAMEPAD_BUTTON_LEFT_SHOULDER];
+ }
+@@ -2766,7 +2783,8 @@ static void tick(void) {
+   if (dx != 0 || dy != 0) {
+     menu_stepped = 0;
+     int slow = 0;
+-    for (int i = 0; pad_moves && i < 2; i++)
++    stick_moved = 1;
++    for (int i = 0; i < 2; i++)
+       if (shoulder_down[i])
+         slow = shoulder_slow[i] = 1;
+     speed_ramp = speed_ramp < 1 ? speed_ramp + TICK_MS / 700.0 : 1;
+@@ -2778,7 +2796,7 @@ static void tick(void) {
+   } else {
+     speed_ramp = 0;
+   }
+-  if (!pad_moves)
++  if (!pad_moves && !stick_clicks())
+     return;
+   uint64_t t = now_ms();
+   for (int i = 0; i < 2; i++)
+@@ -2815,7 +2833,7 @@ static void shoulder(int i, int down) {
+     shoulder_at[i] = now_ms() + 350;
+   } else if (!down && shoulder_down[i] && !shoulder_slow[i] && !top_many &&
+              !shoulder_key(i) && now_ms() < shoulder_at[i] &&
+-             pointer_allowed() && vpointer) {
++             (pointer_allowed() || stick_clicks()) && vpointer) {
+     scroll_steps(i ? 1 : -1);
+   }
+   shoulder_down[i] = down;
+@@ -3190,7 +3208,13 @@ static void button(pad *p, SDL_GamepadButton b, int down) {
+       combo = restarting = 0;
+     return;
+   }
++  if (b >= SDL_GAMEPAD_BUTTON_DPAD_UP && b <= SDL_GAMEPAD_BUTTON_DPAD_RIGHT)
++    stick_moved = 0;
+   int role = role_of(p, b);
++  int click = stick_clicks() && !focus_menu &&
++              (role == RB || role == RA || role == RX || role == RY ||
++               b == SDL_GAMEPAD_BUTTON_LEFT_SHOULDER ||
++               b == SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER);
+   if (b >= 0 && b < SDL_GAMEPAD_BUTTON_COUNT && !down && padkey_sent[b]) {
+     padkey_up(b);
+     return;
+@@ -3207,14 +3231,14 @@ static void button(pad *p, SDL_GamepadButton b, int down) {
+     open_keys(0);
+     return;
+   }
+-  if (down && mode == IDLE && extra) {
++  if (down && mode == IDLE && extra && !click) {
+     menu_stepped = focus_menu;
+     padkey_down(b, extra);
+     return;
+   }
+   if (!p->gp && padkeys_active())
+     return;
+-  if (down && padkeys_active()) {
++  if (down && padkeys_active() && !click) {
+     int code = b == SDL_GAMEPAD_BUTTON_DPAD_UP      ? KEY_UP
+                : b == SDL_GAMEPAD_BUTTON_DPAD_DOWN  ? KEY_DOWN
+                : b == SDL_GAMEPAD_BUTTON_DPAD_LEFT  ? KEY_LEFT
+@@ -3311,7 +3335,7 @@ static void button(pad *p, SDL_GamepadButton b, int down) {
+     }
+     return;
+   }
+-  if ((role == RB || role == RA) && pointer_allowed()) {
++  if ((role == RB || role == RA) && (click || pointer_allowed())) {
+     if (chord_role >= 0 && chord_role != role) {
+       chord_role = -1;
+       chord_used = 1;
+@@ -3323,7 +3347,7 @@ static void button(pad *p, SDL_GamepadButton b, int down) {
+     }
+     return;
+   }
+-  if (app_owns_pad())
++  if (!click && app_owns_pad())
+     return;
+   if (role == RX) {
+     game_keys = 0;
+@@ -3413,17 +3437,29 @@ static void axis(pad *p, SDL_GamepadAxis a, Sint16 value) {
+       (a == SDL_GAMEPAD_AXIS_LEFTX || a == SDL_GAMEPAD_AXIS_LEFTY))
+     menu_aim(lx, ly);
+   if (a == SDL_GAMEPAD_AXIS_LEFTX || a == SDL_GAMEPAD_AXIS_LEFTY) {
+-    int code = !padkeys_active() || p->handheld ? 0
++    int on = padkeys_active() && (!p->handheld || stick_keys());
++    int code = !on          ? 0
+                : ly < -0.5f ? dpad_key(SDL_GAMEPAD_BUTTON_DPAD_UP, KEY_UP)
+                : ly > 0.5f  ? dpad_key(SDL_GAMEPAD_BUTTON_DPAD_DOWN, KEY_DOWN)
++                            : 0;
++    int side = !on          ? 0
+                : lx < -0.5f ? dpad_key(SDL_GAMEPAD_BUTTON_DPAD_LEFT, KEY_LEFT)
+                : lx > 0.5f  ? dpad_key(SDL_GAMEPAD_BUTTON_DPAD_RIGHT, KEY_RIGHT)
+                             : 0;
++    if (!code)
++      code = side;
++    else if (side && !(code >> 16) && !(side >> 16))
++      code = BOTH(code, side);
+     if (code != stick_key) {
+-      if (padkey_sent[PAD_STICK])
+-        padkey_up(PAD_STICK);
++      int old = padkey_sent[PAD_STICK];
+       if (code)
+         padkey_down(PAD_STICK, code);
++      else
++        padkey_sent[PAD_STICK] = 0;
++      if (old && !padkey_holds(old & 0xffff))
++        send_key(old & 0xffff, 0);
++      if (old >> 16 && !padkey_holds(old >> 16))
++        send_key(old >> 16, 0);
+       stick_key = code;
+     }
+   }

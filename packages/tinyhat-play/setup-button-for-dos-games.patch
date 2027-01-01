@@ -1,0 +1,121 @@
+--- a/tinyhat-games.c	2027-01-01 10:52:00.766893154 +0100
++++ b/tinyhat-games.c	2027-01-01 10:52:00.768248472 +0100
+@@ -36,7 +36,7 @@
+   GSubprocess *proc;
+   gint64 played, started, last;
+   GdkTexture *icon;
+-  GtkWidget *card, *play, *timelabel, *shield;
++  GtkWidget *card, *play, *setup, *timelabel, *shield;
+ } game;
+ 
+ typedef enum { STEP_RUN, STEP_FN } step_kind;
+@@ -3197,14 +3197,23 @@
+   return dir;
+ }
+ 
+-static gint by_basename(gconstpointer a, gconstpointer b) {
+-  return g_ascii_strcasecmp(*(const char *const *)a, *(const char *const *)b);
++static int dos_setup_rank(const char *name) {
++  static const char *starts[] = {"setup",    "setsound", "sndsetup",
++                                 "soundset", "setblast", "sound.",
++                                 "setmain",  "config",   "install"};
++  for (guint i = 0; i < G_N_ELEMENTS(starts); i++)
++    if (g_ascii_strncasecmp(name, starts[i], strlen(starts[i])) == 0)
++      return (int)i;
++  return -1;
++}
++
++static gint by_setup_rank(gconstpointer a, gconstpointer b) {
++  const char *x = *(const char *const *)a, *y = *(const char *const *)b;
++  int d = dos_setup_rank(x) - dos_setup_rank(y);
++  return d ? d : g_ascii_strcasecmp(x, y);
+ }
+ 
+ static GPtrArray *dos_setup_programs(const char *dir) {
+-  static const char *starts[] = {"setup",    "install", "setsound", "sndsetup",
+-                                 "soundset", "sound",   "config",   "setmain",
+-                                 "setblast", NULL};
+   GPtrArray *out = g_ptr_array_new_with_free_func(g_free);
+   GDir *d = dir ? g_dir_open(dir, 0, NULL) : NULL;
+   const char *n;
+@@ -3213,17 +3222,19 @@
+     gboolean prog = g_str_has_suffix(lower, ".exe") ||
+                     g_str_has_suffix(lower, ".com") ||
+                     g_str_has_suffix(lower, ".bat");
+-    for (int i = 0; prog && starts[i]; i++) {
+-      if (g_str_has_prefix(lower, starts[i])) {
++    if (prog && dos_setup_rank(n) >= 0) {
++      char *path = g_build_filename(dir, n, NULL);
++      exe_facts e = exe_inspect(path);
++      if (e.kind != EXE_PE && e.kind != EXE_WIN16)
+         g_ptr_array_add(out, g_strdup(n));
+-        break;
+-      }
++      g_free(e.product);
++      g_free(path);
+     }
+     g_free(lower);
+   }
+   if (d)
+     g_dir_close(d);
+-  g_ptr_array_sort(out, by_basename);
++  g_ptr_array_sort(out, by_setup_rank);
+   return out;
+ }
+ 
+@@ -3241,6 +3252,27 @@
+   g_free(dir);
+ }
+ 
++static char *dos_setup_path(game *g) {
++  char *dir = dos_game_dir(g), *path = NULL;
++  GPtrArray *progs = dos_setup_programs(dir);
++  for (guint i = 0; i < progs->len && !path; i++) {
++    path = g_build_filename(dir, g_ptr_array_index(progs, i), NULL);
++    if (g_strcmp0(path, g->exe) == 0)
++      g_clear_pointer(&path, g_free);
++  }
++  g_ptr_array_free(progs, TRUE);
++  g_free(dir);
++  return path;
++}
++
++static void setup_clicked(GtkButton *b, gpointer user) {
++  game *g = find_game(user);
++  char *path = g && !g->running ? dos_setup_path(g) : NULL;
++  if (path)
++    run_dosbox(b, path);
++  g_free(path);
++}
++
+ static void dos_prompt(game *g) {
+   char *dir = dos_game_dir(g);
+   if (!dir)
+@@ -4338,10 +4370,16 @@
+   gboolean busy = installing(g);
+   GtkWidget *play = gtk_button_new();
+   g->play = play;
++  g->setup = gtk_button_new_with_label("Setup");
++  gtk_widget_set_tooltip_text(
++      g->setup, "Choose the sound card and other settings of this game");
++  g_signal_connect_data(g->setup, "clicked", G_CALLBACK(setup_clicked),
++                        g_strdup(g->id), free_id, 0);
+   update_play(g);
+   g_signal_connect_data(play, "clicked", G_CALLBACK(play_clicked),
+                         g_strdup(g->id), free_id, 0);
+   gtk_box_append(GTK_BOX(row), play);
++  gtk_box_append(GTK_BOX(row), g->setup);
+   GMenu *m = g_menu_new();
+   if (is_wine_game(g))
+     menu_item(m, g->sandbox ? "Play without sandbox" : "Play in sandbox",
+@@ -4390,6 +4428,10 @@
+                                             : g->running ? "Stop"
+                                                          : "Play");
+   gtk_widget_set_sensitive(g->play, !busy);
++  char *setup = dos_setup_path(g);
++  gtk_widget_set_visible(g->setup, setup && !busy);
++  gtk_widget_set_sensitive(g->setup, !g->running);
++  g_free(setup);
+   if (g->timelabel) {
+     char *when = play_time(g);
+     gtk_label_set_text(GTK_LABEL(g->timelabel), when);

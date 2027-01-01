@@ -1,0 +1,51 @@
+--- a/tinyhat-play.c
++++ b/tinyhat-play.c
+@@ -139,11 +139,26 @@
+ 
+ static int win_kind(void) { return strcmp(plat->dir, "win16") ? 1 : 2; }
+ 
++static gboolean has_emulator(const Platform *p) {
++  static const char *const needs[][2] = {
++      {"gba", "mgba"}, {"c64", "x64sc"}, {"dos", "dosbox-x"}};
++  if (!strcmp(p->dir, "genesis"))
++    return g_file_test("/usr/lib/libretro/blastem_libretro.so",
++                       G_FILE_TEST_EXISTS);
++  for (size_t i = 0; i < G_N_ELEMENTS(needs); i++)
++    if (!strcmp(p->dir, needs[i][0])) {
++      char *found = g_find_program_in_path(needs[i][1]);
++      g_free(found);
++      return found != NULL;
++    }
++  return TRUE;
++}
++
+ static gboolean available(const Platform *p) {
+   char *found;
+   struct utsname u;
+   if (!is_windows(p))
+-    return TRUE;
++    return has_emulator(p);
+   if (!strcmp(p->dir, "win64") && (uname(&u) || strcmp(u.machine, "x86_64")))
+     return FALSE;
+   if (!strcmp(p->dir, "win16") &&
+@@ -4493,15 +4508,18 @@
+   gtk_grid_set_column_spacing(GTK_GRID(grid), 12);
+   gtk_grid_set_row_spacing(GTK_GRID(grid), 4);
+   gtk_grid_set_column_homogeneous(GTK_GRID(grid), FALSE);
++  GtkWidget *first_radio = NULL;
+   for (size_t i = 0, pos = 0; i < G_N_ELEMENTS(radio_order); i++) {
+     int idx = radio_order[i];
+     GtkWidget *radio;
+     if (!available(&platforms[idx]))
+       continue;
+     radio = gtk_check_button_new_with_label(platforms[idx].name);
+-    if (pos)
++    if (first_radio)
+       gtk_check_button_set_group(GTK_CHECK_BUTTON(radio),
+-                                 GTK_CHECK_BUTTON(radios[radio_order[0]]));
++                                 GTK_CHECK_BUTTON(first_radio));
++    else
++      first_radio = radio;
+     radios[idx] = radio;
+     g_signal_connect(radio, "toggled", G_CALLBACK(on_platform_toggled),
+                      (gpointer)&platforms[idx]);

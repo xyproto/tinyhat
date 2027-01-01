@@ -75,14 +75,16 @@ if pad_line /etc/tinyhat/padkeys "$padname" loose || pad_line /etc/tinyhat/padke
 elif [ "$pad" = keys ] && [ -n "$prog" ] && [ -z "${TINYHAT_PAD_KEYS-}" ]; then
 	export TINYHAT_PAD_KEYS="b=ctrl a=alt x=space y=enter start=enter"
 fi
+userkeys=
 if pad_line "${XDG_CONFIG_HOME:-$HOME/.config}/tinyhat/padkeys" "$padname" ""; then
+	userkeys=$found
 	case " $found " in
 	*" joystick "*) pad= ;;
 	*" keys "*) pad=keys ;;
 	esac
 fi
 unset TINYHAT_PAD
-[ "$pad" != keys ] || export TINYHAT_PAD=keys
+[ "$pad" != keys ] || export TINYHAT_PAD=keys DOSBOX_KEY_JOYSTICK="${TINYHAT_PAD_KEYS-} $userkeys"
 set -- -conf /etc/tinyhat/dosbox-x.conf -userconf -fastlaunch "$@"
 if read -r width height 2>/dev/null <"${XDG_RUNTIME_DIR:-/nonexistent}/tinyhat-usable" && [ "$width" -lt 720 ]; then
 	set -- "$@" -set "render char9=false"
@@ -171,7 +173,9 @@ fi
 export TINYHAT_GAME=1 LD_BIND_NOW=1 SDL_VIDEO_WAYLAND_MODE_SCALING=aspect43
 setup_name() {
 	case $(printf '%s' "$1" | tr 'A-Z' 'a-z') in
-	setup*.exe | setup*.com | setup*.bat | install*.exe | install*.com | install*.bat | config*.exe | setsound*.exe | sndsetup*.exe | soundset*.exe | setmain*.exe | setblast*.exe) return 0 ;;
+	setup*.exe | setsound*.exe | sndsetup*.exe | soundset*.exe | setblast*.exe | sound.exe | setmain*.exe | config*.exe | install*.exe) return 0 ;;
+	setup*.com | setsound*.com | sndsetup*.com | soundset*.com | setblast*.com | sound.com | setmain*.com | config*.com | install*.com) return 0 ;;
+	setup*.bat | setsound*.bat | sndsetup*.bat | soundset*.bat | setblast*.bat | sound.bat | setmain*.bat | config*.bat | install*.bat) return 0 ;;
 	esac
 	return 1
 }

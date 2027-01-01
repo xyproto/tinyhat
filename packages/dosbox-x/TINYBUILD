@@ -1,6 +1,6 @@
 pkgname = dosbox-x
 pkgver = 2026.12.30
-pkgrel = 2
+pkgrel = 3
 pkgdesc = 'DOS emulator, Tiny Hat fork using SDL3'
 arch = i486 i686 x86_64 x86_64_v3 aarch64
 url = https://github.com/xyproto/dosbox-x
@@ -14,16 +14,19 @@ source = (
     "dosbox-x-$pkgver.tar.gz::https://github.com/xyproto/dosbox-x/archive/refs/tags/$pkgver.tar.gz"
     tones-to-the-pc-speaker.patch
     speaker.h
+    joystick-that-follows-the-mapped-keys.patch
 )
 sha256sums = (
     9e634fe354f64d65fcafedcdfba8d2b452e432def0bfd4fdc67bd74acf2b2662
     b66b4eae153f67397c46bfea329e6e55551faf738b52e28b8f3f97de516dd341
     d1a33634e7eed62808ec0ad456daa1f8793c45ac7f5d83d0bf3f0a81be695b0c
+    dbffb5fe1c7c4cc4f1a402e3fdb495fc2eccc9dd8016f64bee156c1ff646bd02
 )
 
 prepare {
     cd dosbox-x-$pkgver
     patch -Np1 -i ../tones-to-the-pc-speaker.patch
+    patch -Np1 -i ../joystick-that-follows-the-mapped-keys.patch
     cp ../speaker.h src/hardware/
     ./autogen.sh
 }

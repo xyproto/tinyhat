@@ -1,6 +1,6 @@
 pkgname = tinyhat-onscreen
 pkgver = 0.0.9
-pkgrel = 1
+pkgrel = 2
 pkgdesc = 'Gamepad pointer, radial launcher and on-screen keyboard for Tiny Hat'
 arch = i486 i686 x86_64 x86_64_v3 aarch64
 url = https://github.com/xyproto/tinyhat-onscreen
@@ -8,8 +8,18 @@ license = BSD-3-Clause
 nvchecker = source=github github=xyproto/tinyhat-onscreen prefix=v use_max_tag=true
 depends = glibc sdl3 wayland libcairo.so libxkbcommon
 makedepends = wayland-protocols
-source = "tinyhat-onscreen-v$pkgver.tar.gz::https://github.com/xyproto/tinyhat-onscreen/archive/v$pkgver.tar.gz"
-sha256sums = 9dcc067b848406cb3585e938857e034a641b2f83bffcc561d463ae7dee101a25
+source = (
+    "tinyhat-onscreen-v$pkgver.tar.gz::https://github.com/xyproto/tinyhat-onscreen/archive/v$pkgver.tar.gz"
+    slow-pointer-and-clicks-outside-games.patch
+)
+sha256sums = (
+    9dcc067b848406cb3585e938857e034a641b2f83bffcc561d463ae7dee101a25
+    8b71df6b5d1a19369344c670bdc815c87230b7d0ed464f1f4e9e4cec9f4ec476
+)
+
+prepare {
+    patch -d tinyhat-onscreen-$pkgver -Np1 -i ../slow-pointer-and-clicks-outside-games.patch
+}
 
 build {
     cd tinyhat-onscreen-$pkgver

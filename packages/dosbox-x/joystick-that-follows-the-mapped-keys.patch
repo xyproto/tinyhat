@@ -1,0 +1,118 @@
+diff --git a/include/joystick.h b/include/joystick.h
+index e39ca42c2..f28353264 100644
+--- a/include/joystick.h
++++ b/include/joystick.h
+@@ -34,6 +34,8 @@ float JOYSTICK_GetMove_X(Bitu which);
+ 
+ float JOYSTICK_GetMove_Y(Bitu which);
+ 
++void JOYSTICK_Key(int key,bool pressed);
++
+ enum JoystickType {
+ 	JOY_NONE,
+ 	JOY_AUTO,
+diff --git a/src/gui/sdl_mapper.cpp b/src/gui/sdl_mapper.cpp
+index 00f335635..8a7d1c0a4 100644
+--- a/src/gui/sdl_mapper.cpp
++++ b/src/gui/sdl_mapper.cpp
+@@ -3043,6 +3043,7 @@ public:
+         }
+         else {
+             KEYBOARD_AddKey(key,yesno);
++            JOYSTICK_Key(key,yesno);
+         }
+ 
+         active=yesno;
+diff --git a/src/hardware/joystick.cpp b/src/hardware/joystick.cpp
+index c88fcc35f..38c1473a1 100644
+--- a/src/hardware/joystick.cpp
++++ b/src/hardware/joystick.cpp
+@@ -17,12 +17,16 @@
+  */
+ 
+ 
++#include <stdlib.h>
+ #include <string.h>
++#include <sstream>
++#include <string>
+ #include "dosbox.h"
+ #include "inout.h"
+ #include "logging.h"
+ #include "setup.h"
+ #include "joystick.h"
++#include "keyboard.h"
+ #include "pic.h"
+ #include "support.h"
+ #include "control.h"
+@@ -198,6 +202,62 @@ float JOYSTICK_GetMove_Y(Bitu which) {
+ 	return 0.0f;
+ }
+ 
++static bool key_joystick = false;
++static uint8_t key_button[KBD_LAST];
++static bool key_held[KBD_LAST];
++
++static int key_named(const std::string &name) {
++	static const struct { const char *name; int key; } names[] = {
++		{"ctrl",KBD_leftctrl},{"alt",KBD_leftalt},{"shift",KBD_leftshift},{"enter",KBD_enter},
++		{"esc",KBD_esc},{"space",KBD_space},{"tab",KBD_tab},{"backspace",KBD_backspace},
++		{"pageup",KBD_pageup},{"pagedown",KBD_pagedown},
++		{"f1",KBD_f1},{"f2",KBD_f2},{"f3",KBD_f3},{"f4",KBD_f4},{"f5",KBD_f5},{"f6",KBD_f6},
++		{"f7",KBD_f7},{"f8",KBD_f8},{"f9",KBD_f9},{"f10",KBD_f10},{"f11",KBD_f11},{"f12",KBD_f12}
++	};
++	static const char order[] = "1234567890qwertyuiopasdfghjklzxcvbnm";
++	for (const auto &n : names)
++		if (name == n.name) return n.key;
++	const char *p = name.size() == 1 ? strchr(order,name[0]) : NULL;
++	return p ? KBD_1 + (int)(p - order) : KBD_NONE;
++}
++
++static void key_joystick_init(const char *map) {
++	std::string keys[4] = {"enter","space","f10","tab"};
++	std::istringstream in(map);
++	std::string word;
++	while (in >> word)
++		for (int i = 0; i < 4; i++) {
++			static const char *const buttons[4][2] = {{"b","south"},{"a","east"},{"x","west"},{"y","north"}};
++			size_t eq = word.find('=');
++			if (eq != std::string::npos && (!word.compare(0,eq,buttons[i][0]) || !word.compare(0,eq,buttons[i][1])))
++				keys[i] = word.substr(eq + 1);
++		}
++	uint8_t next = 1;
++	for (const auto &k : keys) {
++		std::istringstream parts(k);
++		bool used = false;
++		while (next <= 2 && std::getline(parts,word,'+')) {
++			int key = key_named(word);
++			if (key == KBD_NONE || key_button[key]) continue;
++			key_button[key] = next;
++			used = true;
++		}
++		if (used) next++;
++	}
++	key_joystick = true;
++	stick[0].enabled = true;
++}
++
++void JOYSTICK_Key(int key,bool pressed) {
++	if (!key_joystick || key <= KBD_NONE || key >= KBD_LAST) return;
++	key_held[key] = pressed;
++	stick[0].xpos = (key_held[KBD_right] ? 1.0 : 0.0) - (key_held[KBD_left] ? 1.0 : 0.0);
++	stick[0].ypos = (key_held[KBD_down] ? 1.0 : 0.0) - (key_held[KBD_up] ? 1.0 : 0.0);
++	stick[0].button[0] = stick[0].button[1] = false;
++	for (int i = 0; i < KBD_LAST; i++)
++		if (key_held[i] && key_button[i]) stick[0].button[key_button[i] - 1] = true;
++}
++
+ class JOYSTICK:public Module_base{
+ private:
+ 	IO_ReadHandleObject ReadHandler;
+@@ -262,6 +322,8 @@ void JOYSTICK_Init() {
+ 		stick[1].enabled = false;
+ 		stick[0].xtick = stick[0].ytick = stick[1].xtick =
+ 		                 stick[1].ytick = PIC_FullIndex();
++		const char *key_map = getenv("DOSBOX_KEY_JOYSTICK");
++		if (key_map != NULL && joytype == JOY_NONE) key_joystick_init(key_map);
+ 		
+ 		// retrieves axes mapping
+ 		auto joysticks = 2;

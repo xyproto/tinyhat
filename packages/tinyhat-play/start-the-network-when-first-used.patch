@@ -1,0 +1,74 @@
+diff --git a/tinyhat-games.c b/tinyhat-games.c
+index c0e49e8..c1e8e18 100644
+--- a/tinyhat-games.c
++++ b/tinyhat-games.c
+@@ -3,6 +3,7 @@
+ #include <glib/gstdio.h>
+ #include <gtk/gtk.h>
+ #include <linux/input-event-codes.h>
++#include <netdb.h>
+ #include <signal.h>
+ #include <stdio.h>
+ #include <stdlib.h>
+@@ -707,7 +708,7 @@ static exe_facts exe_inspect(const char *path) {
+   return e;
+ }
+ 
+-static gboolean online(void) {
++static gboolean has_default_route(void) {
+   char *text = NULL;
+   gboolean found = FALSE;
+   if (g_file_get_contents("/proc/net/route", &text, NULL, NULL)) {
+@@ -739,6 +740,19 @@ static gboolean online(void) {
+   return found;
+ }
+ 
++static void wake_network(void) {
++  struct addrinfo *found = NULL;
++  if (getaddrinfo("github.com", "443", NULL, &found) == 0)
++    freeaddrinfo(found);
++}
++
++static gboolean online(void) {
++  if (has_default_route())
++    return TRUE;
++  wake_network();
++  return has_default_route();
++}
++
+ static gboolean need_online(const char *what) {
+   if (online())
+     return TRUE;
+diff --git a/tinyhat-play.c b/tinyhat-play.c
+index 7257008..67ea578 100644
+--- a/tinyhat-play.c
++++ b/tinyhat-play.c
+@@ -6,6 +6,7 @@
+ #include <dirent.h>
+ #include <glib/gstdio.h>
+ #include <gtk/gtk.h>
++#include <netdb.h>
+ #include <stdint.h>
+ #include <stdio.h>
+ #include <stdlib.h>
+@@ -4217,10 +4218,20 @@ static gboolean reachable(gint64 deadline) {
+   return ok;
+ }
+ 
++static void wake_network(void) {
++  struct addrinfo *found = NULL;
++  if (getaddrinfo("github.com", "443", NULL, &found) == 0)
++    freeaddrinfo(found);
++}
++
+ static gboolean online(void) {
+   gint64 start = g_get_monotonic_time();
+   if (!g_file_test("/proc/net/route", G_FILE_TEST_EXISTS))
+     return TRUE;
++  if (!has_default_route()) {
++    wake_network();
++    start = g_get_monotonic_time();
++  }
+   while (!has_default_route()) {
+     if (!has_carrier() || g_get_monotonic_time() - start > 5 * G_USEC_PER_SEC)
+       return FALSE;
