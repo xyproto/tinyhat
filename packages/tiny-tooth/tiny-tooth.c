@@ -1007,7 +1007,7 @@ static gboolean small_screen(void)
 		return FALSE;
 	gdk_monitor_get_geometry(m, &area);
 	g_object_unref(m);
-	return area.width < 480 || area.height < 400;
+	return MAX(area.width, area.height) < 512;
 }
 
 static GtkWidget *message_page(const char *icon, const char *title, const char *text, GtkWidget *extra)

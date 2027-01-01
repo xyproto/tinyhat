@@ -1,0 +1,11 @@
+--- a/style.c
++++ b/style.c
+@@ -459,7 +459,7 @@
+   tg_css_add("");
+   int aw = 0, ah = 0;
+   wl_area(&aw, &ah);
+-  tg_small = aw > 0 && (aw < 480 || ah < 300);
++  tg_small = aw > 0 && MAX(aw, ah) < 512;
+   char *user = g_build_filename(g_get_user_config_dir(), "gtk-4.0",
+                                 "settings.ini", NULL);
+   const char *files[] = {"/etc/gtk-4.0/settings.ini", user};

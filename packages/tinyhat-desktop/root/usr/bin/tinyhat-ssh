@@ -40,5 +40,5 @@ tinyhat-root --why "Starting the SSH server." sh -c 'systemctl start dropbear.se
 tinyhat-status --refresh
 addr=$(tinyhat-addr)
 offline=
-[ -n "$addr" ] && [ -n "$(ip route show default)$(ip -6 route show default)" ] || offline=" (offline)"
+[ -n "$addr" ] && tinyhat-state online || offline=" (offline)"
 tinyhat-notice "SSH server running: ssh $(id -un)@${addr:-localhost}$offline"

@@ -1,8 +1,22 @@
 diff --git a/tinyhat-onscreen.c b/tinyhat-onscreen.c
-index e419182..dc897e0 100644
+index e419182..1f8b9e3 100644
 --- a/tinyhat-onscreen.c
 +++ b/tinyhat-onscreen.c
-@@ -380,6 +380,7 @@ static int hotplug_pumps;
+@@ -325,9 +325,10 @@ static void state_quit(void);
+ static void speed_step(int dir);
+ static void state_load(void);
+ 
+-static const char *default_items[] = {
+-    "tinysurf",         "tinyhat-dosbox", "tinyhat-play",  "littlegptracker",
+-    "tinyhat-terminal", "tinyhat-files",  "tinyhat-games", "tinyhat-editor"};
++static const char *default_items[] = {"tinysurf",         "tinyhat-dosbox",
++                                      "tinyhat-play",     "littlegptracker",
++                                      "tinyhat-terminal", "tinyhat-files",
++                                      "tinyhat-games",    "tinyhat-tic80-surf"};
+ 
+ static struct wl_display *dpy;
+ static struct wl_compositor *compositor;
+@@ -380,6 +381,7 @@ static int hotplug_pumps;
  static int timer_fd = -1, notify_fd = -1, runtime_wd = -1;
  static char focus_path[512];
  static int focus_pid, focus_game, focus_padkeys, focus_handheld, focus_menu;
@@ -10,7 +24,16 @@ index e419182..dc897e0 100644
  static int top_held[4], top_many, top_combo, top_esc;
  static uint64_t fullscreen_pressed;
  enum { PAD_L2 = SDL_GAMEPAD_BUTTON_COUNT, PAD_R2, PAD_STICK, PAD_KEYS };
-@@ -2302,6 +2303,7 @@ static void load_pad_keys(int pid) {
+@@ -1150,7 +1152,7 @@ static void fit_screen(int m) {
+   char path[512];
+   int w = 0, h = 0;
+   const char *rt = getenv("XDG_RUNTIME_DIR");
+-  snprintf(path, sizeof path, "%s/tinyhat-usable", rt ? rt : "");
++  snprintf(path, sizeof path, "%s/tinyhat/state/display", rt ? rt : "");
+   FILE *f = fopen(path, "r");
+   zoom = 1;
+   if (!f)
+@@ -2302,6 +2304,7 @@ static void load_pad_keys(int pid) {
    pad_name[0] = '\0';
    if (pid <= 0)
      return;
@@ -18,7 +41,7 @@ index e419182..dc897e0 100644
    find_pad_name(pid);
    if (file_pad_keys("/etc/tinyhat/padkeys", 1, text, sizeof text))
      parse_pad_keys(text);
-@@ -2586,14 +2588,25 @@ static int have_handheld(void) {
+@@ -2586,14 +2589,25 @@ static int have_handheld(void) {
    return 0;
  }
  
@@ -47,7 +70,7 @@ index e419182..dc897e0 100644
        pid = game = 0;
      fclose(f);
    }
-@@ -2621,6 +2634,8 @@ static void read_focus(void) {
+@@ -2621,6 +2635,8 @@ static void read_focus(void) {
      load_pad_keys(pid);
    }
    int changed = pid != focus_pid;
@@ -56,7 +79,7 @@ index e419182..dc897e0 100644
    focus_pid = pid;
    focus_game = game;
    if (changed && !asking && (hint || paused_pid))
-@@ -2637,10 +2652,10 @@ static int motion_wanted(void) {
+@@ -2637,10 +2653,10 @@ static int motion_wanted(void) {
    int stick = fabsf(lx) > DEADZONE || fabsf(ly) > DEADZONE;
    if (stick && stick_points())
      return 1;
@@ -69,7 +92,7 @@ index e419182..dc897e0 100644
    int held = dpad[0] || dpad[1] || dpad[2] || dpad[3];
    if (mode == KEYS)
      return held || shoulder_down[0] || shoulder_down[1] || fabsf(lx) > 0.5f ||
-@@ -2715,6 +2730,8 @@ static int shoulder_key(int i) {
+@@ -2715,6 +2731,8 @@ static int shoulder_key(int i) {
      return 0;
    if (focus_menu)
      return i ? KEY_PAGEDOWN : KEY_PAGEUP;
@@ -78,7 +101,7 @@ index e419182..dc897e0 100644
    return extra_key[i ? SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER
                       : SDL_GAMEPAD_BUTTON_LEFT_SHOULDER];
  }
-@@ -2766,7 +2783,8 @@ static void tick(void) {
+@@ -2766,7 +2784,8 @@ static void tick(void) {
    if (dx != 0 || dy != 0) {
      menu_stepped = 0;
      int slow = 0;
@@ -88,7 +111,7 @@ index e419182..dc897e0 100644
        if (shoulder_down[i])
          slow = shoulder_slow[i] = 1;
      speed_ramp = speed_ramp < 1 ? speed_ramp + TICK_MS / 700.0 : 1;
-@@ -2778,7 +2796,7 @@ static void tick(void) {
+@@ -2778,7 +2797,7 @@ static void tick(void) {
    } else {
      speed_ramp = 0;
    }
@@ -97,7 +120,7 @@ index e419182..dc897e0 100644
      return;
    uint64_t t = now_ms();
    for (int i = 0; i < 2; i++)
-@@ -2815,7 +2833,7 @@ static void shoulder(int i, int down) {
+@@ -2815,7 +2834,7 @@ static void shoulder(int i, int down) {
      shoulder_at[i] = now_ms() + 350;
    } else if (!down && shoulder_down[i] && !shoulder_slow[i] && !top_many &&
               !shoulder_key(i) && now_ms() < shoulder_at[i] &&
@@ -106,7 +129,7 @@ index e419182..dc897e0 100644
      scroll_steps(i ? 1 : -1);
    }
    shoulder_down[i] = down;
-@@ -3190,7 +3208,13 @@ static void button(pad *p, SDL_GamepadButton b, int down) {
+@@ -3190,7 +3209,13 @@ static void button(pad *p, SDL_GamepadButton b, int down) {
        combo = restarting = 0;
      return;
    }
@@ -120,7 +143,7 @@ index e419182..dc897e0 100644
    if (b >= 0 && b < SDL_GAMEPAD_BUTTON_COUNT && !down && padkey_sent[b]) {
      padkey_up(b);
      return;
-@@ -3207,14 +3231,14 @@ static void button(pad *p, SDL_GamepadButton b, int down) {
+@@ -3207,14 +3232,14 @@ static void button(pad *p, SDL_GamepadButton b, int down) {
      open_keys(0);
      return;
    }
@@ -137,7 +160,7 @@ index e419182..dc897e0 100644
      int code = b == SDL_GAMEPAD_BUTTON_DPAD_UP      ? KEY_UP
                 : b == SDL_GAMEPAD_BUTTON_DPAD_DOWN  ? KEY_DOWN
                 : b == SDL_GAMEPAD_BUTTON_DPAD_LEFT  ? KEY_LEFT
-@@ -3311,7 +3335,7 @@ static void button(pad *p, SDL_GamepadButton b, int down) {
+@@ -3311,7 +3336,7 @@ static void button(pad *p, SDL_GamepadButton b, int down) {
      }
      return;
    }
@@ -146,7 +169,7 @@ index e419182..dc897e0 100644
      if (chord_role >= 0 && chord_role != role) {
        chord_role = -1;
        chord_used = 1;
-@@ -3323,7 +3347,7 @@ static void button(pad *p, SDL_GamepadButton b, int down) {
+@@ -3323,7 +3348,7 @@ static void button(pad *p, SDL_GamepadButton b, int down) {
      }
      return;
    }
@@ -155,7 +178,7 @@ index e419182..dc897e0 100644
      return;
    if (role == RX) {
      game_keys = 0;
-@@ -3413,17 +3437,29 @@ static void axis(pad *p, SDL_GamepadAxis a, Sint16 value) {
+@@ -3413,17 +3438,29 @@ static void axis(pad *p, SDL_GamepadAxis a, Sint16 value) {
        (a == SDL_GAMEPAD_AXIS_LEFTX || a == SDL_GAMEPAD_AXIS_LEFTY))
      menu_aim(lx, ly);
    if (a == SDL_GAMEPAD_AXIS_LEFTX || a == SDL_GAMEPAD_AXIS_LEFTY) {

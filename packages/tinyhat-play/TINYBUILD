@@ -16,16 +16,19 @@ source = (
     "tinyhat-play-$pkgver.tar.gz::https://github.com/xyproto/tinyhat-play/archive/refs/tags/v$pkgver.tar.gz"
     start-the-network-when-first-used.patch
     setup-button-for-dos-games.patch
+    small-displays-and-gamepad-state.patch
 )
 sha256sums = (
     99edce2d500aacd6abf40f8c13a34fc98953424d2b1a833da030e0284b0fe958
     029f0411bf68cbf24951bebc26a88af40cd25919f22d538a20c10cdc419a5855
     d236c874e4d97f86932e57ac8c0f8668d9114ef7c31103d11ee860f190dd849d
+    09dfcd0e67b110d804b3cd118093ec4494bcbe3d5181f09a91b92b5926edec86
 )
 
 prepare {
     patch -d tinyhat-play-$pkgver -Np1 -i ../start-the-network-when-first-used.patch
     patch -d tinyhat-play-$pkgver -Np1 -i ../setup-button-for-dos-games.patch
+    patch -d tinyhat-play-$pkgver -Np1 -i ../small-displays-and-gamepad-state.patch
     sed -i 's/gtk4/tinygtk/g' tinyhat-play-$pkgver/Makefile
 }
 

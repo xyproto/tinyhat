@@ -75,10 +75,6 @@ search() {
 	scan
 }
 
-small_screen() {
-	read -r width height 2>/dev/null <"${XDG_RUNTIME_DIR:-/nonexistent}/tinyhat-usable" && [ "$width" -lt 720 ]
-}
-
 stations() {
 	busctl --system --list tree net.connman.iwd 2>/dev/null | grep -E '^/net/connman/iwd/[0-9]+/[0-9]+$' | while read -r p; do
 		busctl --system get-property net.connman.iwd "$p" net.connman.iwd.Station State >/dev/null 2>&1 && echo "$p"
@@ -210,7 +206,7 @@ ask_password() {
 	fi
 	pad=
 	hide=--password
-	! small_screen || hide=
+	! { tinyhat-state small || tinyhat-state medium; } || hide=
 	pw=$(fuzzel --dmenu --prompt-only "$1 ❯ " $hide) || exit 0
 }
 

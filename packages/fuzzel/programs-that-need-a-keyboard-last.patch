@@ -1,0 +1,95 @@
+--- a/application.h
++++ b/application.h
+@@ -105,6 +105,7 @@
+     size_t dmenu_match_nth_len;
+     /* keywords and categories lengths not cached */
+ 
++    bool needs_keyboard;
+     struct icon icon;
+     bool visible;
+     bool startup_notify;
+--- a/match.c
++++ b/match.c
+@@ -847,6 +847,8 @@
+         return -1;
+     else if (a->pos_count > b->pos_count)
+         return 1;
++    else if (a->application->needs_keyboard != b->application->needs_keyboard)
++        return a->application->needs_keyboard ? 1 : -1;
+     else if (a->application->count > b->application->count)
+         return -1;
+     else if (a->application->count < b->application->count)
+--- a/xdg.c
++++ b/xdg.c
+@@ -35,6 +35,8 @@
+     char *lang;
+ };
+ 
++static bool gamepad;
++
+ struct action {
+     char32_t *name;
+     char32_t *generic_name;
+@@ -58,6 +60,7 @@
+     char *path;
+     bool visible;
+     bool use_terminal;
++    bool needs_keyboard;
+     bool no_startup_notify;
+     char *action_id;
+ };
+@@ -203,6 +206,7 @@
+                             ? xstrdup(default_action->icon) : NULL;
+                         action->visible = default_action->visible;
+                         action->use_terminal = default_action->use_terminal;
++                        action->needs_keyboard = default_action->needs_keyboard;
+ 
+                         tll_foreach(default_action->keywords, it)
+                             tll_push_back(action->keywords, xc32dup(it->item));
+@@ -404,6 +408,9 @@
+                 if (strcmp(value, "true") == 0)
+                     action->use_terminal = true;
+             }
++
++            else if (strcmp(key, "X-TinyHat-Keyboard") == 0)
++                action->needs_keyboard = strcmp(value, "true") == 0;
+         }
+         free(raw_line);
+     }
+@@ -555,6 +562,7 @@
+             .visible = a->visible && (!filter_desktops || filter_desktop_entry(a, desktops)),
+             .startup_notify = !a->no_startup_notify,
+             .count = 0,
++            .needs_keyboard = gamepad && (a->needs_keyboard || a->use_terminal),
+             /* Additional metadata */
+             .desktop_file_path = xstrdup(desktop_file_path),
+             .action_id = a->action_id ? xstrdup(a->action_id) : NULL,
+@@ -739,6 +747,19 @@
+     free(lc_messages.lang_country_modifier);
+ }
+ 
++static void
++read_gamepad_state(void)
++{
++    const char *runtime = getenv("XDG_RUNTIME_DIR");
++    char path[4096];
++
++    snprintf(path, sizeof(path), "%s/tinyhat/state/gamepad", runtime != NULL ? runtime : "");
++    FILE *f = fopen(path, "r");
++    gamepad = f != NULL && fgetc(f) == '1';
++    if (f != NULL)
++        fclose(f);
++}
++
+ static int
+ sort_application_by_title(const void *_a, const void *_b)
+ {
+@@ -752,6 +773,8 @@
+                   bool filter_desktop, char_list_t *desktops,
+                   struct application_list *applications)
+ {
++    read_gamepad_state();
++
+     application_llist_t apps = tll_init();
+ 
+     xdg_data_dirs_t dirs = xdg_data_dirs();

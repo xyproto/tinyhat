@@ -1,14 +1,24 @@
 pkgname = tinyhat-diskdoctor
 pkgver = 0.0.1
-pkgrel = 1
+pkgrel = 2
 pkgdesc = 'Check and repair hard disks, USB sticks and memory cards'
 arch = i486 i686 x86_64 x86_64_v3 aarch64
 url = https://github.com/xyproto/tinyhat-diskdoctor
 license = BSD-3-Clause MIT
 nvchecker = source=github github=xyproto/tinyhat-diskdoctor prefix=v use_max_tag=true
 depends = tinygtk util-linux xfsprogs dosfstools exfatprogs ntfsprogs-plus hfsprogs apfsprogs
-source = "tinyhat-diskdoctor-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz"
-sha256sums = 62719e9d0414b63c3f61e6a3b1d0eabb9ae76d44fed87958621e6e33be3bad78
+source = (
+    "tinyhat-diskdoctor-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz"
+    small-displays-below-512-pixels.patch
+)
+sha256sums = (
+    62719e9d0414b63c3f61e6a3b1d0eabb9ae76d44fed87958621e6e33be3bad78
+    a6cd6b2502578a7803f41458ecbc5070161d3f0c25f66acc54dad0298c5824a7
+)
+
+prepare {
+    patch -d $pkgname-$pkgver -Np1 -i ../small-displays-below-512-pixels.patch
+}
 
 build {
     make -C $pkgname-$pkgver CC="$CC" CFLAGS="$CFLAGS" LDFLAGS="$LDFLAGS"

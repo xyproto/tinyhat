@@ -1,0 +1,11 @@
+--- a/tinyhat-diskdoc.c
++++ b/tinyhat-diskdoc.c
+@@ -138,7 +138,7 @@
+     gdk_monitor_get_geometry(mon, &area);
+     g_object_unref(mon);
+   }
+-  return area.width < 480 || area.height < 400;
++  return MAX(area.width, area.height) < 512;
+ }
+ 
+ static int drive_icon(const Drive *d) {

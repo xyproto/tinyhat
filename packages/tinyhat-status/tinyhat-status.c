@@ -43,18 +43,17 @@ static void clockpath(char *path, size_t size)
 		snprintf(path, size, "%s/.local/state/tinyhat/clock", getenv("HOME") ? getenv("HOME") : "/tmp");
 }
 
-static bool smallscreen(void)
+static bool compactscreen(void)
 {
-	char path[600];
-	int w, h;
+	char path[600], kind[8] = "";
 	auto run = getenv("XDG_RUNTIME_DIR");
-	snprintf(path, sizeof path, "%s/tinyhat-usable", run ? run : "/tmp");
+	snprintf(path, sizeof path, "%s/tinyhat/state/display", run ? run : "/tmp");
 	auto f = fopen(path, "r");
 	if (!f)
 		return false;
-	bool small = fscanf(f, "%d %d", &w, &h) == 2 && w > 0 && h > 0 && (w > h ? w : h) < 1000;
+	bool compact = fscanf(f, "%*d %*d %7s", kind) == 1 && (!strcmp(kind, "small") || !strcmp(kind, "medium"));
 	fclose(f);
-	return small;
+	return compact;
 }
 
 static bool uses12h(const char *cc)
@@ -109,7 +108,7 @@ static bool ampm(void)
 static int clockmode(void)
 {
 	char path[600];
-	int mode = !smallscreen() ? 0 : ampm() ? 4 : 1;
+	int mode = !compactscreen() ? 0 : ampm() ? 4 : 1;
 	int fallback = mode;
 	clockpath(path, sizeof path);
 	auto f = fopen(path, "r");

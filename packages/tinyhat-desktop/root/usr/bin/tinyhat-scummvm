@@ -18,7 +18,7 @@ soundfont=$(tinyhat-soundfont)
 [ ! -r "$soundfont" ] || set -- --soundfont="$soundfont" "$@"
 if grep -q OPL /proc/asound/hwdep 2>/dev/null; then
 	set -- --music-driver=adlib --opl-driver=alsa "$@"
-elif tinyhat-slow; then
+elif tinyhat-state slow; then
 	set -- --music-driver=adlib "$@"
 fi
 exec 9>"${XDG_RUNTIME_DIR:-/tmp}/tinyhat-scummvm.lock"

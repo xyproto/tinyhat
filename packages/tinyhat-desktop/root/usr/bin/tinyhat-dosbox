@@ -62,9 +62,7 @@ pad_line() {
 }
 pad_name() { printf '%s' "$1" | LC_ALL=C tr 'A-Z' 'a-z' | LC_ALL=C tr -c 'a-z0-9._-' '_'; }
 pad=${TINYHAT_PAD-}
-run=${XDG_RUNTIME_DIR:-/nonexistent}
-if [ -z "$pad" ] && read -r handheld 2>/dev/null <"$run/tinyhat-handheld" && [ "$handheld" = 1 ] &&
-	read -r width height 2>/dev/null <"$run/tinyhat-usable" && [ "$width" -lt 720 ]; then
+if [ -z "$pad" ] && tinyhat-state gamepad && ! tinyhat-state keyboard; then
 	pad=keys
 fi
 padname=$(pad_name "${TINYHAT_PAD_NAME-}")
@@ -86,7 +84,7 @@ fi
 unset TINYHAT_PAD
 [ "$pad" != keys ] || export TINYHAT_PAD=keys DOSBOX_KEY_JOYSTICK="${TINYHAT_PAD_KEYS-} $userkeys"
 set -- -conf /etc/tinyhat/dosbox-x.conf -userconf -fastlaunch "$@"
-if read -r width height 2>/dev/null <"${XDG_RUNTIME_DIR:-/nonexistent}/tinyhat-usable" && [ "$width" -lt 720 ]; then
+if tinyhat-state small || tinyhat-state medium; then
 	set -- "$@" -set "render char9=false"
 fi
 [ ! -f /run/tinyhat-bench/dosbox-x.conf ] || set -- "$@" -conf /run/tinyhat-bench/dosbox-x.conf

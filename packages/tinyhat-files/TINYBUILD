@@ -1,13 +1,13 @@
 pkgname = tinyhat-files
 pkgver = 1
-pkgrel = 9
+pkgrel = 10
 pkgdesc = 'Tiny Hat File Manager'
 arch = i486 i686 x86_64 x86_64_v3 aarch64
 url = https://github.com/xyproto/tinyhat
 license = BSD-3-Clause
 depends = tinygtk libarchive tinyhat-extract
 source = tinyhat-files.c
-sha256sums = ecb691192aed3de76c892a1d8c04d48d1684d5f336e7871ccaf03a1b0333b516
+sha256sums = c0e10f514514ae18b038d7f9e696ca4d36232acf036fb998d8bddfd7ff13d0ac
 
 build {
     $CC -std=c23 $CFLAGS $(pkg-config --cflags tinygtk | string split -n ' ') -o tinyhat-files tinyhat-files.c $LDFLAGS $(pkg-config --libs tinygtk | string split -n ' ')

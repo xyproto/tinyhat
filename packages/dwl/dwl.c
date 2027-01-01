@@ -116,10 +116,12 @@
 #define LISTEN_STATIC(E, H)     do { struct wl_listener *_l = ecalloc(1, sizeof(*_l)); _l->notify = (H); wl_signal_add((E), _l); } while (0)
 #define TEXTW(mon, text)        (drwl_font_getwidth(mon->drw, text) + mon->lrpad)
 #define TINY(mon)               (MAX((mon)->wlr_output->width, (mon)->wlr_output->height) <= 400)
-#define SMALL(mon)              (MAX((mon)->m.width, (mon)->m.height) < 1000)
-#define MENUW(mon)              ((mon)->b.height * (SMALL(mon) ? 5 : 6) / 4)
-#define LAYOUTW(mon)            ((mon)->b.height * (SMALL(mon) ? 5 : 6) / 4)
-#define TAGW(mon, text)         (SMALL(mon) ? MAX(TEXTW(mon, text) - (mon)->lrpad / 2, (int)(mon)->b.height * 3 / 4) : TEXTW(mon, text))
+#define LONGER(mon)             MAX((mon)->m.width, (mon)->m.height)
+#define SMALL(mon)              (LONGER(mon) < 512)
+#define COMPACT(mon)            (LONGER(mon) < 720)
+#define MENUW(mon)              ((mon)->b.height * (COMPACT(mon) ? 5 : 6) / 4)
+#define LAYOUTW(mon)            ((mon)->b.height * (COMPACT(mon) ? 5 : 6) / 4)
+#define TAGW(mon, text)         (COMPACT(mon) ? MAX(TEXTW(mon, text) - (mon)->lrpad / 2, (int)(mon)->b.height * 3 / 4) : TEXTW(mon, text))
 
 /* enums */
 enum { SchemeNorm, SchemeSel, SchemeUrg, SchemeTask, SchemeTaskSel, SchemeTaskHover, SchemeTaskMin, SchemeStatus }; /* color schemes */
@@ -856,6 +858,7 @@ static struct {
 static int onetag;
 static struct wl_event_source *onetagtimer;
 static void handheldupdate(void);
+static void writestate(const char *name, const char *text);
 static int onetagupdate(void *data);
 static int padbuttons(const char *namepath);
 static int padcheck(void);
@@ -2024,23 +2027,40 @@ inputseen(int kind)
 }
 
 static void
-handheldupdate(void)
+writestate(const char *name, const char *text)
 {
-	char path[PATH_MAX];
-	const char *dir = getenv("XDG_RUNTIME_DIR");
-	int h = (npads > 0 || havekeypad() || (!kbletters() && wl_list_empty(&pointerdevs))) && lastinput != 1;
+	char dir[PATH_MAX - 64], path[PATH_MAX], tmp[PATH_MAX];
+	const char *runtime = getenv("XDG_RUNTIME_DIR");
 	FILE *f;
 
+	if (!runtime || snprintf(dir, sizeof(dir), "%s/tinyhat", runtime) >= (int)sizeof(dir) - 8)
+		return;
+	mkdir(dir, 0700);
+	strcat(dir, "/state");
+	mkdir(dir, 0700);
+	snprintf(path, sizeof(path), "%s/%s", dir, name);
+	snprintf(tmp, sizeof(tmp), "%s/.%s", dir, name);
+	if (!(f = fopen(tmp, "w")))
+		return;
+	fputs(text, f);
+	if (fclose(f) || rename(tmp, path))
+		unlink(tmp);
+}
+
+static void
+handheldupdate(void)
+{
+	static int letters = -1;
+	int k = kbletters(), h = (npads > 0 || havekeypad() || (!k && wl_list_empty(&pointerdevs))) && lastinput != 1;
+
+	if (k != letters) {
+		letters = k;
+		writestate("keyboard", k ? "1\n" : "0\n");
+	}
 	if (h == handheld)
 		return;
 	handheld = h;
-	if (dir) {
-		snprintf(path, sizeof(path), "%s/tinyhat-handheld", dir);
-		if ((f = fopen(path, "w"))) {
-			fputs(h ? "1\n" : "0\n", f);
-			fclose(f);
-		}
-	}
+	writestate("gamepad", h ? "1\n" : "0\n");
 	if (helppath[0] && padhelpbuf)
 		wallupdate();
 }
@@ -2380,10 +2400,8 @@ arrangelayers(Monitor *m)
 		arrangelayer(m, &m->layers[i], &usable_area, 1);
 
 	if (!wlr_box_equal(&usable_area, &m->w)) {
-		static int wassmall;
-		const char *runtime = getenv("XDG_RUNTIME_DIR");
-		char path[PATH_MAX];
-		FILE *f;
+		static int wascompact;
+		char text[64];
 		m->w = usable_area;
 		if (!selmon || m == selmon) {
 			if (TINY(m) && !access(TINYFONTS, R_OK))
@@ -2392,12 +2410,12 @@ arrangelayers(Monitor *m)
 				unsetenv("FONTCONFIG_FILE");
 		}
 		autolayout(m);
-		if (runtime && (!selmon || m == selmon) && snprintf(path, sizeof(path), "%s/tinyhat-usable", runtime) < (int)sizeof(path)
-				&& (f = fopen(path, "w"))) {
-			fprintf(f, "%d %d\n", m->w.width - 2 * (int)borderpx, m->w.height - 2 * (int)borderpx);
-			fclose(f);
-			if (SMALL(m) != wassmall) {
-				wassmall = SMALL(m);
+		if (!selmon || m == selmon) {
+			snprintf(text, sizeof(text), "%d %d %s\n", m->w.width - 2 * (int)borderpx, m->w.height - 2 * (int)borderpx,
+				SMALL(m) ? "small" : COMPACT(m) ? "medium" : "large");
+			writestate("display", text);
+			if (COMPACT(m) != wascompact) {
+				wascompact = COMPACT(m);
 				spawn(&(Arg){.v = (const char *[]){ "tinyhat-status", "--volume", NULL }});
 			}
 		}
@@ -4663,7 +4681,7 @@ static int
 icongap(Monitor *m)
 {
 	int w = drwl_font_getwidth(m->drw, "  ");
-	return MAX(1, SMALL(m) ? w / 2 : w - (lowdpi(m) ? 3 : 0));
+	return MAX(1, COMPACT(m) ? w / 2 : w - (lowdpi(m) ? 3 : 0));
 }
 
 static int
@@ -7491,7 +7509,7 @@ drawroundtag(Monitor *m, int x, int w, const char *text)
 	uint32_t sel = graytags ? tagselcolor : colors[SchemeSel][ColBg];
 	int h = m->b.height - 1, pad = MAX(2, m->b.height / 8), pd = h - 2 * pad, d = (graytags ? pd - 4 : pd) - 2;
 	int tw = drwl_font_getwidth(m->drw, text), fh = m->drw->font->height;
-	int sw = MIN(w, MAX(d, tw + d / 2)), sx = x + (w - sw) / 2 - !!SMALL(m);
+	int sw = MIN(w, MAX(d, tw + d / 2)), sx = x + (w - sw) / 2 - !!COMPACT(m);
 	double r = d / 2.0;
 	pixman_color_t clr;
 
@@ -8860,7 +8878,7 @@ mapnotify(struct wl_listener *listener, void *data)
 	c->mapping = 0;
 	if (c->type == XDGShell && !c->isfloating)
 		client_set_tiled(c, WLR_EDGE_TOP | WLR_EDGE_BOTTOM | WLR_EDGE_LEFT | WLR_EDGE_RIGHT);
-	toosmall = c->mon && SMALL(c->mon) && isgame(c) && (askedw > c->mon->w.width || askedh > c->mon->w.height);
+	toosmall = c->mon && COMPACT(c->mon) && isgame(c) && (askedw > c->mon->w.width || askedh > c->mon->w.height);
 	if (c->mon && !c->isfullscreen && (c->isfloating || !c->mon->lt[c->mon->sellt]->arrange)) {
 		Client *o;
 		int moved = 1, step = 32, th;
@@ -9791,10 +9809,9 @@ gpuprobe(void)
 	typedef const unsigned char *(*getstring_fn)(unsigned int);
 	makecurrent_fn makecurrent = (makecurrent_fn)dlsym(RTLD_DEFAULT, "eglMakeCurrent");
 	getstring_fn getstring = (getstring_fn)dlsym(RTLD_DEFAULT, "glGetString");
-	const char *es, *dir = getenv("XDG_RUNTIME_DIR");
+	const char *es;
 	int major = 0, minor = 0;
-	char path[PATH_MAX], version[256] = "", renderer[256] = "";
-	FILE *f;
+	char text[512], version[256] = "", renderer[256] = "";
 	struct wlr_egl *egl;
 
 	gpuslow = 1;
@@ -9812,15 +9829,8 @@ gpuprobe(void)
 	} else if (!wlr_renderer_is_pixman(drw)) {
 		gpuslow = 0;
 	}
-	if (!dir)
-		return;
-	snprintf(path, sizeof(path), "%s/tinyhat", dir);
-	mkdir(path, 0700);
-	snprintf(path, sizeof(path), "%s/tinyhat/gpu", dir);
-	if (!(f = fopen(path, "w")))
-		return;
-	fprintf(f, "slow=%d\ngles=%d.%d\nrenderer=%s\n", gpuslow, major, minor, renderer);
-	fclose(f);
+	snprintf(text, sizeof(text), "slow=%d\ngles=%d.%d\nrenderer=%s\n", gpuslow, major, minor, renderer);
+	writestate("gpu", text);
 	wlr_log(WLR_INFO, "GPU: %s, OpenGL ES %d.%d, %s", renderer, major, minor, gpuslow ? "slow" : "fast");
 }
 
@@ -10113,7 +10123,7 @@ notefocus(void)
 void
 autolayout(Monitor *m)
 {
-	const Layout *want = &layouts[SMALL(m) ? LENGTH(layouts) - 1 : 0];
+	const Layout *want = &layouts[COMPACT(m) ? LENGTH(layouts) - 1 : 0];
 	Monitor *sel = selmon;
 	if (conf.layout >= 0 || m->layoutchosen || m->m.width <= 0 || !m->drw || m->lt[m->sellt] == want)
 		return;

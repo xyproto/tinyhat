@@ -1,6 +1,6 @@
 pkgname = fuzzel
 pkgver = 1.15.1
-pkgrel = 4
+pkgrel = 5
 pkgdesc = 'Application launcher for Wayland'
 arch = i486 i686 x86_64 x86_64_v3 aarch64
 url = https://codeberg.org/dnkl/fuzzel
@@ -19,6 +19,7 @@ source = (
     scrollbar.patch
     icon-contexts.patch
     small-screens.patch
+    programs-that-need-a-keyboard-last.patch
 )
 sha256sums = (
     c3ac956fc8dc1056d3db3a670efa2bbd9cb6be229f43fa3ca64d52f7445072af
@@ -28,6 +29,7 @@ sha256sums = (
     255d411a97b2065a9b57146a49674b0f9c53fea12cab2649fe94aeba8d99e7f9
     7daff528e9cc08acee40c45104bed9899868ef1a4628e093cd567ff6f8ece078
     76a71f778f0d4106c495365bfe872693ee3d6576cf49a99db38778fa1e561b41
+    5c2843ab1e27e9582d91d7b481cfe156de91b5bd41199c6fd44120cbd3c37c25
 )
 
 prepare {
@@ -37,6 +39,7 @@ prepare {
     patch -Np1 -i ../scrollbar.patch
     patch -Np1 -i ../icon-contexts.patch
     patch -Np1 -i ../small-screens.patch
+    patch -Np1 -i ../programs-that-need-a-keyboard-last.patch
 }
 
 build {

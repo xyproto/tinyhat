@@ -1,6 +1,6 @@
 pkgname = vice
 pkgver = 3.10
-pkgrel = 10
+pkgrel = 11
 pkgdesc = 'Commodore 64, C128 and VIC-20 emulators (x64sc, x128 and xvic) with the SDL UI, ported to SDL3'
 arch = i486 i686 x86_64 x86_64_v3 aarch64
 url = https://vice-emu.sourceforge.io/
@@ -60,10 +60,10 @@ _wrap {
         'export SDL_RENDER_DRIVER' \
         'mkdir -p "${XDG_STATE_HOME:-$HOME/.local/state}/vice" 2>/dev/null' \
         "set -- -autostartprgmode 1 -autostart-warp $opts \"\$@\"" \
-        'if tinyhat-slow; then' \
+        'if tinyhat-state slow; then' \
         \t"set -- $slow \"\$@\"" \
         fi \
-        "if read -r uw uh 2>/dev/null < \"\${XDG_RUNTIME_DIR:-/nonexistent}/tinyhat-usable\" && [ \"\$uw\" -lt \$((2 * $w)) -o \"\$uh\" -lt \$((2 * $h)) ]; then" \
+        "if read -r uw uh _ 2>/dev/null < \"\${XDG_RUNTIME_DIR:-/nonexistent}/tinyhat/state/display\" && [ \"\$uw\" -lt \$((2 * $w)) -o \"\$uh\" -lt \$((2 * $h)) ]; then" \
         \t"w=\$((uh * $w / $h)) h=\$uh" \
         \t"[ \"\$w\" -le \"\$uw\" ] || w=\$uw h=\$((uw * $h / $w))" \
         \t'set -- -windowwidth "$w" -windowheight "$h" "$@"' \

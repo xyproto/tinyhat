@@ -1,0 +1,25 @@
+--- a/tinyhat-play.c
++++ b/tinyhat-play.c
+@@ -4478,7 +4478,7 @@
+   if (monitor) {
+     GdkRectangle area;
+     gdk_monitor_get_geometry(monitor, &area);
+-    narrow = area.width < 480;
++    narrow = MAX(area.width, area.height) < 512;
+   }
+   size_t columns = narrow ? 2 : 3;
+   GtkWidget *label = gtk_label_new(
+--- a/tinyhat-roms.c
++++ b/tinyhat-roms.c
+@@ -1029,6 +1029,11 @@
+ }
+ 
+ static gboolean pad_present(void) {
++  g_autofree char *state = NULL,
++                  *path = g_build_filename(g_get_user_runtime_dir(), "tinyhat",
++                                           "state", "gamepad", NULL);
++  if (g_file_get_contents(path, &state, NULL, NULL))
++    return *state == '1';
+   GDir *d = g_dir_open("/dev/input", 0, NULL);
+   const char *n;
+   gboolean found = FALSE;

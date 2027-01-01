@@ -2,7 +2,7 @@
 main() {
 	n=2
 	full=NO
-	if read -r uw uh 2>/dev/null < "${XDG_RUNTIME_DIR:-/nonexistent}/tinyhat-usable"; then
+	if read -r uw uh _ 2>/dev/null < "${XDG_RUNTIME_DIR:-/nonexistent}/tinyhat/state/display"; then
 		if [ "$uw" -le 640 ] && [ -d "${DEVICETREE:-/sys/firmware/devicetree/base}" ]; then
 			full=YES
 			uw=$((uw + 8))

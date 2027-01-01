@@ -15,6 +15,7 @@ source = (
     tinyhat-gb.desktop
     start-the-network-when-first-used.patch
     setup-button-for-dos-games.patch
+    small-displays-and-gamepad-state.patch
     show-only-platforms-with-an-emulator.patch
 )
 sha256sums = (
@@ -23,6 +24,7 @@ sha256sums = (
     fefcba366509d0d1808a4be7fafe8f2ced66cb8e054089a3909c84436a3046ef
     029f0411bf68cbf24951bebc26a88af40cd25919f22d538a20c10cdc419a5855
     d236c874e4d97f86932e57ac8c0f8668d9114ef7c31103d11ee860f190dd849d
+    09dfcd0e67b110d804b3cd118093ec4494bcbe3d5181f09a91b92b5926edec86
     90d351a2757c059021c8beeb36b1c2b3d183fe1b1a96861b85d0789daafafcae
 )
 
@@ -30,6 +32,7 @@ prepare {
     cd tinyhat-play-$pkgver
     patch -Np1 -i ../start-the-network-when-first-used.patch
     patch -Np1 -i ../setup-button-for-dos-games.patch
+    patch -Np1 -i ../small-displays-and-gamepad-state.patch
     patch -Np1 -i ../show-only-platforms-with-an-emulator.patch
     sed -i 's/gtk4/tinygtk/g' Makefile
     grep -P '^(nes|scummvm|chip8|tinywin16)\t|\.gbc?\t' games.tsv > light.tsv

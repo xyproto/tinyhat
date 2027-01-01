@@ -2973,7 +2973,7 @@ static gboolean small_screen(void)
 	GdkRectangle r = { .width = 1024 };
 	if (monitor)
 		gdk_monitor_get_geometry(monitor, &r);
-	return r.width < 480;
+	return MAX(r.width, r.height) < 512;
 }
 
 static GtkWidget *build_toolbar(void)

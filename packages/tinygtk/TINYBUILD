@@ -12,13 +12,16 @@ makedepends_host = systemd
 source = (
     "$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz"
     scroll-menus-that-do-not-fit.patch
+    small-displays-below-512-pixels.patch
 )
 sha256sums = (
     7f5570551c973ce4526565a041b4cc04bf1da322aab62087fb7adf25bcac4ac2
     cb36f663578d5555f99ec2be0b2d80a81df03ee6b7f6c3cd59124ee7e20c7ad6
+    8e5ad9a8c8a63c15da173865839ee7db71f8cb906486ab56aff673194b5763bc
 )
 
 prepare {
     patch -d tinygtk-$pkgver -Np1 -i ../scroll-menus-that-do-not-fit.patch
+    patch -d tinygtk-$pkgver -Np1 -i ../small-displays-below-512-pixels.patch
 }
 style = cmake
