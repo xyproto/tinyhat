@@ -1,16 +1,32 @@
 #!/bin/sh
-kib=$(awk '/^MemTotal:/ { print int($2 / 2) }' /proc/meminfo)
-udevadm wait --timeout=60 /dev/zram0 2>/dev/null
+mem=$(awk '/^MemTotal:/ { print $2 }' /proc/meminfo)
+kib=$((mem / 2))
+[ "$mem" -ge 131072 ] || kib=$mem
+[ "$mem" -ge 65536 ] || kib=$((mem * 2))
+builtin=
+grep -q /zram.ko "/usr/lib/modules/$(uname -r)/modules.builtin" 2>/dev/null && builtin=1
+
+find_device() {
+	if [ -z "$builtin" ]; then
+		zramctl --find --algorithm lz4 --size "${kib}KiB"
+	else
+		echo lz4 >/sys/block/zram0/comp_algorithm && echo "${kib}K" >/sys/block/zram0/disksize && echo /dev/zram0
+	fi
+}
+
+[ -n "$builtin" ] || udevadm wait --timeout=60 /dev/zram0 2>/dev/null
 for try in 1 2 3 4 5; do
-	if dev=$(zramctl --find --algorithm lz4 --size "${kib}KiB") && mkswap -q "$dev" && swapon --priority 100 "$dev"; then
+	if dev=$(find_device) && mkswap -q "$dev" && swapon --priority 100 "$dev"; then
 		echo 150 >/proc/sys/vm/swappiness
 		echo 0 >/proc/sys/vm/page-cluster
+		min_ttl=/sys/kernel/mm/lru_gen/min_ttl_ms
+		[ "$mem" -lt 229376 ] || [ ! -w $min_ttl ] || echo 1000 >$min_ttl
 		exit 0
 	fi
 	echo "zram attempt $try of 5 failed${dev:+ on $dev}" >&2
 	if [ -n "$dev" ]; then
 		swapoff "$dev" 2>/dev/null
-		zramctl --reset "$dev" 2>/dev/null
+		echo 1 >"/sys/block/${dev#/dev/}/reset" 2>/dev/null
 	fi
 	dev=
 	sleep 2

@@ -1,6 +1,7 @@
 #!/bin/sh
 action=$1
 dev=$2
+quiet=$3
 notice() {
 	for b in /run/user/*/tinyhat-bar; do
 		[ -p "$b" ] || continue
@@ -32,6 +33,8 @@ if [ "$action" = remove ]; then
 	exit 0
 fi
 [ -b "$dev" ] || exit 0
+doctor=/run/tinyhat-diskdoc/${dev##*/}
+[ -z "$quiet" ] && [ -e "$doctor" ] && ! flock -n "$doctor" true && exit 0
 exec 9>/run/lock/tinyhat-automount
 flock 9
 host=
@@ -80,6 +83,7 @@ if systemd-mount --collect --fsck=no -t "$type" -o "$opts" "$dev" "$dir"; then
 		fi
 		exit 0
 	fi
+	[ -n "$quiet" ] && exit 0
 	notice "$what: $dir"
 	command -v tinyhat-roms >/dev/null && offer_games "$dir"
 else

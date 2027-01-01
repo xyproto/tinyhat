@@ -199,7 +199,11 @@ help() {
 if command -v fastfetch > /dev/null; then
   tinyhat_seen=${XDG_STATE_HOME:-$HOME/.local/state}/tinyhat/fastfetch-seen
   if [ ! -e "${XDG_CONFIG_HOME:-$HOME/.config}/tinyhat/no-first-help" ] && [ ! -e "$tinyhat_seen" ] && mkdir -p "${tinyhat_seen%/*}" && : > "$tinyhat_seen"; then
-    fastfetch
+    if [ "$(tput cols 2> /dev/null || echo 80)" -lt 80 ]; then
+      fastfetch --logo none
+    else
+      fastfetch
+    fi
   elif command -v o > /dev/null; then
     o --upsie
   fi
