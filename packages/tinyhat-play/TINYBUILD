@@ -1,21 +1,23 @@
 pkgname = tinyhat-play
-pkgver = 1.3.27
+pkgver = 1.3.29
 pkgrel = 1
 pkgdesc = 'Search for, download and launch homebrew games for classic gaming platforms'
 arch = i486 i686 x86_64 x86_64_v3 aarch64
 url = https://github.com/xyproto/tinyhat-play
 nvchecker = source=github github=xyproto/tinyhat-play prefix=v use_max_tag=true
 license = BSD-3-Clause
-depends = gtk4 curl libglvnd sdl3 libarchive sqlite bubblewrap mtools
+depends = tinygtk curl libglvnd sdl3 libarchive sqlite bubblewrap mtools tinywin16
 optdepends = 'wine: Windows games' 'fluidsynth: music in Windows games' 'winetricks: core fonts and Visual C++ runtimes' 'dosbox-x: DOS games' 'scummvm: adventure games'
 makedepends = fontconfig
 provides = tinyhat-retro tinyhat-games
 conflicts = tinyhat-retro tinyhat-games
 replaces = tinyhat-retro tinyhat-games
-source = (
-    "tinyhat-play-$pkgver.tar.gz::https://github.com/xyproto/tinyhat-play/archive/refs/tags/v$pkgver.tar.gz"
-)
-sha256sums = aaba49055e55826c95c4ee6c8bf1b75b8416ac176daa04a1c7238ec06594d432
+source = "tinyhat-play-$pkgver.tar.gz::https://github.com/xyproto/tinyhat-play/archive/refs/tags/v$pkgver.tar.gz"
+sha256sums = 99edce2d500aacd6abf40f8c13a34fc98953424d2b1a833da030e0284b0fe958
+
+prepare {
+    sed -i 's/gtk4/tinygtk/g' tinyhat-play-$pkgver/Makefile
+}
 
 build {
     make -C tinyhat-play-$pkgver

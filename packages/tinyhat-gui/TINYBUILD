@@ -1,11 +1,11 @@
 pkgname = tinyhat-gui
 pkgver = 1
-pkgrel = 14
+pkgrel = 15
 pkgdesc = 'Tiny Hat backup, restore, file picker, media player, crash log and help dialogs, and the GL level probe'
 arch = i486 i686 x86_64 x86_64_v3 aarch64
 url = https://github.com/xyproto/tinyhat
 license = BSD-3-Clause
-depends = gtk4 libglvnd
+depends = tinygtk libglvnd
 makedepends = fontconfig tomlc17
 _progs = tinyhat-backup tinyhat-restore tinyhat-pick tinyhat-crashlog-viewer
 source = (
@@ -28,8 +28,8 @@ build {
         test -f $pcdir/$f.pc && sed 's/>= *[0-9][0-9.]*//g' $pcdir/$f.pc > pc/$f.pc
     }
     local export PKG_CONFIG_PATH = "$srcdir/pc"
-    local cflags = $(pkg-config --cflags gtk4 libtomlc17 | string split -n ' ')
-    local libs = $(pkg-config --libs gtk4 libtomlc17 | string split -n ' ')
+    local cflags = $(pkg-config --cflags tinygtk libtomlc17 | string split -n ' ')
+    local libs = $(pkg-config --libs tinygtk libtomlc17 | string split -n ' ')
     for p in $_progs {
         $CC $CFLAGS $cflags -o $p $p.c $LDFLAGS $libs
     }

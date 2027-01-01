@@ -1,11 +1,11 @@
 pkgname = tinyhat-upgrade-main
 pkgver = 1
-pkgrel = 7
+pkgrel = 8
 pkgdesc = 'Builds and installs the experimental development packages from the main branch of Tiny Hat that are newer than the installed ones'
 arch = i486 i686 x86_64 x86_64_v3 aarch64
 url = https://github.com/xyproto/tinyhat
 license = BSD-3-Clause
-depends = gtk4 git makep tipi tinyhat-system
+depends = tinygtk git makep tipi tinyhat-system
 source = (
     tinyhat-upgrade-main.c
     tinyhat-upgrade-main.desktop
@@ -16,7 +16,7 @@ sha256sums = (
 )
 
 build {
-    $CC -std=gnu23 $CFLAGS $(pkg-config --cflags gtk4 | string split -n ' ') -o tinyhat-upgrade-main tinyhat-upgrade-main.c $LDFLAGS $(pkg-config --libs gtk4 | string split -n ' ')
+    $CC -std=gnu23 $CFLAGS $(pkg-config --cflags tinygtk | string split -n ' ') -o tinyhat-upgrade-main tinyhat-upgrade-main.c $LDFLAGS $(pkg-config --libs tinygtk | string split -n ' ')
 }
 
 package {

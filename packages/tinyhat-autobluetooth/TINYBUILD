@@ -1,16 +1,16 @@
 pkgname = tinyhat-autobluetooth
 pkgver = 1.0.0
-pkgrel = 7
+pkgrel = 8
 pkgdesc = 'Connect new Bluetooth mice, keyboards, gamepads and headsets automatically when no mouse is found at login'
 arch = i486 i686 x86_64 x86_64_v3 aarch64
 url = https://github.com/xyproto/tinyhat
 license = BSD-3-Clause
-depends = gtk4 bluez wireplumber
+depends = tinygtk bluez pipewire-session-manager
 source = tinyhat-autobluetooth.c
 sha256sums = 5523d378e67d539d9b23537cf331350d3ebf8cbeb4d8919c8cd0d36f70fc49c1
 
 build {
-    $CC -std=gnu23 $CFLAGS $(pkg-config --cflags gtk4 | string split -n ' ') -o tinyhat-autobluetooth tinyhat-autobluetooth.c $LDFLAGS $(pkg-config --libs gtk4 | string split -n ' ') -lm
+    $CC -std=gnu23 $CFLAGS $(pkg-config --cflags tinygtk | string split -n ' ') -o tinyhat-autobluetooth tinyhat-autobluetooth.c $LDFLAGS $(pkg-config --libs tinygtk | string split -n ' ') -lm
 }
 
 package {

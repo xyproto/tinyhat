@@ -50,6 +50,7 @@ static guint pick_filter_index;
 static GtkWidget *pick_entry;
 static int pick_status = 1;
 
+static gboolean small;
 static void update_status(void);
 static void update_actions(void);
 static void go(pane *p, GFile *dir);
@@ -1789,8 +1790,8 @@ static void show_properties(GList *files)
 		g_free(desc);
 		prop_row(grid, row++, "Location", where);
 		auto link = g_file_query_info(files->data, "standard::symlink-target", G_FILE_QUERY_INFO_NOFOLLOW_SYMLINKS, NULL, NULL);
-		if (link && g_file_info_get_symlink_target(link))
-			prop_row(grid, row++, "Link to", g_file_info_get_symlink_target(link));
+		if (link && g_file_info_get_attribute_byte_string(link, "standard::symlink-target"))
+			prop_row(grid, row++, "Link to", g_file_info_get_attribute_byte_string(link, "standard::symlink-target"));
 		g_clear_object(&link);
 		measure_into(dlg, prop_row(grid, row++, "Size", "Calculating..."), files);
 		auto t = format_time(info, G_FILE_ATTRIBUTE_TIME_MODIFIED);
@@ -2281,7 +2282,8 @@ static gboolean rebuild_sidebar(gpointer data)
 	};
 	sidebar_idle = 0;
 	gtk_list_box_remove_all(GTK_LIST_BOX(sidebar));
-	side_header("Places");
+	if (!small)
+		side_header("Places");
 	auto home = g_get_home_dir();
 	side_path("user-home-symbolic", "Home", home);
 	for (size_t i = 0; i < G_N_ELEMENTS(special); i++) {
@@ -2702,9 +2704,11 @@ static void build_pane(pane *p, GMenuModel *menu)
 	gtk_column_view_set_show_column_separators(GTK_COLUMN_VIEW(p->view), FALSE);
 	g_signal_connect(p->view, "activate", G_CALLBACK(on_activate), p);
 	auto name = add_column(p, "Name", COL_NAME, TRUE, -1, cmp_name);
-	add_column(p, "Size", COL_SIZE, FALSE, 90, cmp_size);
-	add_column(p, "Type", COL_TYPE, FALSE, 150, cmp_type);
-	add_column(p, "Modified", COL_TIME, FALSE, 140, cmp_time);
+	add_column(p, "Size", COL_SIZE, FALSE, small ? 62 : 90, cmp_size);
+	if (!small) {
+		add_column(p, "Type", COL_TYPE, FALSE, 150, cmp_type);
+		add_column(p, "Modified", COL_TIME, FALSE, 140, cmp_time);
+	}
 	auto sorter = gtk_multi_sorter_new();
 	gtk_multi_sorter_append(sorter, GTK_SORTER(gtk_custom_sorter_new(cmp_dirs, NULL, NULL)));
 	gtk_multi_sorter_append(sorter, g_object_ref(gtk_column_view_get_sorter(GTK_COLUMN_VIEW(p->view))));
@@ -2962,24 +2966,36 @@ static void on_cancel(GtkWidget *b, gpointer data)
 		g_cancellable_cancel(job_cancel);
 }
 
+static gboolean small_screen(void)
+{
+	auto list = gdk_display_get_monitors(gdk_display_get_default());
+	g_autoptr(GdkMonitor) monitor = g_list_model_get_item(list, 0);
+	GdkRectangle r = { .width = 1024 };
+	if (monitor)
+		gdk_monitor_get_geometry(monitor, &r);
+	return r.width < 480;
+}
+
 static GtkWidget *build_toolbar(void)
 {
-	auto bar = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 4);
-	gtk_widget_set_margin_top(bar, 6);
-	gtk_widget_set_margin_bottom(bar, 6);
-	gtk_widget_set_margin_start(bar, 6);
-	gtk_widget_set_margin_end(bar, 6);
+	int gap = small ? 1 : 6;
+	auto bar = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, small ? 1 : 4);
+	gtk_widget_set_margin_top(bar, gap);
+	gtk_widget_set_margin_bottom(bar, gap);
+	gtk_widget_set_margin_start(bar, gap);
+	gtk_widget_set_margin_end(bar, gap);
 	gtk_box_append(GTK_BOX(bar), tool_button("go-previous-symbolic", "Back", "win.back"));
 	gtk_box_append(GTK_BOX(bar), tool_button("go-next-symbolic", "Forward", "win.forward"));
 	gtk_box_append(GTK_BOX(bar), tool_button("go-up-symbolic", "Up", "win.up"));
 	gtk_box_append(GTK_BOX(bar), tool_button("go-home-symbolic", "Home", "win.home"));
-	gtk_box_append(GTK_BOX(bar), tool_button("view-refresh-symbolic", "Reload", "win.reload"));
+	if (!small)
+		gtk_box_append(GTK_BOX(bar), tool_button("view-refresh-symbolic", "Reload", "win.reload"));
 	auto spacer = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
 	gtk_widget_set_hexpand(spacer, TRUE);
 	gtk_box_append(GTK_BOX(bar), spacer);
 	searchentry = gtk_search_entry_new();
 	gtk_search_entry_set_placeholder_text(GTK_SEARCH_ENTRY(searchentry), "Find files");
-	gtk_editable_set_width_chars(GTK_EDITABLE(searchentry), 22);
+	gtk_editable_set_width_chars(GTK_EDITABLE(searchentry), small ? 12 : 22);
 	g_signal_connect(searchentry, "activate", G_CALLBACK(on_search), NULL);
 	g_signal_connect(searchentry, "search-changed", G_CALLBACK(on_search_changed), NULL);
 	g_signal_connect(searchentry, "stop-search", G_CALLBACK(on_stop_search), NULL);
@@ -2989,9 +3005,11 @@ static GtkWidget *build_toolbar(void)
 		gtk_box_append(GTK_BOX(bar), tool_toggle("view-reveal-symbolic", "Show hidden files", "win.hidden"));
 		return bar;
 	}
-	gtk_box_append(GTK_BOX(bar), tool_button("folder-new-symbolic", "New folder", "win.mkdir"));
+	if (!small)
+		gtk_box_append(GTK_BOX(bar), tool_button("folder-new-symbolic", "New folder", "win.mkdir"));
 	gtk_box_append(GTK_BOX(bar), tool_toggle("view-grid-symbolic", "Show as icons", "win.grid"));
-	gtk_box_append(GTK_BOX(bar), tool_toggle("view-dual-symbolic", "Two panes", "win.dual"));
+	if (!small)
+		gtk_box_append(GTK_BOX(bar), tool_toggle("view-dual-symbolic", "Two panes", "win.dual"));
 	gtk_box_append(GTK_BOX(bar), tool_button("utilities-terminal-symbolic", "Open a terminal here", "win.terminal"));
 	auto menubtn = gtk_menu_button_new();
 	gtk_menu_button_set_icon_name(GTK_MENU_BUTTON(menubtn), "open-menu-symbolic");
@@ -3169,6 +3187,7 @@ static void add_actions(void)
 
 static void build(GtkApplication *app, GFile *start)
 {
+	small = small_screen();
 	win = gtk_application_window_new(app);
 	gtk_window_set_default_size(GTK_WINDOW(win), picker ? 860 : 960, picker ? 540 : 600);
 	add_actions();
@@ -3196,7 +3215,7 @@ static void build(GtkApplication *app, GFile *start)
 	gtk_paned_set_end_child(GTK_PANED(hpaned), split);
 	gtk_paned_set_resize_start_child(GTK_PANED(hpaned), FALSE);
 	gtk_paned_set_shrink_start_child(GTK_PANED(hpaned), FALSE);
-	gtk_paned_set_position(GTK_PANED(hpaned), 180);
+	gtk_paned_set_position(GTK_PANED(hpaned), small ? 88 : 180);
 	gtk_widget_set_vexpand(hpaned, TRUE);
 	gtk_box_append(GTK_BOX(box), hpaned);
 	gtk_box_append(GTK_BOX(box), build_statusbar());

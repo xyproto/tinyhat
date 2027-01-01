@@ -1,11 +1,11 @@
 pkgname = tinyhat-sounds
 pkgver = 1
-pkgrel = 8
+pkgrel = 9
 pkgdesc = 'Tiny Hat system sounds: startup and shutdown jingles, typewriter and fart sounds while typing, and beep'
 arch = i486 i686 x86_64 x86_64_v3 aarch64
 url = https://github.com/xyproto/tinyhat
 license = BSD-3-Clause
-depends = gtk4 sdl3 fluidsynth mpg123
+depends = tinygtk sdl3 fluidsynth mpg123
 source = (
     tinyhat-sounds.c
     tinyhat-soundd.c
@@ -26,8 +26,8 @@ sha256sums = (
 )
 
 build {
-    $CC -std=c23 $CFLAGS $(pkg-config --cflags gtk4 | string split -n ' ') -o tinyhat-sounds tinyhat-sounds.c $LDFLAGS \
-        $(pkg-config --libs gtk4 | string split -n ' ')
+    $CC -std=c23 $CFLAGS $(pkg-config --cflags tinygtk | string split -n ' ') -o tinyhat-sounds tinyhat-sounds.c $LDFLAGS \
+        $(pkg-config --libs tinygtk | string split -n ' ')
     $CC -std=c23 $CFLAGS $(pkg-config --cflags sdl3 fluidsynth libmpg123 | string split -n ' ') -o tinyhat-soundd tinyhat-soundd.c \
         $LDFLAGS $(pkg-config --libs sdl3 fluidsynth libmpg123 | string split -n ' ') -lm
 }
