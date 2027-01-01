@@ -1,0 +1,137 @@
+diff --git a/alpm/syncdb.go b/alpm/syncdb.go
+index eef7da0..e8fdeaa 100644
+--- a/alpm/syncdb.go
++++ b/alpm/syncdb.go
+@@ -5,6 +5,7 @@ import (
+ 	"fmt"
+ 	"io"
+ 	"os"
++	"path"
+ 	"sort"
+ 	"strconv"
+ 	"strings"
+@@ -17,8 +18,7 @@ type SyncDB struct {
+ 	provides map[string][]*Package
+ }
+ 
+-func parseSyncDesc(data []byte) *Package {
+-	p := &Package{}
++func (p *Package) parseSync(data []byte) {
+ 	var key string
+ 	for line := range strings.SplitSeq(string(data), "\n") {
+ 		if len(line) > 2 && line[0] == '%' && line[len(line)-1] == '%' {
+@@ -69,21 +69,22 @@ func parseSyncDesc(data []byte) *Package {
+ 			p.Replaces = append(p.Replaces, line)
+ 		}
+ 	}
+-	return p
+ }
+ 
+-func ReadSyncDB(name, path string) (*SyncDB, error) {
+-	f, err := os.Open(path)
++func ReadSyncDB(name, file string) (*SyncDB, error) {
++	f, err := os.Open(file)
+ 	if err != nil {
+ 		return nil, err
+ 	}
+ 	defer f.Close()
+ 	d, err := Decompress(f)
+ 	if err != nil {
+-		return nil, fmt.Errorf("%s: %w", path, err)
++		return nil, fmt.Errorf("%s: %w", file, err)
+ 	}
+ 	defer d.Close()
+ 	db := &SyncDB{Name: name, byName: make(map[string]*Package), provides: make(map[string][]*Package)}
++	entries := make(map[string]*Package)
++	var order []*Package
+ 	tr := tar.NewReader(d)
+ 	for {
+ 		h, err := tr.Next()
+@@ -91,16 +92,25 @@ func ReadSyncDB(name, path string) (*SyncDB, error) {
+ 			break
+ 		}
+ 		if err != nil {
+-			return nil, fmt.Errorf("%s: %w", path, err)
++			return nil, fmt.Errorf("%s: %w", file, err)
+ 		}
+-		if !strings.HasSuffix(h.Name, "/desc") {
++		dir, part := path.Split(h.Name)
++		if part != "desc" && part != "depends" {
+ 			continue
+ 		}
+ 		data, err := io.ReadAll(io.LimitReader(tr, 1<<20))
+ 		if err != nil {
+ 			return nil, err
+ 		}
+-		p := parseSyncDesc(data)
++		p := entries[dir]
++		if p == nil {
++			p = &Package{}
++			entries[dir] = p
++			order = append(order, p)
++		}
++		p.parseSync(data)
++	}
++	for _, p := range order {
+ 		if p.Name == "" || p.Version == "" || p.Filename == "" {
+ 			continue
+ 		}
+diff --git a/alpm/syncdb_test.go b/alpm/syncdb_test.go
+index 156efed..ad0680b 100644
+--- a/alpm/syncdb_test.go
++++ b/alpm/syncdb_test.go
+@@ -1,7 +1,10 @@
+ package alpm
+ 
+ import (
++	"archive/tar"
+ 	"os"
++	"path/filepath"
++	"slices"
+ 	"testing"
+ )
+ 
+@@ -22,3 +25,43 @@ func TestReadHostSyncDB(t *testing.T) {
+ 		t.Error("nothing provides sh")
+ 	}
+ }
++
++func TestReadSyncDBWithSeparateDepends(t *testing.T) {
++	file := filepath.Join(t.TempDir(), "extra.db")
++	f, err := os.Create(file)
++	if err != nil {
++		t.Fatal(err)
++	}
++	tw := tar.NewWriter(f)
++	for _, e := range [][2]string{
++		{"cairo-1.18-1/depends", "%DEPENDS%\nglib2\nlibx11\n\n%PROVIDES%\nlibcairo.so=2-64\n\n"},
++		{"cairo-1.18-1/desc", "%FILENAME%\ncairo-1.18-1-aarch64.pkg.tar.xz\n\n%NAME%\ncairo\n\n%VERSION%\n1.18-1\n\n"},
++		{"zlib-1.3-1/desc", "%FILENAME%\nzlib-1.3-1-aarch64.pkg.tar.xz\n\n%NAME%\nzlib\n\n%VERSION%\n1.3-1\n\n%DEPENDS%\nglibc\n\n"},
++	} {
++		if err := tw.WriteHeader(&tar.Header{Name: e[0], Mode: 0o644, Size: int64(len(e[1]))}); err != nil {
++			t.Fatal(err)
++		}
++		if _, err := tw.Write([]byte(e[1])); err != nil {
++			t.Fatal(err)
++		}
++	}
++	if err := tw.Close(); err != nil {
++		t.Fatal(err)
++	}
++	if err := f.Close(); err != nil {
++		t.Fatal(err)
++	}
++	db, err := ReadSyncDB("extra", file)
++	if err != nil {
++		t.Fatal(err)
++	}
++	if p := db.Get("cairo"); p == nil || !slices.Equal(p.Depends, []string{"glib2", "libx11"}) {
++		t.Fatalf("cairo: %+v", p)
++	}
++	if p := db.Get("zlib"); p == nil || !slices.Equal(p.Depends, []string{"glibc"}) || len(db.Packages()) != 2 {
++		t.Fatalf("zlib: %+v", p)
++	}
++	if p := db.Providers("libcairo.so"); len(p) != 1 || p[0].Name != "cairo" {
++		t.Fatalf("libcairo.so: %+v", p)
++	}
++}
