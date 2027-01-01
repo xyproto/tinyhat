@@ -22,7 +22,7 @@ for screen in "$kernel.dtbs/"rk3326-screen-*.dtbo; do
   cp "$screen" "$work/boot/screens/${screen##*/rk3326-screen-}"
 done
 cp "$top/config/rockchip/extlinux.conf" "$work/boot/extlinux/"
-cp "$initrd" "$work/boot/initramfs.img"
+"$top/scripts/mkreleasecpio.sh" "$initrd" "$work/boot/initramfs.img" "$TINYHAT_ARCH"
 cp "$rootimg" "$work/root/tinyhat/root.sfs"
 find "$work" -exec touch -h -d "@$SOURCE_DATE_EPOCH" {} +
 "$top/scripts/mkbootfat.sh" "$work/boot.img" "$boot_mib" "$work/boot" >/dev/null

@@ -1,16 +1,20 @@
-# The Boot Animations gallery from tinyhat-bootsplash: a GTK 4 program for choosing and previewing the boot and
+# The Boot Animations gallery from tinyhat-bootsplash: a TinyGTK program for choosing and previewing the boot and
 # shutdown animations. The splash itself is packages/tinyhat-splash
 pkgname = tinyhat-boot-animations
-pkgver = 1.0.4
-pkgrel = 2
+pkgver = 1.0.5
+pkgrel = 1
 pkgdesc = 'Tiny Hat Boot Animations gallery, for choosing and previewing boot and shutdown animations'
 arch = i486 i686 x86_64 x86_64_v3 aarch64
 url = https://github.com/xyproto/tinyhat-bootsplash
 license = BSD-3-Clause
-depends = glibc gtk4 tinyhat-splash
-makedepends_host = gtk4
+depends = glibc tinygtk tinyhat-splash
+makedepends_host = tinygtk
 source = "tinyhat-bootsplash-$pkgver.tar.gz::https://github.com/xyproto/tinyhat-bootsplash/archive/refs/tags/v$pkgver.tar.gz"
-sha256sums = e912c550986a4747f4b53a6327aa0c37ea161f0a3dcbb36b0a83bbfa4343476b
+sha256sums = 25d1a5fc3c3b604dec39ff0ffedd7e972d12060d9ea7b9cc8ec107b29d98da15
+
+prepare {
+    sed -i 's/gtk4/tinygtk/g' tinyhat-bootsplash-$pkgver/Makefile
+}
 
 build {
     cd tinyhat-bootsplash-$pkgver

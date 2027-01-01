@@ -1,6 +1,6 @@
 #!/bin/sh
 report() {
-	echo "Tiny Hat $(. /etc/os-release && echo "$VERSION_ID"), Linux $(uname -r) $(uname -m)"
+	echo "Tiny Hat $(. /etc/os-release && echo "$VERSION_ID ($VARIANT_ID)"), Linux $(uname -r) $(uname -m)"
 	echo "$(date '+%Y-%m-%d %H:%M:%S'), up $(cut -d' ' -f1 /proc/uptime) s: $1"
 	echo
 	free -m

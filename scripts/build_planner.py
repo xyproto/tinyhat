@@ -825,30 +825,32 @@ def images_ninja(groups):
               f"{ROOT_CHECKS} {licstamp}{incompat}", f"$mkrootfs finalize {rootfs} {rootimg} {lock} {lic}")
         if fam == "x86":
             deps = (f"{kernel} build/initramfs.img {rootimg} build/theme.toml config/grub.cfg config/grub-early.cfg "
-                    f"scripts/mkimg.sh scripts/mkbootfat.sh scripts/mkdisk.sh scripts/mkgrubtheme.py scripts/mbr.py "
+                    f"scripts/mkimg.sh scripts/mkreleasecpio.sh scripts/mkbootfat.sh scripts/mkdisk.sh scripts/mkgrubtheme.py scripts/mbr.py "
                     f"scripts/xfsnormalize.py {boot} "
                     "build/.buildroot-x86_64 build/pkg/x86_64/mtools build/version")
+            if p.get("vga"):
+                deps += " build/pkg/i486/burnfont"
             if efi64:
                 deps += " build/pkg/i486/grub-efi64 build/pkg/i486/sbsigntools vendor/shim/shim-x64-16.1-10.x86_64.rpm $sb_keys/tinyhat.cer"
-            cmd = (f"TINYHAT_VERSION=\"$version\" TINYHAT_ARCH={arch} scripts/mkimg.sh {img}.img {kernel} build/initramfs.img {rootimg}"
+            cmd = (f"TINYHAT_VERSION=\"$version\" TINYHAT_ARCH={name} scripts/mkimg.sh {img}.img {kernel} build/initramfs.img {rootimg}"
                    + (" efi64 $sb_keys" if efi64 else ""))
         elif "rpi" in p["boot"]:
             deps = (f"{kernel} build/initramfs-aarch64.img {rootimg} build/.buildroot-x86_64 "
-                    "build/pkg/x86_64/mtools build/pkg/i486/tinyhat-freedos build/version scripts/mkimg-rpi.sh "
+                    "build/pkg/x86_64/mtools build/pkg/i486/tinyhat-freedos build/version scripts/mkimg-rpi.sh scripts/mkreleasecpio.sh "
                     "scripts/mkbootfat.sh scripts/mkdisk.sh scripts/xfsnormalize.py config/rpi/config.txt config/rpi/config-gpi1.txt config/rpi/cmdline.txt")
-            cmd = f"TINYHAT_VERSION=\"$version\" scripts/mkimg-rpi.sh {img}.img build/initramfs-aarch64.img {rootimg} {kernel}"
+            cmd = f"TINYHAT_VERSION=\"$version\" TINYHAT_ARCH={name} scripts/mkimg-rpi.sh {img}.img build/initramfs-aarch64.img {rootimg} {kernel}"
         elif "rockchip" in p["boot"]:
             deps = (f"{kernel} build/initramfs-aarch64.img {rootimg} build/.buildroot-x86_64 "
-                    f"build/pkg/x86_64/mtools build/pkg/aarch64/u-boot-rk3326 build/version build/platform-{name}.toml scripts/mkimg-rockchip.sh "
+                    f"build/pkg/x86_64/mtools build/pkg/aarch64/u-boot-rk3326 build/version build/platform-{name}.toml scripts/mkimg-rockchip.sh scripts/mkreleasecpio.sh "
                     f"scripts/mkbootfat.sh scripts/mkdisk.sh scripts/xfsnormalize.py config/rockchip/extlinux.conf")
-            cmd = f"TINYHAT_VERSION=\"$version\" scripts/mkimg-rockchip.sh {img}.img build/initramfs-aarch64.img {rootimg} {kernel}"
+            cmd = f"TINYHAT_VERSION=\"$version\" TINYHAT_ARCH={name} scripts/mkimg-rockchip.sh {img}.img build/initramfs-aarch64.img {rootimg} {kernel}"
         else:
             deps = (f"{kernel} build/initramfs-aarch64.img {rootimg} build/.buildroot-aarch64 "
                     "build/.buildroot-x86_64 build/pkg/x86_64/mtools build/pkg/aarch64/grub "
-                    "build/pkg/aarch64/kbd build/pkg/i486/tinyhat-freedos build/version scripts/mkimg-aarch64.sh "
+                    "build/pkg/aarch64/kbd build/pkg/i486/tinyhat-freedos build/version scripts/mkimg-aarch64.sh scripts/mkreleasecpio.sh "
                     "scripts/mkbootfat.sh scripts/mkdisk.sh scripts/xfsnormalize.py scripts/mkgrubtheme.py config/grub.cfg "
                     "config/grub-early.cfg")
-            cmd = f"TINYHAT_VERSION=\"$version\" scripts/mkimg-aarch64.sh {img}.img build/initramfs-aarch64.img {rootimg} {kernel}"
+            cmd = f"TINYHAT_VERSION=\"$version\" TINYHAT_ARCH={name} scripts/mkimg-aarch64.sh {img}.img build/initramfs-aarch64.img {rootimg} {kernel}"
         build(f"{img}.img", "run", deps, f"{cmd} && ls -l {img}.img")
         if "iso" in p["formats"]:
             build(f"{img}.iso", "run", f"{img}.img scripts/mkiso.sh scripts/x86_64-tool.sh config/grub.cfg "

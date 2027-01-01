@@ -4,3 +4,4 @@ u=${MONITOR_UNIT:-$(systemctl list-units --failed --plain --no-legend | tail -n 
 [ -n "$u" ] || exit 0
 d=$(systemctl show -P Description -- "$u" 2>/dev/null)
 timeout 2 sh -c 'printf "fail %s\n" "$1" >/run/tinyhat-splash' sh "${d:-$u}"
+exit 0

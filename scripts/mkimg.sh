@@ -19,7 +19,7 @@ pkg() { python3 "$top/scripts/pkg.py" repofile "$top/build/repo" i486 "$1"; }
 rm -rf "$work"
 mkdir -p "$work/root/boot/grub" "$work/root/tinyhat" "$work/grub" "$work/kbd"
 cp "$kernel" "$work/root/boot/vmlinuz"
-cp "$initrd" "$work/root/boot/initramfs.img"
+"$top/scripts/mkreleasecpio.sh" "$initrd" "$work/root/boot/initramfs.img" "${TINYHAT_ARCH:-orbiton}" "$kernel.modules"
 bsdtar -xf "$(pkg amd-ucode)" -C "$work/root" boot/amd-ucode.img
 bsdtar -xf "$(pkg intel-ucode)" -C "$work/root" boot/intel-ucode.img
 bsdtar -xf "$(pkg grub)" -C "$work/grub" usr/bin/grub-mkimage usr/bin/grub-script-check usr/lib/grub/i386-pc usr/lib/grub/i386-efi
@@ -33,23 +33,31 @@ else
   echo "set tinyhat_arch=i686" > "$work/root/boot/grub/arch.cfg"
 fi
 echo "set tinyhat_edition=${TINYHAT_ARCH-}" >> "$work/root/boot/grub/arch.cfg"
+vga=$(python3 "$top/scripts/distro.py" platform "${TINYHAT_ARCH-}" vga 2> /dev/null) || vga=
+echo "set tinyhat_vga=$vga" >> "$work/root/boot/grub/arch.cfg"
 bsdtar -xf "$(pkg memtest86+)" -C "$work/root" boot/memtest86+/memtest.bin
 cp "$rootimg" "$work/root/tinyhat/root.sfs"
 cp "$top/config/grub-early.cfg" "$work/early.cfg"
 theme=$work/root/boot/grub/themes/tinyhat
-python3 "$top/scripts/mkgrubtheme.py" "$theme" "$work/kbd/usr/share/kbd/consolefonts/default8x16.psfu.gz"
+[ -z "$vga" ] || bsdtar -xf "$(pkg burnfont)" -C "$work/kbd" usr/share/fonts/misc/burnfont.bdf
+python3 "$top/scripts/mkgrubtheme.py" "$theme" "$work/kbd/usr/share/kbd/consolefonts/default8x16.psfu.gz" ${vga:+"$work/kbd/usr/share/fonts/misc/burnfont.bdf"}
 # The theme's fonts: grub-mkfont from the x86_64 build environment (our grub is built without freetype2, and the
 # font format does not depend on the GRUB version)
-for size in 16 32; do
+for font in vga-16 vga-32 ${vga:+tiny-8 tiny-16}; do
+  case $font in
+  tiny-8) metrics="-c 7 -d 1" ;;
+  tiny-16) metrics="-c 14 -d 2" ;;
+  *) metrics= ;;
+  esac
   "$top/scripts/inbuildroot.sh" "$top/build/buildroot-x86_64" --bind "$work" /img \
-    /usr/bin/grub-mkfont -s "$size" -o "/img/root/boot/grub/themes/tinyhat/vga-$size.pf2" "/img/root/boot/grub/themes/tinyhat/vga-$size.bdf"
-  rm -f "$theme/vga-$size.bdf"
+    /usr/bin/grub-mkfont -s "${font#*-}" $metrics -o "/img/root/boot/grub/themes/tinyhat/$font.pf2" "/img/root/boot/grub/themes/tinyhat/$font.bdf"
+  rm -f "$theme/$font.bdf"
 done
 
 "$top/scripts/inbuildroot.sh" "$br" --bind "$work" /img /img/grub/usr/bin/grub-script-check /img/root/boot/grub/grub.cfg
 "$top/scripts/inbuildroot.sh" "$br" --bind "$work" /img \
   /img/grub/usr/bin/grub-mkimage -d /img/grub/usr/lib/grub/i386-pc -O i386-pc -o /img/core.img -c /img/early.cfg -p /boot/grub \
-  biosdisk part_msdos xfs search search_label normal linux linux16 chain drivemap vbe echo test sleep reboot halt configfile cpuid font gfxterm gfxmenu png fat loadenv probe smbios regexp
+  biosdisk part_msdos xfs search search_label normal linux linux16 chain drivemap vbe echo test sleep reboot halt configfile cpuid font gfxterm gfxmenu png fat loadenv probe smbios regexp ${vga:+vga}
 mkdir -p "$work/efi/EFI/BOOT" "$work/efi/tinyhat"
 {
   echo "# GRUB Environment Block"

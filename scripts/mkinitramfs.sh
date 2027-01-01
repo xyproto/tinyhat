@@ -46,6 +46,6 @@ missing=$(find "$work" -type f -exec sh -c 'readelf -d "$1" 2>/dev/null' sh {} \
   done)
 [ -z "$missing" ] || { echo "mkinitramfs.sh: libraries needed but not in the initramfs:" $missing >&2; exit 1; }
 find "$work" -exec touch -h -d "@${SOURCE_DATE_EPOCH:?is not set; make, build.sh and scripts/rebuild.sh set it}" {} +
-(cd "$work" && find . -mindepth 1 | LC_ALL=C sort | cpio --quiet --reproducible -o -H newc -R 0:0) | zstd -q -19 -T0 -f -o "$out"
+(cd "$work" && find . -mindepth 1 | LC_ALL=C sort | cpio --quiet --reproducible -o -H newc -R 0:0) | zstd -q -19 --zstd=wlog=20 -T0 -f -o "$out"
 }
 main "$@"; exit

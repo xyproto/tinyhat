@@ -261,6 +261,14 @@ static int mounted(const char *target)
 	return f != NULL;
 }
 
+static long long mem_total(void)
+{
+	char *s = read_string("/proc/meminfo"), *p = strstr(s, "MemTotal:");
+	long long kb = p ? atoll(p + 9) : 0;
+	free(s);
+	return kb * 1024;
+}
+
 // loop_setup attaches a file to a free loop device, and returns the loop device, open
 static int loop_setup(const char *file, int ro, int keep, char *name, size_t n)
 {
@@ -283,10 +291,11 @@ static int loop_setup(const char *file, int ro, int keep, char *name, size_t n)
 		close(f);
 		return -1;
 	}
+	int low = ro && mem_total() < 128 << 20;
 	struct loop_config cfg;
 	memset(&cfg, 0, sizeof cfg);
 	cfg.fd = f;
-	cfg.info.lo_flags = (keep ? 0 : LO_FLAGS_AUTOCLEAR) | (ro ? LO_FLAGS_READ_ONLY : 0);
+	cfg.info.lo_flags = (keep ? 0 : LO_FLAGS_AUTOCLEAR) | (ro ? LO_FLAGS_READ_ONLY : 0) | (low ? LO_FLAGS_DIRECT_IO : 0);
 	snprintf((char *)cfg.info.lo_file_name, sizeof cfg.info.lo_file_name, "%s", file);
 	int rc = ioctl(l, LOOP_CONFIGURE, &cfg);
 	int e = errno;
@@ -296,6 +305,8 @@ static int loop_setup(const char *file, int ro, int keep, char *name, size_t n)
 		errno = e;
 		return -1;
 	}
+	if (low)
+		ioctl(l, BLKRASET, 64UL);
 	return l;
 }
 
@@ -1182,8 +1193,22 @@ static void crashlog_setup(void)
 	write_file("/run/tinyhat/crashlog", where);
 }
 
-// load_modules loads the kernel modules in /modules/order, in that order
-static void load_modules(void)
+static int has_pci_class(const char *prefix)
+{
+	glob_t g;
+	int found = 0;
+	if (glob("/sys/bus/pci/devices/*/class", 0, NULL, &g))
+		return 0;
+	for (size_t i = 0; i < g.gl_pathc && !found; i++) {
+		char *class = read_string(g.gl_pathv[i]);
+		found = starts(class, prefix);
+		free(class);
+	}
+	globfree(&g);
+	return found;
+}
+
+static void load_modules(int late)
 {
 	FILE *f = fopen("/modules/order", "re");
 	if (!f)
@@ -1191,9 +1216,13 @@ static void load_modules(void)
 	char line[256], path[PATH_MAX];
 	while (fgets(line, sizeof line, f)) {
 		trim(line);
-		if (!line[0])
+		char *name = strchr(line, ' ');
+		if (!name)
 			continue;
-		snprintf(path, sizeof path, "/modules/%s.ko", line);
+		*name++ = 0;
+		if (late ? strcmp(line, "late") != 0 : !has_pci_class(line))
+			continue;
+		snprintf(path, sizeof path, "/modules/%s.ko", name);
 		int fd = open(path, O_RDONLY | O_CLOEXEC);
 		if (fd < 0)
 			continue;
@@ -1252,14 +1281,6 @@ static uint32_t sfs_time(const char *img)
 {
 	unsigned char b[4];
 	return read_at(img, 8, b, 4) ? le32(b) : 0;
-}
-
-static long long mem_total(void)
-{
-	char *s = read_string("/proc/meminfo"), *p = strstr(s, "MemTotal:");
-	long long kb = p ? atoll(p + 9) : 0;
-	free(s);
-	return kb * 1024;
 }
 
 // hypervisor tells if this is a virtual machine, where the disk is a file the host already caches, so that a copy to
@@ -1786,7 +1807,7 @@ int main(int argc, char **argv)
 			splash = 0;
 	}
 	free(cmdline);
-	load_modules();
+	load_modules(0);
 	start_splash();
 	if (strcmp(init, SYSTEMD))
 		write_file("/proc/sys/kernel/ctrl-alt-del", "1\n");
@@ -1795,8 +1816,10 @@ int main(int argc, char **argv)
 	int from_iso = !uuid[0] || strlen(uuid) == 22;
 	for (long started = uptime_s(), deadline = started + 30, any = 0, restart = 0;; msleep(200)) {
 		long waited = uptime_s() - started;
-		if (!any && waited >= 10)
+		if (!any && waited >= 10) {
 			any = restart = 1;
+			load_modules(1);
+		}
 		find_label(label, any ? NULL : uuid, NULL, dev, sizeof dev);
 		if (dev[0])
 			break;

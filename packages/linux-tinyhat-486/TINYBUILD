@@ -1,6 +1,6 @@
 pkgname = linux-tinyhat-486
 pkgver = 7.0.14
-pkgrel = 4
+pkgrel = 8
 _kver = 7.0.14
 _xpadneo = 0.10.5
 pkgdesc = 'The Tiny Hat Linux kernel for 486 computers, its modules and the xpadneo driver'
@@ -16,6 +16,7 @@ source = (
     "https://cdn.kernel.org/pub/linux/kernel/v7.x/linux-$_kver.tar.xz"
     "xpadneo-$_xpadneo.tar.gz::https://github.com/atar-axis/xpadneo/archive/refs/tags/v$_xpadneo.tar.gz"
     486.fragment
+    initramfs-modules
     guru-meditation-panic.patch
     scheduler-latency.patch
     stop-idle-kswapd.patch
@@ -30,7 +31,8 @@ source = (
 sha256sums = (
     de9999b784d2293f00d39c62d8f92a08ab8a54bc4e80ffd250a0c09cb07a0f98
     084c1ef57b4567c54cb4e4c01c9ae47b180c59a001457ad1e0ed574fdd09b59b
-    1d515c7efef8496cc8ca2a1e87c89cdfc55d0576649856674ff546c800e0e111
+    6c73550e1bf44c7c26d1c1e15baa38548c3e325272de232ae669a8eccb06adcf
+    17caccc80b88f95e54b3415c97395e464b633f22c46993b56d189fa84ec7c656
     f1213d23b8c39e76816edf47992b3647f9f876fb04c2005078c22a58185d3697
     1c5c8d973ac13445076b0a47db6e28111de7de3e8fb3f6dd8a67547b8abcb717
     06d8fc82deb16f70d72af99bebaa8ac782629efd0017aad0a31c34365342f305
@@ -101,6 +103,7 @@ package {
     rm -f $modules/build
     depmod -b $pkgdir/usr $kver
     install -Dm644 $(_kmake -s image_name) $modules/vmlinuz
+    install -Dm644 $srcdir/initramfs-modules $modules/modules.initramfs
     local xp = $srcdir/xpadneo-$_xpadneo/hid-xpadneo
     install -Dm644 $xp/etc-udev-rules.d/60-xpadneo.rules $xp/etc-udev-rules.d/70-xpadneo-disable-hidraw.rules -t $pkgdir/usr/lib/udev/rules.d/
     install -Dm644 $xp/etc-modprobe.d/xpadneo.conf -t $pkgdir/usr/lib/modprobe.d/

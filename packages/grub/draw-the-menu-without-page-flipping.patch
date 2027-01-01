@@ -1,0 +1,115 @@
+--- a/grub-core/video/i386/pc/vbe.c	2026-12-30 19:34:33.613752657 +0100
++++ b/grub-core/video/i386/pc/vbe.c	2026-12-30 19:38:41.455617017 +0100
+@@ -67,25 +67,6 @@
+ #define mtrr_base(reg) (0x200 + (reg) * 2)
+ #define mtrr_mask(reg) (0x200 + (reg) * 2 + 1)
+ 
+-/* Try to set up a variable-range write-combining MTRR for a memory region.
+-   This is best-effort; if it seems too hard, we just accept the performance
+-   degradation rather than risking undefined behaviour.  It is intended
+-   exclusively to work around BIOS bugs, as the BIOS should already be
+-   setting up a suitable MTRR.  */
+-static void
+-grub_vbe_enable_mtrr_entry (int mtrr)
+-{
+-  grub_uint32_t eax, edx;
+-  grub_uint32_t mask_lo, mask_hi;
+-
+-  rdmsr (mtrr_mask (mtrr), eax, edx);
+-  mask_lo = eax;
+-  mask_hi = edx;
+-
+-  mask_lo |= 0x800 /* valid */;
+-  wrmsr (mtrr_mask (mtrr), mask_lo, mask_hi);
+-}
+-
+ static void
+ grub_vbe_enable_mtrr (grub_uint8_t *base, grub_size_t size)
+ {
+@@ -376,30 +357,6 @@
+   return regs.eax & 0xffff;
+ }
+ 
+-/* Call VESA BIOS 0x4f07 to set display start, return status.  */
+-static grub_vbe_status_t
+-grub_vbe_bios_set_display_start (grub_uint32_t x, grub_uint32_t y)
+-{
+-  struct grub_bios_int_registers regs;
+-
+-  if (framebuffer.mtrr >= 0)
+-    grub_vbe_disable_mtrr (framebuffer.mtrr);
+-
+-  /* Store x in %ecx.  */
+-  regs.ecx = x;
+-  regs.edx = y;
+-  regs.eax = 0x4f07;
+-  /* BL = 80h, Set Display Start during Vertical Retrace.  */
+-  regs.ebx = 0x0080;
+-  regs.flags = GRUB_CPU_INT_FLAGS_DEFAULT;
+-  grub_bios_interrupt (0x10, &regs);
+-
+-  if (framebuffer.mtrr >= 0)
+-    grub_vbe_enable_mtrr_entry (framebuffer.mtrr);
+-
+-  return regs.eax & 0xffff;
+-}
+-
+ /* Call VESA BIOS 0x4f07 to get display start, return status.  */
+ grub_vbe_status_t
+ grub_vbe_bios_get_display_start (grub_uint32_t *x,
+@@ -866,27 +823,6 @@
+   return err;
+ }
+ 
+-/*
+-  Set framebuffer render target page and display the proper page, based on
+-  `doublebuf_state.render_page' and `doublebuf_state.displayed_page',
+-  respectively.
+-*/
+-static grub_err_t
+-doublebuf_pageflipping_set_page (int page)
+-{
+-  /* Tell the video adapter to display the new front page.  */
+-  int display_start_line
+-    = framebuffer.mode_info.height * page;
+-
+-  grub_vbe_status_t vbe_err =
+-    grub_vbe_bios_set_display_start (0, display_start_line);
+-
+-  if (vbe_err != GRUB_VBE_STATUS_OK)
+-    return grub_error (GRUB_ERR_IO, "couldn't commit pageflip");
+-
+-  return 0;
+-}
+-
+ static void
+ vbe2videoinfo (grub_uint32_t mode,
+ 	       const struct grub_vbe_mode_info_block *vbeinfo,
+@@ -1147,24 +1083,9 @@
+       vbe2videoinfo (best_vbe_mode, &active_vbe_mode_info,
+ 		     &framebuffer.mode_info);
+ 
+-      {
+-	/* Get video RAM size in bytes.  */
+-	grub_size_t vram_size = controller_info.total_memory << 16;
+-	grub_size_t page_size;        /* The size of a page in bytes.  */
+-
+-	page_size = framebuffer.mode_info.pitch * framebuffer.mode_info.height;
+-
+-	if (vram_size >= 2 * page_size)
+-	  err = grub_video_fb_setup (mode_type, mode_mask,
+-				     &framebuffer.mode_info,
+-				     framebuffer.ptr,
+-				     doublebuf_pageflipping_set_page,
+-				     framebuffer.ptr + page_size);
+-	else
+-	  err = grub_video_fb_setup (mode_type, mode_mask,
+-				     &framebuffer.mode_info,
+-				     framebuffer.ptr, 0, 0);
+-      }
++      err = grub_video_fb_setup (mode_type, mode_mask,
++				 &framebuffer.mode_info,
++				 framebuffer.ptr, 0, 0);
+ 
+       /* Copy default palette to initialize emulated palette.  */
+       err = grub_video_fb_set_palette (0, GRUB_VIDEO_FBSTD_NUMCOLORS,

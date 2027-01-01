@@ -30,7 +30,7 @@ case ${kernel##*/} in
 esac
 cp "$top/config/rpi/$config" "$work/boot/config.txt"
 printf '%s%s\n' "$console" "$(cat "$top/config/rpi/cmdline.txt")" > "$work/boot/cmdline.txt"
-cp "$initrd" "$work/boot/initramfs.img"
+"$top/scripts/mkreleasecpio.sh" "$initrd" "$work/boot/initramfs.img" "$TINYHAT_ARCH"
 cp "$rootimg" "$work/root/tinyhat/root.sfs"
 find "$work" -exec touch -h -d "@$SOURCE_DATE_EPOCH" {} +
 "$top/scripts/mkbootfat.sh" "$work/boot.img" "$boot_mib" "$work/boot" >/dev/null

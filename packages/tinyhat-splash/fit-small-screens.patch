@@ -1,0 +1,86 @@
+--- a/splash/tinyhat-splash.c
++++ b/splash/tinyhat-splash.c
+@@ -50,7 +50,7 @@
+ 	unsigned char r, g, b;
+ } Rgb;
+ 
+-static const Rgb BG = { 0x1a, 0x1b, 0x26 };
++static Rgb BG = { 0x1a, 0x1b, 0x26 };
+ static const Rgb TEAL = { 0x1a, 0x9e, 0x96 };
+ #define RGB(c) { ((c) >> 16) & 0xff, ((c) >> 8) & 0xff, (c) & 0xff }
+ static const Rgb GRAY = { 0x49, 0x49, 0x49 };
+@@ -215,7 +215,7 @@
+ static int hat_scale(void)
+ {
+ 	int s = (W < H ? W : H) / 240;
+-	return s < 2 ? 2 : s;
++	return H < 300 ? 1 : s < 2 ? 2 : s;
+ }
+ 
+ static int hat_x(void)
+@@ -372,6 +372,16 @@
+ 	return hat_y() + LOW * hat_scale() + 4 * text_scale();
+ }
+ 
++static int status_y(void)
++{
++	return title_y() + (H < 300 ? 36 : 56) * text_scale();
++}
++
++static int bar_y(void)
++{
++	return status_y() + (H < 300 ? 18 : 40) * text_scale();
++}
++
+ static void draw_title(void)
+ {
+ 	int s = 2 * text_scale();
+@@ -380,7 +390,7 @@
+ 
+ static void draw_failure(void)
+ {
+-	int s = text_scale(), y = title_y() + 36 * s;
++	int s = text_scale(), y = title_y() + (H < 300 ? 66 : 36) * s;
+ 	size_t max = (size_t)(W / (8 * s)) - 2;
+ 	char line[192];
+ 	if (!failures)
+@@ -397,8 +407,8 @@
+ 
+ static void draw_status(void)
+ {
+-	int s = text_scale(), top = title_y() + 32 * s + 24 * s;
+-	int x0 = W * 3 / 10, x1 = W * 7 / 10, by = top + 40 * s;
++	int s = text_scale(), top = status_y();
++	int x0 = W * 3 / 10, x1 = W * 7 / 10, by = bar_y();
+ 	fill(0, top, W, by + 12 * s + 2, BG);
+ 	if (message[0])
+ 		text((W - text_width(message, s)) / 2, top, s, message, LIGHT);
+@@ -463,7 +473,7 @@
+ 	if (shutdown_mode)
+ 		return 1;
+ 	int m = 4 * starsize + 8, s = hat_scale(), ts = text_scale();
+-	int bottom = title_y() + 32 * ts + 24 * ts + 40 * ts + 12 * ts + 2;
++	int bottom = bar_y() + 12 * ts + 2;
+ 	if (x >= hat_x() - m && x < hat_x() + LOW * s + m && y >= hat_y() - m && y < hat_y() + LOW * s + m)
+ 		return 0;
+ 	return !(x >= W / 8 - m && x < W * 7 / 8 + m && y >= title_y() - m && y < bottom + m);
+@@ -472,8 +482,8 @@
+ static void setup_stars(void)
+ {
+ 	uint32_t r = 0x7417a700;
+-	int want = W / 30 * (H / 300);
+-	starsize = H >= 960 ? 3 : 2;
++	int want = H < 300 ? 24 : W / 30 * (H / 300);
++	starsize = H >= 960 ? 3 : H < 300 ? 1 : 2;
+ 	nstars = 0;
+ 	if (want > MAXSTARS)
+ 		want = MAXSTARS;
+@@ -798,6 +808,8 @@
+ 	fb.rdev = stat(path, &st) ? 0 : st.st_rdev;
+ 	BPP = 4;
+ 	turn = panel_turn(fd, conn);
++	if (mode.hdisplay == 320 && mode.vdisplay == 200)
++		BG = (Rgb){ 0, 0, 0x33 };
+ 	int w = (int)(turn >= 2 ? cd.height : cd.width), h = (int)(turn >= 2 ? cd.width : cd.height);
+ 	if (w != W || h != H || !back) {
+ 		W = w;

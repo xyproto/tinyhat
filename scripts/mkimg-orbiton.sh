@@ -47,7 +47,7 @@ scripts/x86_64-tool.sh mksquashfs "$root" "$rootimg" -comp xz -Xbcj x86 -b 1M -n
 ls -l "$rootimg"
 
 TINYHAT_OWN=1 scripts/mkinitramfs.sh "$initrd"
-TINYHAT_OWN=1 TINYHAT_BR="$top/$root" TINYHAT_DEFAULT=orbiton scripts/mkimg.sh "$out" build/vmlinuz-i486 "$initrd" "$rootimg"
+TINYHAT_OWN=1 TINYHAT_ARCH=i486 TINYHAT_BR="$top/$root" TINYHAT_DEFAULT=orbiton scripts/mkimg.sh "$out" build/vmlinuz-i486 "$initrd" "$rootimg"
 ls -l "$out"
 }
 main "$@"; exit

@@ -54,6 +54,11 @@ tinyhat-soundd &
 : "${EDITOR:=/usr/bin/o}"
 : "${MANPAGER:=/usr/bin/o}"
 export BROWSER EDITOR MANPAGER
+slow=
+if [ -p /run/tinyhat-splash ]; then
+    (sleep 5 && timeout 1 sh -c 'echo "msg Starting the desktop" >/run/tinyhat-splash') 2>/dev/null &
+    slow=$!
+fi
 export GTK_A11Y=none WLR_LIBINPUT_NO_DEVICES=1 WLR_XWAYLAND=/usr/bin/Xwayland DOSBOX_CONF=/etc/tinyhat/dosbox-x.conf:/run/tinyhat-bench/dosbox-x.conf EGL_LOG_LEVEL=fatal XDG_SESSION_TYPE=wayland XDG_CURRENT_DESKTOP=dwl SDL_VIDEODRIVER=wayland SDL_FRAMEBUFFER_ACCELERATION=opengles2 SDL_RENDER_DRIVER=software SDL_VIDEO_WAYLAND_MODE_SCALING=aspect O_THEME=xoria SDL_GAMECONTROLLERCONFIG_FILE="${XDG_CONFIG_HOME:-$HOME/.config}/tinyhat/gamecontrollerdb.txt" SDL_GAMEPAD_SWAP_AB_FILE="${XDG_STATE_HOME:-$HOME/.local/state}/tinyhat/swap-ab" SDL_GAMECONTROLLERCONFIG="$(cat /etc/tinyhat/gamecontrollerdb.txt)"
 gl_info
 virt=$(systemd-detect-virt 2>/dev/null)
@@ -179,6 +184,7 @@ done
 state=${XDG_CACHE_HOME:-$HOME/.cache}/tinyhat
 mkdir -p "$state"
 rm -f "$state/glinfo"
+[ -z "$slow" ] || kill "$slow" 2>/dev/null
 cp "$log" "$state/dwl.log"
 echo "$try" >"$state/session-failed"
 exec doas systemctl --no-block start tinyhat-console.service
