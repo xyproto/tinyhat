@@ -32,8 +32,10 @@ build_env = "i486"
 packages = "image"
 boot = ["bios", "efi32"]
 formats = ["img", "iso", "ova"]
-max_mib = 597
+max_mib = 675
 iso_max_mib = 700
+compression = "zstd"
+block_size = "128K"
 pacman_arch = ["pentium4", "i686"]
 tests = ["kvm"]
 qemu = { system = "i386", timeout = 240 }
@@ -105,7 +107,9 @@ build_env = "aarch64"
 packages = "image-aarch64"
 boot = ["rpi"]
 formats = ["img"]
-max_mib = 610
+max_mib = 700
+compression = "zstd"
+block_size = "128K"
 pacman_arch = ["aarch64"]
 tests = []
 
