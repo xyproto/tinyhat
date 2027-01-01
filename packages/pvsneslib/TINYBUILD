@@ -3,7 +3,7 @@ _commit = e090f001ccffdc0fb69f479a8c9703e30d07f6b1
 _tcc = cc076f049282b7f8ca46b15c437db97d9224e763
 _wladx = 6fa1f673f010e4fa4571c40929019cd7e67d1bbd
 pkgver = 0+e090f001
-pkgrel = 6
+pkgrel = 7
 pkgdesc = 'SNES game library with 816-tcc, wla-dx and graphics tools'
 arch = i486 i686 x86_64 x86_64_v3 aarch64
 url = https://github.com/alekmaul/pvsneslib
@@ -32,6 +32,8 @@ prepare {
     sed -i '/^CFLAGS+=-mpreferred-stack-boundary=2$/d' compiler/tcc/Makefile
     ! grep -q stack-boundary compiler/tcc/Makefile
     tar --no-same-owner -xf "$srcdir/wla-dx-$_wladx.tar.gz" -C compiler/wla-dx --strip-components=1
+    contains $CARCH i486 && sed -i 's/define MAX_NAME_LENGTH 2047/define MAX_NAME_LENGTH 255/' compiler/wla-dx/shared.h
+    true
 }
 
 build {

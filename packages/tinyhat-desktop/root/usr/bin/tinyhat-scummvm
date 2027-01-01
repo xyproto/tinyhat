@@ -14,7 +14,13 @@ bench=/run/tinyhat-bench/dosbox-x.conf
 rate=$(sed -n 's/^rate=//p' "$bench" 2>/dev/null)
 frames=$(sed -n 's/^blocksize=//p' "$bench" 2>/dev/null)
 [ -n "$rate" ] && set -- --output-rate="$rate" "$@"
-tinyhat-slow && set -- --music-driver=adlib "$@"
+soundfont=$(tinyhat-soundfont)
+[ ! -r "$soundfont" ] || set -- --soundfont="$soundfont" "$@"
+if grep -q OPL /proc/asound/hwdep 2>/dev/null; then
+	set -- --music-driver=adlib --opl-driver=alsa "$@"
+elif tinyhat-slow; then
+	set -- --music-driver=adlib "$@"
+fi
 exec 9>"${XDG_RUNTIME_DIR:-/tmp}/tinyhat-scummvm.lock"
 flock 9
-TINYHAT_GAME=1 LD_BIND_NOW=1 SDL_AUDIO_DEVICE_SAMPLE_FRAMES=${frames:-2048} SDL_RENDER_DRIVER=${TINYHAT_SCUMMVM_RENDER:-${TINYHAT_SDL_RENDER:-opengles2}} exec nice -n -5 scummvm --soundfont="$(tinyhat-soundfont)" "$@"
+TINYHAT_GAME=1 LD_BIND_NOW=1 SDL_AUDIO_DEVICE_SAMPLE_FRAMES=${frames:-2048} SDL_RENDER_DRIVER=${TINYHAT_SCUMMVM_RENDER:-${TINYHAT_SDL_RENDER:-opengles2}} exec nice -n -5 scummvm "$@"

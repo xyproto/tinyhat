@@ -47,11 +47,11 @@ static uint32_t colors[][3]                = {
 #endif
 #define HATHIGHLIGHT      ((uint32_t)HAT_HIGHLIGHT_COLOR << 8 | 0xff)
 #define HATRGBA           ((uint32_t)HAT_COLOR << 8 | 0xff)
-#define TABRGBA           0xffcb00ff
+#define TABRGBA           0xffb347ff
 #define TABCH(to, n, s)   (((TABRGBA >> (s) & 0xff) * (16 - (n)) + ((uint32_t)(to) >> (s) & 0xff) * (n)) / 16 << (s))
 #define TABMIX(to, n)     (TABCH(to, n, 24) | TABCH(to, n, 16) | TABCH(to, n, 8) | 0xff)
 static const uint32_t tabcolors[][7]       = {
-    [SchemeNorm] = { TABMIX(0x1a1b26ff, 9), TABMIX(0x1a1b26ff, 12), 0xe6e0ccff, TABMIX(0x1a1b26ff, 6), TABMIX(0x000000ff, 12), TABMIX(0x000000ff, 13), 0x414868ff },
+    [SchemeNorm] = { 0x3b4261ff, 0x2f354bff, 0xc0caf5ff, 0x565f89ff, 0x24283bff, 0x1a1b26ff, 0x414868ff },
     [SchemeSel]  = { TABRGBA, TABMIX(0x000000ff, 2), 0x000000ff, TABMIX(0xffffffff, 9), TABMIX(0x000000ff, 5), TABMIX(0x000000ff, 9), 0x1a9e96ff },
     [SchemeUrg]  = { 0xffb0b0ff, 0xf07a7aff, 0x000000ff, 0xffdcdcff, 0xb84a4aff, 0x6e2020ff, 0xf7768eff },
 };

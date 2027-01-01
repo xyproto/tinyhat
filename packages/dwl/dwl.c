@@ -204,7 +204,7 @@ typedef struct {
 	uint32_t tags;
 	int isfloating, isurgent, isfullscreen, isminimized, desktophidden, wasfullscreen;
 	int rulesize, ownsize;
-	struct wlr_box presnap;
+	struct wlr_box presnap, startgeom;
 	int issnapped, ismaximized, maxfloating, isrulefloat, nofocus;
 	long long closeasked;
 	long long flipt0;
@@ -549,6 +549,8 @@ static void unprotect(void);
 static void execscoped(char **argv);
 static int menunotice(void *data);
 static int recenter(Client *c);
+static void startnote(Client *c);
+static void startrestore(Client *c);
 static void trayclick(int i, uint32_t button);
 static void trayclicklast(const Arg *arg);
 static void startdrag(struct wl_listener *listener, void *data);
@@ -2995,8 +2997,9 @@ buttonpress(struct wl_listener *listener, void *data)
 					return;
 				}
 				if (selmon->wifix1 > selmon->wifix0 && cx >= selmon->wifix0 && cx < selmon->wifix1
-						&& (event->button == BTN_LEFT || event->button == BTN_RIGHT)) {
-					spawn(&(Arg){.v = (const char *[]){ "tinyhat-wifi", event->button == BTN_RIGHT ? "--wps" : "--tui", NULL }});
+						&& (event->button == BTN_LEFT || event->button == BTN_RIGHT || event->button == BTN_MIDDLE)) {
+					spawn(&(Arg){.v = (const char *[]){ "tinyhat-wifi", event->button == BTN_RIGHT ? "--tui" :
+							event->button == BTN_MIDDLE ? "--wps" : NULL, NULL }});
 					return;
 				}
 				if (event->button == BTN_LEFT && selmon->fanx1 > selmon->fanx0 && cx >= selmon->fanx0 && cx < selmon->fanx1) {
@@ -3027,9 +3030,9 @@ buttonpress(struct wl_listener *listener, void *data)
 		keyboard = wlr_seat_get_keyboard(seat);
 		mods = keyboard ? wlr_keyboard_get_modifiers(keyboard) : 0;
 		if (event->button == BTN_RIGHT && !CLEANMASK(mods) && grip) {
-			toggletabs(NULL);
+			focusclient(grip, 1);
+			startrestore(grip);
 			dothide();
-			dotupdate(grip, client_surface(grip));
 			return;
 		}
 		if (event->button == BTN_LEFT && !CLEANMASK(mods) && grip) {
@@ -3431,6 +3434,28 @@ commitnotify(struct wl_listener *listener, void *data)
 	resize(c, c->geom, (c->isfloating && !c->isfullscreen));
 	if ((c->isfloating || (c->mon && !c->mon->lt[c->mon->sellt]->arrange)) && !c->isfullscreen && recenter(c))
 		resize(c, c->geom, c->isfloating);
+	startnote(c);
+}
+
+void
+startnote(Client *c)
+{
+	if (c->mon && c->placew && !c->usermoved && !c->isfullscreen && !c->ismaximized && !c->issnapped
+			&& (c->isfloating || !c->mon->lt[c->mon->sellt]->arrange))
+		c->startgeom = c->geom;
+}
+
+void
+startrestore(Client *c)
+{
+	if (!c->mon || !c->startgeom.width || c->isfullscreen || c->ismaximized
+			|| (!c->isfloating && c->mon->lt[c->mon->sellt]->arrange))
+		return;
+	c->issnapped = 0;
+	c->selfsized = 0;
+	c->usermoved = 1;
+	resize(c, c->startgeom, 0);
+	drawbars();
 }
 
 int
@@ -4885,7 +4910,8 @@ statusitems(Monitor *m, int x, char *s, int draw)
 								strcmp(ip, "-") ? ip : "no address yet",
 								atoi(text) == 2 ? "" : ", no internet access");
 					else
-						snprintf(t, sizeof(m->tips[0]), "Not connected (right click to connect with the WPS button on the router)");
+						snprintf(t, sizeof(m->tips[0]), "Click to connect%s",
+								access("/usr/bin/iwctl", X_OK) ? "" : ", right click for a TUI");
 					break;
 				}
 				case 'V': snprintf(t, sizeof(m->tips[0]), "%s volume (right click to configure)", text); break;
@@ -8867,6 +8893,7 @@ mapnotify(struct wl_listener *listener, void *data)
 		resize(c, c->geom, 0);
 		c->placew = c->geom.width;
 		c->placeh = c->geom.height;
+		startnote(c);
 		if (!client_is_float_type(c) && !isgame(c)) {
 			struct wlr_box min = {0}, max = {0};
 			client_get_size_hints(c, &max, &min);

@@ -14,13 +14,16 @@ case $(printf '%s' "$1" | tr '[:upper:]' '[:lower:]') in
 *.png | *.jpg | *.jpeg | *.jpe | *.jfif | *.gif | *.bmp | *.webp | *.jxl | *.tif | *.tiff | *.svg | *.ff | *.qoi | *.tga | *.xpm | *.xcf | *.pnm | *.ppm | *.pgm | *.pbm | *.ico | *.cur)
     exec tinyhat-view "$1" ;;
 *.pdf)
-    exec zathura "$1" ;;
+    command -v zathura >/dev/null && exec zathura "$1"
+    exec foot sh -c 'pdftotext -layout "$1" - | less' sh "$1" ;;
 *.fur | *.dmf | *.ftm | *.0cc | *.dnm | *.eft)
     exec furnace "$1" ;;
 *.xm | *.s3m | *.stm)
-    exec ft2-clone "$1" ;;
+    command -v ft2-clone >/dev/null && exec ft2-clone "$1"
+    exec tinyhat-run -g schismtracker "$1" ;;
 *.mod)
-    exec pt2-clone "$1" ;;
+    command -v pt2-clone >/dev/null && exec pt2-clone "$1"
+    exec tinyhat-run -g schismtracker "$1" ;;
 *.ase | *.aseprite)
     exec tinyhat-run -g libresprite "$1" ;;
 *.pcx | *.lbm | *.iff | *.pkm)
@@ -34,6 +37,7 @@ case $(printf '%s' "$1" | tr '[:upper:]' '[:lower:]') in
 *.sfc | *.smc | *.fig | *.swc)
     exec tinyhat-emulate snes "$1" ;;
 *.gba | *.gb | *.gbc)
+    [ -e /usr/lib/libretro/gambatte_libretro.so ] && exec tinyhat-emulate gb "$1"
     exec tinyhat-emulate gba "$1" ;;
 *.sms | *.gg)
     exec tinyhat-emulate sms "$1" ;;
@@ -49,6 +53,7 @@ case $(printf '%s' "$1" | tr '[:upper:]' '[:lower:]') in
 *.iso | *.cue)
     exec tinyhat-iso "$1" ;;
 *.exe | *.com | *.bat)
-    exec tinyhat-dosbox "$1" ;;
+    command -v tinyhat-dosbox >/dev/null && exec tinyhat-dosbox "$1"
+    exec foot -H tinyemu "$1" ;;
 esac
 exec foot o "$1"

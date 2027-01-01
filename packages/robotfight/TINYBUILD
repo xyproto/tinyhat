@@ -2,13 +2,13 @@ pkgname = robotfight
 pkgver = 1.2.4
 pkgrel = 1
 pkgdesc = 'Robot Fight, a small 2D game where you fight a robot by tossing tiny hats at it'
-arch = i486 i686 x86_64 x86_64_v3
+arch = i486 i686 x86_64 x86_64_v3 aarch64
 url = https://github.com/vmaxer/robotfight
 nvchecker = source=github github=vmaxer/robotfight prefix=v use_max_tag=true
 license = BSD-3-Clause
 depends = glibc sdl3 fluidsynth libgme
 optdepends = 'soundfont-generaluser-gs: sound effects'
-makedepends = orbiton brim sdl3 fluidsynth libgme pkgconf
+makedepends = brim sdl3 fluidsynth libgme pkgconf
 provides = tiny-fight
 conflicts = tiny-fight
 replaces = tiny-fight
@@ -22,13 +22,19 @@ sha256sums = (
 )
 
 build {
+    if defined SYSROOT TINYHAT_CROSS[1] {
+        cd $pkgname-$pkgver
+        $CARCH-brim -c -nostdinc -B$SYSROOT/usr/lib/brim -I$SYSROOT/usr/lib/brim/include -I$SYSROOT/usr/include -D_DEFAULT_SOURCE -D_GNU_SOURCE -o main.o main.b
+        $CC -no-pie -fuse-ld=lld -o $pkgname main.o $SYSROOT/usr/lib/brim/libbrim1.a -lSDL3 -lfluidsynth -lgme -lm
+        return
+    }
     cd $pkgname-$pkgver
-    o -b
+    make
 }
 
 package {
     cd $pkgname-$pkgver
-    install -Dm755 $pkgname-$pkgver "$pkgdir/usr/bin/robotfight"
+    install -Dm755 $pkgname "$pkgdir/usr/bin/robotfight"
     install -Dm644 ../robotfight.desktop "$pkgdir/usr/share/applications/robotfight.desktop"
     install -Dm644 music/*.nsf music/LICENSE -t "$pkgdir/usr/share/robotfight/music/"
     install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"

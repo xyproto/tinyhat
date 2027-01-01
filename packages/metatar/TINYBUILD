@@ -1,6 +1,6 @@
 pkgname = metatar
 pkgver = 1.9.5
-pkgrel = 1
+pkgrel = 2
 pkgdesc = 'Save, edit and apply the metadata of tar archives, such as file owners and permissions'
 arch = i486 i686 x86_64 x86_64_v3 aarch64
 url = https://github.com/xyproto/metatar
@@ -14,8 +14,6 @@ options = !buildflags
 build {
     cd metatar-$pkgver
     local export GOROOT = /usr/lib/go-tinyhat
-    # A cross build on x86_64 has no go-tinyhat: the build environment's Go builds the same 386 binaries
-    test -d $GOROOT || GOROOT = /usr/lib/go
     local export GOARCH = 386
     local export GO386 = $(test $CARCH = i686 && echo sse2 || echo softfloat)
     match $CARCH {

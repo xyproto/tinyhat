@@ -1,7 +1,7 @@
 pkgbase = systemd
 pkgname = systemd systemd-libs systemd-resolvconf systemd-sysvcompat
 pkgver = 263
-pkgrel = 2
+pkgrel = 4
 arch = i486 i686 x86_64 x86_64_v3 aarch64
 url = https://www.github.com/systemd/systemd
 nvchecker = source=git git=https://github.com/systemd/systemd.git prefix=v 'exclude_regex=.*rc.*'
@@ -92,10 +92,25 @@ prepare {
 build {
     local _timeservers = $(seq -f '%g.arch.pool.ntp.org' 0 3)
     local _nameservers = '9.9.9.9#dns.quad9.net' '2620:fe::9#dns.quad9.net' '1.1.1.1#cloudflare-dns.com' '2606:4700:4700::1111#cloudflare-dns.com' '8.8.8.8#dns.google' '2001:4860:4860::8888#dns.google'
-    local _meson_options = -Dversion-tag="$_meson_version-arch" -Dvcs-tag=false -Dshared-lib-tag="$_meson_version" -Dmode=release -Dapparmor=disabled -Dbootloader=disabled -Dukify=disabled -Dopenssl=disabled -Dtests=false -Dcoredump=false -Dxenctrl=disabled -Dbpf-framework=disabled -Dima=false -Dinstall-tests=false -Dlink-executor-shared=false -Dlink-udev-shared=false -Dlink-networkd-shared=false -Dlink-timesyncd-shared=false -Dlink-systemctl-shared=false -Dselinux=disabled -Dsshdprivsepdir=/usr/share/empty.sshd -Dsysupdated=disabled -Dvmlinux-h=disabled -Dcompat-sysv-interfaces=false -Ddbuspolicydir=/usr/share/dbus-1/system.d -Ddefault-dnssec=no -Ddefault-kill-user-processes=false -Ddefault-locale='C.UTF-8' -Dlocalegen-path=/usr/bin/locale-gen -Ddns-over-tls=false -Dfallback-hostname='archlinux' -Dnologin-path=/usr/bin/nologin -Dntp-servers="$_timeservers" -Ddns-servers="$_nameservers" -Drpmmacrosdir=no -Dbashcompletiondir=no -Dsbat-distro='arch' -Dsbat-distro-summary='Arch Linux' -Dsbat-distro-pkgname="$pkgname" -Dsbat-distro-version="$pkgver" -Dsbat-distro-url="https://archlinux.org/packages/core/x86_64/$pkgname/"
+    local _meson_options = -Dversion-tag="$_meson_version-arch" -Dvcs-tag=false -Dshared-lib-tag="$_meson_version" -Dmode=release -Dapparmor=disabled -Dbootloader=disabled -Dukify=disabled -Dopenssl=disabled -Dtests=false -Dcoredump=false -Dxenctrl=disabled -Dbpf-framework=disabled -Dima=false -Dinstall-tests=false -Dselinux=disabled -Dsshdprivsepdir=/usr/share/empty.sshd -Dsysupdated=disabled -Dvmlinux-h=disabled -Dcompat-sysv-interfaces=false -Ddbuspolicydir=/usr/share/dbus-1/system.d -Ddefault-dnssec=no -Ddefault-kill-user-processes=false -Ddefault-locale='C.UTF-8' -Dlocalegen-path=/usr/bin/locale-gen -Ddns-over-tls=false -Dfallback-hostname='archlinux' -Dnologin-path=/usr/bin/nologin -Dntp-servers="$_timeservers" -Ddns-servers="$_nameservers" -Drpmmacrosdir=no -Dbashcompletiondir=no -Dsbat-distro='arch' -Dsbat-distro-summary='Arch Linux' -Dsbat-distro-pkgname="$pkgname" -Dsbat-distro-version="$pkgver" -Dsbat-distro-url="https://archlinux.org/packages/core/x86_64/$pkgname/"
     local _feature = ()
     for _feature in man seccomp polkit acl audit blkid kmod pam libcrypt libidn2 elfutils zlib bzip2 xz lz4 zstd xkbcommon pcre2 libmount {
         _meson_options += -D$_feature=enabled
+    }
+    for _feature in executor udev networkd timesyncd systemctl journalctl {
+        _meson_options += -Dlink-$_feature-shared=true
+    }
+    for _feature in oomd portabled quotacheck smack storagetm sysinstall varlink-monitord {
+        _meson_options += -D$_feature=false
+    }
+    if test $CARCH = i486 {
+        export CFLAGS = "$CFLAGS -Os"
+        for _feature in seccomp audit elfutils pcre2 bzip2 zstd xz {
+            _meson_options += -D$_feature=disabled
+        }
+        for _feature in backlight efi hibernate ima ipe machined mountfsd nsresourced pstore sysext tpm userdb vconsole {
+            _meson_options += -D$_feature=false
+        }
     }
     if ! pkg-config --exists libsystemd {
         mkdir -p "$srcdir/pc"

@@ -1,6 +1,6 @@
 pkgname = fish
 pkgver = 4.10.0
-pkgrel = 2
+pkgrel = 3
 pkgdesc = 'Smart and user friendly shell intended mostly for interactive use'
 url = https://fishshell.com/
 nvchecker = source=git git=https://github.com/fish-shell/fish-shell.git 'exclude_regex=.*(pre|release|weekly|rc|alpha|beta|dev).*'
@@ -29,6 +29,7 @@ options += leakpath
 prepare {
     cd $pkgname
     cargo update -p chacha20 --precise 0.10.2
+    cargo fetch --locked
     git update-index --assume-unchanged Cargo.lock
 }
 

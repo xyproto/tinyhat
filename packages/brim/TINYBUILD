@@ -1,6 +1,6 @@
 pkgname = brim
 pkgver = 1.1.2
-pkgrel = 1
+pkgrel = 2
 pkgdesc = 'Tiny compiler for Brim, a dialect of C with slices, defer, or and run-time bounds checks, forked from TCC'
 arch = i486 i686 x86_64 x86_64_v3 aarch64
 url = https://github.com/xyproto/brim
@@ -14,8 +14,10 @@ sha256sums = ae47bc187952fdb50b60d11adefb95e8e86c80953c885b728cde80e267bebe4f
 flags = arch
 style = cmake
 cmake_args = -DBRIM_ARCH=$CARCH
+contains $CARCH x86_64 && cmake_args += -DBRIM_CROSS=aarch64
 
 package {
     style_package
+    find "$pkgdir"/usr/lib/brim -name 'aarch64-*' -delete
     find "$pkgdir"/usr/lib/brim \( -name '*.o' -o -name '*.a' \) -exec $(defined OBJCOPY && echo $OBJCOPY || echo objcopy) -R .stab -R .stabstr -R .rel.stab -R .rela.stab '{}' \;
 }

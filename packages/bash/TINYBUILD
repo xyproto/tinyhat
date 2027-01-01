@@ -2,7 +2,7 @@ pkgname = bash
 _basever = 5.3
 _patchlevel = 20
 pkgver = $_basever.$_patchlevel
-pkgrel = 2
+pkgrel = 3
 pkgdesc = 'The GNU Bourne Again shell'
 arch = i486 i686 x86_64 x86_64_v3 aarch64
 license = GPL-3.0-or-later
@@ -98,7 +98,15 @@ build {
         --with-curses \
         --enable-readline \
         --without-bash-malloc \
-        --with-installed-readline
+        --with-installed-readline \
+        bash_cv_getcwd_malloc=yes \
+        bash_cv_sys_named_pipes=present \
+        bash_cv_unusable_rtsigs=no \
+        bash_cv_func_strchrnul_works=yes \
+        bash_cv_fnmatch_equiv_fallback=yes \
+        bash_cv_printf_a_format=yes \
+        bash_cv_ulimit_maxfds=yes \
+        bash_cv_wexitstatus_offset=8
     make
 }
 

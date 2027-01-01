@@ -1,6 +1,6 @@
 pkgname = jansson
 pkgver = 2.15.1
-pkgrel = 1
+pkgrel = 2
 pkgdesc = 'C library for encoding, decoding and manipulating JSON data'
 arch = i486 i686 x86_64 x86_64_v3 aarch64
 url = https://www.digip.org/jansson/
@@ -14,6 +14,9 @@ sha256sums = 0c7114dc0b2d22a670724a1f95922029d7077c19dbf79a584cb8084d2f267f2f
 
 build {
     cd "$srcdir/$pkgname-$pkgver"
+    echo 'libjansson.so.4 { global: json_*; jansson_*; local: *; };' > symbols.map
+    sed -i "s/-export-symbols-regex '[^']*'//" src/Makefile.in
+    sed -i "s|--default-symver|--version-script=$PWD/symbols.map|" configure
     CFLAGS="$CFLAGS -ffat-lto-objects" ./configure --prefix=/usr
     make
 }

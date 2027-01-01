@@ -1,17 +1,20 @@
 #!/bin/sh
 main() {
 	if [ -z "$(ls /sys/class/ieee80211 2>/dev/null)" ]; then
+		if [ -e /usr/lib/systemd/system/tinyhat-netstart.socket ] && [ -z "$(ip route show default)" ]; then
+			tinyhat-notice "Connecting to the network…" 4
+			getent ahosts tinyhat.invalid >/dev/null
+			if [ -n "$(ip route show default)" ]; then
+				tinyhat-notice "Connected to the network" 4
+				exit
+			fi
+		fi
 		tinyhat-notice "No Wi-Fi adapter was found" 6
 		exit 1
 	fi
 	systemctl -q is-active iwd.service || doas systemctl start iwd.service
 	case ${1-} in
-	--tui | --more)
-		exec 9> "${XDG_RUNTIME_DIR:-/tmp}/tinyhat-wifi-tui.lock"
-		flock -n 9 || exit 0
-		command -v impala >/dev/null || exec tinyhat-term -T Wi-Fi iwctl
-		exec tinyhat-term -T Wi-Fi impala
-		;;
+	--tui | --more) tui ;;
 	esac
 	station=
 	for _ in 1 2 3 4 5 6 7 8 9 10; do
@@ -30,6 +33,13 @@ main() {
 		search
 	fi
 	while menu; do search; done
+}
+
+tui() {
+	exec 9> "${XDG_RUNTIME_DIR:-/tmp}/tinyhat-wifi-tui.lock"
+	flock -n 9 || exit 0
+	command -v impala >/dev/null || exec tinyhat-term -T Wi-Fi iwctl
+	exec tinyhat-term -T Wi-Fi impala
 }
 
 wps() {
@@ -124,7 +134,7 @@ menu() {
 		case $kind in
 		psk) what= ;;
 		open) what="  (open, not encrypted)" ;;
-		8021x) what="  (user name, click the Wi-Fi icon)" ;;
+		8021x) what="  (needs a user name)" ;;
 		*) what="  ($kind)" ;;
 		esac
 		mark=" "
@@ -141,7 +151,9 @@ EOF
 		tinyhat-notice "No Wi-Fi networks were found" 6
 		exit 1
 	fi
-	i=$(printf '%s  ↻     Search again\n  ◉     Connect with the WPS button on the router\n' "$lines" | fuzzel --dmenu --index --only-match --minimal-lines --lines 12 --prompt "Wi-Fi ❯ ") || exit 0
+	i=$(printf '%s  ↻     Search again\n  ◉     Connect with WPS\n' "$lines" | fuzzel --dmenu --index --only-match --minimal-lines --lines 12 --prompt "Wi-Fi ❯ ") || exit 0
+	pad=
+	! tinyhat-onscreen --used 2>/dev/null || pad=1
 	[ "$i" != "$n" ] || return 0
 	if [ "$i" = $((n + 1)) ]; then
 		wps
@@ -188,6 +200,20 @@ connect() {
 	busctl --system --timeout=60 call net.connman.iwd "$1" net.connman.iwd.Network Connect 2>&1 >/dev/null
 }
 
+ask_password() {
+	if [ -n "$pad" ]; then
+		pw=$(printf '%s\n' "$pw" | tinyhat-onscreen --password "$1" 8 2>/dev/null)
+		case $? in
+		0) return ;;
+		1) exit 0 ;;
+		esac
+	fi
+	pad=
+	hide=--password
+	! small_screen || hide=
+	pw=$(fuzzel --dmenu --prompt-only "$1 ❯ " $hide) || exit 0
+}
+
 join_network() {
 	path=$1
 	last=${path##*/}
@@ -196,8 +222,8 @@ join_network() {
 	case $kind in
 	psk | open) ;;
 	*)
-		tinyhat-notice "$name needs a user name too; click the Wi-Fi icon to connect" 8
-		exit 1
+		tinyhat-notice "$name needs a user name too, opening the Wi-Fi TUI" 8
+		tui
 		;;
 	esac
 	if [ "$kind" = open ] || known "$path"; then
@@ -205,18 +231,16 @@ join_network() {
 		[ "$kind" = psk ] || { tinyhat-notice "Could not connect to $name" 6; exit 1; }
 	fi
 	file=$(savefile "$path")
-	hide=--password
-	! small_screen || hide=
+	pw=
 	for try in 1 2 3; do
-		prompt="Password for $name ❯ "
-		[ "$try" = 1 ] || prompt="Wrong password? Try again ❯ "
-		pw=$(fuzzel --dmenu --prompt-only "$prompt" $hide) || exit 0
+		prompt="Password for $name"
+		[ "$try" = 1 ] || prompt="Wrong password? Try again"
+		ask_password "$prompt"
 		[ -n "$pw" ] || exit 0
 		case ${#pw} in
 		[0-7]) tinyhat-notice "Wi-Fi passwords are at least 8 characters long" 5; continue ;;
 		esac
 		printf '[Security]\nPassphrase=%s\n' "$pw" | tinyhat-root --stdin --why "Saving the Wi-Fi password for $name." sh -c 'umask 077; cat > "$1"' sh "$file" || exit 1
-		pw=
 		for _ in $(seq 10); do
 			known "$path" && break
 			sleep 0.3

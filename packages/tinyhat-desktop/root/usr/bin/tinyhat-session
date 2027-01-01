@@ -7,6 +7,14 @@ if grep -q '^CapAmb:.*[1-9a-f]' /proc/self/status; then
 fi
 gl_info() {
     TINYHAT_GL_LIB=
+    if ! ls /usr/lib/libgallium-*.so >/dev/null 2>&1; then
+        TINYHAT_GL_VERSION=0.0 TINYHAT_GLES_VERSION=0.0 TINYHAT_GL_RENDERER=none TINYHAT_GL_SOFTWARE=1
+        return
+    fi
+    if ! ls /dev/dri/renderD* >/dev/null 2>&1; then
+        TINYHAT_GL_VERSION=4.6 TINYHAT_GLES_VERSION=3.2 TINYHAT_GL_RENDERER=llvmpipe TINYHAT_GL_SOFTWARE=1
+        return
+    fi
     cache=${XDG_CACHE_HOME:-$HOME/.cache}/tinyhat/glinfo
     read -r kernel </proc/sys/kernel/osrelease
     key="# $kernel ${LIBGL_ALWAYS_SOFTWARE-}"
@@ -46,6 +54,11 @@ TINYHAT_GL_LIB=$lib" ;; esac
     . "$cache"
 }
 
+slow=
+if [ -p /run/tinyhat-splash ]; then
+    (sleep 5 && timeout 1 sh -c 'echo "msg Starting the desktop" >/run/tinyhat-splash') 2>/dev/null &
+    slow=$!
+fi
 tinyhat-userdir --setup
 udevadm settle -t 30 2>/dev/null
 tinyhat-soundd &
@@ -54,11 +67,6 @@ tinyhat-soundd &
 : "${EDITOR:=/usr/bin/o}"
 : "${MANPAGER:=/usr/bin/o}"
 export BROWSER EDITOR MANPAGER
-slow=
-if [ -p /run/tinyhat-splash ]; then
-    (sleep 5 && timeout 1 sh -c 'echo "msg Starting the desktop" >/run/tinyhat-splash') 2>/dev/null &
-    slow=$!
-fi
 export GTK_A11Y=none WLR_LIBINPUT_NO_DEVICES=1 WLR_XWAYLAND=/usr/bin/Xwayland DOSBOX_CONF=/etc/tinyhat/dosbox-x.conf:/run/tinyhat-bench/dosbox-x.conf EGL_LOG_LEVEL=fatal XDG_SESSION_TYPE=wayland XDG_CURRENT_DESKTOP=dwl SDL_VIDEODRIVER=wayland SDL_FRAMEBUFFER_ACCELERATION=opengles2 SDL_RENDER_DRIVER=software SDL_VIDEO_WAYLAND_MODE_SCALING=aspect O_THEME=xoria SDL_GAMECONTROLLERCONFIG_FILE="${XDG_CONFIG_HOME:-$HOME/.config}/tinyhat/gamecontrollerdb.txt" SDL_GAMEPAD_SWAP_AB_FILE="${XDG_STATE_HOME:-$HOME/.local/state}/tinyhat/swap-ab" SDL_GAMECONTROLLERCONFIG="$(cat /etc/tinyhat/gamecontrollerdb.txt)"
 gl_info
 virt=$(systemd-detect-virt 2>/dev/null)
@@ -99,12 +107,37 @@ EOF
 [[key]]
 hotkey = "Win+C"
 EOF
-[ -x /usr/bin/tinyhat-pyxel ] || cat >>"$localconf" <<'EOF'
-[[key]]
-hotkey = "Ctrl+Alt+Y"
+while read -r key program; do
+    command -v "$program" >/dev/null || printf '[[key]]\nhotkey = "Ctrl+Alt+%s"\n\n' "$key" >>"$localconf"
+done <<'EOF'
+0 tic80
+2 dosbox-x
+8 octo-de
+A tinyhat-games
+B tiny-tooth
+C scummvm
+D dosbox-x
+E dosbox-x
+F love
+G mgba
+I libresprite
+J /usr/share/pvsneslib/devkitsnes/bin/816-tcc
+M tinyhat-play
+P love
+T tinysurf
+U x64sc
+V x64sc
+W impala
+X zcc
+Z zsnes
+EOF
+if [ ! -x /usr/bin/pyxel ]; then
+    printf '[[key]]\nhotkey = "Ctrl+Alt+Y"\n' >>"$localconf"
+    [ ! -e /usr/lib/libraylib.so ] || cat >>"$localconf" <<'EOF'
 run = "tinyhat-raylib"
 description = "Example Raylib program in C (2x Ctrl+Space to run)"
 EOF
+fi
 # With 3D acceleration on, VirtualBox has an SVGA3D GPU, but the buffers rendered with it fail to reach dwl
 # (drmCloseBufferHandle: Invalid argument), so GTK 4, SDL and other OpenGL programs quit. Render in software instead, like with 3D off
 case $virt:$TINYHAT_GL_RENDERER in
@@ -151,6 +184,7 @@ esac
 log=${XDG_RUNTIME_DIR:-/tmp}/dwl.log
 printf '\033[?25l'
 bar=${XDG_RUNTIME_DIR:-/tmp}/tinyhat-bar
+[ -z "$slow" ] || kill "$slow" 2>/dev/null
 if [ -p /run/tinyhat-splash ]; then
     timeout 1 sh -c 'echo release >/run/tinyhat-splash' 2>/dev/null
     i=0
@@ -184,7 +218,6 @@ done
 state=${XDG_CACHE_HOME:-$HOME/.cache}/tinyhat
 mkdir -p "$state"
 rm -f "$state/glinfo"
-[ -z "$slow" ] || kill "$slow" 2>/dev/null
 cp "$log" "$state/dwl.log"
 echo "$try" >"$state/session-failed"
 exec doas systemctl --no-block start tinyhat-console.service

@@ -582,7 +582,7 @@ static int screenshot(sd_bus_message *m, void *data, sd_bus_error *err)
 	return r;
 }
 
-static uint32_t color_scheme(void)
+static int gtk_setting(const char *name, char *out, size_t size)
 {
 	const char *cfg = getenv("XDG_CONFIG_HOME"), *home = getenv("HOME");
 	char user[PATH_MAX], line[256];
@@ -596,18 +596,71 @@ static uint32_t color_scheme(void)
 		if (!f)
 			continue;
 		while (fgets(line, sizeof(line), f)) {
-			char *v = strchr(line, '=');
-			if (!v || strncmp(line, "gtk-application-prefer-dark-theme", 33))
+			size_t n = strcspn(line, " \t=");
+			char *v = line + n;
+			if (n != strlen(name) || strncmp(line, name, n))
 				continue;
-			v++;
-			while (*v == ' ')
-				v++;
+			v += strspn(v, " \t");
+			if (*v++ != '=')
+				continue;
+			v += strspn(v, " \t");
+			v[strcspn(v, "\r\n")] = '\0';
+			snprintf(out, size, "%s", v);
 			fclose(f);
-			return *v == '1' || !strncmp(v, "true", 4) ? 1 : 2;
+			return 1;
 		}
 		fclose(f);
 	}
 	return 0;
+}
+
+static int is_true(const char *v)
+{
+	return *v == '1' || !strncmp(v, "true", 4);
+}
+
+static uint32_t color_scheme(void)
+{
+	char v[256];
+	if (!gtk_setting("gtk-application-prefer-dark-theme", v, sizeof(v)))
+		return 0;
+	return is_true(v) ? 1 : 2;
+}
+
+static void append_interface(sd_bus_message *reply)
+{
+	static const struct {
+		const char *key, *name, *fallback;
+		char type;
+	} settings[] = {
+		{ "gtk-theme", "gtk-theme-name", "TinyHat", 's' },
+		{ "icon-theme", "gtk-icon-theme-name", "tinyhat", 's' },
+		{ "cursor-theme", "gtk-cursor-theme-name", NULL, 's' },
+		{ "cursor-size", "gtk-cursor-theme-size", NULL, 'i' },
+		{ "font-name", "gtk-font-name", NULL, 's' },
+		{ "enable-animations", "gtk-enable-animations", NULL, 'b' },
+		{ "overlay-scrolling", "gtk-overlay-scrolling", NULL, 'b' },
+		{ "cursor-blink", "gtk-cursor-blink", NULL, 'b' }
+	};
+	sd_bus_message_open_container(reply, 'e', "sa{sv}");
+	sd_bus_message_append(reply, "s", "org.gnome.desktop.interface");
+	sd_bus_message_open_container(reply, 'a', "{sv}");
+	for (size_t i = 0; i < sizeof(settings) / sizeof(settings[0]); i++) {
+		char v[256];
+		if (!gtk_setting(settings[i].name, v, sizeof(v)) || !*v) {
+			if (!settings[i].fallback)
+				continue;
+			snprintf(v, sizeof(v), "%s", settings[i].fallback);
+		}
+		if (settings[i].type == 's')
+			sd_bus_message_append(reply, "{sv}", settings[i].key, "s", v);
+		else if (settings[i].type == 'i')
+			sd_bus_message_append(reply, "{sv}", settings[i].key, "i", (int32_t)atoi(v));
+		else
+			sd_bus_message_append(reply, "{sv}", settings[i].key, "b", is_true(v));
+	}
+	sd_bus_message_close_container(reply);
+	sd_bus_message_close_container(reply);
 }
 
 static int ns_match(const char *pattern, const char *ns)
@@ -622,16 +675,16 @@ static int settings_read_all(sd_bus_message *m, void *data, sd_bus_error *err)
 {
 	sd_bus_message *reply = NULL;
 	char **patterns = NULL;
-	int want = 1, icons = 1, r;
+	int want = 1, interface = 1, r;
 	(void)data;
 	(void)err;
 	if ((r = sd_bus_message_read_strv(m, &patterns)) < 0)
 		return r;
 	if (patterns && patterns[0]) {
-		want = icons = 0;
+		want = interface = 0;
 		for (char **p = patterns; *p; p++) {
 			want |= !**p || ns_match(*p, "org.freedesktop.appearance");
-			icons |= !**p || ns_match(*p, "org.gnome.desktop.interface");
+			interface |= !**p || ns_match(*p, "org.gnome.desktop.interface");
 		}
 	}
 	for (char **p = patterns; p && *p; p++)
@@ -646,8 +699,8 @@ static int settings_read_all(sd_bus_message *m, void *data, sd_bus_error *err)
 		sd_bus_message_append(reply, "a{sv}", 2, "color-scheme", "u", color_scheme(), "contrast", "u", (uint32_t)0);
 		sd_bus_message_close_container(reply);
 	}
-	if (icons)
-		sd_bus_message_append(reply, "{sa{sv}}", "org.gnome.desktop.interface", 1, "icon-theme", "s", "tinyhat");
+	if (interface)
+		append_interface(reply);
 	sd_bus_message_close_container(reply);
 	r = sd_bus_send(NULL, reply, NULL);
 	sd_bus_message_unref(reply);

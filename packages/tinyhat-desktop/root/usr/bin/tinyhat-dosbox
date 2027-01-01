@@ -10,6 +10,7 @@ windows_exe() {
 	return 1
 }
 if [ -f "${1-}" ] && windows_exe "$1"; then
+	tinywin16 --check "$1" 2>/dev/null && exec tinywin16 "$@"
 	for wine in wine-staging wine; do
 		command -v "$wine" >/dev/null && exec "$wine" "$@"
 	done
