@@ -1,0 +1,41 @@
+#!/bin/sh
+sound() {
+	[ -e /proc/asound/card0 ] || [ -e /proc/asound/card1 ]
+}
+
+network() {
+	for i in /sys/class/net/*; do
+		[ -e "$i/device" ] && return
+	done
+	return 1
+}
+
+try() {
+	kind=$1
+	shift
+	modprobe -q "$@" 2>/dev/null
+	sleep 0.2
+	"$kind" || modprobe -qr "$1" 2>/dev/null
+}
+
+sound || try sound snd-sb16 isapnp=0
+sound || try sound snd-es1688 isapnp=0
+sound || for irq in 5 7 10; do
+	try sound snd-sb8 irq=$irq dma8=1
+	sound && break
+done
+sound || try sound snd-gusclassic
+sound || for port in 0x530 0x604 0xe80 0xf40; do
+	try sound snd-ad1848 port=$port irq=7 dma1=1
+	sound && break
+done
+sound || try sound snd-adlib port=0x388
+
+network || try network 3c509
+network || for io in 0x300 0x280 0x320 0x340 0x360; do
+	try network ne io=$io
+	network && break
+done
+network || try network wd
+network || try network smc-ultra
+exit 0

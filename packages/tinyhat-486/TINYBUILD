@@ -1,0 +1,25 @@
+pkgname = tinyhat-486
+pkgver = 1
+pkgrel = 9
+pkgdesc = 'Settings and services for 486 computers: ISA cards, early swap, FM music, and a network that starts when it is needed'
+arch = i486
+url = https://github.com/xyproto/tinyhat
+license = BSD-3-Clause
+depends = alsa-utils darkhttpd glibc sbiload tinyhat-desktop util-linux
+conflicts = algernon
+source = netstart.c
+sha256sums = 6c91e09e06228eda416d7cba030759b42c775fa343308e2f1228c51b5018097c
+
+build {
+    $CC -std=gnu23 $CFLAGS -o netstart netstart.c $LDFLAGS
+}
+
+package {
+    cp -a $startdir/root/. $pkgdir/
+    find $pkgdir -type d -exec chmod 755 '{}' +
+    find $pkgdir/usr/lib/systemd $pkgdir/usr/lib/tmpfiles.d $pkgdir/usr/lib/udev -type f -exec chmod 644 '{}' +
+    install -Dm755 -t $pkgdir/usr/lib/tinyhat netstart
+    find $pkgdir/usr/lib/tinyhat -type f -exec chmod 755 '{}' +
+    mkdir -p $pkgdir/etc/systemd/system
+    ln -s /dev/null $pkgdir/etc/systemd/system/proc-sys-fs-binfmt_misc.automount
+}

@@ -11,7 +11,12 @@ if [ -f "$pidfile" ] && kill "$(cat "$pidfile")" 2>/dev/null; then
 fi
 mkdir -p "$dir"
 tinyhat-firewall open 80
-setsid -f sh -c 'echo $$ >"$1"; exec algernon -x -n -q --nolimit --addr=:80 "$2"' sh "$pidfile" "$dir"
+if command -v algernon >/dev/null; then
+	set -- algernon -x -n -q --nolimit --addr=:80 "$dir"
+else
+	set -- darkhttpd "$dir" --port 80
+fi
+setsid -f sh -c 'echo $$ >"$1"; shift; exec "$@" >/dev/null 2>&1' sh "$pidfile" "$@"
 tinyhat-status --refresh
 addr=$(tinyhat-addr)
 notice "Sharing ~/pub at http://${addr:-this-computer}"

@@ -1,0 +1,23 @@
+pkgname = sbiload
+pkgver = 1.2.15
+pkgrel = 1
+pkgdesc = 'Loads instruments into the FM synthesizer (OPL2 or OPL3) of old sound cards'
+arch = i486 i686 x86_64 x86_64_v3 aarch64
+url = https://www.alsa-project.org
+nvchecker = source=git git=https://github.com/alsa-project/alsa-tools prefix=v
+license = GPL-2.0-or-later
+depends = alsa-lib glibc
+source = $url/files/pub/tools/alsa-tools-$pkgver.tar.bz2
+sha256sums = 800498d35233672ef67f4bf74cc6e1d37e1fe70c0540e2d2e062f2319e7b5df7
+
+build {
+    cd alsa-tools-$pkgver/seq/sbiload
+    $CC $CFLAGS "-DVERSION=\"$pkgver\"" "-DPACKAGE=\"$pkgname\"" -o sbiload sbiload.c $LDFLAGS -lasound
+}
+
+package {
+    cd alsa-tools-$pkgver/seq/sbiload
+    install -Dm755 -t $pkgdir/usr/bin sbiload
+    install -Dm644 -t $pkgdir/usr/share/sounds/opl3 std.sb drums.sb std.o3 drums.o3
+    install -Dm644 -t $pkgdir/usr/share/licenses/$pkgname COPYING
+}

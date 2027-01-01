@@ -1,0 +1,11 @@
+[Unit]
+Description=Use the keyboard layout from the boot menu
+After=tinyhat-persist.service
+ConditionKernelCommandLine=tinyhat.keyboard
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/tinyhat-nettime --keyboard
+
+[Install]
+WantedBy=multi-user.target

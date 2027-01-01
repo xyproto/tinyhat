@@ -1,0 +1,11 @@
+[Unit]
+Description=Start the network at the first name lookup
+Conflicts=systemd-resolved.service
+Before=systemd-resolved.service
+
+[Socket]
+ListenDatagram=127.0.0.53:53
+TriggerLimitIntervalSec=0
+
+[Install]
+WantedBy=sockets.target

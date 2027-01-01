@@ -1,0 +1,13 @@
+[Unit]
+Description=Compressed swap in RAM, before anything else needs memory
+DefaultDependencies=no
+Before=systemd-udevd.service systemd-tmpfiles-setup-dev-early.service systemd-journald.service systemd-tmpfiles-setup.service
+ConditionKernelCommandLine=!tinyhat.nozram
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/lib/tinyhat/zram
+
+[Install]
+WantedBy=sysinit.target

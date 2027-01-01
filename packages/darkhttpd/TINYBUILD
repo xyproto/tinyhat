@@ -1,0 +1,20 @@
+pkgname = darkhttpd
+pkgver = 1.17
+pkgrel = 1
+pkgdesc = 'Small static web server'
+arch = i486
+url = https://github.com/emikulic/darkhttpd
+nvchecker = source=github github=emikulic/darkhttpd prefix=v use_max_tag=true
+license = ISC
+depends = glibc
+source = "darkhttpd-$pkgver.tar.gz::https://github.com/emikulic/darkhttpd/archive/refs/tags/v$pkgver.tar.gz"
+sha256sums = 4fee9927e2d8bb0a302f0dd62f9ff1e075748fa9f5162c9481a7a58b41462b56
+
+build {
+    make -C darkhttpd-$pkgver
+}
+
+package {
+    install -Dm755 darkhttpd-$pkgver/darkhttpd -t $pkgdir/usr/bin/
+    install -Dm644 darkhttpd-$pkgver/COPYING -t $pkgdir/usr/share/licenses/darkhttpd/
+}

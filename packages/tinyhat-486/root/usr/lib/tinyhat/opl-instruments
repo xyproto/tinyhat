@@ -1,0 +1,7 @@
+#!/bin/sh
+device=${1#hwC}
+device=${device%D*},${device#*D}
+grep -q "^0*${device%,*}-0*${device#*,}: *OPL" /proc/asound/hwdep || exit 0
+modprobe -q snd-seq
+modprobe -q snd-opl3-synth
+exec sbiload -q -D "hw:$device"

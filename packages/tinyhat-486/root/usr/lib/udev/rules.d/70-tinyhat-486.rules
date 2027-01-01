@@ -1,0 +1,2 @@
+ACTION=="add", SUBSYSTEM=="bluetooth", KERNEL=="hci*", ENV{DEVTYPE}=="host", TAG+="systemd", ENV{SYSTEMD_WANTS}+="tinyhat-bluetooth.service"
+ACTION=="add", SUBSYSTEM=="sound", KERNEL=="hwC*D*", RUN+="/usr/lib/tinyhat/opl-instruments %k"

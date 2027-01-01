@@ -1,0 +1,9 @@
+[Unit]
+Description=Start the network and answer the first name lookups
+After=tinyhat-persist.service
+Conflicts=systemd-resolved.service
+Before=systemd-resolved.service
+StartLimitIntervalSec=0
+
+[Service]
+ExecStart=/usr/lib/tinyhat/netstart

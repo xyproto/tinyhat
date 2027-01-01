@@ -1,0 +1,14 @@
+[Unit]
+Description=Use smaller instrument sounds when there is little memory
+Before=tinyhat-desktop.service
+ConditionMemory=<100M
+ConditionPathExists=/usr/share/soundfonts/small.sf2
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/bin/mount --bind /usr/share/soundfonts/small.sf2 /usr/share/soundfonts/default.sf2
+ExecStop=/usr/bin/umount /usr/share/soundfonts/default.sf2
+
+[Install]
+WantedBy=multi-user.target

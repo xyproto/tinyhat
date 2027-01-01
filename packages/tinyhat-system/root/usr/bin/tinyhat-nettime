@@ -46,9 +46,7 @@ cmdline_keyboard() {
 		runuser -u "$u" -- sh -c 'mkdir -p "$1/tinyhat" && echo "$2" > "$1/tinyhat/keyboard" && : > "$1/tinyhat/keyboard-chosen"' sh "$conf" "$kb" || continue
 		for p in $(pgrep -u "$u" -x dwl); do kill -USR1 "$p"; done
 	done
-	if localectl set-x11-keymap "$layout" "" "$variant" 2>/dev/null; then
-		! mountpoint -q /persist || cp /etc/vconsole.conf /persist/vconsole.conf
-	fi
+	/usr/lib/tinyhat/setkeymap "$layout" "$variant"
 }
 
 guess_timezone() {
@@ -69,7 +67,7 @@ guess_timezone() {
 	done
 	: >"$state/timezone-guessed"
 	[ -n "$tz" ] && [ ! -e "$state/timezone-chosen" ] || return 0
-	timedatectl set-timezone "$tz" || return 0
+	ln -sfn "../usr/share/zoneinfo/$tz" /etc/localtime || return 0
 	[ "$state" != /persist ] || echo "$tz" >/persist/timezone
 	kb=$(/usr/lib/tinyhat/tzkeyboard --apply "$tz")
 	if [ -n "$kb" ]; then
@@ -92,6 +90,10 @@ sync_clock() {
 }
 
 main() {
+	if [ "${1-}" = --keyboard ]; then
+		cmdline_keyboard
+		return
+	fi
 	if mountpoint -q /persist; then
 		state=/persist
 		if [ -f /persist/timezone ] && [ ! -e /persist/timezone-guessed ] && [ ! -e /persist/timezone-chosen ]; then

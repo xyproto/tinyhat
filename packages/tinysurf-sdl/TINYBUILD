@@ -1,0 +1,54 @@
+pkgname = tinysurf-sdl
+pkgver = 1.1.29
+pkgrel = 2
+pkgdesc = 'TinySurf with a lightweight SDL3 user interface, for slow computers'
+arch = i486 i686 x86_64 x86_64_v3 aarch64
+url = https://github.com/xyproto/tinysurf
+license = GPL-2.0-only MIT
+depends = curl expat freetype2 libjpeg-turbo libpng openssl sdl3 ttf-dejavu zlib
+makedepends = cmake ninja
+makedepends_build = bison flex libpng python
+provides = tinysurf
+conflicts = tinysurf
+source = (
+    "tinysurf-$pkgver.tar.gz::https://github.com/xyproto/tinysurf/archive/refs/tags/v$pkgver.tar.gz"
+    Choices
+    tinysurf.desktop
+)
+sha256sums = (
+    5577c7730ca71029171761991992d4e465d1d46bc43e4959965cc424174ca111
+    caca4fa58893c7717297275cee148a182f3e94986571ea4e340a325ff35fdaa4
+    80a8c8007adb72a1d95e8db761f2621de0bf7420cde2a5718f1c93c9481a67a4
+)
+
+build {
+    local cross = ()
+    local clean = ()
+    if defined CMAKE_TOOLCHAIN_FILE {
+        cross = (
+            -DCMAKE_TOOLCHAIN_FILE=$CMAKE_TOOLCHAIN_FILE -DTINYSURF_HOST_C_COMPILER=$(command -v $CC_FOR_BUILD) "-DCMAKE_C_FLAGS=$CFLAGS" "-DCMAKE_EXE_LINKER_FLAGS=$LDFLAGS"
+            "-DCMAKE_SHARED_LINKER_FLAGS=$LDFLAGS"
+        )
+        clean = -u CMAKE_TOOLCHAIN_FILE -u CC -u CFLAGS -u CPPFLAGS -u LDFLAGS
+    }
+    env $clean cmake -B build -S tinysurf-$pkgver -G Ninja $cross \
+        -DCMAKE_INSTALL_PREFIX=/usr \
+        -DCMAKE_BUILD_TYPE=None \
+        -DBUILD_TESTING=OFF \
+        -DTINYSURF_BUILD_GTK=OFF \
+        -DTINYSURF_BUILD_HEADLESS=OFF \
+        -DTINYSURF_BUILD_SDL=ON \
+        -DTINYSURF_USE_JPEGXL=OFF \
+        -DTINYSURF_USE_WEBP=OFF \
+        -DTINYSURF_USE_QUICKJS=OFF \
+        -DTINYSURF_FETCH_QUICKJS=OFF
+    env $clean cmake --build build
+}
+
+package {
+    DESTDIR="$pkgdir" cmake --install build
+    mv $pkgdir/usr/bin/tinysurf-sdl $pkgdir/usr/bin/tinysurf
+    install -Dm644 Choices $pkgdir/usr/share/tinysurf-sdl/Choices
+    install -Dm644 tinysurf.desktop $pkgdir/usr/share/applications/tinysurf.desktop
+    install -Dm644 tinysurf-$pkgver/LICENSE $pkgdir/usr/share/licenses/$pkgname/LICENSE
+}

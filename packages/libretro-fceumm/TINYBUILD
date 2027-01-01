@@ -1,0 +1,20 @@
+pkgname = libretro-fceumm
+_commit = dac51b8e48afffb0532190972b94e4a5aea7d6f1
+pkgver = 20261230.gdac51b8
+pkgrel = 1
+pkgdesc = 'Nintendo Entertainment System core, lighter than Nestopia'
+arch = i486
+url = https://github.com/libretro/libretro-fceumm
+license = GPL-2.0-or-later
+depends = glibc
+source = "libretro-fceumm-$_commit.tar.gz::https://github.com/libretro/libretro-fceumm/archive/$_commit.tar.gz"
+sha256sums = bff61a947eb9bc59e90104fce2f0baf04abb55c49fea1f46ed38df2d16503baa
+
+build {
+    make -C libretro-fceumm-$_commit -f Makefile.libretro platform=unix
+}
+
+package {
+    install -Dm755 libretro-fceumm-$_commit/fceumm_libretro.so -t $pkgdir/usr/lib/libretro/
+    install -Dm644 libretro-fceumm-$_commit/Copying -t $pkgdir/usr/share/licenses/$pkgname/
+}

@@ -1,0 +1,25 @@
+#!/bin/sh
+platform=${1-}
+case $platform in
+nes) core=fceumm ;;
+sms) core=smsplus ;;
+gb | gba) core=gambatte ;;
+zx) core=fuse ;;
+snes) core= ;;
+*)
+	echo "usage: tinyhat-emulate nes|snes|sms|gb|gba|zx [game]" >&2
+	exit 1
+	;;
+esac
+game=${2-}
+[ -n "$game" ] || exec tinyhat-roms --platform "$platform"
+[ "$game" != --start ] || game=
+case $game in
+*.gba | *.GBA)
+	tinyhat-notice "Game Boy Advance games need a faster computer" 6
+	exit 1
+	;;
+esac
+[ -n "$core" ] || exec zsnes ${game:+"$game"}
+export TINYHAT_GAME=low SDL_RENDER_DRIVER=software
+exec tinyhat-retro "/usr/lib/libretro/${core}_libretro.so" ${game:+"$game"}

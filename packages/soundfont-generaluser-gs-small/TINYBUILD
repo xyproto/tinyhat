@@ -1,0 +1,31 @@
+pkgname = soundfont-generaluser-gs-small
+pkgver = 2.0.3
+pkgrel = 1
+_commit = 684543d5e5efaef08d02be50dcda8d552478fa60
+pkgdesc = 'GeneralUser GS with only the 128 General MIDI instruments and one drum kit, in 16 kHz, for computers with little memory'
+arch = any
+url = https://schristiancollins.com/generaluser.php
+license = LicenseRef-GeneralUser-GS
+makedepends_build = python
+source = (
+    "GeneralUser-GS-$pkgver.sf2::https://raw.githubusercontent.com/mrbumpy409/GeneralUser-GS/$_commit/GeneralUser-GS.sf2"
+    "GeneralUser-GS-$pkgver-LICENSE.txt::https://raw.githubusercontent.com/mrbumpy409/GeneralUser-GS/$_commit/documentation/LICENSE.txt"
+    small.py
+    NOTICE
+)
+sha256sums = (
+    9575028c7a1f589f5770fccc8cff2734566af40cd26ed836944e9a5152688cfe
+    7b32efefdf95ce38a043799f0659853ddc00fbaa14d8c50f0aca16b9b8b405be
+    63ad275842a4b0a4c222aaa297514ccfcc560143562182e05a863989da92e384
+    eab62a0c2fa70385fac78c3a86eef6cb187479650e55c8d1939d239937bc6504
+)
+
+build {
+    python3 small.py GeneralUser-GS-$pkgver.sf2 small.sf2
+}
+
+package {
+    install -Dm644 small.sf2 -t $pkgdir/usr/share/soundfonts/
+    install -Dm644 GeneralUser-GS-$pkgver-LICENSE.txt $pkgdir/usr/share/licenses/$pkgname/LICENSE
+    install -Dm644 NOTICE -t $pkgdir/usr/share/licenses/$pkgname/
+}

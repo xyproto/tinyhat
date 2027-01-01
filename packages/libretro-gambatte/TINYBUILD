@@ -1,0 +1,20 @@
+pkgname = libretro-gambatte
+_commit = 5ab5012179b54dd2f8c142f324d3e714c98cecac
+pkgver = 20261230.g5ab5012
+pkgrel = 1
+pkgdesc = 'Game Boy and Game Boy Color core'
+arch = i486
+url = https://github.com/libretro/gambatte-libretro
+license = GPL-2.0-or-later
+depends = glibc libgcc libstdc++
+source = "gambatte-libretro-$_commit.tar.gz::https://github.com/libretro/gambatte-libretro/archive/$_commit.tar.gz"
+sha256sums = a3191daedd1f7f27b5f6ccd5a298ef1829083a0599f340eeee968907836102c3
+
+build {
+    make -C gambatte-libretro-$_commit -f Makefile.libretro platform=unix
+}
+
+package {
+    install -Dm755 gambatte-libretro-$_commit/gambatte_libretro.so -t $pkgdir/usr/lib/libretro/
+    install -Dm644 gambatte-libretro-$_commit/COPYING -t $pkgdir/usr/share/licenses/$pkgname/
+}

@@ -1,0 +1,9 @@
+#!/bin/sh
+case $1$2 in '' | *[!A-Za-z0-9_-]*) exit 1 ;; esac
+new=/etc/.vconsole.conf.new
+{
+	sed '/^XKBLAYOUT=/d; /^XKBVARIANT=/d; /^KEYMAP=/d' /etc/vconsole.conf 2>/dev/null
+	echo "XKBLAYOUT=$1"
+	[ -z "$2" ] || echo "XKBVARIANT=$2"
+} >"$new" && chmod 644 "$new" && mv -f "$new" /etc/vconsole.conf || exit 1
+! mountpoint -q /persist || cp /etc/vconsole.conf /persist/vconsole.conf

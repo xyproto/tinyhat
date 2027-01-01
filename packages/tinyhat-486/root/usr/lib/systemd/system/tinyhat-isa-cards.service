@@ -1,0 +1,12 @@
+[Unit]
+Description=Find ISA sound and network cards without Plug and Play
+After=systemd-udev-trigger.service
+ConditionKernelCommandLine=!tinyhat.noisa
+
+[Service]
+Type=oneshot
+ExecStartPre=-/usr/bin/udevadm settle -t 20
+ExecStart=/usr/lib/tinyhat/isa-cards
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,20 @@
+pkgname = libretro-smsplus
+_commit = ebb3fe198834b655162aed6a58cba270ff3de508
+pkgver = 20261230.gebb3fe1
+pkgrel = 1
+pkgdesc = 'Sega Master System and Game Gear core'
+arch = i486
+url = https://github.com/libretro/smsplus-gx
+license = GPL-2.0-or-later
+depends = glibc
+source = "smsplus-gx-$_commit.tar.gz::https://github.com/libretro/smsplus-gx/archive/$_commit.tar.gz"
+sha256sums = b8dc181c989a6455da1ab9bb0f884e3fb2f4508e685f4dd36e9228170c75c157
+
+build {
+    make -C smsplus-gx-$_commit -f Makefile.libretro platform=unix
+}
+
+package {
+    install -Dm755 smsplus-gx-$_commit/smsplus_libretro.so -t $pkgdir/usr/lib/libretro/
+    install -Dm644 smsplus-gx-$_commit/docs/license -t $pkgdir/usr/share/licenses/$pkgname/
+}
