@@ -1,0 +1,24 @@
+--- a/src/video/kmsdrm/SDL_kmsdrmmouse.c
++++ b/src/video/kmsdrm/SDL_kmsdrmmouse.c
+@@ -182,7 +182,7 @@
+     int i, rc;
+     bool result = true;
+ 
+-    if (!curdata || !dispdata->cursor_bo) {
++    if (!curdata || !dispdata->cursor_bo || (USE_ATOMIC_CURSOR && viddata->is_atomic && !dispdata->cursor_plane)) {
+         return SDL_SetError("Cursor or display not initialized properly.");
+     }
+ 
+--- a/src/video/kmsdrm/SDL_kmsdrmvideo.c
++++ b/src/video/kmsdrm/SDL_kmsdrmvideo.c
+@@ -515,6 +515,10 @@
+         dispdata->atomic_req = KMSDRM_drmModeAtomicAlloc();
+     }
+ 
++    if (!info->plane) {
++        return;
++    }
++
+     add_plane_property(dispdata->atomic_req, info->plane, "FB_ID", info->fb_id);
+     add_plane_property(dispdata->atomic_req, info->plane, "CRTC_ID", info->crtc_id);
+     add_plane_property(dispdata->atomic_req, info->plane, "SRC_W", info->src_w << 16);
