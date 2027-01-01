@@ -1,0 +1,616 @@
+--- a/inc/fbgfx.bi
++++ b/inc/fbgfx.bi
+@@ -19,11 +19,7 @@
+ 	#inclib "user32"
+ #elseif defined(__FB_LINUX__) and not defined(__FB_JS__)
+ 	#libpath "/usr/X11R6/lib"
+-	#inclib "X11"
+-	#inclib "Xext"
+-	#inclib "Xpm"
+-	#inclib "Xrandr"
+-	#inclib "Xrender"
++	#inclib "SDL3"
+ 	#inclib "pthread"
+ #endif
+ 
+--- a/src/compiler/fbc.bas
++++ b/src/compiler/fbc.bas
+@@ -3912,26 +3912,11 @@
+ 			FB_COMPTARGET_OPENBSD, FB_COMPTARGET_NETBSD, _
+ 			FB_COMPTARGET_DARWIN, FB_COMPTARGET_DRAGONFLY, FB_COMPTARGET_SOLARIS
+ 
+-			#if defined(__FB_LINUX__) or _
+-				defined(__FB_FREEBSD__) or _
+-				defined(__FB_DRAGONFLY__) or _
+-				defined(__FB_SOLARIS__) or _
+-				defined(__FB_OPENBSD__) or _
+-				defined(__FB_NETBSD__)
+-				fbcAddDefLibPath( "/usr/X11R6/lib" )
+-			#endif
+-
+ 			#if defined(__FB_DARWIN__) and defined(ENABLE_XQUARTZ)
+ 				fbcAddDefLibPAth( "/opt/X11/lib" )
+ 			#endif
+ 
+-			#if (not defined(__FB_DARWIN__)) or defined(ENABLE_XQUARTZ)
+-				fbcAddDefLib( "X11" )
+-				fbcAddDefLib( "Xext" )
+-				fbcAddDefLib( "Xpm" )
+-				fbcAddDefLib( "Xrandr" )
+-				fbcAddDefLib( "Xrender" )
+-			#endif
++			fbcAddDefLib( "SDL3" )
+ 
+ 		end select
+ 	end if
+--- a/src/gfxlib2/unix/gfx_driver_sdl3.c
++++ b/src/gfxlib2/unix/gfx_driver_sdl3.c
+@@ -0,0 +1,538 @@
++/* SDL3 gfx driver */
++
++#include "../fb_gfx.h"
++
++#ifndef DISABLE_SDL3
++
++#include <SDL3/SDL.h>
++#include <pthread.h>
++
++#define DOUBLE_CLICK_TIME 250
++#define UNCHANGED ((int)0x80000000)
++#define SCREENLIST(w, h) ((h) | (w) << 16)
++
++static const unsigned char sdl_to_scancode[SDL_SCANCODE_COUNT] = {
++	[SDL_SCANCODE_ESCAPE] = SC_ESCAPE, [SDL_SCANCODE_1] = SC_1, [SDL_SCANCODE_2] = SC_2, [SDL_SCANCODE_3] = SC_3,
++	[SDL_SCANCODE_4] = SC_4, [SDL_SCANCODE_5] = SC_5, [SDL_SCANCODE_6] = SC_6, [SDL_SCANCODE_7] = SC_7,
++	[SDL_SCANCODE_8] = SC_8, [SDL_SCANCODE_9] = SC_9, [SDL_SCANCODE_0] = SC_0, [SDL_SCANCODE_MINUS] = SC_MINUS,
++	[SDL_SCANCODE_EQUALS] = SC_EQUALS, [SDL_SCANCODE_BACKSPACE] = SC_BACKSPACE, [SDL_SCANCODE_TAB] = SC_TAB,
++	[SDL_SCANCODE_Q] = SC_Q, [SDL_SCANCODE_W] = SC_W, [SDL_SCANCODE_E] = SC_E, [SDL_SCANCODE_R] = SC_R,
++	[SDL_SCANCODE_T] = SC_T, [SDL_SCANCODE_Y] = SC_Y, [SDL_SCANCODE_U] = SC_U, [SDL_SCANCODE_I] = SC_I,
++	[SDL_SCANCODE_O] = SC_O, [SDL_SCANCODE_P] = SC_P, [SDL_SCANCODE_LEFTBRACKET] = SC_LEFTBRACKET,
++	[SDL_SCANCODE_RIGHTBRACKET] = SC_RIGHTBRACKET, [SDL_SCANCODE_RETURN] = SC_ENTER, [SDL_SCANCODE_KP_ENTER] = SC_ENTER,
++	[SDL_SCANCODE_LCTRL] = SC_CONTROL, [SDL_SCANCODE_RCTRL] = SC_CONTROL, [SDL_SCANCODE_A] = SC_A, [SDL_SCANCODE_S] = SC_S,
++	[SDL_SCANCODE_D] = SC_D, [SDL_SCANCODE_F] = SC_F, [SDL_SCANCODE_G] = SC_G, [SDL_SCANCODE_H] = SC_H,
++	[SDL_SCANCODE_J] = SC_J, [SDL_SCANCODE_K] = SC_K, [SDL_SCANCODE_L] = SC_L, [SDL_SCANCODE_SEMICOLON] = SC_SEMICOLON,
++	[SDL_SCANCODE_APOSTROPHE] = SC_QUOTE, [SDL_SCANCODE_GRAVE] = SC_TILDE, [SDL_SCANCODE_LSHIFT] = SC_LSHIFT,
++	[SDL_SCANCODE_BACKSLASH] = SC_BACKSLASH, [SDL_SCANCODE_NONUSBACKSLASH] = SC_BACKSLASH, [SDL_SCANCODE_Z] = SC_Z,
++	[SDL_SCANCODE_X] = SC_X, [SDL_SCANCODE_C] = SC_C, [SDL_SCANCODE_V] = SC_V, [SDL_SCANCODE_B] = SC_B,
++	[SDL_SCANCODE_N] = SC_N, [SDL_SCANCODE_M] = SC_M, [SDL_SCANCODE_COMMA] = SC_COMMA, [SDL_SCANCODE_PERIOD] = SC_PERIOD,
++	[SDL_SCANCODE_SLASH] = SC_SLASH, [SDL_SCANCODE_KP_DIVIDE] = SC_SLASH, [SDL_SCANCODE_RSHIFT] = SC_RSHIFT,
++	[SDL_SCANCODE_KP_MULTIPLY] = SC_MULTIPLY, [SDL_SCANCODE_LALT] = SC_ALT, [SDL_SCANCODE_RALT] = SC_ALT,
++	[SDL_SCANCODE_SPACE] = SC_SPACE, [SDL_SCANCODE_CAPSLOCK] = SC_CAPSLOCK, [SDL_SCANCODE_F1] = SC_F1,
++	[SDL_SCANCODE_F2] = SC_F2, [SDL_SCANCODE_F3] = SC_F3, [SDL_SCANCODE_F4] = SC_F4, [SDL_SCANCODE_F5] = SC_F5,
++	[SDL_SCANCODE_F6] = SC_F6, [SDL_SCANCODE_F7] = SC_F7, [SDL_SCANCODE_F8] = SC_F8, [SDL_SCANCODE_F9] = SC_F9,
++	[SDL_SCANCODE_F10] = SC_F10, [SDL_SCANCODE_F11] = SC_F11, [SDL_SCANCODE_F12] = SC_F12,
++	[SDL_SCANCODE_NUMLOCKCLEAR] = SC_NUMLOCK, [SDL_SCANCODE_SCROLLLOCK] = SC_SCROLLLOCK, [SDL_SCANCODE_HOME] = SC_HOME,
++	[SDL_SCANCODE_KP_7] = SC_HOME, [SDL_SCANCODE_UP] = SC_UP, [SDL_SCANCODE_KP_8] = SC_UP, [SDL_SCANCODE_PAGEUP] = SC_PAGEUP,
++	[SDL_SCANCODE_KP_9] = SC_PAGEUP, [SDL_SCANCODE_KP_MINUS] = SC_MINUS, [SDL_SCANCODE_LEFT] = SC_LEFT,
++	[SDL_SCANCODE_KP_4] = SC_LEFT, [SDL_SCANCODE_KP_5] = SC_CLEAR, [SDL_SCANCODE_RIGHT] = SC_RIGHT,
++	[SDL_SCANCODE_KP_6] = SC_RIGHT, [SDL_SCANCODE_KP_PLUS] = SC_PLUS, [SDL_SCANCODE_END] = SC_END,
++	[SDL_SCANCODE_KP_1] = SC_END, [SDL_SCANCODE_DOWN] = SC_DOWN, [SDL_SCANCODE_KP_2] = SC_DOWN,
++	[SDL_SCANCODE_PAGEDOWN] = SC_PAGEDOWN, [SDL_SCANCODE_KP_3] = SC_PAGEDOWN, [SDL_SCANCODE_INSERT] = SC_INSERT,
++	[SDL_SCANCODE_KP_0] = SC_INSERT, [SDL_SCANCODE_DELETE] = SC_DELETE, [SDL_SCANCODE_KP_PERIOD] = SC_DELETE,
++	[SDL_SCANCODE_LGUI] = SC_LWIN, [SDL_SCANCODE_RGUI] = SC_RWIN, [SDL_SCANCODE_APPLICATION] = SC_MENU,
++};
++
++/* Latin-1 from 0xA0 to code page 437, which the built-in fonts use */
++static const unsigned char latin1_to_cp437[96] = {
++	0xFF, 0xAD, 0x9B, 0x9C, '?',  0x9D, '|',  0x15, '"',  'c',  0xA6, 0xAE, 0xAA, '-',  'r',  '-',
++	0xF8, 0xF1, 0xFD, '3',  '\'', 0xE6, 0x14, 0xFA, ',',  '1',  0xA7, 0xAF, 0xAC, 0xAB, '?',  0xA8,
++	'A',  'A',  'A',  'A',  0x8E, 0x8F, 0x92, 0x80, 'E',  0x90, 'E',  'E',  'I',  'I',  'I',  'I',
++	'D',  0xA5, 'O',  'O',  'O',  'O',  0x99, 'x',  'O',  'U',  'U',  'U',  0x9A, 'Y',  'T',  0xE1,
++	0x85, 0xA0, 0x83, 'a',  0x84, 0x86, 0x91, 0x87, 0x8A, 0x82, 0x88, 0x89, 0x8D, 0xA1, 0x8C, 0x8B,
++	'd',  0xA4, 0x95, 0xA2, 0x93, 'o',  0x94, 0xF6, 'o',  0x97, 0xA3, 0x96, 0x81, 'y',  't',  0x98,
++};
++
++static struct {
++	SDL_Window *window;
++	SDL_Renderer *renderer;
++	SDL_Texture *texture;
++	BLITTER *blitter;
++	unsigned char *pixels;
++	char *title;
++	int w, h, flags, scanline;
++	int mouse_on, mouse_x, mouse_y, mouse_z, mouse_buttons, mouse_clip;
++	int want_x, want_y, want_cursor, want_clip, want_title, want_palette;
++	Uint64 last_click;
++} sdl;
++
++static pthread_t thread;
++static pthread_mutex_t mutex = PTHREAD_MUTEX_INITIALIZER;
++static pthread_cond_t cond = PTHREAD_COND_INITIALIZER;
++static volatile int is_running = FALSE;
++static int started = FALSE, failed = FALSE;
++
++static void video_close(void)
++{
++	free(sdl.pixels);
++	sdl.pixels = NULL;
++	if (sdl.texture)
++		SDL_DestroyTexture(sdl.texture);
++	if (sdl.renderer)
++		SDL_DestroyRenderer(sdl.renderer);
++	if (sdl.window)
++		SDL_DestroyWindow(sdl.window);
++	sdl.texture = NULL;
++	sdl.renderer = NULL;
++	sdl.window = NULL;
++	SDL_QuitSubSystem(SDL_INIT_VIDEO);
++}
++
++static int video_open(void)
++{
++	SDL_WindowFlags flags = SDL_WINDOW_RESIZABLE;
++	const SDL_DisplayMode *desktop;
++	int scale = 1;
++
++	SDL_SetHint(SDL_HINT_NO_SIGNAL_HANDLERS, "1");
++	SDL_SetHint(SDL_HINT_APP_ID, "freebasic");
++	if (!SDL_InitSubSystem(SDL_INIT_VIDEO))
++		return -1;
++
++	desktop = SDL_GetDesktopDisplayMode(SDL_GetPrimaryDisplay());
++	if (desktop) {
++		while (sdl.w * (scale + 1) <= desktop->w * 4 / 5 && sdl.h * (scale + 1) <= desktop->h * 4 / 5)
++			scale++;
++		if (sdl.w >= desktop->w || sdl.h >= desktop->h)
++			sdl.flags |= DRIVER_FULLSCREEN;
++	}
++	if (sdl.flags & DRIVER_FULLSCREEN)
++		flags |= SDL_WINDOW_FULLSCREEN;
++	if (sdl.flags & DRIVER_NO_FRAME)
++		flags |= SDL_WINDOW_BORDERLESS;
++	if (sdl.flags & DRIVER_ALWAYS_ON_TOP)
++		flags |= SDL_WINDOW_ALWAYS_ON_TOP;
++
++	sdl.pixels = calloc((size_t)sdl.w * sdl.h, 4);
++	if (!sdl.pixels ||
++	    !SDL_CreateWindowAndRenderer(sdl.title ? sdl.title : "FreeBASIC", sdl.w * scale, sdl.h * scale, flags, &sdl.window, &sdl.renderer) ||
++	    !(sdl.texture = SDL_CreateTexture(sdl.renderer, SDL_PIXELFORMAT_XRGB8888, SDL_TEXTUREACCESS_STREAMING, sdl.w, sdl.h))) {
++		video_close();
++		return -1;
++	}
++	SDL_SetTextureScaleMode(sdl.texture, SDL_SCALEMODE_NEAREST);
++	SDL_SetRenderLogicalPresentation(sdl.renderer, sdl.w, sdl.h, SDL_LOGICAL_PRESENTATION_LETTERBOX);
++	sdl.blitter = fb_hGetBlitter(32, FALSE);
++	return 0;
++}
++
++static void all_dirty(void)
++{
++	fb_hMemSet(__fb_gfx->dirty, TRUE, __fb_gfx->h);
++}
++
++static void update(void)
++{
++	int first = 0, last = __fb_gfx->h - 1;
++	SDL_Rect r;
++
++	if (sdl.want_palette) {
++		sdl.want_palette = FALSE;
++		all_dirty();
++	}
++	while (first <= last && !__fb_gfx->dirty[first])
++		first++;
++	while (last >= first && !__fb_gfx->dirty[last])
++		last--;
++	if (first > last)
++		return;
++	sdl.blitter(sdl.pixels, sdl.w * 4);
++	fb_hMemSet(__fb_gfx->dirty, FALSE, __fb_gfx->h);
++
++	r.x = 0;
++	r.y = first * sdl.scanline;
++	r.w = sdl.w;
++	r.h = (last - first + 1) * sdl.scanline;
++	SDL_UpdateTexture(sdl.texture, &r, sdl.pixels + (size_t)r.y * sdl.w * 4, sdl.w * 4);
++	SDL_SetRenderDrawColor(sdl.renderer, 0, 0, 0, 255);
++	SDL_RenderClear(sdl.renderer);
++	SDL_RenderTexture(sdl.renderer, sdl.texture, NULL, NULL);
++	SDL_RenderPresent(sdl.renderer);
++}
++
++static int translate_key(const SDL_KeyboardEvent *k, int scancode)
++{
++	SDL_Keycode key = scancode ? SDL_GetKeyFromScancode(k->scancode, k->mod, false) : k->key;
++
++	if (k->scancode >= SDL_SCANCODE_KP_1 && k->scancode <= SDL_SCANCODE_KP_PERIOD) {
++		if (k->mod & SDL_KMOD_NUM)
++			return "1234567890."[k->scancode - SDL_SCANCODE_KP_1];
++		return fb_hScancodeToExtendedKey(scancode);
++	}
++	switch (k->scancode) {
++	case SDL_SCANCODE_KP_DIVIDE: return '/';
++	case SDL_SCANCODE_KP_MULTIPLY: return '*';
++	case SDL_SCANCODE_KP_MINUS: return '-';
++	case SDL_SCANCODE_KP_PLUS: return '+';
++	case SDL_SCANCODE_KP_ENTER: return '\r';
++	default: break;
++	}
++	if (key == SDLK_DELETE)
++		return KEY_DEL;
++	if (k->mod & SDL_KMOD_CTRL) {
++		SDL_Keycode plain = SDL_GetKeyFromScancode(k->scancode, SDL_KMOD_NONE, false);
++		if (plain >= 'a' && plain <= 'z')
++			return (int)(plain - 'a' + 1);
++	}
++	if (key > 0 && key < 0x80)
++		return (int)key;
++	if (key >= 0xA0 && key <= 0xFF)
++		return latin1_to_cp437[key - 0xA0];
++	return fb_hScancodeToExtendedKey(scancode);
++}
++
++static int translate_button(int button)
++{
++	switch (button) {
++	case SDL_BUTTON_LEFT: return BUTTON_LEFT;
++	case SDL_BUTTON_RIGHT: return BUTTON_RIGHT;
++	case SDL_BUTTON_MIDDLE: return BUTTON_MIDDLE;
++	case SDL_BUTTON_X1: return BUTTON_X1;
++	case SDL_BUTTON_X2: return BUTTON_X2;
++	}
++	return 0;
++}
++
++static void handle_key(const SDL_KeyboardEvent *k, EVENT *e)
++{
++	int key, scancode = k->scancode < SDL_SCANCODE_COUNT ? sdl_to_scancode[k->scancode] : 0;
++
++	if (scancode)
++		__fb_gfx->key[scancode] = k->down;
++	if (k->down && scancode == SC_ENTER && __fb_gfx->key[SC_ALT] && !(sdl.flags & DRIVER_NO_SWITCH)) {
++		if (!k->repeat) {
++			sdl.flags ^= DRIVER_FULLSCREEN;
++			SDL_SetWindowFullscreen(sdl.window, (sdl.flags & DRIVER_FULLSCREEN) != 0);
++		}
++		return;
++	}
++	key = translate_key(k, scancode);
++	if (!key && !scancode)
++		return;
++	if (k->down && key)
++		fb_hPostKey(key);
++	e->type = !k->down ? EVENT_KEY_RELEASE : k->repeat ? EVENT_KEY_REPEAT : EVENT_KEY_PRESS;
++	e->scancode = scancode;
++	e->ascii = key < 0 || key > 0xFF ? 0 : key;
++}
++
++static void handle_event(SDL_Event *event)
++{
++	EVENT e = { 0 };
++	int x, y;
++
++	SDL_ConvertEventToRenderCoordinates(sdl.renderer, event);
++	switch (event->type) {
++	case SDL_EVENT_WINDOW_FOCUS_GAINED:
++		e.type = EVENT_WINDOW_GOT_FOCUS;
++		break;
++	case SDL_EVENT_WINDOW_FOCUS_LOST:
++		fb_hMemSet(__fb_gfx->key, FALSE, 128);
++		e.type = EVENT_WINDOW_LOST_FOCUS;
++		break;
++	case SDL_EVENT_WINDOW_EXPOSED:
++	case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED:
++	case SDL_EVENT_RENDER_TARGETS_RESET:
++		all_dirty();
++		break;
++	case SDL_EVENT_WINDOW_MOUSE_ENTER:
++		sdl.mouse_on = TRUE;
++		e.type = EVENT_MOUSE_ENTER;
++		break;
++	case SDL_EVENT_WINDOW_MOUSE_LEAVE:
++		sdl.mouse_on = FALSE;
++		e.type = EVENT_MOUSE_EXIT;
++		break;
++	case SDL_EVENT_MOUSE_MOTION:
++		x = (int)event->motion.x;
++		y = (int)event->motion.y;
++		sdl.mouse_on = x >= 0 && x < sdl.w && y >= 0 && y < sdl.h;
++		if (!sdl.mouse_on)
++			break;
++		y /= sdl.scanline;
++		e.type = EVENT_MOUSE_MOVE;
++		e.x = x;
++		e.y = y;
++		e.dx = x - sdl.mouse_x;
++		e.dy = y - sdl.mouse_y;
++		sdl.mouse_x = x;
++		sdl.mouse_y = y;
++		break;
++	case SDL_EVENT_MOUSE_BUTTON_DOWN:
++		e.button = translate_button(event->button.button);
++		if (!e.button)
++			break;
++		sdl.mouse_buttons |= e.button;
++		e.type = event->button.timestamp - sdl.last_click < SDL_MS_TO_NS(DOUBLE_CLICK_TIME) ? EVENT_MOUSE_DOUBLE_CLICK : EVENT_MOUSE_BUTTON_PRESS;
++		sdl.last_click = event->button.timestamp;
++		break;
++	case SDL_EVENT_MOUSE_BUTTON_UP:
++		e.button = translate_button(event->button.button);
++		if (!e.button)
++			break;
++		sdl.mouse_buttons &= ~e.button;
++		e.type = EVENT_MOUSE_BUTTON_RELEASE;
++		break;
++	case SDL_EVENT_MOUSE_WHEEL:
++		if (!event->wheel.integer_y)
++			break;
++		sdl.mouse_z += event->wheel.integer_y;
++		e.type = EVENT_MOUSE_WHEEL;
++		e.z = sdl.mouse_z;
++		break;
++	case SDL_EVENT_KEY_DOWN:
++	case SDL_EVENT_KEY_UP:
++		handle_key(&event->key, &e);
++		break;
++	case SDL_EVENT_QUIT:
++		fb_hPostKey(KEY_QUIT);
++		e.type = EVENT_WINDOW_CLOSE;
++		break;
++	}
++	if (e.type)
++		fb_hPostEvent(&e);
++}
++
++static void apply_requests(void)
++{
++	if (sdl.want_title) {
++		sdl.want_title = FALSE;
++		SDL_SetWindowTitle(sdl.window, sdl.title);
++	}
++	if (sdl.want_x != UNCHANGED || sdl.want_y != UNCHANGED) {
++		float x, y;
++		if (sdl.want_x != UNCHANGED)
++			sdl.mouse_x = MID(0, sdl.want_x, sdl.w - 1);
++		if (sdl.want_y != UNCHANGED)
++			sdl.mouse_y = MID(0, sdl.want_y, sdl.h / sdl.scanline - 1);
++		if (SDL_RenderCoordinatesToWindow(sdl.renderer, (float)sdl.mouse_x, (float)(sdl.mouse_y * sdl.scanline), &x, &y))
++			SDL_WarpMouseInWindow(sdl.window, x, y);
++		sdl.want_x = sdl.want_y = UNCHANGED;
++	}
++	if (sdl.want_cursor >= 0) {
++		if (sdl.want_cursor)
++			SDL_ShowCursor();
++		else
++			SDL_HideCursor();
++		sdl.want_cursor = -1;
++	}
++	if (sdl.want_clip >= 0) {
++		sdl.mouse_clip = sdl.want_clip;
++		SDL_SetWindowMouseGrab(sdl.window, sdl.mouse_clip != 0);
++		sdl.want_clip = -1;
++	}
++}
++
++static void *window_thread(void *arg)
++{
++	SDL_Event event;
++	Uint64 frame, next, now;
++
++	(void)arg;
++
++	pthread_mutex_lock(&mutex);
++	failed = video_open();
++	is_running = !failed;
++	started = TRUE;
++	pthread_cond_broadcast(&cond);
++	pthread_mutex_unlock(&mutex);
++	if (failed)
++		return NULL;
++
++	frame = SDL_NS_PER_SECOND / 60;
++	next = SDL_GetTicksNS();
++	while (is_running) {
++		pthread_mutex_lock(&mutex);
++		while (SDL_PollEvent(&event))
++			handle_event(&event);
++		apply_requests();
++		update();
++		pthread_cond_broadcast(&cond);
++		pthread_mutex_unlock(&mutex);
++
++		now = SDL_GetTicksNS();
++		next += frame;
++		if (next > now)
++			SDL_DelayNS(next - now);
++		else
++			next = now;
++	}
++
++	pthread_mutex_lock(&mutex);
++	video_close();
++	pthread_cond_broadcast(&cond);
++	pthread_mutex_unlock(&mutex);
++	return NULL;
++}
++
++static int driver_init(char *title, int w, int h, int depth, int refresh_rate, int flags)
++{
++	(void)depth, (void)refresh_rate;
++
++	if (flags & (DRIVER_OPENGL | DRIVER_SHAPED_WINDOW))
++		return -1;
++
++	free(sdl.title);
++	fb_hMemSet(&sdl, 0, sizeof(sdl));
++	sdl.title = title ? strdup(title) : NULL;
++	sdl.w = w;
++	sdl.h = h;
++	sdl.flags = flags;
++	sdl.scanline = __fb_gfx->scanline_size;
++	sdl.want_x = sdl.want_y = UNCHANGED;
++	sdl.want_cursor = sdl.want_clip = -1;
++
++	started = FALSE;
++	pthread_mutex_lock(&mutex);
++	if (pthread_create(&thread, NULL, window_thread, NULL)) {
++		pthread_mutex_unlock(&mutex);
++		return -1;
++	}
++	while (!started)
++		pthread_cond_wait(&cond, &mutex);
++	pthread_mutex_unlock(&mutex);
++	if (failed) {
++		pthread_join(thread, NULL);
++		return -1;
++	}
++	__fb_gfx->refresh_rate = 60;
++	return 0;
++}
++
++static void driver_exit(void)
++{
++	if (!is_running)
++		return;
++	is_running = FALSE;
++	pthread_join(thread, NULL);
++}
++
++static void driver_lock(void)
++{
++	pthread_mutex_lock(&mutex);
++}
++
++static void driver_unlock(void)
++{
++	pthread_mutex_unlock(&mutex);
++}
++
++static void driver_set_palette(int index, int r, int g, int b)
++{
++	(void)index, (void)r, (void)g, (void)b;
++	sdl.want_palette = TRUE;
++}
++
++static void driver_wait_vsync(void)
++{
++	pthread_mutex_lock(&mutex);
++	if (is_running)
++		pthread_cond_wait(&cond, &mutex);
++	pthread_mutex_unlock(&mutex);
++}
++
++static int driver_get_mouse(int *x, int *y, int *z, int *buttons, int *clip)
++{
++	if (!sdl.mouse_on)
++		return -1;
++	if (x) *x = sdl.mouse_x;
++	if (y) *y = sdl.mouse_y;
++	if (z) *z = sdl.mouse_z;
++	if (buttons) *buttons = sdl.mouse_buttons;
++	if (clip) *clip = sdl.mouse_clip;
++	return 0;
++}
++
++static void driver_set_mouse(int x, int y, int cursor, int clip)
++{
++	sdl.want_x = x;
++	sdl.want_y = y;
++	if (cursor >= 0)
++		sdl.want_cursor = cursor != 0;
++	if (clip >= 0)
++		sdl.want_clip = clip != 0;
++}
++
++static void driver_set_window_title(char *title)
++{
++	pthread_mutex_lock(&mutex);
++	free(sdl.title);
++	sdl.title = strdup(title);
++	sdl.want_title = TRUE;
++	pthread_mutex_unlock(&mutex);
++}
++
++static int *driver_fetch_modes(int depth, int *size)
++{
++	static const int modes[] = {
++		SCREENLIST(320, 200), SCREENLIST(320, 240), SCREENLIST(400, 300), SCREENLIST(512, 384), SCREENLIST(640, 400),
++		SCREENLIST(640, 480), SCREENLIST(800, 600), SCREENLIST(1024, 768), SCREENLIST(1280, 720), SCREENLIST(1280, 1024),
++		SCREENLIST(1920, 1080),
++	};
++	int *list;
++
++	if (depth != 8 && depth != 15 && depth != 16 && depth != 24 && depth != 32)
++		return NULL;
++	list = malloc(sizeof(modes));
++	if (!list)
++		return NULL;
++	memcpy(list, modes, sizeof(modes));
++	*size = (int)(sizeof(modes) / sizeof(modes[0]));
++	return list;
++}
++
++const GFXDRIVER fb_gfxDriverSDL3 = {
++	"SDL3",
++	driver_init,
++	driver_exit,
++	driver_lock,
++	driver_unlock,
++	driver_set_palette,
++	driver_wait_vsync,
++	driver_get_mouse,
++	driver_set_mouse,
++	driver_set_window_title,
++	NULL,
++	driver_fetch_modes,
++	NULL,
++	NULL,
++	NULL
++};
++
++int fb_hSDL3ScreenInfo(ssize_t *width, ssize_t *height, ssize_t *depth, ssize_t *refresh)
++{
++	const SDL_DisplayMode *mode;
++	int ok;
++
++	if (is_running)
++		pthread_mutex_lock(&mutex);
++	SDL_SetHint(SDL_HINT_NO_SIGNAL_HANDLERS, "1");
++	ok = SDL_InitSubSystem(SDL_INIT_VIDEO);
++	if (ok) {
++		mode = SDL_GetDesktopDisplayMode(SDL_GetPrimaryDisplay());
++		ok = mode != NULL;
++		if (ok) {
++			*width = mode->w;
++			*height = mode->h;
++			*depth = 32;
++			*refresh = (ssize_t)(mode->refresh_rate + 0.5f);
++		}
++		SDL_QuitSubSystem(SDL_INIT_VIDEO);
++	}
++	if (is_running)
++		pthread_mutex_unlock(&mutex);
++	return ok ? 0 : -1;
++}
++
++#endif
+--- a/src/gfxlib2/unix/gfx_unix.c
++++ b/src/gfxlib2/unix/gfx_unix.c
+@@ -7,8 +7,17 @@
+ 
+ #if defined HOST_FREEBSD || defined HOST_OPENBSD || defined HOST_LINUX || defined HOST_DARWIN || defined HOST_SOLARIS || defined HOST_DRAGONFLY || defined HOST_NETBSD
+ 
++#ifndef DISABLE_SDL3
++extern const GFXDRIVER fb_gfxDriverSDL3;
++extern int fb_hSDL3ScreenInfo(ssize_t *width, ssize_t *height, ssize_t *depth, ssize_t *refresh);
++#endif
++
+ const GFXDRIVER *__fb_gfx_drivers_list[] = {
+ 
++#ifndef DISABLE_SDL3
++	&fb_gfxDriverSDL3,
++#endif
++
+ #ifndef DISABLE_X11
+ 	&fb_gfxDriverX11,
+ #ifndef DISABLE_OPENGL
+@@ -25,6 +34,9 @@
+ 
+ void fb_hScreenInfo(ssize_t *width, ssize_t *height, ssize_t *depth, ssize_t *refresh)
+ {
++#ifndef DISABLE_SDL3
++	if (fb_hSDL3ScreenInfo(width, height, depth, refresh))
++#endif
+ #ifndef DISABLE_X11
+ 	if (fb_hX11ScreenInfo(width, height, depth, refresh))
+ #endif

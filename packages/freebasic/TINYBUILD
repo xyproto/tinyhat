@@ -1,0 +1,86 @@
+pkgname = freebasic
+pkgver = 1.10.1
+pkgrel = 1
+pkgdesc = 'BASIC compiler with a QBasic mode, with graphics and sound through SDL3'
+arch = i486 i686 x86_64 x86_64_v3 aarch64
+url = https://www.freebasic.net/
+nvchecker = source=github github=freebasic/fbc use_latest_release=true
+license = GPL-2.0-or-later LGPL-2.1-or-later
+depends = glibc binutils libffi ncurses sdl3
+source = (
+    "https://github.com/freebasic/fbc/releases/download/$pkgver/FreeBASIC-$pkgver-source-bootstrap.tar.xz"
+    graphics-with-sdl3.patch
+    sound-with-sdl3.patch
+    compile-with-clang.patch
+)
+sha256sums = (
+    2fae2c66b435240d4de11bb534843baa188574508a8a5bdaa5020bf729bf0a3e
+    8293fa978d42810d5a147fa369cb63b165c5ff07c1d0efbfe4b4d2e56aee9c8d
+    f092c42bb23580b8a0995e881d6ff265efa1d1f2b3bc0811e3051c1306db8724
+    17a4b22b072328c613e2abfeb3cceb871dee50adea8e994ea5a753ffa39156e1
+)
+
+_src = FreeBASIC-$pkgver-source-bootstrap
+_pie = ()
+_off = -DDISABLE_X11 -DDISABLE_OPENGL -DDISABLE_GPM -DDISABLE_FBDEV
+
+match $CARCH {
+    i?86 {
+        _cpu = x86
+        _pie = -no-pie
+    }
+    x86_64* { _cpu = x86_64 }
+    * { _cpu = $CARCH }
+}
+
+prepare {
+    cd $_src
+    for p in graphics-with-sdl3 sound-with-sdl3 compile-with-clang {
+        patch -Np1 -i ../$p.patch
+    }
+    test $CARCH = i486 && sed -i 's/^\(const FB_DEFAULT_CPUTYPE_X86  *= \)FB_CPUTYPE_686/\1FB_CPUTYPE_486/' src/compiler/fb.bi
+    local a = '{ __label__ here; here:; goto *( 1 ? (void*)('
+    local z = ') : \&\&here ); }'
+    sed -i -E 's/^(\t*)goto \*(vr\$[0-9]+);/\1'"$a"'\2'"$z"'/' bootstrap/linux-x86_64/*.c
+    sed -i '/(void\*)"goto \*", 7ll, (void\*)vr/{s/"goto \*", 7ll/"'"$a"'", 46ll/;n;n;s/(void\*)";", 2ll/(void*)"'"$z"'", 17ll/}' \
+        bootstrap/linux-x86_64/ir-hlc.c
+}
+
+build {
+    local host = x86_64
+    test $_cpu = x86 && host = x86
+    rm -rf native
+    cp -a $_src native
+    env -u CFLAGS -u CPPFLAGS -u LDFLAGS make -C native bootstrap-minimal TARGET=$host-pc-linux-gnu TARGET_ARCH=$host \
+        CC="$CC_FOR_BUILD $_pie" AS=as AR=ar CFLAGS="-O1 $_off"
+
+    cd $_src
+    local ext = c
+    local arch = ()
+    test $_cpu = x86 && ext = asm
+    test $CARCH = i486 && arch = -arch 486
+    rm -rf bootstrap
+    mkdir -p bootstrap/linux-$_cpu
+    ../native/bootstrap/fbc src/compiler/*.bas -m fbc -i inc -e -r -target linux-$_cpu $arch
+    mv src/compiler/*.$ext bootstrap/linux-$_cpu/
+    make bootstrap TARGET=$CHOST TARGET_ARCH=$_cpu CC="$CC $_pie" AS=$(string join '' -- $crossprefix as) AR=$(string join '' -- $crossprefix ar) \
+        CFLAGS="$CFLAGS $_off"
+}
+
+package {
+    cd $_src
+    local lib = $pkgdir/usr/lib/freebasic/linux-$_cpu
+    install -Dm755 bin/fbc $pkgdir/usr/bin/fbc
+    install -Dm644 -t $lib lib/freebasic/linux-$_cpu/*
+    local inc = $pkgdir/usr/include/freebasic
+    install -dm755 $inc
+    cp -r inc/{crt,fbc-int} $inc/
+    install -m644 -t $inc inc/{crt,datetime,dir,fbgfx,fbio,fblimits,fbprng,fbthread,file,sound,string,utf_conv,vbcompat}.bi
+    install -Dm644 doc/fbc.1 $pkgdir/usr/share/man/man1/fbc.1
+    if test $CARCH = i486 {
+        for f in crtbegin.o crtbeginS.o crtbeginT.o crtend.o crtendS.o libgcc.a libgcc_eh.a {
+            install -m644 $($CC -print-file-name=$f) $lib/$f
+        }
+        ln -s ../../crt1.o ../../crti.o ../../crtn.o $lib/
+    }
+}

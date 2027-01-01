@@ -1,0 +1,204 @@
+--- a/inc/sound.bi
++++ b/inc/sound.bi
+@@ -0,0 +1,4 @@
++#pragma once
++
++declare sub Sound cdecl alias "fb_Sound" ( byval frequency as single, byval ticks as single )
++declare sub Play cdecl alias "fb_Play" ( byref commands as string )
+--- a/src/rtlib/unix/sys_beep.c
++++ b/src/rtlib/unix/sys_beep.c
+@@ -1,9 +1,191 @@
+-/* beep function */
++/* beep, sound and play functions, with SDL3 audio when it is available */
+ 
+ #include "../fb.h"
+ #include "fb_private_console.h"
++#include <ctype.h>
++#include <dlfcn.h>
++#include <math.h>
+ 
+-FBCALL void fb_Beep( void )
++#define RATE 22050
++#define INIT_AUDIO 0x10u
++#define DEFAULT_PLAYBACK 0xFFFFFFFFu
++#define AUDIO_S16 (0x8010 | (__BYTE_ORDER__ == __ORDER_BIG_ENDIAN__ ? 0x1000 : 0))
++
++typedef struct {
++	int format, channels, freq;
++} AUDIOSPEC;
++
++static struct {
++	void *stream;
++	void *(*open)(unsigned int, const AUDIOSPEC *, void *, void *);
++	bool (*resume)(void *);
++	bool (*put)(void *, const void *, int);
++	int (*queued)(void *);
++	bool (*flush)(void *);
++	int tried;
++	double phase;
++} audio;
++
++static struct {
++	int octave, length, tempo, background;
++	double gate;
++} music = { 4, 4, 120, 0, 7.0 / 8.0 };
++
++static int audio_open(void)
+ {
+-	fb_hTermOut(SEQ_BEEP, 0, 0);
++	static const AUDIOSPEC spec = { AUDIO_S16, 1, RATE };
++	bool (*init)(unsigned int);
++	bool (*hint)(const char *, const char *);
++	void *lib;
++
++	if (audio.tried)
++		return audio.stream != NULL;
++	audio.tried = TRUE;
++	lib = dlopen("libSDL3.so.0", RTLD_NOW);
++	if (!lib)
++		return FALSE;
++	*(void **)&init = dlsym(lib, "SDL_InitSubSystem");
++	*(void **)&hint = dlsym(lib, "SDL_SetHint");
++	*(void **)&audio.open = dlsym(lib, "SDL_OpenAudioDeviceStream");
++	*(void **)&audio.resume = dlsym(lib, "SDL_ResumeAudioStreamDevice");
++	*(void **)&audio.put = dlsym(lib, "SDL_PutAudioStreamData");
++	*(void **)&audio.queued = dlsym(lib, "SDL_GetAudioStreamQueued");
++	*(void **)&audio.flush = dlsym(lib, "SDL_FlushAudioStream");
++	if (!init || !hint || !audio.open || !audio.resume || !audio.put || !audio.queued || !audio.flush)
++		return FALSE;
++	hint("SDL_NO_SIGNAL_HANDLERS", "1");
++	hint("SDL_APP_NAME", "FreeBASIC");
++	if (!init(INIT_AUDIO))
++		return FALSE;
++	audio.stream = audio.open(DEFAULT_PLAYBACK, &spec, NULL, NULL);
++	return audio.stream && audio.resume(audio.stream);
++}
++
++static void audio_wait(void)
++{
++	audio.flush(audio.stream);
++	while (audio.queued(audio.stream) > 0)
++		fb_Delay(5);
++	fb_Delay(40);
++}
++
++static void tone(double freq, double seconds, double gate)
++{
++	short buf[512];
++	int total = (int)(seconds * RATE), sounding = freq > 0 ? (int)(total * gate) : 0, i = 0, n;
++
++	while (i < total) {
++		for (n = 0; n < 512 && i < total; n++, i++) {
++			buf[n] = i >= sounding ? 0 : audio.phase < 0.5 ? 5000 : -5000;
++			audio.phase += freq / RATE;
++			audio.phase -= floor(audio.phase);
++		}
++		audio.put(audio.stream, buf, n * (int)sizeof(buf[0]));
++	}
++}
++
++static int number(const char **s, int fallback)
++{
++	int n = 0;
++
++	while (**s == ' ' || **s == '=')
++		(*s)++;
++	if (!isdigit((unsigned char)**s))
++		return fallback;
++	for (; isdigit((unsigned char)**s); (*s)++)
++		n = n < 10000 ? n * 10 + (**s - '0') : n;
++	return n;
++}
++
++static double duration(const char **s, int length)
++{
++	double d = 240.0 / music.tempo / length, dot = d / 2;
++
++	for (; **s == '.'; (*s)++, dot /= 2)
++		d += dot;
++	return d;
++}
++
++static double pitch(int note)
++{
++	return 440.0 * pow(2.0, (note - 34) / 12.0);
++}
++
++FBCALL void fb_Beep(void)
++{
++	if (!audio_open()) {
++		fb_hTermOut(SEQ_BEEP, 0, 0);
++		return;
++	}
++	tone(800, 0.25, 1);
++	audio_wait();
++}
++
++void fb_Sound(float freq, float ticks)
++{
++	if (ticks <= 0 || ticks > 65535 || !audio_open())
++		return;
++	tone(freq < 32767 ? freq : 0, ticks / 18.2, 1);
++	if (!music.background)
++		audio_wait();
++}
++
++void fb_Play(const char *s)
++{
++	static const int semitone[] = { 9, 11, 0, 2, 4, 5, 7 };
++	int c, n;
++
++	if (!s || !audio_open())
++		return;
++	while ((c = toupper((unsigned char)*s))) {
++		s++;
++		switch (c) {
++		case 'A': case 'B': case 'C': case 'D': case 'E': case 'F': case 'G':
++			n = music.octave * 12 + semitone[c - 'A'] + 1;
++			for (; *s == '#' || *s == '+' || *s == '-'; s++)
++				n += *s == '-' ? -1 : 1;
++			c = number(&s, music.length);
++			tone(pitch(n), duration(&s, MID(1, c, 64)), music.gate);
++			break;
++		case 'N':
++			n = number(&s, 0);
++			tone(n ? pitch(n) : 0, duration(&s, music.length), music.gate);
++			break;
++		case 'P': case 'R':
++			c = number(&s, music.length);
++			tone(0, duration(&s, MID(1, c, 64)), 1);
++			break;
++		case 'O':
++			n = number(&s, music.octave);
++			music.octave = MID(0, n, 6);
++			break;
++		case '<':
++			music.octave = MAX(music.octave - 1, 0);
++			break;
++		case '>':
++			music.octave = MIN(music.octave + 1, 6);
++			break;
++		case 'L':
++			n = number(&s, music.length);
++			music.length = MID(1, n, 64);
++			break;
++		case 'T':
++			n = number(&s, music.tempo);
++			music.tempo = MID(32, n, 255);
++			break;
++		case 'M':
++			switch (toupper((unsigned char)*s)) {
++			case 'N': music.gate = 7.0 / 8.0; break;
++			case 'L': music.gate = 1; break;
++			case 'S': music.gate = 3.0 / 4.0; break;
++			case 'F': music.background = FALSE; break;
++			case 'B': music.background = TRUE; break;
++			default: continue;
++			}
++			s++;
++			break;
++		}
++	}
++	if (!music.background)
++		audio_wait();
+ }

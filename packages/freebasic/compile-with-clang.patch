@@ -1,0 +1,31 @@
+--- a/src/compiler/fbc.bas
++++ b/src/compiler/fbc.bas
+@@ -162,7 +162,7 @@
+ 	/' FBCTOOL_AS      '/ ( "as"     , FBCTOOLFLAG_DEFAULT  ), _
+ 	/' FBCTOOL_AR      '/ ( "ar"     , FBCTOOLFLAG_DEFAULT  ), _
+ 	/' FBCTOOL_LD      '/ ( "ld"     , FBCTOOLFLAG_DEFAULT  ), _
+-	/' FBCTOOL_GCC     '/ ( "gcc"    , FBCTOOLFLAG_DEFAULT  ), _
++	/' FBCTOOL_GCC     '/ ( "clang"  , FBCTOOLFLAG_DEFAULT  ), _
+ 	/' FBCTOOL_LLC     '/ ( "llc"    , FBCTOOLFLAG_DEFAULT  ), _
+ 	/' FBCTOOL_CLANG   '/ ( "clang"  , FBCTOOLFLAG_DEFAULT  ), _
+ 	/' FBCTOOL_DLLTOOL '/ ( "dlltool", FBCTOOLFLAG_DEFAULT  ), _
+@@ -3492,7 +3492,7 @@
+ 		ln += "-fwrapv "
+ 
+ 		'' Avoid gcc exception handling bloat
+-		ln += "-fno-exceptions -fno-asynchronous-unwind-tables "
++		ln += "-fno-exceptions -fno-asynchronous-unwind-tables -fno-integrated-as "
+ 
+ 		'' But enable unwind-tables on x64, these GREATLY increase the accuracy of
+ 		'' debuggers and crash tools across platforms for minimal overhead
+--- a/src/compiler/ir-hlc.bas
++++ b/src/compiler/ir-hlc.bas
+@@ -3203,7 +3203,7 @@
+ end sub
+ 
+ private sub _emitJumpPtr( byval v1 as IRVREG ptr )
+-	hWriteLine( "goto *" + exprFlush( exprNewVREG( v1 ), TRUE ) + ";" )
++	hWriteLine( "{ __label__ here; here:; goto *( 1 ? (void*)(" + exprFlush( exprNewVREG( v1 ), TRUE ) + ") : &&here ); }" )
+ end sub
+ 
+ private sub _emitBranch( byval op as integer, byval label as FBSYMBOL ptr )

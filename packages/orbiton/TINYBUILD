@@ -1,7 +1,7 @@
 pkgname = orbiton
 _commit = 8745f7d8c30b09ebc5cc9b7b5d6e2db48efcbca2
 pkgver = 2.75.1.r30.g8745f7d8
-pkgrel = 1
+pkgrel = 2
 pkgdesc = 'Editor and IDE'
 arch = i486 i686 x86_64 x86_64_v3 aarch64
 url = https://github.com/xyproto/orbiton/
@@ -10,8 +10,24 @@ license = BSD-3-Clause
 depends = glibc
 makedepends_build = go-tinyhat
 options = '!buildflags'
-source = "orbiton-$_commit.tar.gz::https://github.com/xyproto/orbiton/archive/$_commit.tar.gz"
-sha256sums = 701723cf6abcd5d032006ff921519e851cc7abd806942bf84f6b37c8e21d9a75
+source = (
+    "orbiton-$_commit.tar.gz::https://github.com/xyproto/orbiton/archive/$_commit.tar.gz"
+    smaller-welcome-box-for-small-terminals.patch
+    build-and-run-freebasic-programs.patch
+    support-the-numeric-keypad.patch
+)
+sha256sums = (
+    701723cf6abcd5d032006ff921519e851cc7abd806942bf84f6b37c8e21d9a75
+    f16230a8ba08948f90c4f02e6c9d5d197bedd86526f6b3b017670f9eaba77a39
+    61bdbb5b3477d846d6981324d05fe583b922f35670fb81f10fc672753e59e82e
+    6a7a682e095f494bec1852979e8c936ce1f5001d337e97507ada27b95a36a5a5
+)
+
+prepare {
+    patch -d orbiton-$_commit -Np1 -i ../smaller-welcome-box-for-small-terminals.patch
+    patch -d orbiton-$_commit -Np1 -i ../build-and-run-freebasic-programs.patch
+    patch -d orbiton-$_commit -Np1 -i ../support-the-numeric-keypad.patch
+}
 
 build {
     cd orbiton-$_commit/v2
