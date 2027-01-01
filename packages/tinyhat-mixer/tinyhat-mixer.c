@@ -60,7 +60,10 @@ static uint32_t metadata_id = SPA_ID_INVALID;
 static struct obj *objs;
 static struct dev *devs;
 static char default_name[2][256];
-static bool listing, synced;
+static bool listing, synced, switching;
+static guint pw_source;
+static GtkWidget *speaker;
+static bool speaker_on;
 static int sync_seq;
 
 static GtkWidget *window, *lists[NKINDS], *empties[NKINDS];
@@ -422,12 +425,10 @@ static void node_param(void *data, int seq, uint32_t id, uint32_t index, uint32_
 	(void)seq, (void)index, (void)next;
 	if (id != SPA_PARAM_Props || !param)
 		return;
-	if (route_for(o, &ri)) {
-		o->have_props = true;
-	} else if (parse_props(param, &o->vol, &o->nch, &o->mute)) {
-		o->have_props = true;
-	}
-	if (o->row && o->have_props)
+	if (!route_for(o, &ri))
+		parse_props(param, &o->vol, &o->nch, &o->mute);
+	o->have_props = true;
+	if (o->row)
 		gtk_widget_set_visible(o->row, TRUE);
 	update_row(o);
 }
@@ -630,6 +631,8 @@ static void core_done(void *data, uint32_t id, int seq)
 		synced = true;
 }
 
+static gboolean restarted(gpointer data);
+
 static void core_error(void *data, uint32_t id, int seq, int res, const char *message)
 {
 	(void)data, (void)seq;
@@ -637,8 +640,10 @@ static void core_error(void *data, uint32_t id, int seq, int res, const char *me
 	if (id == PW_ID_CORE && res == -EPIPE) {
 		if (listing)
 			synced = true;
-		else if (window)
-			gtk_window_destroy(GTK_WINDOW(window));
+		else if (window && !switching) {
+			switching = true;
+			g_timeout_add(250, restarted, NULL);
+		}
 	}
 }
 
@@ -671,6 +676,113 @@ static bool connect_pw(void)
 	registry = pw_core_get_registry(core, PW_VERSION_REGISTRY, 0);
 	pw_registry_add_listener(registry, &registry_listener, &registry_events, NULL);
 	return true;
+}
+
+static void disconnect_pw(void)
+{
+	while (objs)
+		registry_global_remove(NULL, objs->id);
+	while (devs)
+		registry_global_remove(NULL, devs->id);
+	if (metadata)
+		registry_global_remove(NULL, metadata_id);
+	default_name[SINK][0] = default_name[SOURCE][0] = 0;
+	g_clear_handle_id(&pw_source, g_source_remove);
+	if (registry) {
+		spa_hook_remove(&registry_listener);
+		pw_proxy_destroy((struct pw_proxy *)registry);
+	}
+	if (core) {
+		spa_hook_remove(&core_listener);
+		pw_core_disconnect(core);
+	}
+	if (context)
+		pw_context_destroy(context);
+	if (loop) {
+		pw_loop_leave(loop);
+		pw_loop_destroy(loop);
+	}
+	registry = NULL;
+	core = NULL;
+	context = NULL;
+	loop = NULL;
+}
+
+static bool watch_pw(void)
+{
+	if (!connect_pw()) {
+		disconnect_pw();
+		return false;
+	}
+	pw_source = g_unix_fd_add(pw_loop_get_fd(loop), G_IO_IN, on_pw, NULL);
+	return true;
+}
+
+static bool speaker_is(char *what)
+{
+	char *argv[] = { "tinyhat-pcspeaker", what, NULL };
+	int status;
+	return g_spawn_sync(NULL, argv, NULL, G_SPAWN_SEARCH_PATH | G_SPAWN_STDOUT_TO_DEV_NULL | G_SPAWN_STDERR_TO_DEV_NULL,
+		NULL, NULL, NULL, NULL, &status, NULL) && g_spawn_check_wait_status(status, NULL);
+}
+
+static void show_speaker(void)
+{
+	speaker_on = speaker_is("active");
+	gtk_button_set_label(GTK_BUTTON(speaker), speaker_on ? "Use sound card instead" : "Use PC speaker instead");
+	gtk_widget_set_visible(speaker, !speaker_is("only"));
+	gtk_widget_set_sensitive(speaker, TRUE);
+}
+
+static gboolean reconnect(gpointer data)
+{
+	static int tries;
+	(void)data;
+	if (!window)
+		return G_SOURCE_REMOVE;
+	if (!watch_pw()) {
+		if (tries++ < 20)
+			return G_SOURCE_CONTINUE;
+		gtk_window_destroy(GTK_WINDOW(window));
+		return G_SOURCE_REMOVE;
+	}
+	tries = 0;
+	switching = false;
+	if (!speaker)
+		return G_SOURCE_REMOVE;
+	show_speaker();
+	return G_SOURCE_REMOVE;
+}
+
+static gboolean restarted(gpointer data)
+{
+	disconnect_pw();
+	g_timeout_add(250, reconnect, data);
+	return G_SOURCE_REMOVE;
+}
+
+static void speaker_done(GPid pid, int status, gpointer data)
+{
+	(void)data;
+	g_spawn_close_pid(pid);
+	if (window && !g_spawn_check_wait_status(status, NULL)) {
+		char *argv[] = { "tinyhat-notice", "Could not change to or from the PC speaker", "6", NULL };
+		g_spawn_async(NULL, argv, NULL, G_SPAWN_SEARCH_PATH, NULL, NULL, NULL, NULL);
+	}
+	g_timeout_add(250, reconnect, NULL);
+}
+
+static void on_speaker(GtkButton *btn, gpointer data)
+{
+	char *argv[] = { "tinyhat-pcspeaker", speaker_on ? "off" : "on", NULL };
+	GPid pid;
+	(void)btn, (void)data;
+	if (!g_spawn_async(NULL, argv, NULL, G_SPAWN_SEARCH_PATH | G_SPAWN_DO_NOT_REAP_CHILD, NULL, NULL, &pid, NULL))
+		return;
+	switching = true;
+	gtk_widget_set_sensitive(speaker, FALSE);
+	disconnect_pw();
+	g_child_watch_add(pid, speaker_done, NULL);
 }
 
 static int list(void)
@@ -707,6 +819,17 @@ static GtkWidget *make_tab(enum kind k)
 	gtk_widget_set_margin_top(empties[k], 24);
 	gtk_box_append(GTK_BOX(outer), empties[k]);
 	gtk_box_append(GTK_BOX(outer), lists[k]);
+	if (k == SINK && speaker_is("available")) {
+		speaker = gtk_button_new();
+		show_speaker();
+		gtk_widget_set_halign(speaker, GTK_ALIGN_START);
+		gtk_widget_set_margin_start(speaker, 12);
+		gtk_widget_set_margin_end(speaker, 12);
+		gtk_widget_set_margin_top(speaker, 8);
+		gtk_widget_set_margin_bottom(speaker, 8);
+		g_signal_connect(speaker, "clicked", G_CALLBACK(on_speaker), NULL);
+		gtk_box_append(GTK_BOX(outer), speaker);
+	}
 	gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(scroll), GTK_POLICY_NEVER, GTK_POLICY_AUTOMATIC);
 	gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(scroll), outer);
 	gtk_widget_set_vexpand(scroll, TRUE);
@@ -746,16 +869,15 @@ static void activate(GtkApplication *app, gpointer data)
 	gtk_box_append(GTK_BOX(box), notebook);
 	gtk_box_append(GTK_BOX(box), button);
 	gtk_window_set_child(GTK_WINDOW(window), box);
-	if (!connect_pw()) {
+	if (!watch_pw()) {
 		GtkWidget *label = gtk_label_new("Cannot connect to PipeWire");
 		gtk_window_set_child(GTK_WINDOW(window), label);
 	} else {
-		g_unix_fd_add(pw_loop_get_fd(loop), G_IO_IN, on_pw, NULL);
 		update_targets(SINK);
 		update_targets(SOURCE);
+		for (int k = 0; k < NKINDS; k++)
+			update_empty(k);
 	}
-	for (int k = 0; k < NKINDS; k++)
-		update_empty(k);
 	gtk_window_present(GTK_WINDOW(window));
 }
 

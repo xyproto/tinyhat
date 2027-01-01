@@ -1,0 +1,77 @@
+--- a/src/keyb.c
++++ b/src/keyb.c
+@@ -3,6 +3,7 @@
+ #include "dbg.h"
+ #include "emu.h"
+ #include "os.h"
++#include "timer.h"
+ 
+ #include <errno.h>
+ #include <fcntl.h>
+@@ -542,8 +543,11 @@
+         return;
+     }
+     else if(port == 0x61)
++    {
+         // Store speaker control bits
+         portB_ctl = value & 0x03;
++        update_speaker(portB_ctl);
++    }
+     else if(port == 0x64)
+     {
+         // Commands to keyboard controller
+--- a/src/timer.c
++++ b/src/timer.c
+@@ -1,5 +1,6 @@
+ 
+ #include "timer.h"
++#include "speaker.h"
+ #include "dbg.h"
+ #include "emu.h"
+ 
+@@ -105,6 +106,29 @@
+     }
+ }
+ 
++static uint8_t speaker_control;
++
++static void silence_speaker(void)
++{
++    tinyhat_speaker(0);
++}
++
++static void play_speaker(void)
++{
++    static int registered;
++    const struct i8253_timer *t = &timers[2];
++    int on = (speaker_control & 3) == 3 && (t->op_mode & 3) == 3;
++    if(on && !registered)
++        registered = !atexit(silence_speaker);
++    tinyhat_speaker(on ? 1193182 / (t->load_value ? t->load_value : 65536) : 0);
++}
++
++void update_speaker(uint8_t control)
++{
++    speaker_control = control;
++    play_speaker();
++}
++
+ // Implement reading/writing to timer ports
+ uint8_t port_timer_read(uint16_t port)
+ {
+@@ -228,6 +252,8 @@
+         }
+         debug(debug_int, "timer port write $%02x = %02x (timer %d, counter=%04x)\n", port,
+               val, tnum, t->load_value);
++        if(tnum == 2)
++            play_speaker();
+     }
+ }
+ 
+--- a/src/timer.h
++++ b/src/timer.h
+@@ -8,3 +8,4 @@
+ void intr1A(void);
+ uint8_t port_timer_read(uint16_t port);
+ void port_timer_write(uint16_t port, uint8_t val);
++void update_speaker(uint8_t control);

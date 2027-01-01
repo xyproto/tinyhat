@@ -1,0 +1,113 @@
+#!/bin/sh
+saved=/var/lib/tinyhat/pc-speaker
+
+available() {
+	[ -e /sys/devices/platform/pcspkr ] || return 1
+	[ ! -d /sys/firmware/acpi ] || cat /sys/bus/pnp/devices/*/id 2>/dev/null | grep -qx PNP0800
+}
+
+card() {
+	for c in /proc/asound/card[0-9]*/pcm*p; do
+		[ ! -d "$c" ] || return 0
+	done
+	for c in /sys/bus/pci/devices/*; do
+		[ -e "$c/driver" ] || continue
+		case $(cat "$c/class") in 0x0401* | 0x0403* | 0x0480*) return 0 ;; esac
+	done
+	return 1
+}
+
+other() {
+	card || grep -qs OPL /proc/asound/hwdep
+}
+
+wanted() {
+	case $(cat "$saved" 2>/dev/null) in
+	on) return 0 ;;
+	off) return 1 ;;
+	esac
+	! other
+}
+
+active() {
+	wanted && available
+}
+
+save() {
+	mkdir -p "${saved%/*}" && echo "$1" >"$saved"
+}
+
+ask() {
+	if [ "$(id -u)" = 0 ]; then
+		"$0" "$1"
+	else
+		tinyhat-root --why "$2" "$0" "$1"
+	fi
+}
+
+single() {
+	systemctl --user cat pipewire.service 2>/dev/null | grep -q tinyhat-pipewire.conf
+}
+
+choose() {
+	for _ in 1 2 3 4 5 6 7 8 9 10; do
+		id=$(tinyhat-audio-output list 2>/dev/null | awk -F'\t' -v speaker="$1" '($0 ~ /PC speaker/) == speaker { print $2; exit }')
+		[ -z "$id" ] || break
+		sleep 0.3
+	done
+	[ -n "$id" ] && tinyhat-audio-output set "$id"
+}
+
+offer() {
+	i=0
+	while [ "$i" -lt 60 ] && [ -n "$(systemctl list-jobs --no-legend tinyhat-isa-cards.service 2>/dev/null)" ]; do
+		sleep 0.5
+		i=$((i + 1))
+	done
+	active || return 0
+	if ! grep -qs '^M' "${XDG_STATE_HOME:-$HOME/.local/state}/tinyhat/volume"; then
+		for d in /sys/class/input/event*; do
+			[ "$(cat "$d/device/name")" != "PC Speaker" ] || ln -sfn "/dev/input/${d##*/}" "$XDG_RUNTIME_DIR/tinyhat-speaker"
+		done
+	fi
+	exec tinyhat-speaker --watch
+}
+
+switch() {
+	if single; then
+		systemctl --user restart pipewire.socket pipewire.service
+	elif [ "$1" = enable ]; then
+		systemctl --user restart tinyhat-speaker.service && choose 1
+	else
+		choose 0
+		systemctl --user stop tinyhat-speaker.service
+	fi
+}
+
+main() {
+	case ${1-} in
+	available) available ;;
+	active) active ;;
+	only) active && ! other ;;
+	service) active && ! single ;;
+	enable) available && save on && systemctl restart tinysynth.service ;;
+	disable) save off && systemctl restart tinysynth.service ;;
+	offer) offer ;;
+	on)
+		ask enable "Playing sound through the PC speaker." || return
+		setsid "$0" offer >/dev/null 2>&1 &
+		switch enable
+		;;
+	off)
+		ask disable "Playing sound through the sound card." || return
+		switch disable
+		rm -f "$XDG_RUNTIME_DIR/tinyhat-speaker"
+		;;
+	*)
+		echo "usage: ${0##*/} available|active|only|offer|on|off" >&2
+		return 2
+		;;
+	esac
+}
+
+main "$@"; exit

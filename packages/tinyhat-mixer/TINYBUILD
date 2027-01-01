@@ -1,17 +1,20 @@
 pkgname = tinyhat-mixer
 pkgver = 1
-pkgrel = 2
+pkgrel = 9
 pkgdesc = 'Tiny Hat volume control and sound device chooser for PipeWire'
 arch = i486 i686 x86_64 x86_64_v3 aarch64
 url = https://github.com/xyproto/tinyhat
 license = BSD-3-Clause
-depends = gtk4 libpipewire
+depends = tinygtk libpipewire
 source = tinyhat-mixer.c tinyhat-audio-output.c
-sha256sums = fd091effd9f8f002d2df19457de50650e087dcf669ee4ddd6fd0c531e7902534 628bcf8d126a8e01530f473d93b426aeb71587f76d23ae9a48cbbf68b435eb5d
+sha256sums = (
+    1ec0643afeb0eaa8a3e7a2d36380bb0f0ce360b0d55b2f6c9a54bedbdada35d4
+    f57af91fb484cd19f3f838b160b249a2df447d1131c35e972c20f43af21f1f26
+)
 
 build {
-    $CC -std=gnu23 $CFLAGS $(pkg-config --cflags gtk4 libpipewire-0.3 | string split -n ' ') -o tinyhat-mixer tinyhat-mixer.c $LDFLAGS $(pkg-config --libs gtk4 libpipewire-0.3 | string split -n ' ') -lm
-    $CC -std=gnu23 $CFLAGS $(pkg-config --cflags libpipewire-0.3 | string split -n ' ') -o tinyhat-audio-output tinyhat-audio-output.c $LDFLAGS $(pkg-config --libs libpipewire-0.3 | string split -n ' ')
+    $CC -std=gnu23 $CFLAGS $(pkg-config --cflags tinygtk libpipewire-0.3 | string split -n ' ') -o tinyhat-mixer tinyhat-mixer.c $LDFLAGS $(pkg-config --libs tinygtk libpipewire-0.3 | string split -n ' ') -lm
+    $CC -std=gnu23 $CFLAGS $(pkg-config --cflags libpipewire-0.3 | string split -n ' ') -o tinyhat-audio-output tinyhat-audio-output.c $LDFLAGS $(pkg-config --libs libpipewire-0.3 | string split -n ' ') -lm
 }
 
 package {

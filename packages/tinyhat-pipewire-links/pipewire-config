@@ -1,0 +1,45 @@
+#!/bin/sh
+other_nodes() {
+	sed '/^    { factory = adapter/{
+:more
+N
+/\n    }$/!b more
+/api.alsa.pcm.sink/d
+}' "$1"
+}
+
+find_card() {
+	card=0
+	for c in /proc/asound/card[0-9]*/pcm*p; do
+		[ -d "$c" ] || continue
+		card=${c#/proc/asound/card}
+		card=${card%%/*}
+		return
+	done
+	return 1
+}
+
+main() {
+	conf=/usr/share/pipewire/tinyhat.conf
+	new=$XDG_RUNTIME_DIR/tinyhat-pipewire.conf
+	speaker=
+	i=0
+	until find_card || [ "$i" -ge 60 ] || [ -z "$(systemctl list-jobs --no-legend tinyhat-isa-cards.service 2>/dev/null)" ]; do
+		sleep 0.5
+		i=$((i + 1))
+	done
+	! tinyhat-pcspeaker active 2>/dev/null || speaker=1
+	if [ -n "$speaker" ] || { ! find_card && grep -qs OPL /proc/asound/hwdep; }; then
+		name=fm-synth
+		args=--fm
+		[ -z "$speaker" ] || name=pc-speaker args=
+		{
+			other_nodes "$conf" | sed -e 's/name = sound-card/name = '"$name/" -e "s/\"hw:0\"/\"hw:$card\"/"
+			echo "context.exec = [ { path = \"/usr/bin/tinyhat-speaker\" args = \"$args\" } ]"
+		} >"$new"
+		return
+	fi
+	sed -e "s/\"hw:0\"/\"hw:$card\"/" "$conf" >"$new"
+}
+
+main "$@"; exit

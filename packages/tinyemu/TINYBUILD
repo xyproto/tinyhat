@@ -1,7 +1,7 @@
 pkgname = tinyemu
 _tiny386 = 10003c36b948662e5851cff5ca448aaeea78c207
 pkgver = 0.0.1
-pkgrel = 2
+pkgrel = 3
 pkgdesc = 'Runs text mode DOS programs in the terminal'
 arch = i486 i686 x86_64 x86_64_v3 aarch64
 url = https://github.com/xyproto/tinyemu
@@ -13,11 +13,21 @@ conflicts = emu2
 source = (
     "tinyemu-$pkgver.tar.gz::https://github.com/xyproto/tinyemu/archive/refs/tags/v$pkgver.tar.gz"
     "tiny386-$_tiny386.tar.gz::https://github.com/hchunhui/tiny386/archive/$_tiny386.tar.gz"
+    tones-to-the-pc-speaker.patch
+    speaker.h
 )
 sha256sums = (
     4b8b23d2b165e03867fec8bf5e1b40078aeaf818c32f9aa1de48b746bc927d4f
     201a6bada66bb2e52256cdb89e76f4372d877b53835d1e2afa02e5a609d4b900
+    7d8adbcdee1603b11134e9f902d7fa2f1047bab7faa4c08efd0d3cf29cb91b39
+    d1a33634e7eed62808ec0ad456daa1f8793c45ac7f5d83d0bf3f0a81be695b0c
 )
+
+prepare {
+    cd tinyemu-$pkgver
+    patch -Np1 -i ../tones-to-the-pc-speaker.patch
+    cp ../speaker.h src/
+}
 
 build {
     test $CARCH = i486 && local export CFLAGS = $CFLAGS -O3

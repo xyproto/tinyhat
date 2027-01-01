@@ -1,0 +1,36 @@
+pkgname = tinyhat-pipewire-links
+pkgver = 1
+pkgrel = 6
+pkgdesc = 'Connects programs to the sound card from inside PipeWire, without WirePlumber, for slow computers'
+arch = i486 i686 x86_64 x86_64_v3
+url = https://github.com/xyproto/tinyhat
+license = BSD-3-Clause
+depends = pipewire pipewire-audio tinyhat-speaker
+provides = pipewire-session-manager
+conflicts = pipewire-session-manager wireplumber
+source = (
+    tinyhat-links.c
+    tinyhat.conf
+    tinyhat-client.conf
+    tinyhat-links.service.conf
+    pipewire-config
+)
+sha256sums = (
+    4b5f3f55954da762799abf444e6b25c9af9b8a6840ef5316de89816deacc4a95
+    247638e7a592ecada5b7cfcec1e227a11c7365d8efea1f0e4181bd7330fe0f83
+    b922e6a733e2072e3b1174bbbc9b2f7035dcba66c83795558112395ba028a4d5
+    bfd80632eba3786b995ce5845b481b4cb43c0f1d5600241ca2d135c3fcc5c682
+    5cf5b1cd23f385e947acf7ec8931efb242bdf3f4201177b4f7f465d6d42e9ec9
+)
+
+build {
+    $CC -std=gnu23 -shared -fPIC $CFLAGS -o libpipewire-module-tinyhat-links.so tinyhat-links.c $LDFLAGS $(pkg-config --cflags --libs libpipewire-0.3 | string split -n ' ')
+}
+
+package {
+    install -Dm755 -t "$pkgdir/usr/lib/pipewire-0.3" libpipewire-module-tinyhat-links.so
+    install -Dm755 -t "$pkgdir/usr/lib/tinyhat" pipewire-config
+    install -Dm644 -t "$pkgdir/usr/share/pipewire" tinyhat.conf
+    install -Dm644 tinyhat-client.conf "$pkgdir/usr/share/pipewire/client.conf.d/tinyhat-links.conf"
+    install -Dm644 tinyhat-links.service.conf "$pkgdir/usr/lib/systemd/user/pipewire.service.d/tinyhat-links.conf"
+}

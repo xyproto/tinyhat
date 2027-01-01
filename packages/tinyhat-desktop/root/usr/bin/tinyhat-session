@@ -49,6 +49,7 @@ TINYHAT_GL_LIB=$lib" ;; esac
 tinyhat-userdir --setup
 udevadm settle -t 30 2>/dev/null
 tinyhat-soundd &
+! command -v tinyhat-pcspeaker >/dev/null || tinyhat-pcspeaker offer &
 : "${BROWSER:=/usr/bin/tinysurf}"
 : "${EDITOR:=/usr/bin/o}"
 : "${MANPAGER:=/usr/bin/o}"

@@ -19,11 +19,41 @@ applied=$run/tinyhat-volume.applied
 # Right after login, PipeWire may still be starting
 retry() {
 	i=0
+	[ -z "$alsa" ] || i=50
 	until "$@" 2>/dev/null || [ "$i" -ge 50 ]; do
 		sleep 0.1
 		i=$((i + 1))
 	done
 }
+alsa=
+mixer=
+speaker=
+if grep -qs tinyhat-speaker "$run/tinyhat-pipewire.conf"; then
+	speaker=1
+	wpctl() {
+		case $1 in
+		set-mute) tinyhat-audio-output mute "$3" ;;
+		set-volume)
+			for v; do :; done
+			tinyhat-audio-output volume "$v"
+			;;
+		esac
+	}
+elif ! command -v wpctl >/dev/null; then
+	alsa=1
+	for m in Master PCM Speaker; do
+		amixer sget "$m" >/dev/null 2>&1 && mixer=$m && break
+	done
+	wpctl() {
+		case $1 in
+		set-mute) amixer -q sset "$mixer" "$(echo "$3" | sed 's/^1$/mute/; s/^0$/unmute/')" ;;
+		set-volume)
+			for v; do :; done
+			amixer -q -M sset "$mixer" "$v"
+			;;
+		esac
+	}
+fi
 set_volume() {
 	case $1 in
 	up) wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 5%+ ;;
@@ -44,7 +74,13 @@ apply_want() {
 	printf '%s\n' "$w" >"$applied"
 }
 report() {
-	item=$(wpctl get-volume @DEFAULT_AUDIO_SINK@ 2>/dev/null | awk '/^Volume:/ { printf "%s %d%%", ($3 == "[MUTED]") ? "M" : "V", int($2 * 100 + 0.5) }')
+	if [ -n "$speaker" ]; then
+		item=$(tinyhat-audio-output volume 2>/dev/null)
+	elif [ -n "$alsa" ]; then
+		item=$(amixer -M sget "$mixer" 2>/dev/null | sed -n 's/.*\[\([0-9]*%\)\].*\[off\].*/M \1/p; t; s/.*\[\([0-9]*%\)\].*/V \1/p' | head -n 1)
+	else
+		item=$(wpctl get-volume @DEFAULT_AUDIO_SINK@ 2>/dev/null | awk '/^Volume:/ { printf "%s %d%%", ($3 == "[MUTED]") ? "M" : "V", int($2 * 100 + 0.5) }')
+	fi
 	if [ -n "$item" ]; then
 		# The status bar shows the volume from this file, without running wpctl again
 		mkdir -p "$state"
@@ -52,6 +88,17 @@ report() {
 		tinyhat-status --volume
 	fi
 }
+if [ "$1" = restore ]; then
+	[ -n "$speaker" ] || exit 0
+	old=$(cat "$state/volume" 2>/dev/null)
+	[ -n "$old" ] || old="V 100%"
+	mute=0
+	[ "${old%% *}" != M ] || mute=1
+	retry wpctl set-volume @DEFAULT_AUDIO_SINK@ "${old#* }"
+	retry wpctl set-mute @DEFAULT_AUDIO_SINK@ "$mute"
+	report
+	exit 0
+fi
 if [ "$1" = report ]; then
 	report
 	exit 0

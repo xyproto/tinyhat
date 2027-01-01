@@ -1,13 +1,16 @@
 #include <pipewire/extensions/metadata.h>
 #include <pipewire/pipewire.h>
+#include <spa/param/audio/raw.h>
 #include <spa/param/param.h>
 #include <spa/param/profile.h>
+#include <spa/param/props.h>
 #include <spa/param/route.h>
 #include <spa/pod/builder.h>
 #include <spa/pod/iter.h>
 #include <spa/pod/parser.h>
 #include <spa/utils/json.h>
 #include <spa/utils/result.h>
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -47,7 +50,9 @@ typedef struct {
 	struct pw_proxy *proxy;
 	struct spa_hook listener;
 	char name[256], desc[256];
-	int card, device;
+	int card, device, nchannels;
+	float volume;
+	bool mute;
 } Sink;
 
 static struct pw_main_loop *loop;
@@ -143,7 +148,24 @@ static void sink_info(void *data, const struct pw_node_info *info)
 		copy_text(s->desc, sizeof s->desc, v);
 }
 
-static const struct pw_node_events sink_events = { PW_VERSION_NODE_EVENTS, .info = sink_info };
+static void sink_param(void *data, int, uint32_t id, uint32_t, uint32_t, const struct spa_pod *param)
+{
+	Sink *s = data;
+	const struct spa_pod_prop *p;
+	float volumes[SPA_AUDIO_MAX_CHANNELS];
+	if (id != SPA_PARAM_Props || !param || !spa_pod_is_object(param))
+		return;
+	SPA_POD_OBJECT_FOREACH((const struct spa_pod_object *)param, p)
+		if (p->key == SPA_PROP_mute)
+			spa_pod_get_bool(&p->value, &s->mute);
+		else if (p->key == SPA_PROP_channelVolumes && (s->nchannels = spa_pod_copy_array(&p->value, SPA_TYPE_Float, volumes, SPA_N_ELEMENTS(volumes)))) {
+			s->volume = 0;
+			for (int i = 0; i < s->nchannels; i++)
+				s->volume = SPA_MAX(s->volume, volumes[i]);
+		}
+}
+
+static const struct pw_node_events sink_events = { PW_VERSION_NODE_EVENTS, .info = sink_info, .param = sink_param };
 
 static int metadata_property(void *, uint32_t subject, const char *key, const char *, const char *value)
 {
@@ -197,11 +219,13 @@ static void registry_global(void *, uint32_t id, uint32_t, const char *type, uin
 		}
 		s->id = id;
 		s->card = s->device = -1;
+		s->volume = 1;
 		copy_text(s->name, sizeof s->name, spa_dict_lookup(props, PW_KEY_NODE_NAME));
 		v = spa_dict_lookup(props, PW_KEY_NODE_DESCRIPTION);
 		copy_text(s->desc, sizeof s->desc, v ? v : s->name);
 		sinks[nsinks++] = s;
 		pw_proxy_add_object_listener(s->proxy, &s->listener, &sink_events, s);
+		pw_node_enum_params((struct pw_node *)s->proxy, 0, SPA_PARAM_Props, 0, UINT32_MAX, nullptr);
 	} else if (!metadata && !strcmp(type, PW_TYPE_INTERFACE_Metadata) && props &&
 			(v = spa_dict_lookup(props, PW_KEY_METADATA_NAME)) && !strcmp(v, "default")) {
 		if ((metadata = pw_registry_bind(registry, id, type, PW_VERSION_METADATA, 0)))
@@ -377,14 +401,50 @@ static bool set(const char *want)
 	return false;
 }
 
+static bool change(const char *what, const char *value)
+{
+	uint8_t buf[1024];
+	struct spa_pod_builder b = SPA_POD_BUILDER_INIT(buf, sizeof buf);
+	struct spa_pod_frame frame;
+	float volumes[SPA_AUDIO_MAX_CHANNELS];
+	Sink *s = nullptr;
+	for (int i = 0; i < nsinks; i++)
+		if (!strcmp(sinks[i]->name, current))
+			s = sinks[i];
+	if (!s)
+		return false;
+	int percent = (int)lround(cbrt(s->volume) * 100);
+	if (!value) {
+		printf("%c %d%%\n", s->mute ? 'M' : 'V', percent);
+		return true;
+	}
+	spa_pod_builder_push_object(&b, &frame, SPA_TYPE_OBJECT_Props, SPA_PARAM_Props);
+	if (!strcmp(what, "mute")) {
+		spa_pod_builder_add(&b, SPA_PROP_mute, SPA_POD_Bool(!strcmp(value, "toggle") ? !s->mute : !strcmp(value, "1")), 0);
+	} else {
+		char *end;
+		int n = (int)strtol(value, &end, 10), count = s->nchannels ? s->nchannels : 1;
+		if (end == value || *end++ != '%')
+			return false;
+		percent = SPA_CLAMP(*end == '+' ? percent + n : *end == '-' ? percent - n : n, 0, 100);
+		for (int i = 0; i < count; i++)
+			volumes[i] = powf(percent / 100.0f, 3);
+		spa_pod_builder_add(&b, SPA_PROP_channelVolumes, SPA_POD_Array(sizeof(float), SPA_TYPE_Float, count, volumes), 0);
+	}
+	pw_node_set_param((struct pw_node *)s->proxy, SPA_PARAM_Props, 0, spa_pod_builder_pop(&b, &frame));
+	return roundtrip();
+}
+
 int main(int argc, char *argv[])
 {
 	struct pw_context *context;
 	struct spa_hook core_listener, registry_listener;
 	bool setting = argc == 3 && !strcmp(argv[1], "set");
 
-	if (!setting && !(argc == 2 && !strcmp(argv[1], "list"))) {
-		fprintf(stderr, "Usage: tinyhat-audio-output list | set OUTPUT\n");
+	bool changing = (argc == 2 || argc == 3) && (!strcmp(argv[1], "volume") || (argc == 3 && !strcmp(argv[1], "mute")));
+
+	if (!setting && !changing && !(argc == 2 && !strcmp(argv[1], "list"))) {
+		fprintf(stderr, "Usage: tinyhat-audio-output list | set OUTPUT | volume [N%%|N%%+|N%%-] | mute 0|1|toggle\n");
 		return 2;
 	}
 	pw_init(&argc, &argv);
@@ -398,6 +458,8 @@ int main(int argc, char *argv[])
 	pw_registry_add_listener(registry, &registry_listener, &registry_events, nullptr);
 	if (!roundtrip() || !roundtrip())
 		return 1;
+	if (changing)
+		return !change(argv[1], argc == 3 ? argv[2] : nullptr);
 	if (!setting) {
 		list();
 		return 0;

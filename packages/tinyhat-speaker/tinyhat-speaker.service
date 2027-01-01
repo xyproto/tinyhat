@@ -1,0 +1,12 @@
+[Unit]
+Description=Play sound through the PC speaker
+After=pipewire.service
+BindsTo=pipewire.service
+
+[Service]
+ExecCondition=/usr/bin/tinyhat-pcspeaker service
+ExecStart=/usr/bin/tinyhat-speaker
+Restart=on-failure
+
+[Install]
+WantedBy=pipewire.service

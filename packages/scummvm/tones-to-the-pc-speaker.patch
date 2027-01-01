@@ -1,0 +1,31 @@
+--- a/audio/softsynth/pcspk.cpp
++++ b/audio/softsynth/pcspk.cpp
+@@ -19,6 +19,9 @@
+  *
+  */
+ 
++#define FORBIDDEN_SYMBOL_ALLOW_ALL
++
++#include "speaker.h"
+ #include "audio/softsynth/pcspk.h"
+ #include "audio/null.h"
+ 
+@@ -47,6 +50,7 @@
+ }
+ 
+ PCSpeakerStream::~PCSpeakerStream() {
++	tinyhat_speaker(0);
+ 	delete _commandQueue;
+ }
+ 
+@@ -147,6 +151,10 @@
+ 			_commandActive = false;
+ 	}
+ 
++	const bool sounding = _oscLength && generatedSamples && _remainingSamples && _wave == PCSpeaker::kWaveFormSquare && _volume;
++	if (tinyhat_speaker(sounding ? _rate / _oscLength : 0))
++		generatedSamples = 0;
++
+ 	// Clear the rest of the buffer
+ 	if (generatedSamples < numSamples)
+ 		memset(buffer + generatedSamples, 0, (numSamples - generatedSamples) * sizeof(int16));

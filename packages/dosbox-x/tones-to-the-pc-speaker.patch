@@ -1,0 +1,37 @@
+--- a/src/hardware/pcspeaker.cpp
++++ b/src/hardware/pcspeaker.cpp
+@@ -571,6 +571,17 @@
+  *      callback code must not assume the call is for 1ms of audio, because any
+  *      code at any time can trigger a mixer render "up to" the current time with
+  *      the tick. */
++#if defined(LINUX) || defined(__linux__)
++#include "speaker.h"
++#else
++static bool tinyhat_speaker(int) { return false; }
++#endif
++
++static bool PlayOnRealSpeaker(void) {
++	const bool sounding = spkr.pit_mode == 3 && spkr.pit_clock_gate_enabled && spkr.pit_output_enabled && spkr.pit_max > 0;
++	return tinyhat_speaker(sounding ? (int)(1000.0 / spkr.pit_max + 0.5) : 0);
++}
++
+ static void PCSPEAKER_CallBack(Bitu len) {
+ 	bool ultrasonic = false;
+ 	int16_t * stream=(int16_t*)MixTemp;
+@@ -651,6 +662,8 @@
+ 		}
+ 		*stream++=(int16_t)(value/sample_add);
+ 	}
++	if (PlayOnRealSpeaker())
++		memset(MixTemp, 0, len * sizeof(int16_t));
+ 	if(spkr.chan) spkr.chan->AddSamples_m16(len,(int16_t*)MixTemp);
+ 
+ 	//Turn off speaker after 10 seconds of idle or one second idle when in off mode
+@@ -672,6 +685,7 @@
+ 
+ 				spkr.chan->Enable(false);
+ 			}
++			tinyhat_speaker(0);
+ 		} else {
+ 			if(spkr.volwant > 0) spkr.volwant--; else spkr.volwant++;
+ 		

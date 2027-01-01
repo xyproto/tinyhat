@@ -1,6 +1,6 @@
 pkgname = dosbox-x
-pkgver = 2026.12.27
-pkgrel = 3
+pkgver = 2026.12.30
+pkgrel = 2
 pkgdesc = 'DOS emulator, Tiny Hat fork using SDL3'
 arch = i486 i686 x86_64 x86_64_v3 aarch64
 url = https://github.com/xyproto/dosbox-x
@@ -12,19 +12,19 @@ depends = sdl3 libglvnd fluidsynth libslirp libpng zlib alsa-lib ncurses duktape
 makedepends = autoconf automake
 source = (
     "dosbox-x-$pkgver.tar.gz::https://github.com/xyproto/dosbox-x/archive/refs/tags/$pkgver.tar.gz"
-    game-state.patch
-    hide-cursor-in-fullscreen.patch
+    tones-to-the-pc-speaker.patch
+    speaker.h
 )
 sha256sums = (
-    40101008145a43767a46bf2091be001786588c25febf731f62245addd8a989b4
-    3156af1df17d248ad99c9e465774e9d7b1368efe83b0a9d9607f996dd54b6143
-    589267ff1d5c0e69bb21b5dd12c00191d3d95dcc877771f2e2b852bc57cfa8ee
+    9e634fe354f64d65fcafedcdfba8d2b452e432def0bfd4fdc67bd74acf2b2662
+    b66b4eae153f67397c46bfea329e6e55551faf738b52e28b8f3f97de516dd341
+    d1a33634e7eed62808ec0ad456daa1f8793c45ac7f5d83d0bf3f0a81be695b0c
 )
 
 prepare {
     cd dosbox-x-$pkgver
-    patch -Np1 -i ../game-state.patch
-    patch -Np1 -i ../hide-cursor-in-fullscreen.patch
+    patch -Np1 -i ../tones-to-the-pc-speaker.patch
+    cp ../speaker.h src/hardware/
     ./autogen.sh
 }
 

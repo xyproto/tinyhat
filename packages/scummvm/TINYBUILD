@@ -1,6 +1,6 @@
 pkgname = scummvm
 pkgver = 2026.4.0
-pkgrel = 10
+pkgrel = 11
 pkgdesc = 'Engine for classic adventure games'
 arch = i486 i686 x86_64 x86_64_v3 aarch64
 url = https://www.scummvm.org/
@@ -14,12 +14,16 @@ source = (
     sdl3-palette.patch
     sdl3-and-sdl3-net.patch
     storezip.py
+    tones-to-the-pc-speaker.patch
+    speaker.h
 )
 sha256sums = (
     cd660b34104da7f85ed0a11b7c6c2320c629bb87ee297935711ebc1e09731f12
     638110b4f4eef5c2608ebd4102a2311abd55f08d8f628ac9eb8bc3dbc45a0a3c
     876aae152bcb1c6c1234d001fd5ce6a9d5ed25c7a8abad89c528f78026fdb94d
     4353ab6a0c045b704ed000065deb18a0a48e45d611434d1b80de2b4e5a0d57fb
+    25a1ce4f7bb814800533fa76a49248836607918d25267f1e2ec3dbe15b247dad
+    d1a33634e7eed62808ec0ad456daa1f8793c45ac7f5d83d0bf3f0a81be695b0c
 )
 
 prepare {
@@ -27,6 +31,7 @@ prepare {
     for p in ../*.patch {
         patch -Np1 -i "$p"
     }
+    cp ../speaker.h audio/softsynth/
 }
 
 build {
