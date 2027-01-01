@@ -131,6 +131,7 @@ build {
         }
         x86_64 x86_64_v3 {
             frags += ../x86.fragment ../x86_64.fragment
+            string match -q -- '* -march=x86-64-v3 *' " $(_kcflags) " && frags += ../x86-mitigations.fragment
         }
         aarch64 {
             frags += ../arm64.fragment
@@ -143,6 +144,9 @@ build {
             }
             if contains -- $_variant rpi3 rpi4 rk3326 {
                 frags += ../nopciewifi.fragment
+            }
+            if contains -- $_variant generic rpi4 rpi5 {
+                frags += ../arm64-mitigations.fragment
             }
             targets = Image modules $(_dtbs)
         }

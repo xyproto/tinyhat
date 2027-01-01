@@ -1,6 +1,6 @@
 pkgname = linux-tinyhat
 source $here/kernel.tsh
-pkgrel = 14
+pkgrel = 15
 pkgdesc = 'The Tiny Hat Linux kernel, its modules and the xpadneo and Broadcom wl drivers'
 arch = i686 x86_64 x86_64_v3 aarch64
 url = https://www.kernel.org/
@@ -20,6 +20,8 @@ source = (
     x86_64.fragment
     arm64.fragment
     arm64-soc.fragment
+    x86-mitigations.fragment
+    arm64-mitigations.fragment
     guru-meditation-panic.patch
     scheduler-latency.patch
     stop-idle-kswapd.patch
@@ -37,12 +39,14 @@ source = (
 sha256sums = (
     4e74abad1357a91c265a5ee549d31bb04f79cd80da05d01ab74a490b8e848470
     084c1ef57b4567c54cb4e4c01c9ae47b180c59a001457ad1e0ed574fdd09b59b
-    4d2defbb1a1f8ea9124f59cb4e34a78421c8909b3aa0679f6712dc48d7ffe6a2
+    da9341f7bafa0c78d89a7a791509c72e75074b6968298d5d952e5f5c64420b4f
     e3c3ac2446a1fe15471484da07e7b06397ad2ce62a050d9ffae4e07c9c516729
     c7fd0c350cb20efc90224a1c8e535f7069ebbfa5c13c727bee9b32b029803dba
     758fe438b99787412889cf92838c5d66f8c24aa409a8b95ba9a71556775d5dd7
     c4f09590055aa08acac77a83c647bc8bcc06de75873318300f9400c0743d7b9b
     58d61607d28363c3dcda32e8f9c6bc9623e0e0f461d608d0f88f9cf8b732fdde
+    ecf5d1dc827f3995811aa59335ed19237be97f2b0e9a146a752166863e10f139
+    b897a2014d19b7a2a199fe3b6e2013370d9cd49fc67c1b8c643bb927182f8af0
     7fc8ede9d5b9b8c69683a2ce8f952b4d87c3018a701acf2a7f709108d96d5b98
     1c5c8d973ac13445076b0a47db6e28111de7de3e8fb3f6dd8a67547b8abcb717
     990976d428f3bd918fe870beea31ddb4266e77c445156cf1739fcfa30af8f537
