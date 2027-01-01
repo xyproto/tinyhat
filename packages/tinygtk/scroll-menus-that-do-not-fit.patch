@@ -1,0 +1,18 @@
+diff --git a/kinds.c b/kinds.c
+index e637ab5..733426d 100644
+--- a/kinds.c
++++ b/kinds.c
+@@ -842,7 +842,12 @@ void gtk_popover_popup(GtkPopover *w) {
+       tg_detach(w->first);
+     GtkWidget *b = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
+     fill(b, p->m, w);
+-    tg_attach(w, b, NULL);
++    GtkWidget *sw = gtk_scrolled_window_new();
++    gtk_scrolled_window_set_policy(sw, GTK_POLICY_NEVER, GTK_POLICY_AUTOMATIC);
++    gtk_scrolled_window_set_propagate_natural_height(sw, TRUE);
++    gtk_scrolled_window_set_child(sw, b);
++    sw->vexpand = 1;
++    tg_attach(w, sw, NULL);
+   }
+   int x, y;
+   tg_abs(n->transient, &x, &y);
