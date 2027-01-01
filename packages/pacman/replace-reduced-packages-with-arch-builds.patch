@@ -1,0 +1,146 @@
+diff --git a/src/pacman/callback.c b/src/pacman/callback.c
+index 77874760..5492e3ea 100644
+--- a/src/pacman/callback.c
++++ b/src/pacman/callback.c
+@@ -462,10 +462,13 @@ void cb_question(void *ctx, alpm_question_t *question)
+ 		case ALPM_QUESTION_CONFLICT_PKG:
+ 			{
+ 				alpm_question_conflict_t *q = &question->conflict;
++				int (*ask)(const char *format, ...) = is_tinyhat_replaceable(
++						alpm_db_get_pkg(alpm_get_localdb(config->handle),
++							alpm_pkg_get_name(q->conflict->package2))) ? yesno : noyes;
+ 				/* print conflict only if it contains new information */
+ 				if(strcmp(alpm_pkg_get_name(q->conflict->package1), q->conflict->reason->name) == 0
+ 						|| strcmp(alpm_pkg_get_name(q->conflict->package2), q->conflict->reason->name) == 0) {
+-					q->remove = noyes(_("%s-%s%s%s and %s-%s%s%s are in conflict. Remove %s?"),
++					q->remove = ask(_("%s-%s%s%s and %s-%s%s%s are in conflict. Remove %s?"),
+ 							alpm_pkg_get_name(q->conflict->package1),
+ 							colstr->faint,
+ 							alpm_pkg_get_version(q->conflict->package1),
+@@ -476,7 +479,7 @@ void cb_question(void *ctx, alpm_question_t *question)
+ 							colstr->nocolor,
+ 							alpm_pkg_get_name(q->conflict->package2));
+ 				} else {
+-					q->remove = noyes(_("%s-%s%s%s and %s-%s%s%s are in conflict (%s). Remove %s?"),
++					q->remove = ask(_("%s-%s%s%s and %s-%s%s%s are in conflict (%s). Remove %s?"),
+ 							alpm_pkg_get_name(q->conflict->package1),
+ 							colstr->faint,
+ 							alpm_pkg_get_version(q->conflict->package1),
+diff --git a/src/pacman/sync.c b/src/pacman/sync.c
+index 5220b660..e6110f93 100644
+--- a/src/pacman/sync.c
++++ b/src/pacman/sync.c
+@@ -761,11 +761,88 @@ static void print_broken_dep(alpm_depmissing_t *miss)
+ 	free(depstring);
+ }
+ 
++static alpm_pkg_t *find_sync_satisfier(const alpm_depend_t *dep, const char *depstring)
++{
++	alpm_list_t *i, *dbs = alpm_get_syncdbs(config->handle);
++	for(i = dbs; i; i = alpm_list_next(i)) {
++		alpm_pkg_t *pkg = alpm_db_get_pkg(i->data, dep->name);
++		alpm_list_t single = { .data = pkg, .prev = &single, .next = NULL };
++		if(pkg && alpm_find_satisfier(&single, depstring)) {
++			return pkg;
++		}
++	}
++	for(i = dbs; i; i = alpm_list_next(i)) {
++		alpm_pkg_t *pkg = alpm_find_satisfier(alpm_db_get_pkgcache(i->data), depstring);
++		if(pkg) {
++			return pkg;
++		}
++	}
++	return NULL;
++}
++
++static int replacement_breaks_installed(alpm_pkg_t *old, alpm_pkg_t *new, alpm_list_t *adding)
++{
++	alpm_list_t *i, *j;
++	alpm_list_t olds = { .data = old, .prev = &olds, .next = NULL };
++	alpm_list_t news = { .data = new, .prev = &news, .next = NULL };
++	for(i = alpm_db_get_pkgcache(alpm_get_localdb(config->handle)); i; i = alpm_list_next(i)) {
++		if(i->data == old || alpm_pkg_find(adding, alpm_pkg_get_name(i->data))
++				|| is_tinyhat_replaceable(i->data)) {
++			continue;
++		}
++		for(j = alpm_pkg_get_depends(i->data); j; j = alpm_list_next(j)) {
++			char *depstring = alpm_dep_compute_string(j->data);
++			int breaks = alpm_find_satisfier(&olds, depstring)
++				&& !alpm_find_satisfier(&news, depstring)
++				&& !alpm_find_satisfier(adding, depstring);
++			free(depstring);
++			if(breaks) {
++				return 1;
++			}
++		}
++	}
++	return 0;
++}
++
++static void replace_reduced_packages(void)
++{
++	alpm_list_t *i, *j, *adding = alpm_list_copy(alpm_trans_get_add(config->handle));
++	alpm_list_t *installed = alpm_db_get_pkgcache(alpm_get_localdb(config->handle));
++	for(i = adding; i; i = alpm_list_next(i)) {
++		const char *packager = alpm_pkg_get_packager(i->data);
++		if(packager && strncmp(packager, "Tiny Hat ", 9) == 0) {
++			continue;
++		}
++		for(j = alpm_pkg_get_depends(i->data); j; j = alpm_list_next(j)) {
++			char *depstring = alpm_dep_compute_string(j->data);
++			alpm_pkg_t *old = NULL, *new = NULL;
++			if(!alpm_find_satisfier(adding, depstring)) {
++				old = alpm_find_satisfier(installed, depstring);
++				if(!old || is_tinyhat_replaceable(old)) {
++					new = find_sync_satisfier(j->data, depstring);
++				}
++			}
++			free(depstring);
++			if(!new || alpm_pkg_find(adding, alpm_pkg_get_name(new))
++					|| (old && replacement_breaks_installed(old, new, adding))) {
++				continue;
++			}
++			if(old && alpm_add_pkg(config->handle, new) == -1) {
++				continue;
++			}
++			adding = alpm_list_add(adding, new);
++		}
++	}
++	alpm_list_free(adding);
++}
++
+ int sync_prepare_execute(void)
+ {
+ 	alpm_list_t *i, *packages, *data = NULL;
+ 	int retval = 0;
+ 
++	replace_reduced_packages();
++
+ 	/* Step 2: "compute" the transaction based on targets and flags */
+ 	if(alpm_trans_prepare(config->handle, &data) == -1) {
+ 		alpm_errno_t err = alpm_errno(config->handle);
+diff --git a/src/pacman/util.c b/src/pacman/util.c
+index 16d2b16e..cd9e91ea 100644
+--- a/src/pacman/util.c
++++ b/src/pacman/util.c
+@@ -1981,3 +1981,8 @@ char *resolve_path(const char *path, const char *option)
+ 
+ 	return resolved;
+ }
++
++int is_tinyhat_replaceable(alpm_pkg_t *pkg)
++{
++	return pkg && alpm_list_find_str(alpm_pkg_get_groups(pkg), "tinyhat-replaceable") != NULL;
++}
+diff --git a/src/pacman/util.h b/src/pacman/util.h
+index 8e081798..56fd94e0 100644
+--- a/src/pacman/util.h
++++ b/src/pacman/util.h
+@@ -78,6 +78,7 @@ int select_question(int count);
+ int multiselect_question(char *array, int count);
+ int colon_printf(const char *format, ...) __attribute__((format(printf, 1, 2)));
+ int yesno(const char *format, ...) __attribute__((format(printf, 1, 2)));
++int is_tinyhat_replaceable(alpm_pkg_t *pkg);
+ int noyes(const char *format, ...) __attribute__((format(printf, 1, 2)));
+ char *arg_to_string(int argc, char *argv[]);
+ char *safe_fgets_stdin(char *s, int size);
