@@ -1,0 +1,289 @@
+diff --git a/sound.c b/sound.c
+index 8dc7b05..0697b84 100644
+--- a/sound.c
++++ b/sound.c
+@@ -1,7 +1,12 @@
+ #include "window.h"
++#include <errno.h>
++#include <fcntl.h>
++#include <sound/asequencer.h>
+ #include <stdio.h>
+ #include <stdlib.h>
+ #include <string.h>
++#include <sys/ioctl.h>
++#include <unistd.h>
+ 
+ enum {
+   MAXWAVE = 8,
+@@ -607,12 +612,9 @@ static const char *soundfont(void) {
+ }
+ 
+ static bool load_fluidsynth(void) {
+-  static bool tried, found;
++  bool found;
+   static const char *const names[] = {"libfluidsynth.so.3",
+                                       "libfluidsynth.so.2", "libfluidsynth.so"};
+-  if (tried)
+-    return found;
+-  tried = true;
+   SDL_SharedObject *lib = NULL;
+   SDL_FunctionPointer entry;
+   for (size_t i = 0; soundfont() && !lib && i < SDL_arraysize(names); i++)
+@@ -636,6 +638,174 @@ static bool load_fluidsynth(void) {
+   return found;
+ }
+ 
++static struct {
++  int file, client, port, from;
++  float gain;
++  char name[32];
++  SDL_AtomicInt on;
++} fm = {.file = -1, .gain = 1};
++
++static int fm_send(struct snd_seq_event *e) {
++  e->queue = SNDRV_SEQ_QUEUE_DIRECT;
++  e->source.port = fm.from;
++  e->dest.client = fm.client, e->dest.port = fm.port;
++  return write(fm.file, e, sizeof(*e)) == sizeof(*e) ? 0 : -1;
++}
++
++static int fm_note(int type, int c, int key, int velocity) {
++  struct snd_seq_event e = {.type = type};
++  e.data.note.channel = c, e.data.note.note = key;
++  e.data.note.velocity = velocity;
++  return fm_send(&e);
++}
++
++static int fm_control(int type, int c, int param, int value) {
++  struct snd_seq_event e = {.type = type};
++  e.data.control.channel = c, e.data.control.param = param;
++  e.data.control.value = value;
++  return fm_send(&e);
++}
++
++static int fm_noteon(void *s, int c, int key, int velocity) {
++  (void)s;
++  if (!velocity)
++    return fm_note(SNDRV_SEQ_EVENT_NOTEOFF, c, key, 0);
++  return fm_note(SNDRV_SEQ_EVENT_NOTEON, c, key,
++                 SDL_max((int)(velocity * fm.gain), fm.gain > 0));
++}
++
++static int fm_noteoff(void *s, int c, int key) {
++  (void)s;
++  return fm_note(SNDRV_SEQ_EVENT_NOTEOFF, c, key, 0);
++}
++
++static int fm_key_pressure(void *s, int c, int key, int value) {
++  (void)s;
++  return fm_note(SNDRV_SEQ_EVENT_KEYPRESS, c, key, value);
++}
++
++static int fm_cc(void *s, int c, int param, int value) {
++  (void)s;
++  return fm_control(SNDRV_SEQ_EVENT_CONTROLLER, c, param, value);
++}
++
++static int fm_program_change(void *s, int c, int value) {
++  (void)s;
++  return fm_control(SNDRV_SEQ_EVENT_PGMCHANGE, c, 0, value);
++}
++
++static int fm_channel_pressure(void *s, int c, int value) {
++  (void)s;
++  return fm_control(SNDRV_SEQ_EVENT_CHANPRESS, c, 0, value);
++}
++
++static int fm_pitch_bend(void *s, int c, int value) {
++  (void)s;
++  return fm_control(SNDRV_SEQ_EVENT_PITCHBEND, c, 0, value - 8192);
++}
++
++static int fm_everywhere(void *s, int c, int param) {
++  for (int i = c < 0 ? 0 : c; i < (c < 0 ? 16 : c + 1); i++)
++    fm_cc(s, i, param, 0);
++  return 0;
++}
++
++static int fm_notes_off(void *s, int c) { return fm_everywhere(s, c, 123); }
++
++static int fm_sounds_off(void *s, int c) { return fm_everywhere(s, c, 120); }
++
++static int fm_reset(void *s) {
++  struct snd_seq_event e = {.type = SNDRV_SEQ_EVENT_RESET};
++  fm_sounds_off(s, -1);
++  return fm_send(&e);
++}
++
++static int fm_sysex(void *s, const char *p, int n, char *reply, int *size,
++                    int *handled, int dry) {
++  (void)reply, (void)size, (void)handled, (void)dry;
++  return n == 4 && p[0] == 0x7e && p[2] == 9 ? fm_reset(s) : 0;
++}
++
++static void fm_set_gain(void *s, float gain) {
++  (void)s;
++  fm.gain = SDL_clamp(gain / 0.6f, 0, 1);
++}
++
++static int fm_write(void *s, int n, void *left, int at, int step, void *right,
++                    int rat, int rstep) {
++  (void)s, (void)at, (void)step, (void)right, (void)rat, (void)rstep;
++  memset(left, 0, n * 4);
++  return 0;
++}
++
++static bool load_fm(void) {
++  struct snd_seq_client_info c = {.client = -1};
++  struct snd_seq_port_info p, own = {
++                                  .name = "tinywin16",
++                                  .capability = SNDRV_SEQ_PORT_CAP_READ,
++                                  .type = SNDRV_SEQ_PORT_TYPE_APPLICATION,
++                              };
++  struct snd_seq_port_subscribe link = {0};
++  int id;
++  fm.file = open("/dev/snd/seq", O_WRONLY | O_CLOEXEC);
++  if (fm.file < 0)
++    return false;
++  while (!ioctl(fm.file, SNDRV_SEQ_IOCTL_QUERY_NEXT_CLIENT, &c)) {
++    if (!strstr(c.name, "FM synth"))
++      continue;
++    memset(&p, 0, sizeof(p));
++    p.addr.client = c.client, p.addr.port = -1;
++    if (ioctl(fm.file, SNDRV_SEQ_IOCTL_QUERY_NEXT_PORT, &p) ||
++        ioctl(fm.file, SNDRV_SEQ_IOCTL_CLIENT_ID, &id))
++      break;
++    own.addr.client = id;
++    if (ioctl(fm.file, SNDRV_SEQ_IOCTL_CREATE_PORT, &own))
++      break;
++    link.sender = own.addr, link.dest = p.addr;
++    int tries = 0;
++    while (ioctl(fm.file, SNDRV_SEQ_IOCTL_SUBSCRIBE_PORT, &link))
++      if (errno != EBUSY || tries++ >= 75)
++        goto unavailable;
++      else
++        SDL_Delay(20);
++    fm.client = p.addr.client, fm.port = p.addr.port, fm.from = own.addr.port;
++    SDL_strlcpy(fm.name, c.name, sizeof(fm.name));
++    fluid.fluid_synth_noteon = fm_noteon;
++    fluid.fluid_synth_noteoff = fm_noteoff;
++    fluid.fluid_synth_key_pressure = fm_key_pressure;
++    fluid.fluid_synth_cc = fm_cc;
++    fluid.fluid_synth_program_change = fm_program_change;
++    fluid.fluid_synth_channel_pressure = fm_channel_pressure;
++    fluid.fluid_synth_pitch_bend = fm_pitch_bend;
++    fluid.fluid_synth_sysex = fm_sysex;
++    fluid.fluid_synth_system_reset = fm_reset;
++    fluid.fluid_synth_all_notes_off = fm_notes_off;
++    fluid.fluid_synth_all_sounds_off = fm_sounds_off;
++    fluid.fluid_synth_set_gain = fm_set_gain;
++    fluid.fluid_synth_write_s16 = fm_write;
++    return true;
++  }
++unavailable:
++  close(fm.file);
++  fm.file = -1;
++  return false;
++}
++
++static bool load_synth(void) {
++  static bool tried, found;
++#if defined(__i386__) && !defined(__SSE2__)
++  const bool prefer_fm = true;
++#else
++  const bool prefer_fm = false;
++#endif
++  if (!tried) {
++    tried = true;
++    found = (prefer_fm && load_fm()) || (load_fluidsynth() && audio()) ||
++            (!prefer_fm && load_fm());
++  }
++  return found;
++}
++
+ static void sysex(const uint8_t *p, uint32_t n) {
+   if (n && p[0] == 0xf0)
+     p++, n--;
+@@ -734,14 +904,49 @@ static void midi_gain(void) {
+   fluid.fluid_synth_set_gain(fluid.synth, 0.6f * gain(midi_volume));
+ }
+ 
++static int SDLCALL fm_clock(void *data) {
++  static uint8_t silence[2048];
++  uint64_t then = SDL_GetTicksNS();
++  (void)data;
++  for (;;) {
++    if (!SDL_GetAtomicInt(&fm.on)) {
++      SDL_Delay(20);
++      then = SDL_GetTicksNS();
++      continue;
++    }
++    SDL_Delay(4);
++    uint64_t frames = (SDL_GetTicksNS() - then) * RATE / SDL_NS_PER_SECOND;
++    then += frames * SDL_NS_PER_SECOND / RATE;
++    for (int n; frames; frames -= n) {
++      n = SDL_min(frames, sizeof(silence) / 4);
++      if (SDL_GetAudioStreamData(fluid.stream, silence, n * 4) <= 0)
++        break;
++    }
++  }
++  return 0;
++}
++
++static bool fm_music(const SDL_AudioSpec *spec) {
++  fluid.synth = &fm;
++  midi_gain();
++  fluid.stream = SDL_CreateAudioStream(spec, spec);
++  if (!fluid.stream)
++    return false;
++  SDL_SetAudioStreamGetCallback(fluid.stream, render, NULL);
++  SDL_DetachThread(SDL_CreateThread(fm_clock, "FM clock", NULL));
++  return true;
++}
++
+ static bool music(void) {
+   static bool tried;
+   SDL_AudioSpec spec = {SDL_AUDIO_S16, 2, RATE};
+   if (tried)
+     return fluid.stream;
+   tried = true;
+-  if (!load_fluidsynth() || !audio())
++  if (!load_synth())
+     return false;
++  if (fm.file >= 0)
++    return fm_music(&spec);
+   static const char *none[] = {NULL};
+   fluid.fluid_audio_driver_register(none);
+   fluid.settings = fluid.new_fluid_settings();
+@@ -775,7 +980,9 @@ static void music_needed(void) {
+     any |= synths[i].used;
+   for (Media *m = media; m < media + MAXMEDIA; m++)
+     any |= m->used && m->midi;
+-  if (any)
++  if (fm.file >= 0)
++    SDL_SetAtomicInt(&fm.on, any);
++  else if (any)
+     SDL_ResumeAudioStreamDevice(fluid.stream);
+   else
+     SDL_PauseAudioStreamDevice(fluid.stream);
+@@ -783,7 +990,7 @@ static void music_needed(void) {
+ 
+ static uint32_t midiOutGetNumDevs(uint8_t *a) {
+   (void)a;
+-  return load_fluidsynth() && audio();
++  return load_synth();
+ }
+ 
+ static uint32_t midiOutGetDevCaps(uint8_t *a) {
+@@ -792,8 +999,9 @@ static uint32_t midiOutGetDevCaps(uint8_t *a) {
+     return 2;
+   if (!p)
+     return 11;
+-  device_name(caps, "FluidSynth");
+-  put16(caps + 38, 2), put16(caps + 40, 64), put16(caps + 42, 64);
++  device_name(caps, fm.file < 0 ? "FluidSynth" : fm.name);
++  put16(caps + 38, fm.file < 0 ? 2 : 4), put16(caps + 40, 64),
++      put16(caps + 42, 64);
+   put16(caps + 44, 0xffff), put32(caps + 46, 3);
+   memcpy(p, caps, SDL_min(W(0), sizeof(caps)));
+   return 0;

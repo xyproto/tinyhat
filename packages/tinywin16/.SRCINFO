@@ -1,7 +1,7 @@
 pkgbase = tinywin16
 	pkgdesc = Small loader for 16-bit Windows programs, like SkiFree and Castle of the Winds, without Wine
-	pkgver = 0.0.1
-	pkgrel = 1
+	pkgver = 0.1.1
+	pkgrel = 3
 	url = https://github.com/xyproto/tinywin16
 	arch = i486
 	arch = i686
@@ -11,9 +11,13 @@ pkgbase = tinywin16
 	license = BSD-3-Clause
 	depends = glibc
 	depends = sdl3
-	source = tinywin16-0.0.1.tar.gz::https://github.com/xyproto/tinywin16/archive/refs/tags/v0.0.1.tar.gz
+	optdepends = fluidsynth: MIDI music without an FM synth
+	optdepends = soundfont-generaluser-gs: instruments for MIDI music
+	source = tinywin16-0.1.1.tar.gz::https://github.com/xyproto/tinywin16/archive/refs/tags/v0.1.1.tar.gz
 	source = tiny386-10003c36b948662e5851cff5ca448aaeea78c207.tar.gz::https://github.com/hchunhui/tiny386/archive/10003c36b948662e5851cff5ca448aaeea78c207.tar.gz
-	sha256sums = c28b0e99125719385094365511b409596c3ca06fbf5e99204662155a85986a5c
+	source = fm-synth-for-midi.patch
+	sha256sums = ea647f9da741c0d16238293194e349f0427c63644a475361beba92c89b5854f8
 	sha256sums = 201a6bada66bb2e52256cdb89e76f4372d877b53835d1e2afa02e5a609d4b900
+	sha256sums = c822f4651847ff056d712901a9eabe46394f4eb5379bce4fe47ea688e77749ba
 
 pkgname = tinywin16

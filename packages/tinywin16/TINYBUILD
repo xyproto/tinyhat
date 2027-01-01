@@ -1,6 +1,6 @@
 pkgname = tinywin16
-pkgver = 0.0.1
-pkgrel = 1
+pkgver = 0.1.1
+pkgrel = 3
 _tiny386 = 10003c36b948662e5851cff5ca448aaeea78c207
 pkgdesc = 'Small loader for 16-bit Windows programs, like SkiFree and Castle of the Winds, without Wine'
 arch = i486 i686 x86_64 x86_64_v3 aarch64
@@ -8,16 +8,24 @@ url = https://github.com/xyproto/tinywin16
 nvchecker = source=github github=xyproto/tinywin16 prefix=v use_max_tag=true
 license = BSD-3-Clause
 depends = glibc sdl3
+optdepends = 'fluidsynth: MIDI music without an FM synth' 'soundfont-generaluser-gs: instruments for MIDI music'
 source = (
     "tinywin16-$pkgver.tar.gz::https://github.com/xyproto/tinywin16/archive/refs/tags/v$pkgver.tar.gz"
     "tiny386-$_tiny386.tar.gz::https://github.com/hchunhui/tiny386/archive/$_tiny386.tar.gz"
+    fm-synth-for-midi.patch
 )
 sha256sums = (
-    c28b0e99125719385094365511b409596c3ca06fbf5e99204662155a85986a5c
+    ea647f9da741c0d16238293194e349f0427c63644a475361beba92c89b5854f8
     201a6bada66bb2e52256cdb89e76f4372d877b53835d1e2afa02e5a609d4b900
+    c822f4651847ff056d712901a9eabe46394f4eb5379bce4fe47ea688e77749ba
 )
 
+prepare {
+    patch -d tinywin16-$pkgver -Np1 -i $srcdir/fm-synth-for-midi.patch
+}
+
 build {
+    local export CFLAGS = $CFLAGS -O2
     make -C tinywin16-$pkgver CC="$CC" TINY386="$srcdir/tiny386-$_tiny386" SDL_CFLAGS= SDL_LIBS=-lSDL3
 }
 
