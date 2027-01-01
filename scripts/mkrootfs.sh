@@ -240,8 +240,11 @@ systemctl set-default multi-user.target
     rm -f "$sfs"
     python3 scripts/distro.py caps "$root" > "$sfs.caps"
     block=$(python3 scripts/distro.py platform "$platform" block_size 2> /dev/null) || block=256K
-    if [ "$(python3 scripts/distro.py platform "$platform" compression 2> /dev/null)" = lz4 ]; then
+    compression=$(python3 scripts/distro.py platform "$platform" compression 2> /dev/null) || compression=xz
+    if [ "$compression" = lz4 ]; then
       comp="-comp lz4 -Xhc"
+    elif [ "$compression" = zstd ] && [ "${TINYHAT_FAST_COMPRESSION:-}" != 1 ]; then
+      comp="-comp zstd -Xcompression-level 19"
     elif [ "${TINYHAT_FAST_COMPRESSION:-}" = 1 ]; then
       comp="-comp zstd -Xcompression-level 3"
     else
