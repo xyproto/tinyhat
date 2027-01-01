@@ -1,6 +1,6 @@
 pkgname = sdl3
 pkgver = 3.4.22
-pkgrel = 4
+pkgrel = 7
 pkgdesc = 'Simple DirectMedia Layer 3 with the Tiny Hat Wayland framebuffer patch'
 arch = i486 i686 x86_64 x86_64_v3 aarch64
 url = https://libsdl.org/
@@ -20,6 +20,8 @@ source = (
     quit-hotkey.patch
     lost-wayland-connection.patch
     swap-ab-buttons.patch
+    pipewire-device-list-lock.patch
+    drivers-with-missing-planes.patch
 )
 sha256sums = (
     60311d7eb782ba4db8dcf29c01c25e04071973a464a31dd96016dcdbe3ec9427
@@ -28,6 +30,8 @@ sha256sums = (
     b5a1260613ac04653a616d153f3bf04d5870093ff41e484ee92f0908ecda9290
     ac7c49c5333118b1e499dd81fddf51cc5918e0500cc736f304446a4bbc3cb080
     5fe634d6987e3e5f965dfebcda460a02c9c9c0da6ebc7104005ef99c429b0bbe
+    7711807cc8f1b6c2bb9bcfda92ab238eb1b3dc9367eaae00a5ec6e8327550faa
+    5737bc5261b790a1c2bb8cfb80f9e23cb50475edde1989dc2856c41e7a753562
 )
 
 prepare {
@@ -37,6 +41,8 @@ prepare {
     patch -Np1 -i ../quit-hotkey.patch
     patch -Np1 -i ../lost-wayland-connection.patch
     patch -Np1 -i ../swap-ab-buttons.patch
+    patch -Np1 -i ../pipewire-device-list-lock.patch
+    patch -Np1 -i ../drivers-with-missing-planes.patch
 }
 
 build {
