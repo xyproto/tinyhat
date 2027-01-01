@@ -1,16 +1,16 @@
 name: Package updates
 
-# Every day: move TINYBUILDs and the lock to newer package versions (see scripts/autoupdate.py) and open or
-# update one pull request with the changes. Updates that would pull X11, perl, SDL2, GTK2, Qt etc. into the
-# image ([image] deny in distro.toml) are held back and listed in the pull request. Nothing is built here.
+# Every Saturday: move TINYBUILDs and the lock to newer package versions (see scripts/autoupdate.py), build the
+# updated packages for x86_64 and aarch64, drop the ones that do not build, and open or update one pull request with
+# the rest. Updates that would pull X11, perl, SDL2, GTK2, Qt etc. into the image ([image] deny in distro.toml) are
+# held back and listed in the pull request.
 on:
   schedule:
-    - cron: "17 4 * * *"
+    - cron: "17 4 * * 6"
   workflow_dispatch:
 
 permissions:
-  contents: write
-  pull-requests: write
+  contents: read
 
 concurrency:
   group: autoupdate
@@ -21,35 +21,176 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 120
     container: archlinux:base-devel
+    outputs:
+      changed: ${{ steps.patch.outputs.changed }}
     steps:
       - name: Install tools
         run: pacman -Syu --noconfirm --needed git make python rust nvchecker python-lxml python-jq pacman-contrib curl
 
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: Add a build user
         run: |
           useradd -m builder
           chown -R builder: "$GITHUB_WORKSPACE"
-          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          git config --system --add safe.directory "$GITHUB_WORKSPACE"
 
       - name: Update packages
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ github.token }}
         run: sudo -u builder --preserve-env=GITHUB_TOKEN make autoupdate
 
-      - name: Show the report
-        run: cat build/autoupdate.md >>"$GITHUB_STEP_SUMMARY"
+      - name: Save the changes
+        id: patch
+        run: |
+          git add -A -- packages distro.toml distro.lock
+          git diff --cached --binary > build/autoupdate.patch
+          [ ! -s build/autoupdate.patch ] || echo "changed=1" >> "$GITHUB_OUTPUT"
+          cat build/autoupdate.md >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: autoupdate
+          path: |
+            build/autoupdate.patch
+            build/autoupdate.tsv
+            build/autoupdate.md
+
+  build:
+    needs: update
+    if: needs.update.outputs.changed
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [x86_64, aarch64]
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    permissions:
+      contents: read
+      actions: read
+    env:
+      ARCH: ${{ matrix.arch }}
+    container:
+      image: archlinux:base-devel
+      options: --privileged
+      volumes:
+        - /usr/local/lib/android:/unused/android
+        - /usr/share/dotnet:/unused/dotnet
+        - /opt/hostedtoolcache/CodeQL:/unused/codeql
+    steps:
+      - name: Free disk space
+        run: |
+          find /unused -mindepth 2 -maxdepth 2 -exec rm -rf {} +
+          df -h "$GITHUB_WORKSPACE"
+
+      - name: Install tools
+        run: pacman -Syu --noconfirm --needed git make python rust go patch ninja libarchive util-linux bubblewrap cpio github-cli
+
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: autoupdate
+          path: build
+
+      - name: Fetch the packages that earlier runs built
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          for id in $(gh run list -w autoupdate.yml -L 20 --json databaseId,event --jq '.[] | select(.event == "schedule" or .event == "workflow_dispatch") | .databaseId'); do
+            [ "$id" != "$GITHUB_RUN_ID" ] || continue
+            if gh run download "$id" -n "pkgcache-$ARCH" -D cache; then
+              tar -xf cache/pkgcache.tar -C build
+              rm -r cache
+              du -sh build/pkgcache
+              break
+            fi
+          done
+
+      - name: Build the updated packages
+        env:
+          UPDATE_MINUTES: 285
+        run: |
+          useradd -m builder
+          git config --system --add safe.directory "$GITHUB_WORKSPACE"
+          git apply --allow-empty build/autoupdate.patch
+          chown -R builder: "$GITHUB_WORKSPACE"
+          sudo -u builder --preserve-env=UPDATE_MINUTES make buildupdates ARCH="$ARCH"
+
+      - name: Pack the finished packages for the next run
+        if: always()
+        run: |
+          mkdir -p build/pkgcache
+          find build/pkgcache -mindepth 1 -maxdepth 1 \( -name '.new-*' -o -mtime +60 \) -exec rm -rf {} +
+          tar -cf pkgcache.tar -C build pkgcache
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: pkgcache-${{ matrix.arch }}
+          path: pkgcache.tar
+          compression-level: 0
+          retention-days: 30
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: updates-${{ matrix.arch }}
+          path: build/updates-${{ matrix.arch }}.tsv
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: logs-${{ matrix.arch }}
+          path: build/log/*.log
+          if-no-files-found: ignore
+          retention-days: 14
+
+  pull-request:
+    needs: [update, build]
+    if: always() && needs.update.outputs.changed
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: "*update*"
+          path: build
+          merge-multiple: true
+
+      - name: Drop the updates that did not build
+        run: |
+          git apply --allow-empty build/autoupdate.patch
+          make dropupdates
+          cat build/updates.md >> "$GITHUB_STEP_SUMMARY"
 
       - name: Open or update the pull request
-        uses: peter-evans/create-pull-request@v7
-        with:
-          branch: autoupdate
-          delete-branch: true
-          title: Package updates
-          commit-message: Update packages
-          body-path: build/autoupdate.md
-          add-paths: |
-            distro.toml
-            distro.lock
-            packages
+        run: |
+          git add -A -- packages distro.toml distro.lock
+          if git diff --cached --quiet; then
+            echo "No updates are left"
+            exit
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B autoupdate
+          git commit -m "Update packages"
+          git push --force origin autoupdate
+          if [ -n "$(gh pr list --head autoupdate --base main --state open --json number --jq '.[].number')" ]; then
+            gh pr edit autoupdate --body-file build/updates.md
+          else
+            gh pr create --head autoupdate --base main --title "Package updates" --body-file build/updates.md
+          fi
+          gh workflow run check.yml --ref autoupdate

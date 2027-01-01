@@ -31,6 +31,7 @@ import pkg
 
 TOP = distro.TOP
 REPORT = os.path.join(TOP, "build", "autoupdate.md")
+BUMPED = os.path.join(TOP, "build", "autoupdate.tsv")
 ARCH_MIRROR = os.environ.get("ARCH_MIRROR") or distro.section("arch_mirrors")["x86_64"][0]
 ARCH_REPOS = ("core", "extra")
 ARCH_DB = os.path.join(TOP, "build", "cache", "archdb")
@@ -342,6 +343,8 @@ def write_report(report):
     os.makedirs(os.path.dirname(REPORT), exist_ok=True)
     with open(REPORT, "w") as f:
         f.write("\n".join(parts))
+    with open(BUMPED, "w") as f:
+        f.writelines("\t".join(row) + "\n" for row in report["bumped"])
     log(f"report written to {os.path.relpath(REPORT, TOP)}")
 
 

@@ -2,18 +2,18 @@ VERSION := $(shell sed -n '/^\[/q; s/^version = "\(.*\)"$$/\1/p' distro.toml)
 
 UNAME := $(shell uname -s)
 
-.PHONY: help all img iso ova up sumcheck tinybuildcheck $(PLATFORMS) $(addsuffix _iso,$(PLATFORMS)) 486 686 64 64v3 arm64 dist dist_nosign dist86 dist86_nosign dist_full dist_full_nosign sign package check scriptcheck bump-patch bump-minor bump-major release verify packages cross orbiton aarch64packages x86_64packages fetch sources licenses lock lock-aarch64 lock-x86_64 lock-check autoupdate latest import srcinfo ccheck menucheck abicheck test compilers compilers_arm patchcheck sourcecheck fuzzelcheck tinyshellcheck run boottest qemutest $(addprefix boottest-,$(PLATFORMS)) status cleantest cleanchroot clean distclean FORCE
+.PHONY: help all updates buildupdates dropupdates devbuild distccbuild stopbuild img iso ova up sumcheck tinybuildcheck $(PLATFORMS) $(addsuffix _iso,$(PLATFORMS)) 486 686 64 64v3 arm64 dist dist_nosign dist86 dist86_nosign dist_full dist_full_nosign sign package check scriptcheck bump-patch bump-minor bump-major release verify packages cross orbiton aarch64packages x86_64packages fetch sources licenses lock lock-aarch64 lock-x86_64 lock-check autoupdate latest import srcinfo ccheck menucheck abicheck test compilers compilers_arm patchcheck sourcecheck fuzzelcheck tinyshellcheck run boottest qemutest $(addprefix boottest-,$(PLATFORMS)) status cleantest cleanchroot clean distclean FORCE
 
 ifeq ($(UNAME),Darwin)
 include mac/mac.mk
 else
 ifeq ($(MAKELEVEL),0)
-TOOL_GOALS := autoupdate latest import srcinfo ccheck menucheck abicheck lock lock-aarch64 lock-x86_64 lock-check sumcheck tinyshellcheck sourcecheck
-CHECK_GOALS := $(filter-out help status clean distclean cleantest cleanchroot,$(or $(MAKECMDGOALS),help))
+TOOL_GOALS := autoupdate dropupdates latest import srcinfo ccheck menucheck abicheck lock lock-aarch64 lock-x86_64 lock-check sumcheck tinyshellcheck sourcecheck
+CHECK_GOALS := $(filter-out help status stopbuild clean distclean cleantest cleanchroot,$(or $(MAKECMDGOALS),help))
 ifneq ($(CHECK_GOALS),)
 HOST_DEPS := bash git python rust
 HOST_DEPS += $(if $(filter-out $(TOOL_GOALS),$(CHECK_GOALS)),bubblewrap cpio ninja)
-HOST_DEPS += $(if $(filter autoupdate latest,$(CHECK_GOALS)),nvchecker pacman-contrib python-jq python-lxml)
+HOST_DEPS += $(if $(filter autoupdate updates latest,$(CHECK_GOALS)),nvchecker pacman-contrib python-jq python-lxml)
 HOST_DEPS += $(if $(filter run qemutest boottest%,$(CHECK_GOALS)),qemu-system-x86 qemu-system-aarch64 edk2-aarch64 imagemagick)
 HOST_MISSING := $(shell command -v pacman >/dev/null && for p in $$(pacman -T $(HOST_DEPS)); do \
 	case $$p in (bubblewrap) c=bwrap ;; (python) c=python3 ;; (imagemagick) c=magick ;; (qemu-system-x86) c=qemu-system-x86_64 ;; (*) c=$$p ;; esac; \
@@ -105,6 +105,9 @@ help:
 	$(call target,iso,"every .iso")
 	$(call target,ova,"every VirtualBox appliance (.ova)")
 	$(call target,all,"every file of every platform")
+	$(call target,devbuild,"the same$(comma) but continue after failed packages and list them at the end")
+	$(call target,distccbuild,"devbuild$(comma) also compiling on the build server when it is available")
+	$(call target,stopbuild,"stop a build that runs in another terminal$(comma) finished packages are kept")
 	$(call target,dist86,"release files for the x86 images in $(B)/dist$(comma) signed (also: dist)")
 	$(call target,dist86_nosign,"the same$(comma) not signed (also: dist_nosign)")
 	$(call target,dist_full,"release files for every image$(comma) signed")
@@ -122,6 +125,9 @@ help:
 	$(call target,lock-check,"compare distro.lock with the newest packages of Arch Linux")
 	$(call target,lock-x86_64,"lock the prebuilt Arch Linux packages for the x86_64 image")
 	$(call target,autoupdate,"update TINYBUILDs to newer versions")
+	$(call target,updates,"autoupdate$(comma) then build the updated packages and drop the ones that fail")
+	$(call target,buildupdates,"build the packages that autoupdate changed (ARCH=x86_64 or aarch64)")
+	$(call target,dropupdates,"put back the packages that buildupdates could not build")
 	$(call target,latest,"list TINYBUILDs that are behind upstream (pkgctl version check)")
 	$(call target,patchcheck,"run prepare() of the packages with patches$(comma) or of PKG=\"a b\"")
 	$(call target,boottest,"boot every image headless in QEMU (also boottest-i486 and so on)")
@@ -165,6 +171,17 @@ ova: $(NINJA_DEPS)
 
 all: $(NINJA_DEPS)
 	$(NINJA) $(DIST_FULL_FILES)
+
+devbuild:
+	@scripts/keepgoing.sh all
+
+distccbuild:
+	@trap 'scripts/distcc.sh stop' EXIT; \
+	if scripts/distcc.sh start; then export TINYHAT_DISTCC=1; else echo "The build server is not available, compiling only here"; fi; \
+	scripts/keepgoing.sh all
+
+stopbuild:
+	@scripts/stopbuild.sh
 
 # The package builds run in ninja: scripts/build_planner.py writes the plan as data (build/plan.json) and as the builds
 # (build/pkgs.ninja), and make asks ninja for a build (build/pkg/KIND/BASE) or a group of them (build/pkg/group/NAME).
@@ -230,6 +247,19 @@ import:
 # Update TINYBUILDs and the lock to newer package versions, holding back updates that hit [image] deny
 autoupdate:
 	python3 scripts/autoupdate.py
+
+updates:
+	scripts/buildupdates.sh require-clean
+	$(MAKE) --no-print-directory autoupdate
+	$(MAKE) --no-print-directory buildupdates ARCH=x86_64
+	$(MAKE) --no-print-directory buildupdates ARCH=aarch64
+	$(MAKE) --no-print-directory dropupdates
+
+buildupdates: $(NINJA_DEPS)
+	scripts/buildupdates.sh build $(or $(ARCH),x86_64)
+
+dropupdates:
+	scripts/buildupdates.sh drop
 
 latest:
 	python3 scripts/latest.py
