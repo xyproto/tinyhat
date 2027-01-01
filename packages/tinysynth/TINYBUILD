@@ -1,0 +1,32 @@
+pkgname = tinysynth
+pkgver = 1
+pkgrel = 1
+pkgdesc = 'Simple waveforms in place of FluidSynth and its soundfont, for computers with a slow CPU or very little memory'
+arch = i486 i686 x86_64 x86_64_v3
+url = https://github.com/xyproto/tinyhat
+license = BSD-3-Clause
+depends = fluidsynth tinyhat-speaker
+source = tinysynth.c tinysynth.service speaker.h
+sha256sums = (
+    fb5a966833f778a4278129670c15327cf4f12112ff9ec1317b80d40eb75e6b2c
+    af656aff2bf63ad7413696229a90033ce2324fbce4c8814f467fadb7df63510c
+    d1a33634e7eed62808ec0ad456daa1f8793c45ac7f5d83d0bf3f0a81be695b0c
+)
+
+build {
+    local sysroot = ''
+    if defined SYSROOT {
+        sysroot = $SYSROOT
+    }
+    $CC -std=gnu23 $CFLAGS -fPIC -c tinysynth.c
+    nm tinysynth.o | awk '$2 == "T" { print $3 }' > have
+    nm -D $sysroot/usr/lib/libfluidsynth.so.3 | awk '$2 == "T" { print $3 }' | grep -vxFf have | sed 's/.*/void *&(void) { return 0; }/' > rest.c
+    $CC -std=gnu23 $CFLAGS -fPIC -shared -Wl,-soname,libfluidsynth.so.3 -o libfluidsynth-tinysynth.so tinysynth.o rest.c $LDFLAGS -lm
+}
+
+package {
+    install -Dm755 libfluidsynth-tinysynth.so -t $pkgdir/usr/lib/tinyhat
+    install -Dm644 tinysynth.service -t $pkgdir/usr/lib/systemd/system
+    mkdir -p $pkgdir/usr/lib/systemd/system/multi-user.target.wants
+    ln -s ../tinysynth.service $pkgdir/usr/lib/systemd/system/multi-user.target.wants/tinysynth.service
+}

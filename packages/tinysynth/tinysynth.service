@@ -1,0 +1,13 @@
+[Unit]
+Description=Use simple waveforms for music on the PC speaker, on a slow CPU or with very little memory
+After=tinyhat-persist.service tinyhat-isa-cards.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecCondition=/bin/sh -c '! grep -qw tsc /proc/cpuinfo || grep -qE "^MemTotal: +([0-9]{1,4}|[12][0-9]{4}|3[0-3][0-9]{3}) kB" /proc/meminfo || { udevadm settle -t 10; tinyhat-pcspeaker active; }'
+ExecStart=/usr/bin/mount --bind /usr/lib/tinyhat/libfluidsynth-tinysynth.so /usr/lib/libfluidsynth.so.3
+ExecStop=/usr/bin/umount -l /usr/lib/libfluidsynth.so.3
+
+[Install]
+WantedBy=multi-user.target
