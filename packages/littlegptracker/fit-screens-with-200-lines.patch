@@ -1,0 +1,254 @@
+--- a/sources/Adapters/SDL2/GUI/SDLGUIWindowImp.cpp
++++ b/sources/Adapters/SDL2/GUI/SDLGUIWindowImp.cpp
+@@ -15,6 +15,52 @@
+ unsigned short appWidth=320 ;
+ unsigned short appHeight=240 ;
+ 
++static int rowHeight=8 ;
++
++static int rowDifference(const unsigned char *a,const unsigned char *b)
++{
++	int n=0 ;
++	for (int x=0;x<8;x++) n+=(a?!a[x]:0)!=(b?!b[x]:0) ;
++	return n ;
++}
++
++static const unsigned char *glyphRow(unsigned char c,int y)
++{
++	static unsigned char rows[FONT_COUNT][8] ;
++	static bool ready=false ;
++	if (c>=FONT_COUNT) c=0 ;
++	if (rowHeight==8) return font+c*8+y*FONT_WIDTH ;
++	if (!ready)
++	{
++		for (int i=0;i<FONT_COUNT;i++)
++		{
++			int count=8 ;
++			int gap=rowDifference(font+i*8+7*FONT_WIDTH,0)==0 ;
++			for (int k=0;k<8;k++) rows[i][k]=k ;
++			while (count>rowHeight)
++			{
++				int best=count-1-gap,cost=9 ;
++				for (int k=count-1-gap;k>=0;k--)
++				{
++					const unsigned char *row=font+i*8+rows[i][k]*FONT_WIDTH ;
++					const unsigned char *above=k>0?font+i*8+rows[i][k-1]*FONT_WIDTH:0 ;
++					const unsigned char *below=k<count-1-gap?font+i*8+rows[i][k+1]*FONT_WIDTH:0 ;
++					int d=MIN(rowDifference(row,above),rowDifference(row,below)) ;
++					if (d<cost)
++					{
++						cost=d ;
++						best=k ;
++					}
++				}
++				for (int k=best;k<count-1;k++) rows[i][k]=rows[i][k+1] ;
++				count-- ;
++			}
++		}
++		ready=true ;
++	}
++	return font+c*8+rows[c][y]*FONT_WIDTH ;
++}
++
+ SDLGUIWindowImp::SDLGUIWindowImp(GUICreateWindowParams &p) 
+ {
+ 
+@@ -99,12 +145,13 @@
+ 		}
+ 	}
+   #endif
++  rowHeight=screenHeight<appHeight?6:8 ;
+   // Create a window that is the requested size
+   
+   screenRect_._topLeft._x=0;
+   screenRect_._topLeft._y=0;
+   screenRect_._bottomRight._x=windowed_?appWidth*mult_:screenWidth;
+-  screenRect_._bottomRight._y=windowed_?appHeight*mult_:screenHeight;
++  screenRect_._bottomRight._y=windowed_?appHeight*mult_*rowHeight/8:screenHeight;
+ 
+   Trace::Log("DISPLAY","Creating SDL Window (%d,%d)",screenRect_.Width(), screenRect_.Height());
+     window_ = SDL_CreateWindow("LittleGPTracker",
+@@ -114,7 +161,7 @@
+ 	// Compute the x & y offset to locate our app window
+ 
+ 	appAnchorX_=(screenRect_.Width()-appWidth*mult_)/2 ;
+-	appAnchorY_=(screenRect_.Height()-appHeight*mult_)/2 ;
++	appAnchorY_=(screenRect_.Height()-appHeight*mult_*rowHeight/8)/2 ;
+ 
+     SDL_Surface *icon = SDL_LoadBMP("lgpt_icon.bmp");
+     if (icon) {
+@@ -180,7 +227,7 @@
+ 	for (int i=0;i<FONT_COUNT;i++)
+   {
+     
+-	  fonts[i] = SDL_CreateSurface(8*mult_, 8*mult_, surface_->format);
++	  fonts[i] = SDL_CreateSurface(8*mult_, rowHeight*mult_, surface_->format);
+ 		if (fonts[i]==NULL) 
+     {
+ 			Trace::Error("[DISPLAY] Failed to create font surface %d",i) ;
+@@ -195,10 +242,10 @@
+ 			bgPtr+=(4-pixelSize) ;
+ 			fgPtr+=(4-pixelSize) ;
+ #endif
+-			const unsigned char *src=font+i*8 ;
+ 			unsigned char *dest=(unsigned char *)fonts[i]->pixels;
+-      for (int y = 0; y < 8; y++)
++      for (int y = 0; y < rowHeight; y++)
+       {
++				const unsigned char *src=glyphRow(i,y) ;
+ 				for (int n=0;n<mult_;n++)
+         {
+ 					for (int x = 0; x < 8; x++)
+@@ -212,7 +259,6 @@
+ 					}
+ 					dest+=fonts[i]->pitch-8*pixelSize*mult_ ;
+         }
+-				if (y<7) src+=FONT_WIDTH ;
+       }
+ 			SDL_UnlockSurface(fonts[i]) ;
+ 		};
+@@ -265,13 +311,13 @@
+   transform(pos, &xx, &yy);
+ 
+   if ((xx<0) || (yy<0)) return;
+-  if ((xx>=screenRect_._bottomRight._x) || (yy>=screenRect_._bottomRight._y))
++  if ((xx+8*mult_>surface_->w) || (yy+rowHeight*mult_>surface_->h))
+        return ;
+ 	if ((!framebuffer_)&&(updateCount_<MAX_OVERLAYS)) {
+ 		SDL_Rect *area=updateRects_+updateCount_++ ;
+ 		area->x=xx ;
+ 		area->y=yy ;
+-		area->h=8*mult_ ;
++		area->h=rowHeight*mult_ ;
+ 		area->w=8*mult_ ;
+ 	}
+ 
+@@ -281,13 +327,13 @@
+ 		srcRect.x=0 ;
+ 		srcRect.y=0 ;
+ 		srcRect.w=8*mult_ ;
+-		srcRect.h=8*mult_ ;
++		srcRect.h=rowHeight*mult_ ;
+ 
+ 		SDL_Rect dstRect ;
+ 		dstRect.x=xx ;
+ 		dstRect.y=yy ;
+ 		dstRect.w=8*mult_ ;
+-		dstRect.h=8*mult_ ;
++		dstRect.h=rowHeight*mult_ ;
+ 
+ 		unsigned int fontID=c ;
+ 		if (fontID<FONT_COUNT) {
+@@ -303,10 +349,10 @@
+ 		bgPtr+=(4-pixelSize) ;
+ 		fgPtr+=(4-pixelSize) ;
+ #endif
+-		const unsigned char *src=font+c*8 ;
+         unsigned char *dest=((unsigned char *)surface_->pixels) + (yy*surface_->pitch) + xx*pixelSize;
+ 
+-		for (int y = 0; y < 8; y++) {
++		for (int y = 0; y < rowHeight; y++) {
++			const unsigned char *src=glyphRow(c,y) ;
+ 			for (int n=0;n<mult_;n++) {
+ 				for (int x = 0; x < 8; x++) {
+ 					unsigned char *pxlPtr=((src[x])^(unsigned char)p.invert_)?bgPtr:fgPtr ; ;
+@@ -317,7 +363,6 @@
+ 				}
+                 dest+=surface_->pitch-8*pixelSize*mult_ ;
+     		}
+-			if (y<7) src+=FONT_WIDTH ;
+   		}
+ 
+ 	}
+@@ -326,15 +371,15 @@
+ void SDLGUIWindowImp::transform(const GUIRect &srcRect,SDL_Rect *dstRect)
+ {
+   dstRect->x = srcRect.Left() * mult_ + appAnchorX_;
+-  dstRect->y = srcRect.Top() * mult_  + appAnchorY_;
++  dstRect->y = srcRect.Top() * mult_ * rowHeight / 8 + appAnchorY_;
+   dstRect->w = srcRect.Width() * mult_ ;
+-  dstRect->h = srcRect.Height() * mult_ ; 
++  dstRect->h = srcRect.Height() * mult_ * rowHeight / 8 ;
+ }
+ 
+ void SDLGUIWindowImp::transform(const GUIPoint &srcPoint, int *x, int *y)
+ {
+  	*x=appAnchorX_ + srcPoint._x*mult_ ;
+-	*y=appAnchorY_ + srcPoint._y*mult_ ; 
++	*y=appAnchorY_ + srcPoint._y*mult_*rowHeight/8 ;
+ }
+ 
+ void SDLGUIWindowImp::DrawString(const char *string,GUIPoint &pos,GUITextProperties &p,bool overlay) 
+@@ -344,30 +389,37 @@
+   int xx,yy;
+   transform(pos, &xx , &yy);
+ 
++	if ((yy<0) || (yy+rowHeight*mult_>surface_->h)) return ;
++
+ 	if ((!framebuffer_)&&(updateCount_<MAX_OVERLAYS))
+   {
+ 		SDL_Rect *area=updateRects_+updateCount_++ ;
+ 		area->x=xx ;
+ 		area->y=yy ;
+-		area->h=8*mult_ ;
++		area->h=rowHeight*mult_ ;
+ 		area->w=len*8*mult_ ;
+ 	}
+ 
+ 	for (int l=0;l<len;l++)
+   {
++		if ((xx<0) || (xx+8*mult_>surface_->w))
++		{
++			xx+=8*mult_ ;
++			continue ;
++		}
+ 		if (((cacheFonts_)&&(currentColor_==foregroundColor_)&&(!p.invert_)))
+     {
+ 			SDL_Rect srcRect ;
+ 			srcRect.x=0 ;
+ 			srcRect.y=0 ;
+ 			srcRect.w=8*mult_ ;
+-			srcRect.h=8*mult_ ;
++			srcRect.h=rowHeight*mult_ ;
+ 
+ 			SDL_Rect dstRect ;
+ 			dstRect.x=xx ;
+ 			dstRect.y=yy ;
+ 			dstRect.w=8*mult_ ;
+-			dstRect.h=8*mult_ ;
++			dstRect.h=rowHeight*mult_ ;
+ 
+ 			unsigned int fontID=string[l] ;
+ 			if (fontID<FONT_COUNT)
+@@ -385,10 +437,10 @@
+ 			bgPtr+=(4-pixelSize) ;
+ 			fgPtr+=(4-pixelSize) ;
+ #endif
+-			const unsigned char *src=font+(string[l]*8) ;
+             unsigned char *dest=((unsigned char *)surface_->pixels) + (yy*surface_->pitch) + xx*pixelSize;
+ 
+-			for (int y = 0; y < 8; y++) {
++			for (int y = 0; y < rowHeight; y++) {
++				const unsigned char *src=glyphRow(string[l],y) ;
+ 				for (int n=0;n<mult_;n++) {
+ 					for (int x = 0; x < 8; x++) {
+ 						unsigned char *pxlPtr=((src[x])^(unsigned char)p.invert_)?bgPtr:fgPtr ; ;
+@@ -399,7 +451,6 @@
+ 					}
+                     dest+=surface_->pitch-8*pixelSize*mult_ ;
+         		}
+-				if (y<7) src+=FONT_WIDTH ;
+ 	  		}
+ 
+ 		}
+@@ -537,7 +588,9 @@
+         screenRect_._bottomRight._x=surface_->w ;
+         screenRect_._bottomRight._y=surface_->h ;
+         appAnchorX_=(surface_->w-appWidth*mult_)/2 ;
+-        appAnchorY_=(surface_->h-appHeight*mult_)/2 ;
++        appAnchorY_=(surface_->h-appHeight*mult_*rowHeight/8)/2 ;
++        if (appAnchorX_<0) appAnchorX_=0 ;
++        if (appAnchorY_<0) appAnchorY_=0 ;
+         SDL_FillSurfaceRect(surface_,NULL,backgroundColor_) ;
+         updateCount_=MAX_OVERLAYS ;
+     }
