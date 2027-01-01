@@ -1,0 +1,36 @@
+pkgname = om4
+pkgver = 6.7
+pkgrel = 1
+pkgdesc = 'The macro processor from OpenBSD, as m4'
+arch = i486 i686 x86_64 x86_64_v3 aarch64
+url = https://github.com/ibara/m4
+nvchecker = source=github github=ibara/m4 prefix=om4- use_latest_release=true
+license = BSD-3-Clause ISC
+depends = glibc
+makedepends_build = bison flex
+conflicts = m4
+source = (
+    "$url/releases/download/om4-$pkgver/om4-$pkgver.tar.gz"
+    include-stdlib.patch
+)
+sha256sums = (
+    49e1b859b8be40883648c68f6e7d42a1a9eb90f563f423aa99f82ab0d712d526
+    455715b34867f8b113274686c4951afba771c515326ffa9de690b3c8e8da8d71
+)
+
+prepare {
+    patch -d om4-$pkgver -Np1 -i ../include-stdlib.patch
+}
+
+build {
+    cd om4-$pkgver
+    CC=$CC_FOR_BUILD ./configure --prefix=/usr
+    make -j1 CC=$CC
+}
+
+package {
+    cd om4-$pkgver
+    install -Dm755 om4 $pkgdir/usr/bin/m4
+    install -Dm644 m4.1 $pkgdir/usr/share/man/man1/m4.1
+    install -Dm644 README.md main.c -t $pkgdir/usr/share/licenses/$pkgname/
+}

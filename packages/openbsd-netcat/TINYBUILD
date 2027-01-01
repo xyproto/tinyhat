@@ -1,0 +1,35 @@
+pkgname = openbsd-netcat
+pkgver = 1.239_1
+pkgrel = 1
+_ver = 1.239-1
+pkgdesc = 'TCP/IP swiss army knife. OpenBSD variant.'
+arch = i486 i686 x86_64 x86_64_v3 aarch64
+url = https://salsa.debian.org/debian/netcat-openbsd
+nvchecker = source=git git=https://salsa.debian.org/debian/netcat-openbsd.git prefix=debian/ from_pattern=- to_pattern=_
+license = BSD-2-Clause BSD-3-Clause
+depends = glibc libbsd
+provides = netcat
+conflicts = gnu-netcat
+source = https://salsa.debian.org/debian/netcat-openbsd/-/archive/debian/$_ver/netcat-openbsd-debian-$_ver.tar.gz
+sha256sums = 2a5c1304047a69a680a45834756136bde6fb1f73f9e8610b18e9c1dbff09259f
+flags = arch
+
+prepare {
+    cd netcat-openbsd-debian-$_ver
+    for p in $(cat debian/patches/series) {
+        patch -Np1 -i debian/patches/$p
+    }
+}
+
+build {
+    cd netcat-openbsd-debian-$_ver
+    make CC=$CC "CFLAGS=$CFLAGS -DDEBIAN_VERSION=\\\"$_ver\\\" -I/usr/include/libbsd" "LDFLAGS=$LDFLAGS -lbsd"
+}
+
+package {
+    cd netcat-openbsd-debian-$_ver
+    install -Dm755 nc $pkgdir/usr/bin/nc
+    ln -s nc $pkgdir/usr/bin/netcat
+    install -Dm644 nc.1 $pkgdir/usr/share/man/man1/nc.1
+    install -Dm644 debian/copyright $pkgdir/usr/share/licenses/$pkgname/copyright
+}

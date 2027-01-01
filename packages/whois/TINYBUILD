@@ -1,0 +1,23 @@
+pkgname = whois
+pkgver = 5.6.6
+pkgrel = 1
+pkgdesc = 'Intelligent WHOIS client'
+arch = i486 i686 x86_64 x86_64_v3 aarch64
+url = https://github.com/rfc1036/whois
+nvchecker = source=git git=https://github.com/rfc1036/whois.git prefix=v
+license = GPL-2.0-or-later
+depends = glibc libidn2
+makedepends_build = perl
+source = "$pkgname-$pkgver.tar.gz::https://github.com/rfc1036/whois/archive/refs/tags/v$pkgver.tar.gz"
+sha256sums = 43d3b3cc64c75e8bd10aee6feff3906e9488ed335076d206e70f3b25bf644969
+flags = arch
+
+build {
+    cd $pkgname-$pkgver
+    make CC=$CC "CFLAGS=$CFLAGS $CPPFLAGS" HAVE_ICONV=1 whois
+}
+
+package {
+    cd $pkgname-$pkgver
+    make prefix=/usr BASEDIR=$pkgdir install-whois
+}

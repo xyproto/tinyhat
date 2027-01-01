@@ -1,0 +1,23 @@
+pkgname = bc
+pkgver = 7.0.3
+pkgrel = 1
+pkgdesc = 'The POSIX bc and dc calculators, by Gavin D. Howard'
+arch = i486 i686 x86_64 x86_64_v3 aarch64
+url = https://github.com/gavinhoward/bc
+nvchecker = source=github github=gavinhoward/bc use_latest_release=true
+license = BSD-2-Clause
+depends = glibc
+source = "$url/releases/download/$pkgver/bc-$pkgver.tar.xz"
+sha256sums = 91eb74caed0ee6655b669711a4f350c25579778694df248e28363318e03c7fc4
+
+build {
+    cd bc-$pkgver
+    CC=$CC HOSTCC=$CC_FOR_BUILD HOSTCFLAGS=-O2 PREFIX=/usr ./configure.sh -G -N
+    make
+}
+
+package {
+    cd bc-$pkgver
+    make DESTDIR=$pkgdir install
+    install -Dm644 LICENSE.md -t $pkgdir/usr/share/licenses/$pkgname/
+}

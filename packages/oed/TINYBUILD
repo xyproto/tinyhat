@@ -1,0 +1,25 @@
+pkgname = oed
+pkgver = 7.4
+pkgrel = 1
+pkgdesc = 'The line editor from OpenBSD, as ed'
+arch = i486 i686 x86_64 x86_64_v3 aarch64
+url = https://github.com/ibara/oed
+nvchecker = source=github github=ibara/oed prefix=oed- use_latest_release=true
+license = BSD-2-Clause BSD-3-Clause ISC
+depends = glibc
+conflicts = ed
+source = "$url/releases/download/oed-$pkgver/oed-$pkgver.tar.gz"
+sha256sums = 31662ce90797a7de13f6b409d562ce32a4da291d304e9a4b0a6dc70d45953d16
+
+build {
+    cd oed-$pkgver
+    CC=$CC_FOR_BUILD ./configure --prefix=/usr
+    make CC=$CC
+}
+
+package {
+    cd oed-$pkgver
+    install -Dm755 oed $pkgdir/usr/bin/ed
+    install -Dm644 ed.1 $pkgdir/usr/share/man/man1/ed.1
+    install -Dm644 README.md main.c regcomp.c -t $pkgdir/usr/share/licenses/$pkgname/
+}
