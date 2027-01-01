@@ -1,7 +1,7 @@
 pkgname = algernon
 pkgver = 1.19.4
-pkgrel = 2
-_commit = 0ca1cc06a40dd338a6399248fe938a3e96d455d7
+pkgrel = 3
+_commit = 51dc54bd2ac003cabacc8d5a6c8c37a63c8590e3
 pkgdesc = 'Web server with Lua, Markdown, QUIC, Redis and PostgreSQL support'
 arch = i486 i686 x86_64 x86_64_v3 aarch64
 url = https://algernon.roboticoverlords.org/
@@ -15,18 +15,14 @@ optdepends = (
 )
 options = docs sstrip
 makedepends_build = go-tinyhat elfkickers
-source = "git+https://github.com/xyproto/algernon#commit=$_commit" serve-images-next-to-markdown.patch
-b2sums = (
-    9190e5baf749d12d42d45d229aa58fd4ea7dccae9692a0f32c0999147410ec28598249ba369c111e4321d4f739fd0996e02348d18960934d2075ed91c9655896
-    ef04967293db73bed39c6e0c8dad70aedefb99bb4825be0dbf08845e8c6d044dbcb40c40c180922e3bc2b1eb42214bea097db559031719565b263995b5df5fba
-)
+source = "git+https://github.com/xyproto/algernon#commit=$_commit"
+b2sums = 8de8996929c08d478c88ad2bad96253a5ee860837000aa10c6fb2d93a5fa23876849194a27655f0672bc32c95f2db14212653d5f8b989235e4273d01ebf1bda5
 flags = arch
 # network: go build downloads its Go modules (builds have no network access otherwise)
 options += network
 
 prepare {
     cd $pkgname
-    patch -Np1 -i ../serve-images-next-to-markdown.patch
     sed -i -e '/^Quick installation/,$!{/^\[!\[/d}' -e 's,https://raw.github.com/xyproto/algernon/main/img/,img/,' README.md
     local export GOROOT = /usr/lib/go-tinyhat
     # A cross build on x86_64 has no go-tinyhat: the build environment's Go builds the same 386 binaries

@@ -6,15 +6,18 @@ hat_highlight_color = "#f7768e"
 [platform.i486]
 label = "486"
 alias = "486"
-summary = "486 and newer"
+summary = "486 computers, 320x200"
 arch = "i486"
 kernel = "linux-tinyhat-486"
 build_env = "i486"
 packages = "image-i486"
-boot = ["bios", "efi32"]
+boot = ["bios"]
 formats = ["img", "iso", "ova"]
 max_mib = 595
 iso_max_mib = 700
+compression = "lz4"
+block_size = "64K"
+vga = "0x113"
 pacman_arch = ["i486"]
 tests = ["kvm", "486"]
 qemu = { system = "i386", timeout = 240 }
@@ -222,12 +225,12 @@ packages = [
     "filesystem", "tinyhat-keyring", "glibc", "bash", "coreutils", "util-linux", "kmod", "procps-ng", "sed", "grep",
     "nawk", "findutils", "less", "which", "file", "tar", "gzip", "zstd",
     "systemd", "shadow",
-    "xfsprogs", "dosfstools", "exfatprogs", "mtools",
+    "xfsprogs", "dosfstools", "exfatprogs", "ntfsprogs-plus", "hfsprogs", "apfsprogs", "tinyhat-diskdoctor", "mtools",
     "alsa-utils", "pipewire", "pipewire-alsa", "pipewire-jack", "wireplumber", "tinyhat-pipewire-wait",
     "bluez", "bluez-utils", "tiny-tooth", "tinyhat-autobluetooth",
     "iwd", "wireless-regdb", "impala",
     "wayland", "libxkbcommon", "compose-tables", "libinput", "pixman", "libdrm", "seatd", "kmscon", "hwdata", "fcft", "foot",
-    "foot-terminfo", "ttf-dejavu", "terminus-font", "mesa", "libglvnd-wayland", "xcursor-vanilla-dmz",
+    "foot-terminfo", "ttf-dejavu", "terminus-font", "burnfont", "mesa", "libglvnd-wayland", "xcursor-vanilla-dmz",
     "a52dec", "faad2", "libmad", "libmpeg2", "giflib", "fribidi", "libtheora", "libmikmod", "libjpeg-turbo", "libpng",
     "libvorbis", "flac", "freetype2", "libsndfile", "libslirp",
     "linux-firmware-radeon", "linux-firmware-intel", "linux-firmware-realtek", "linux-firmware-atheros",
@@ -242,7 +245,7 @@ packages = [
     "earlyoom", "tinyhat-memstall",
     "archlinux32-keyring", "pacman-mirrorlist",
     "ft2-clone", "pt2-clone", "libretro-nestopia", "nasm", "mandoc", "man-pages", "sl", "tinyionice", "lazygit",
-    "tinyhat-files", "tinyhat-extract", "xdg-desktop-portal-tinyhat", "tinyhat-mixer", "tinyhat-status", "tinyhat-onscreen", "tinyhat-fan", "virtualbox-guest-utils-nox", "soundfont-generaluser-gs",
+    "tinyhat-files", "nnn", "tinyhat-extract", "xdg-desktop-portal-tinyhat", "tinyhat-mixer", "tinyhat-speaker", "tinysynth", "tinyhat-status", "tinyhat-onscreen", "tinyhat-fan", "virtualbox-guest-utils-nox", "soundfont-generaluser-gs",
     "beneath-a-steel-sky", "soltys", "beej-guides", "tinyhat-fennel-book", "tinyhat-sounds", "tinyhat-splash",
     "tinyhat-boot-animations", "fastfetch", "algernon", "libjxl", "gmid", "brightnessctl", "grim", "tinyhat-cc", "patch", "fakeroot", "makep", "tinyshell",
     "wayland-protocols", "tllist", "tomlc17", "ttf-jetbrains-mono", "iputils", "inetutils", "usbutils", "picocom", "iproute2",
@@ -253,7 +256,7 @@ packages = [
     "sdl3", "sdl3_image", "sdl3_ttf", "raylib", "fluidsynth", "fontconfig", "libxml2",
     "libdisplay-info", "wlroots0.20", "dwl", "fuzzel", "swaylock", "wallutils", "tinyhat-gui", "tinyhat-system",
     "tinyhat-sudo", "tinyhat-tinybuilds", "tinyhat-alpine", "tinyhat-cowsay", "tinyhat-xdg-open", "tinyhat-desktop", "tinyhat-gtk-theme",
-    "tinyhat-notify", "tinyhat-skel", "tinyhat-wine", "wine-staging", "winetricks", "tinyhat-achievement", "tinyhat-watcom", "tinyhat-play",
+    "tinyhat-notify", "tinyhat-skel", "tinyhat-wine", "wine-staging", "winetricks", "tinyhat-achievement", "tinyhat-watcom", "tinywin16", "tinyhat-play",
     "zsnes", "dosbox-x", "tinyhat-dosgames", "freepats", "sasteroids", "koules", "solitude", "scummvm", "mgba", "vice", "tic-80", "octo",
     "furnace",
     "schismtracker", "littlegptracker", "m8c", "tinyhat-samples",
@@ -641,19 +644,45 @@ buildroot = ["go", "distcc"]
 exclude = ["boot"]
 remove = [
     "archlinux32-keyring", "virtualbox-guest-utils-nox",
-    "libresprite",
-    "robotfight",
     # PC hardware
+    "tinyhat-speaker", "tinysynth",
     "linux-firmware-radeon", "linux-firmware-intel", "linux-firmware-amdgpu", "linux-firmware-cirrus",
     "linux-firmware-nvidia", "sof-firmware",
 ]
 
 [image-i486]
-# The 486 image (tinyhat-i486.img): the [image] packages, built for the 486. Wine needs a Pentium (cmpxchg8b in its
-# Windows DLLs)
-remove = []
-add = []
-exclude = []
+packages = [
+    "filesystem", "tinyhat-keyring", "glibc", "bash", "coreutils", "util-linux", "kmod", "procps-ng", "sed", "grep",
+    "nawk", "findutils", "less", "which", "file", "tar", "gzip", "zstd", "systemd", "shadow", "opendoas",
+    "xfsprogs", "dosfstools", "mtools", "alsa-utils",
+    "wayland", "libxkbcommon", "compose-tables", "libinput", "pixman", "libdrm", "seatd", "kmscon", "fcft", "foot",
+    "foot-terminfo", "ttf-dejavu", "terminus-font", "burnfont", "mesa", "libglvnd-wayland", "xcursor-vanilla-dmz",
+    "libdisplay-info", "wlroots0.20", "dwl", "fuzzel", "swaylock",
+    "tinyhat-system", "tinyhat-desktop", "tinyhat-status", "tinyhat-notify", "tinyhat-skel", "tinyhat-sudo",
+    "tinyhat-splash", "tinyhat-guru", "tinyhat-xdg-open", "tinyhat-cowsay", "tipi",
+    "archlinux32-keyring", "pacman-mirrorlist",
+    "fish", "pure-fish", "htop", "ncdu", "git", "dropbear", "dropbear-scp", "iproute2", "iputils", "inetutils", "curl",
+    "picocom", "usbutils", "lsof", "strace", "zip", "unzip", "unarj", "lhasa", "nomarch", "cabextract",
+    "tcc", "nasm", "brim", "make", "patch", "diffutils", "pkgconf", "elfkickers", "tinyxxd", "bwbasic", "fennel",
+    "orbiton", "joe", "jomon", "nvi2", "qemacs", "mandoc", "man-pages", "sl",
+    "sdl3", "sdl3_image", "sdl3_ttf", "grafx2", "tinyhat-view", "octo", "koules", "sasteroids", "solitude",
+    "gnugo", "aquarium", "abcmidi",
+    "tinyhat-486", "tinyhat-files", "tinyhat-extract", "tinyhat-install", "tinyhat-diskdoctor", "tinyhat-mixer",
+    "tinyhat-sounds", "tinyhat-gui", "tinyhat-boot-animations", "tiny-tooth", "tinyhat-autobluetooth", "bluez", "bluez-utils",
+    "linux-firmware-realtek", "linux-firmware-broadcom", "linux-firmware-atheros",
+    "pipewire", "pipewire-alsa", "tinyhat-pipewire-links", "nnn", "tinysurf-sdl", "beej-guides", "tinyhat-fennel-book", "poppler", "darkhttpd", "gmid", "tinyemu", "tinyhat-retro",
+    "libretro-fceumm", "libretro-gambatte", "libretro-smsplus", "libretro-fuse", "zsnes", "libpipewire", "scummvm", "aget", "innoextract", "beneath-a-steel-sky", "soltys", "schismtracker", "littlegptracker", "cc65",
+    "tig", "rsync", "7zip", "unrar", "fastfetch", "earlyoom", "grim", "wl-clipboard", "mtr", "ldns", "tinyionice",
+    "apetoss", "logistruct", "monkeyjumpgo", "robotfight", "tic-80", "lua", "tinyhat-onscreen", "tinyhat-achievement",
+    "tinywin16", "tinyhat-watcom", "pvsneslib", "soundfont-generaluser-gs",
+    "soundfont-generaluser-gs-small", "tinysynth",
+]
+skip = ["gtk4", "wireplumber", "tinyhat-gtk-theme", "llvm-libs", "spirv-llvm-translator", "libclc"]
+exclude = [
+    "usr/bin/btpclient", "usr/bin/btpclientctl", "usr/bin/avtest", "usr/bin/cltest", "usr/bin/isotest", "usr/bin/l2test",
+    "usr/bin/rctest", "usr/bin/scotest", "usr/bin/test-runner", "usr/bin/oobtest", "usr/bin/gatt-service",
+]
+exclude_all = ["usr/lib/libgallium-*.so", "usr/lib/dri", "usr/lib/gbm", "usr/lib/libEGL_mesa.so*", "usr/share/glvnd/egl_vendor.d/50_mesa.json", "usr/lib/libvulkan_*.so"]
 
 [image-x86_64]
 # The 64-bit x86 image (tinyhat64.img): [image] packages with these changes. It boots the 64-bit kernel and the
@@ -1176,6 +1205,9 @@ build_from_source = true
 [tinysurf]
 source = "sources"
 
+[tinysurf-sdl]
+source = "sources"
+
 [msg2]
 source = "sources"
 
@@ -1243,6 +1275,9 @@ source = "sources"
 [littlegptracker]
 source = "sources"
 
+[tinyhat-retro]
+source = "sources"
+
 [schismtracker]
 source = "sources"
 
@@ -1296,6 +1331,9 @@ source = "sources"
 [tinyhat-desktop]
 source = "sources"
 
+[tinygtk]
+source = "sources"
+
 [tinyhat-files]
 source = "sources"
 
@@ -1303,6 +1341,12 @@ source = "sources"
 source = "sources"
 
 [tinyhat-mixer]
+source = "sources"
+
+[tinyhat-pipewire-links]
+source = "sources"
+
+[sbiload]
 source = "sources"
 
 [tinyhat-gui]
@@ -1389,6 +1433,9 @@ source = "sources"
 [soundfont-generaluser-gs]
 source = "sources"
 
+[soundfont-generaluser-gs-small]
+source = "sources"
+
 [beneath-a-steel-sky]
 source = "sources"
 
@@ -1445,6 +1492,9 @@ source = "sources"
 source = "sources"
 
 [tiny386-bios]
+source = "sources"
+
+[tinywin16]
 source = "sources"
 
 [tinywine]
@@ -1510,6 +1560,9 @@ source = "sources"
 source = "sources"
 
 [tiny-tooth]
+source = "sources"
+
+[tinyhat-diskdoctor]
 source = "sources"
 
 [tinyhat-autobluetooth]

@@ -1,6 +1,6 @@
 pkgname = orbiton
-_commit = ab88e0305175e9202c14fb34e8b0c7bb5ef8ffbb
-pkgver = 2.75.1.r25.gab88e030
+_commit = 8745f7d8c30b09ebc5cc9b7b5d6e2db48efcbca2
+pkgver = 2.75.1.r30.g8745f7d8
 pkgrel = 1
 pkgdesc = 'Editor and IDE'
 arch = i486 i686 x86_64 x86_64_v3 aarch64
@@ -10,16 +10,12 @@ license = BSD-3-Clause
 depends = glibc
 makedepends_build = go-tinyhat
 options = '!buildflags'
-source = (
-    "orbiton-$_commit.tar.gz::https://github.com/xyproto/orbiton/archive/$_commit.tar.gz"
-)
-sha256sums = 25a95665e43911cbc2a8695a9577febbce61c86fb143b1b110d14545d0c99419
+source = "orbiton-$_commit.tar.gz::https://github.com/xyproto/orbiton/archive/$_commit.tar.gz"
+sha256sums = 701723cf6abcd5d032006ff921519e851cc7abd806942bf84f6b37c8e21d9a75
 
 build {
     cd orbiton-$_commit/v2
     local export GOROOT = /usr/lib/go-tinyhat
-    # A cross build on x86_64 has no go-tinyhat: the build environment's Go builds the same 386 binaries
-    test -d $GOROOT || GOROOT = /usr/lib/go
     local export GOPATH = "$srcdir/gopath"
     local export GOTOOLCHAIN = local
     local export GOFLAGS = $GOFLAGS -mod=vendor
