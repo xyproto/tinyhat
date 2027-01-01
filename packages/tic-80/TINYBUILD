@@ -1,14 +1,14 @@
 pkgname = tic-80
 pkgver = 1.4.1
-pkgrel = 2
+pkgrel = 3
 pkgdesc = 'TIC-80 fantasy console with Lua and Fennel'
 arch = i486 i686 x86_64 x86_64_v3 aarch64
 url = https://tic80.com/
 nvchecker = source=github github=nesbox/TIC-80 prefix=v use_latest_release=true
 license = MIT LGPL-2.1-or-later Libpng Zlib Unlicense
-depends = sdl3
+depends = curl libglvnd sdl3
 makedepends = cmake ninja
-_vendor = argparse-0d5f5d07 blip-buf-330226d9 giflib-1aa11b06 jsmn-25647e69 libpng-ed217e3e lua-75ea9ccb naett-5f695cfa zip-296ff242 zlib-51b7f2ab
+_vendor = argparse-0d5f5d07 blip-buf-330226d9 giflib-1aa11b06 jsmn-25647e69 libpng-ed217e3e lua-75ea9ccb naett-5f695cfa sdl-gpu-592a5129 zip-296ff242 zlib-51b7f2ab
 source = (
     "tic80-$pkgver.tar.gz::https://github.com/nesbox/TIC-80/archive/refs/tags/v$pkgver.tar.gz"
     "tic80-argparse-0d5f5d07.tar.gz::https://github.com/cofyc/argparse/archive/0d5f5d0745df14a3f373f7eed85bf524714f4524.tar.gz"
@@ -18,11 +18,14 @@ source = (
     "tic80-libpng-ed217e3e.tar.gz::https://github.com/glennrp/libpng/archive/ed217e3e601d8e462f7fd1e04bed43ac42212429.tar.gz"
     "tic80-lua-75ea9ccb.tar.gz::https://github.com/lua/lua/archive/75ea9ccbea7c4886f30da147fb67b693b2624c26.tar.gz"
     "tic80-naett-5f695cfa.tar.gz::https://github.com/erkkah/naett/archive/5f695cfa9fcbf30668a4d3ac4b4abf1cd89a1302.tar.gz"
+    "tic80-sdl-gpu-592a5129.tar.gz::https://github.com/aliceisjustplaying/sdl-gpu/archive/592a512994c6a90dde9f94820e76e95e599012da.tar.gz"
     "tic80-zip-296ff242.tar.gz::https://github.com/kuba--/zip/archive/296ff2421b6bdb82575dd943fb8b5d7d5d443903.tar.gz"
     "tic80-zlib-51b7f2ab.tar.gz::https://github.com/madler/zlib/archive/51b7f2abdade71cd9bb0e7a373ef2610ec6f9daf.tar.gz"
     sdl3.patch
+    sdl3-for-sdl-gpu.patch
+    opengl-es-with-fallback.patch
 )
-noextract = $source[1..10]
+noextract = $source[1..11]
 sha256sums = (
     ba60106a0d6caab99fb0612857ac61f8495cd5cabdab37972c90a48c62107877
     b14cfe4b95a4cd1cf148eeecf0dba94ebf5b4312de12f5f5254e7040017477f1
@@ -32,9 +35,12 @@ sha256sums = (
     3179215477e554acc3630b8a508488ade049a359c75253e377e136add1252c9d
     9f2f625653b8a6ce9e4489385370256831e71fe2fc15801d9b738aadde45e98d
     65b68d645290ecd7478747d52feebf73b390021137a10897cc2a692bf6446afe
+    239b32b91c3d6a459b8899c5d22484c0a9eac52869eb823d779a5e1c2e528f05
     62d9fde7c175654d9d10f76460aae441b355b37cbec2263ef63dc9d149449269
     d9e270d46252734aa49770fbc544125391617956266f220bd63216c834f3a522
     dfd31486693636722277e968d14306ab419214702e0e93f0d02eaafcc6508ae2
+    e4437070cb9d724ab7a49d4fe7e3b684ac8536d8bfac9fc64c31991acacf3dd4
+    b10a4649ddcfb8432a24e412a160b9abbb5db45d082ab82cd4e6cc8f272f0c0d
 )
 
 prepare {
@@ -54,14 +60,17 @@ prepare {
         tar --no-same-owner -xf "../tic80-$m.tar.gz" --strip-components=1 -C $dir
     }
     patch -p1 -i "$srcdir/sdl3.patch"
+    patch -d vendor/sdl-gpu -p1 -i "$srcdir/sdl3-for-sdl-gpu.patch"
+    patch -p1 -i "$srcdir/opengl-es-with-fallback.patch"
 }
 
 build {
     CFLAGS += -fno-pie
     LDFLAGS += -no-pie
+    local gpu = $(test $CARCH = i486 && echo OFF || echo ON)
     cmake -S tic80 -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_STATIC=ON -DCMAKE_POSITION_INDEPENDENT_CODE=OFF -DCMAKE_DISABLE_FIND_PACKAGE_Git=ON \
         -DBUILD_WITH_ALL=OFF -DBUILD_WITH_LUA=ON -DBUILD_WITH_FENNEL=ON -DPREFER_SYSTEM_SDL2=ON \
-        -DBUILD_SDL=ON -DBUILD_SOKOL=OFF -DBUILD_SDLGPU=OFF -DBUILD_SURF=OFF -DBUILD_PLAYER=OFF
+        -DBUILD_SDL=ON -DBUILD_SOKOL=OFF -DBUILD_SDLGPU=$gpu -DUSE_GLES2=$gpu -DBUILD_SURF=ON -DBUILD_PLAYER=OFF
     ninja -C build
     if test -n "$crossprefix" {
         env -u CMAKE_TOOLCHAIN_FILE -u CFLAGS -u CXXFLAGS -u CPPFLAGS -u LDFLAGS -u PKG_CONFIG_LIBDIR -u PKG_CONFIG_SYSROOT_DIR \
@@ -100,6 +109,7 @@ package {
     install -Dm644 tic80/vendor/libpng/LICENSE "$l/LICENSE.libpng"
     install -Dm644 tic80/vendor/lua/lua.h "$l/LICENSE.lua.h"
     install -Dm644 tic80/vendor/naett/LICENSE "$l/LICENSE.naett"
+    install -Dm644 tic80/vendor/sdl-gpu/LICENSE.txt "$l/LICENSE.sdl-gpu"
     install -Dm644 tic80/vendor/zip/LICENSE.txt "$l/LICENSE.zip"
     install -Dm644 tic80/vendor/zlib/LICENSE "$l/LICENSE.zlib"
 }

@@ -1,0 +1,991 @@
+--- a/include/SDL_gpu_GLES_2.h
++++ b/include/SDL_gpu_GLES_2.h
+@@ -2,7 +2,6 @@
+ #define _SDL_GPU_GLES_2_H__
+ 
+ #include "SDL_gpu.h"
+-#include "SDL_platform.h"
+ 
+ #if !defined(SDL_GPU_DISABLE_GLES) && !defined(SDL_GPU_DISABLE_GLES_2)
+ 
+--- a/include/SDL_gpu.h
++++ b/include/SDL_gpu.h
+@@ -6,12 +6,14 @@
+ #endif
+ #include <math.h> // Must be included before SDL.h, otherwise both try to define M_PI and we get a warning
+ 
+-#include "SDL.h"
++#include <SDL3/SDL.h>
+ #include <stdio.h>
+ #include <stdarg.h>
+ 
+ // Use SDL's DLL defines
+-#include "begin_code.h"
++#include <SDL3/SDL_begin_code.h>
++
++#define DECLSPEC SDL_DECLSPEC
+ 
+ #ifdef __cplusplus
+ extern "C" {
+@@ -811,21 +813,26 @@
+ 
+ 
+ 
++typedef struct GPU_Version
++{
++    Uint8 major, minor, patch;
++} GPU_Version;
++
+ /*! \ingroup Initialization
+  *  @{ */
+ 
+ // Visual C does not support static inline
+ #ifdef _MSC_VER
+-static SDL_version SDLCALL GPU_GetCompiledVersion(void)
++static GPU_Version SDLCALL GPU_GetCompiledVersion(void)
+ #else
+-static inline SDL_version SDLCALL GPU_GetCompiledVersion(void)
++static inline GPU_Version SDLCALL GPU_GetCompiledVersion(void)
+ #endif
+ {
+-    SDL_version v = {SDL_GPU_VERSION_MAJOR, SDL_GPU_VERSION_MINOR, SDL_GPU_VERSION_PATCH};
++    GPU_Version v = {SDL_GPU_VERSION_MAJOR, SDL_GPU_VERSION_MINOR, SDL_GPU_VERSION_PATCH};
+     return v;
+ }
+ 
+-DECLSPEC SDL_version SDLCALL GPU_GetLinkedVersion(void);
++DECLSPEC GPU_Version SDLCALL GPU_GetLinkedVersion(void);
+ 
+ /*! The window corresponding to 'windowID' will be used to create the rendering context instead of creating a new window. */
+ DECLSPEC void SDLCALL GPU_SetInitWindow(Uint32 windowID);
+@@ -1234,11 +1241,11 @@
+ /*! \ingroup SurfaceControls
+  *  @{ */
+ 
+-/*! Load surface from an image file that is supported by this renderer.  Don't forget to SDL_FreeSurface() it. */
++/*! Load surface from an image file that is supported by this renderer.  Don't forget to SDL_DestroySurface() it. */
+ DECLSPEC SDL_Surface* SDLCALL GPU_LoadSurface(const char* filename);
+ 
+-/*! Load surface from an image file in memory.  Don't forget to SDL_FreeSurface() it. */
+-DECLSPEC SDL_Surface* SDLCALL GPU_LoadSurface_RW(SDL_RWops* rwops, GPU_bool free_rwops);
++/*! Load surface from an image file in memory.  Don't forget to SDL_DestroySurface() it. */
++DECLSPEC SDL_Surface* SDLCALL GPU_LoadSurface_RW(SDL_IOStream* rwops, GPU_bool free_rwops);
+ 
+ /*! Save surface to a file.
+  * With a format of GPU_FILE_AUTO, the file type is deduced from the extension.  Supported formats are: png, bmp, tga.
+@@ -1248,7 +1255,7 @@
+ /*! Save surface to a RWops stream.
+  * Does not support format of GPU_FILE_AUTO, because the file type cannot be deduced.  Supported formats are: png, bmp, tga.
+  * Returns 0 on failure. */
+-DECLSPEC GPU_bool SDLCALL GPU_SaveSurface_RW(SDL_Surface* surface, SDL_RWops* rwops, GPU_bool free_rwops, GPU_FileFormatEnum format);
++DECLSPEC GPU_bool SDLCALL GPU_SaveSurface_RW(SDL_Surface* surface, SDL_IOStream* rwops, GPU_bool free_rwops, GPU_FileFormatEnum format);
+ 
+ // End of SurfaceControls
+ /*! @} */
+@@ -1273,7 +1280,7 @@
+ DECLSPEC GPU_Image* SDLCALL GPU_LoadImage(const char* filename);
+ 
+ /*! Load image from an image file in memory.  Don't forget to GPU_FreeImage() it. */
+-DECLSPEC GPU_Image* SDLCALL GPU_LoadImage_RW(SDL_RWops* rwops, GPU_bool free_rwops);
++DECLSPEC GPU_Image* SDLCALL GPU_LoadImage_RW(SDL_IOStream* rwops, GPU_bool free_rwops);
+ 
+ /*! Creates an image that aliases the given image.  Aliases can be used to store image settings (e.g. modulation color) for easy switching.
+  * GPU_FreeImage() frees the alias's memory, but does not affect the original. */
+@@ -1308,7 +1315,7 @@
+ /*! Save image to a RWops stream.
+  * Does not support format of GPU_FILE_AUTO, because the file type cannot be deduced.  Supported formats are: png, bmp, tga.
+  * Returns 0 on failure. */
+-DECLSPEC GPU_bool SDLCALL GPU_SaveImage_RW(GPU_Image* image, SDL_RWops* rwops, GPU_bool free_rwops, GPU_FileFormatEnum format);
++DECLSPEC GPU_bool SDLCALL GPU_SaveImage_RW(GPU_Image* image, SDL_IOStream* rwops, GPU_bool free_rwops, GPU_FileFormatEnum format);
+ 
+ /*! Loads mipmaps for the given image, if supported by the renderer. */
+ DECLSPEC void SDLCALL GPU_GenerateMipmaps(GPU_Image* image);
+@@ -1370,7 +1377,7 @@
+ /*! \ingroup Conversions
+  *  @{ */
+ 
+-/*! Copy SDL_Surface data into a new GPU_Image.  Don't forget to SDL_FreeSurface() the surface and GPU_FreeImage() the image.*/
++/*! Copy SDL_Surface data into a new GPU_Image.  Don't forget to SDL_DestroySurface() the surface and GPU_FreeImage() the image.*/
+ DECLSPEC GPU_Image* SDLCALL GPU_CopyImageFromSurface(SDL_Surface* surface);
+ 
+ /*! Like GPU_CopyImageFromSurface but enable to copy only part of the surface.*/
+@@ -1379,10 +1386,10 @@
+ /*! Copy GPU_Target data into a new GPU_Image.  Don't forget to GPU_FreeImage() the image.*/
+ DECLSPEC GPU_Image* SDLCALL GPU_CopyImageFromTarget(GPU_Target* target);
+ 
+-/*! Copy GPU_Target data into a new SDL_Surface.  Don't forget to SDL_FreeSurface() the surface.*/
++/*! Copy GPU_Target data into a new SDL_Surface.  Don't forget to SDL_DestroySurface() the surface.*/
+ DECLSPEC SDL_Surface* SDLCALL GPU_CopySurfaceFromTarget(GPU_Target* target);
+ 
+-/*! Copy GPU_Image data into a new SDL_Surface.  Don't forget to SDL_FreeSurface() the surface and GPU_FreeImage() the image.*/
++/*! Copy GPU_Image data into a new SDL_Surface.  Don't forget to SDL_DestroySurface() the surface and GPU_FreeImage() the image.*/
+ DECLSPEC SDL_Surface* SDLCALL GPU_CopySurfaceFromImage(GPU_Image* image);
+ 
+ // End of Conversions
+@@ -1930,8 +1937,8 @@
+ /*! Deletes a shader program. */
+ DECLSPEC void SDLCALL GPU_FreeShaderProgram(Uint32 program_object);
+ 
+-/*! Loads shader source from an SDL_RWops, compiles it, and returns the new shader object. */
+-DECLSPEC Uint32 SDLCALL GPU_CompileShader_RW(GPU_ShaderEnum shader_type, SDL_RWops* shader_source, GPU_bool free_rwops);
++/*! Loads shader source from an SDL_IOStream, compiles it, and returns the new shader object. */
++DECLSPEC Uint32 SDLCALL GPU_CompileShader_RW(GPU_ShaderEnum shader_type, SDL_IOStream* shader_source, GPU_bool free_rwops);
+ 
+ /*! Compiles shader source and returns the new shader object. */
+ DECLSPEC Uint32 SDLCALL GPU_CompileShader(GPU_ShaderEnum shader_type, const char* shader_source);
+@@ -2064,7 +2071,7 @@
+ }
+ #endif
+ 
+-#include "close_code.h"
++#include <SDL3/SDL_close_code.h>
+ 
+ 
+ #endif
+--- a/include/SDL_gpu_RendererImpl.h
++++ b/include/SDL_gpu_RendererImpl.h
+@@ -160,7 +160,7 @@
+ 	void (SDLCALL *FreeShaderProgram)(GPU_Renderer* renderer, Uint32 program_object);
+ 	
+     /*! \see GPU_CompileShader_RW() */
+-	Uint32 (SDLCALL *CompileShader_RW)(GPU_Renderer* renderer, GPU_ShaderEnum shader_type, SDL_RWops* shader_source, GPU_bool free_rwops);
++	Uint32 (SDLCALL *CompileShader_RW)(GPU_Renderer* renderer, GPU_ShaderEnum shader_type, SDL_IOStream* shader_source, GPU_bool free_rwops);
+ 	
+     /*! \see GPU_CompileShader() */
+ 	Uint32 (SDLCALL *CompileShader)(GPU_Renderer* renderer, GPU_ShaderEnum shader_type, const char* shader_source);
+--- a/src/renderer_GL_common.inl
++++ b/src/renderer_GL_common.inl
+@@ -20,7 +20,6 @@
+ 
+ #include <stdint.h>
+ #include <stdlib.h>
+-#include "SDL_platform.h"
+ #include "SDL_gpu.h"  // For poor, dumb Intellisense
+ #include <math.h>
+ #include <string.h>
+@@ -140,7 +139,7 @@
+ 
+ static_inline void get_drawable_dimensions(SDL_Window* window, int* w, int* h)
+ {
+-    SDL_GL_GetDrawableSize(window, w, h);
++    SDL_GetWindowSizeInPixels(window, w, h);
+ }
+ 
+ static_inline void resize_window(GPU_Target* target, int w, int h)
+@@ -150,17 +149,17 @@
+ 
+ static_inline GPU_bool get_fullscreen_state(SDL_Window* window)
+ {
+-    return (SDL_GetWindowFlags(window) & SDL_WINDOW_FULLSCREEN);
++    return (SDL_GetWindowFlags(window) & SDL_WINDOW_FULLSCREEN) != 0;
+ }
+ 
+ static_inline GPU_bool has_colorkey(SDL_Surface* surface)
+ {
+-    return (SDL_GetColorKey(surface, NULL) == 0);
++    return SDL_SurfaceHasColorKey(surface);
+ }
+ 
+-static_inline GPU_bool is_alpha_format(SDL_PixelFormat* format)
++static_inline GPU_bool is_alpha_format(SDL_PixelFormat format)
+ {
+-    return SDL_ISPIXELFORMAT_ALPHA(format->format);
++    return SDL_ISPIXELFORMAT_ALPHA(format);
+ }
+ 
+ #else
+@@ -211,9 +210,9 @@
+     return (surface->flags & SDL_SRCCOLORKEY);
+ }
+ 
+-static_inline GPU_bool is_alpha_format(SDL_PixelFormat* format)
++static_inline GPU_bool is_alpha_format(SDL_PixelFormatDetails* format)
+ {
+-    return (format->BitsPerPixel == 32);  // Not great, as it misses many packed formats.  Might be the best we can do.
++    return (format->bits_per_pixel == 32);  // Not great, as it misses many packed formats.  Might be the best we can do.
+ }
+ 
+ #endif
+@@ -257,8 +256,8 @@
+ 
+ 
+ 
+-static SDL_PixelFormat* AllocFormat(GLenum glFormat);
+-static void FreeFormat(SDL_PixelFormat* format);
++static SDL_PixelFormatDetails* AllocFormat(GLenum glFormat);
++static void FreeFormat(SDL_PixelFormatDetails* format);
+ 
+ 
+ static char shader_message[256];
+@@ -1331,12 +1330,9 @@
+ 
+         // Set up window flags
+         SDL_flags |= SDL_WINDOW_OPENGL;
+-        if(!(SDL_flags & SDL_WINDOW_HIDDEN))
+-            SDL_flags |= SDL_WINDOW_SHOWN;
+ 
+         renderer->SDL_init_flags = SDL_flags;
+         window = SDL_CreateWindow("",
+-                                  SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
+                                   win_w, win_h,
+                                   SDL_flags);
+ 
+@@ -1595,7 +1591,7 @@
+     }
+     
+     // We need a GL context before we can get the drawable size.
+-    SDL_GL_GetDrawableSize(window, &target->context->drawable_w, &target->context->drawable_h);
++    SDL_GetWindowSizeInPixels(window, &target->context->drawable_w, &target->context->drawable_h);
+ 
+     #else
+ 
+@@ -1705,7 +1701,7 @@
+     if(!(renderer->GPU_init_flags & (GPU_INIT_DISABLE_VSYNC | GPU_INIT_ENABLE_VSYNC)))
+     {
+         // Default to late swap vsync if available
+-        if(SDL_GL_SetSwapInterval(-1) < 0)
++        if(!SDL_GL_SetSwapInterval(-1))
+             SDL_GL_SetSwapInterval(1);  // Or go for vsync
+     }
+     else if(renderer->GPU_init_flags & GPU_INIT_ENABLE_VSYNC)
+@@ -2215,27 +2211,16 @@
+ #ifdef SDL_GPU_USE_SDL2
+     SDL_Window* window = SDL_GetWindowFromID(target->context->windowID);
+     Uint32 old_flags = SDL_GetWindowFlags(window);
+-    GPU_bool was_fullscreen = (old_flags & SDL_WINDOW_FULLSCREEN);
++    GPU_bool was_fullscreen = (old_flags & SDL_WINDOW_FULLSCREEN) != 0;
+     GPU_bool is_fullscreen = was_fullscreen;
+ 
+-    Uint32 flags = 0;
+-
+-    if(enable_fullscreen)
+-    {
+-        if(use_desktop_resolution)
+-            flags = SDL_WINDOW_FULLSCREEN_DESKTOP;
+-        else
+-            flags = SDL_WINDOW_FULLSCREEN;
+-    }
+-
+-    if(SDL_SetWindowFullscreen(window, flags) >= 0)
++    if(SDL_SetWindowFullscreen(window, enable_fullscreen))
+     {
+-        flags = SDL_GetWindowFlags(window);
+-        is_fullscreen = (flags & SDL_WINDOW_FULLSCREEN);
++        SDL_SyncWindow(window);
++        is_fullscreen = (SDL_GetWindowFlags(window) & SDL_WINDOW_FULLSCREEN) != 0;
+ 
+         // If we just went fullscreen, save the original resolution
+         // We do this because you can't depend on the resolution to be preserved by SDL
+-        // SDL_WINDOW_FULLSCREEN_DESKTOP changes the resolution and SDL_WINDOW_FULLSCREEN can change it when a given mode is not available
+         if(!was_fullscreen && is_fullscreen)
+         {
+             target->context->stored_window_w = target->context->window_w;
+@@ -2895,7 +2880,7 @@
+     
+     result = GPU_SaveSurface(surface, filename, format);
+ 
+-    SDL_FreeSurface(surface);
++    SDL_DestroySurface(surface);
+     return result;
+ }
+ 
+@@ -2903,7 +2888,7 @@
+ {
+     unsigned char* data;
+     SDL_Surface* result;
+-	SDL_PixelFormat* format;
++	SDL_PixelFormatDetails* format;
+ 
+     if(target == NULL)
+     {
+@@ -2926,7 +2911,7 @@
+ 
+     format = AllocFormat(((GPU_TARGET_DATA*)target->data)->format);
+ 
+-    result = SDL_CreateRGBSurface(SDL_SWSURFACE, target->base_w, target->base_h, format->BitsPerPixel, format->Rmask, format->Gmask, format->Bmask, format->Amask);
++    result = SDL_CreateSurface(target->base_w, target->base_h, SDL_GetPixelFormatForMasks(format->bits_per_pixel, format->Rmask, format->Gmask, format->Bmask, format->Amask));
+ 
+ 	if(result == NULL)
+ 	{
+@@ -2938,7 +2923,7 @@
+     // Copy row-by-row in case the pitch doesn't match
+     {
+         int i;
+-        int source_pitch = target->base_w*format->BytesPerPixel;
++        int source_pitch = target->base_w*format->bytes_per_pixel;
+         for(i = 0; i < target->base_h; ++i)
+         {
+             memcpy((Uint8*)result->pixels + i*result->pitch, data + source_pitch*i, source_pitch);
+@@ -2955,7 +2940,7 @@
+ {
+     unsigned char* data;
+     SDL_Surface* result;
+-	SDL_PixelFormat* format;
++	SDL_PixelFormatDetails* format;
+ 	int w, h;
+ 
+     if(image == NULL)
+@@ -2990,7 +2975,7 @@
+ 
+     format = AllocFormat(((GPU_IMAGE_DATA*)image->data)->format);
+ 
+-    result = SDL_CreateRGBSurface(SDL_SWSURFACE, w, h, format->BitsPerPixel, format->Rmask, format->Gmask, format->Bmask, format->Amask);
++    result = SDL_CreateSurface(w, h, SDL_GetPixelFormatForMasks(format->bits_per_pixel, format->Rmask, format->Gmask, format->Bmask, format->Amask));
+ 
+ 	if(result == NULL)
+ 	{
+@@ -3002,7 +2987,7 @@
+     // Copy row-by-row in case the pitch doesn't match
+     {
+         int i;
+-        int source_pitch = image->texture_w*format->BytesPerPixel;  // Use the actual texture width to pull from the data
++        int source_pitch = image->texture_w*format->bytes_per_pixel;  // Use the actual texture width to pull from the data
+         for(i = 0; i < h; ++i)
+         {
+             memcpy((Uint8*)result->pixels + i*result->pitch, data + source_pitch*i, result->pitch);
+@@ -3035,12 +3020,12 @@
+ // OpenGLES does not do direct conversion.  Internal format (glFormat) and original format (surfaceFormatResult) must be the same.
+ static int compareFormats(GPU_Renderer* renderer, GLenum glFormat, SDL_Surface* surface, GLenum* surfaceFormatResult)
+ {
+-    SDL_PixelFormat* format = surface->format;
++    const SDL_PixelFormatDetails* format = SDL_GetPixelFormatDetails(surface->format);
+     switch(glFormat)
+     {
+         // 3-channel formats
+     case GL_RGB:
+-        if(format->BytesPerPixel != 3)
++        if(format->bytes_per_pixel != 3)
+             return 1;
+ 
+         if(format->Rmask == 0x0000FF && format->Gmask == 0x00FF00 && format->Bmask ==  0xFF0000)
+@@ -3063,7 +3048,7 @@
+         return 1;
+         // 4-channel formats
+     case GL_RGBA:
+-        if(format->BytesPerPixel != 4)
++        if(format->bytes_per_pixel != 4)
+             return 1;
+ 
+         if (format->Rmask == 0x000000FF && format->Gmask == 0x0000FF00 && format->Bmask ==  0x00FF0000)
+@@ -3104,12 +3089,12 @@
+ //GL_RGB/GL_RGBA and Surface format
+ static int compareFormats(GPU_Renderer* renderer, GLenum glFormat, SDL_Surface* surface, GLenum* surfaceFormatResult)
+ {
+-    SDL_PixelFormat* format = surface->format;
++    const SDL_PixelFormatDetails* format = SDL_GetPixelFormatDetails(surface->format);
+     switch(glFormat)
+     {
+         // 3-channel formats
+     case GL_RGB:
+-        if(format->BytesPerPixel != 3)
++        if(format->bytes_per_pixel != 3)
+             return 1;
+ 
+         // Looks like RGB?  Easy!
+@@ -3136,7 +3121,7 @@
+         // 4-channel formats
+     case GL_RGBA:
+ 
+-        if(format->BytesPerPixel != 4)
++        if(format->bytes_per_pixel != 4)
+             return 1;
+ 
+         // Looks like RGBA?  Easy!
+@@ -3181,12 +3166,12 @@
+ 
+ 
+ // Adapted from SDL_AllocFormat()
+-static SDL_PixelFormat* AllocFormat(GLenum glFormat)
++static SDL_PixelFormatDetails* AllocFormat(GLenum glFormat)
+ {
+     // Yes, I need to do the whole thing myself... :(
+     Uint8 channels;
+     Uint32 Rmask, Gmask, Bmask, Amask = 0, mask;
+-	SDL_PixelFormat* result;
++	SDL_PixelFormatDetails* result;
+ 
+     switch(glFormat)
+     {
+@@ -3235,56 +3220,56 @@
+ 
+     //GPU_LogError("AllocFormat(): %d, Masks: %X %X %X %X\n", glFormat, Rmask, Gmask, Bmask, Amask);
+ 
+-    result = (SDL_PixelFormat*)SDL_malloc(sizeof(SDL_PixelFormat));
+-    memset(result, 0, sizeof(SDL_PixelFormat));
++    result = (SDL_PixelFormatDetails*)SDL_malloc(sizeof(SDL_PixelFormatDetails));
++    memset(result, 0, sizeof(SDL_PixelFormatDetails));
+ 
+-    result->BitsPerPixel = 8*channels;
+-    result->BytesPerPixel = channels;
++    result->bits_per_pixel = 8*channels;
++    result->bytes_per_pixel = channels;
+ 
+     result->Rmask = Rmask;
+     result->Rshift = 0;
+-    result->Rloss = 8;
++    result->Rbits = 0;
+     if (Rmask) {
+         for (mask = Rmask; !(mask & 0x01); mask >>= 1)
+             ++result->Rshift;
+         for (; (mask & 0x01); mask >>= 1)
+-            --result->Rloss;
++            ++result->Rbits;
+     }
+ 
+     result->Gmask = Gmask;
+     result->Gshift = 0;
+-    result->Gloss = 8;
++    result->Gbits = 0;
+     if (Gmask) {
+         for (mask = Gmask; !(mask & 0x01); mask >>= 1)
+             ++result->Gshift;
+         for (; (mask & 0x01); mask >>= 1)
+-            --result->Gloss;
++            ++result->Gbits;
+     }
+ 
+     result->Bmask = Bmask;
+     result->Bshift = 0;
+-    result->Bloss = 8;
++    result->Bbits = 0;
+     if (Bmask) {
+         for (mask = Bmask; !(mask & 0x01); mask >>= 1)
+             ++result->Bshift;
+         for (; (mask & 0x01); mask >>= 1)
+-            --result->Bloss;
++            ++result->Bbits;
+     }
+ 
+     result->Amask = Amask;
+     result->Ashift = 0;
+-    result->Aloss = 8;
++    result->Abits = 0;
+     if (Amask) {
+         for (mask = Amask; !(mask & 0x01); mask >>= 1)
+             ++result->Ashift;
+         for (; (mask & 0x01); mask >>= 1)
+-            --result->Aloss;
++            ++result->Abits;
+     }
+ 
+     return result;
+ }
+ 
+-static void FreeFormat(SDL_PixelFormat* format)
++static void FreeFormat(SDL_PixelFormatDetails* format)
+ {
+     SDL_free(format);
+ }
+@@ -3305,8 +3290,8 @@
+     if(format_compare > 0)
+     {
+         // Convert to the right format
+-        SDL_PixelFormat* dst_fmt = AllocFormat(glFormat);
+-        surface = SDL_ConvertSurface(surface, dst_fmt, 0);
++        SDL_PixelFormatDetails* dst_fmt = AllocFormat(glFormat);
++        surface = SDL_ConvertSurface(surface, SDL_GetPixelFormatForMasks(dst_fmt->bits_per_pixel, dst_fmt->Rmask, dst_fmt->Gmask, dst_fmt->Bmask, dst_fmt->Amask));
+         FreeFormat(dst_fmt);
+         if(surfaceFormatResult != NULL && surface != NULL)
+             *surfaceFormatResult = glFormat;
+@@ -3576,13 +3561,13 @@
+ 
+     pixels = (Uint8*)newSurface->pixels;
+     // Shift the pixels pointer to the proper source position
+-    pixels += (int)(newSurface->pitch * sourceRect.y + (newSurface->format->BytesPerPixel)*sourceRect.x);
++    pixels += (int)(newSurface->pitch * sourceRect.y + (SDL_GetPixelFormatDetails(newSurface->format)->bytes_per_pixel)*sourceRect.x);
+     
+-    upload_texture(pixels, updateRect, original_format, alignment, newSurface->pitch/newSurface->format->BytesPerPixel, newSurface->pitch, newSurface->format->BytesPerPixel);
++    upload_texture(pixels, updateRect, original_format, alignment, newSurface->pitch/SDL_GetPixelFormatDetails(newSurface->format)->bytes_per_pixel, newSurface->pitch, SDL_GetPixelFormatDetails(newSurface->format)->bytes_per_pixel);
+ 
+     // Delete temporary surface
+     if(surface != newSurface)
+-        SDL_FreeSurface(newSurface);
++        SDL_DestroySurface(newSurface);
+ 
+ }
+ 
+@@ -3778,14 +3763,14 @@
+ 
+     pixels = (Uint8*)newSurface->pixels;
+     // Shift the pixels pointer to the proper source position
+-    pixels += (int)(newSurface->pitch * sourceRect.y + (newSurface->format->BytesPerPixel)*sourceRect.x);
++    pixels += (int)(newSurface->pitch * sourceRect.y + (SDL_GetPixelFormatDetails(newSurface->format)->bytes_per_pixel)*sourceRect.x);
+ 
+-    upload_new_texture(pixels, GPU_MakeRect(0, 0, (float)w, (float)h), internal_format, alignment, (newSurface->pitch / newSurface->format->BytesPerPixel), newSurface->format->BytesPerPixel);
++    upload_new_texture(pixels, GPU_MakeRect(0, 0, (float)w, (float)h), internal_format, alignment, (newSurface->pitch / SDL_GetPixelFormatDetails(newSurface->format)->bytes_per_pixel), SDL_GetPixelFormatDetails(newSurface->format)->bytes_per_pixel);
+     
+ 
+     // Delete temporary surface
+     if(surface != newSurface)
+-        SDL_FreeSurface(newSurface);
++        SDL_DestroySurface(newSurface);
+ 
+ 
+ 
+@@ -3841,7 +3826,7 @@
+     if(x < 0 || x >= Surface->w)
+         return 0;  // Best I could do for errors
+ 
+-    bpp = Surface->format->BytesPerPixel;
++    bpp = SDL_GetPixelFormatDetails(Surface->format)->bytes_per_pixel;
+     bits = ((Uint8*)Surface->pixels) + y*Surface->pitch + x*bpp;
+ 
+     switch (bpp)
+@@ -3856,10 +3841,10 @@
+         // Endian-correct, but slower
+     {
+         Uint8 r, g, b;
+-        r = *((bits)+Surface->format->Rshift/8);
+-        g = *((bits)+Surface->format->Gshift/8);
+-        b = *((bits)+Surface->format->Bshift/8);
+-        return SDL_MapRGB(Surface->format, r, g, b);
++        r = *((bits)+SDL_GetPixelFormatDetails(Surface->format)->Rshift/8);
++        g = *((bits)+SDL_GetPixelFormatDetails(Surface->format)->Gshift/8);
++        b = *((bits)+SDL_GetPixelFormatDetails(Surface->format)->Bshift/8);
++        return SDL_MapSurfaceRGB(Surface, r, g, b);
+     }
+     break;
+     case 4:
+@@ -3891,7 +3876,7 @@
+     }
+ 
+     // See what the best image format is.
+-    if(surface->format->Amask == 0)
++    if(SDL_GetPixelFormatDetails(surface->format)->Amask == 0)
+     {
+         if(has_colorkey(surface) || is_alpha_format(surface->format))
+             format = GPU_FORMAT_RGBA;
+@@ -3929,7 +3914,7 @@
+     {
+         SDL_Surface* surface = renderer->impl->CopySurfaceFromTarget(renderer, target);
+         result = renderer->impl->CopyImageFromSurface(renderer, surface, NULL);
+-        SDL_FreeSurface(surface);
++        SDL_DestroySurface(surface);
+     }
+ 
+     return result;
+@@ -4115,7 +4100,7 @@
+ 
+     #ifdef SDL_GPU_USE_SDL2
+     if(context->context != 0)
+-        SDL_GL_DeleteContext(context->context);
++        SDL_GL_DestroyContext(context->context);
+     #endif
+     
+ 
+@@ -5843,10 +5828,10 @@
+ static Uint32 GetShaderSourceSize(const char* filename);
+ static Uint32 GetShaderSource(const char* filename, char* result);
+ 
+-static void read_until_end_of_comment(SDL_RWops* rwops, char multiline)
++static void read_until_end_of_comment(SDL_IOStream* rwops, char multiline)
+ {
+     char buffer;
+-    while(SDL_RWread(rwops, &buffer, 1, 1) > 0)
++    while(SDL_ReadIO(rwops, &buffer, 1) > 0)
+     {
+         if(!multiline)
+         {
+@@ -5858,14 +5843,14 @@
+             if(buffer == '*')
+             {
+                 // If the stream ends at the next character or it is a '/', then we're done.
+-                if(SDL_RWread(rwops, &buffer, 1, 1) <= 0 || buffer == '/')
++                if(SDL_ReadIO(rwops, &buffer, 1) <= 0 || buffer == '/')
+                     break;
+             }
+         }
+     }
+ }
+ 
+-static Uint32 GetShaderSourceSize_RW(SDL_RWops* shader_source)
++static Uint32 GetShaderSourceSize_RW(SDL_IOStream* shader_source)
+ {
+ 	Uint32 size;
+ 	char last_char;
+@@ -5880,7 +5865,7 @@
+     // Read 1 byte at a time until we reach the end
+     last_char = ' ';
+     len = 0;
+-    while((len = SDL_RWread(shader_source, &buffer, 1, 1)) > 0)
++    while((len = SDL_ReadIO(shader_source, &buffer, 1)) > 0)
+     {
+         // Follow through an #include directive?
+         if(buffer[0] == '#')
+@@ -5889,7 +5874,7 @@
+             int line_size = 1;
+             unsigned long line_len;
+ 			char* token;
+-            while((line_len = SDL_RWread(shader_source, buffer+line_size, 1, 1)) > 0)
++            while((line_len = SDL_ReadIO(shader_source, buffer+line_size, 1)) > 0)
+             {
+                 line_size += line_len;
+                 if(buffer[line_size - line_len] == '\n')
+@@ -5937,12 +5922,12 @@
+     }
+ 
+     // Go back to the beginning of the stream
+-    SDL_RWseek(shader_source, 0, SEEK_SET);
++    SDL_SeekIO(shader_source, 0, SDL_IO_SEEK_SET);
+     return size;
+ }
+ 
+ 
+-static Uint32 GetShaderSource_RW(SDL_RWops* shader_source, char* result)
++static Uint32 GetShaderSource_RW(SDL_IOStream* shader_source, char* result)
+ {
+ 	Uint32 size;
+ 	char last_char;
+@@ -5960,7 +5945,7 @@
+     // Read 1 byte at a time until we reach the end
+     last_char = ' ';
+     len = 0;
+-    while((len = SDL_RWread(shader_source, &buffer, 1, 1)) > 0)
++    while((len = SDL_ReadIO(shader_source, &buffer, 1)) > 0)
+     {
+         // Follow through an #include directive?
+         if(buffer[0] == '#')
+@@ -5970,7 +5955,7 @@
+ 			unsigned long line_len;
+ 			char token_buffer[512];  // strtok() is destructive
+ 			char* token;
+-            while((line_len = SDL_RWread(shader_source, buffer+line_size, 1, 1)) > 0)
++            while((line_len = SDL_ReadIO(shader_source, buffer+line_size, 1)) > 0)
+             {
+                 line_size += line_len;
+                 if(buffer[line_size - line_len] == '\n')
+@@ -6028,37 +6013,37 @@
+     result[size] = '\0';
+ 
+     // Go back to the beginning of the stream
+-    SDL_RWseek(shader_source, 0, SEEK_SET);
++    SDL_SeekIO(shader_source, 0, SDL_IO_SEEK_SET);
+     return size;
+ }
+ 
+ static Uint32 GetShaderSource(const char* filename, char* result)
+ {
+-	SDL_RWops* rwops;
++	SDL_IOStream* rwops;
+ 	Uint32 size;
+ 
+     if(filename == NULL)
+         return 0;
+-    rwops = SDL_RWFromFile(filename, "r");
++    rwops = SDL_IOFromFile(filename, "r");
+ 
+     size = GetShaderSource_RW(rwops, result);
+ 
+-    SDL_RWclose(rwops);
++    SDL_CloseIO(rwops);
+     return size;
+ }
+ 
+ static Uint32 GetShaderSourceSize(const char* filename)
+ {
+-	SDL_RWops* rwops;
++	SDL_IOStream* rwops;
+ 	Uint32 result;
+ 
+     if(filename == NULL)
+         return 0;
+-    rwops = SDL_RWFromFile(filename, "r");
++    rwops = SDL_IOFromFile(filename, "r");
+ 
+     result = GetShaderSourceSize_RW(rwops);
+ 
+-    SDL_RWclose(rwops);
++    SDL_CloseIO(rwops);
+     return result;
+ }
+ 
+@@ -6120,7 +6105,7 @@
+ }
+ 
+ 
+-static Uint32 CompileShader_RW(GPU_Renderer* renderer, GPU_ShaderEnum shader_type, SDL_RWops* shader_source, GPU_bool free_rwops)
++static Uint32 CompileShader_RW(GPU_Renderer* renderer, GPU_ShaderEnum shader_type, SDL_IOStream* shader_source, GPU_bool free_rwops)
+ {
+     // Read in the shader source code
+     Uint32 size = GetShaderSourceSize_RW(shader_source);
+@@ -6130,7 +6115,7 @@
+ 	(void)renderer;
+ 
+     if(free_rwops)
+-        SDL_RWclose(shader_source);
++        SDL_CloseIO(shader_source);
+     
+     if(!result)
+     {
+@@ -6149,10 +6134,10 @@
+ static Uint32 CompileShader(GPU_Renderer* renderer, GPU_ShaderEnum shader_type, const char* shader_source)
+ {
+     Uint32 size = (Uint32)strlen(shader_source);
+-	SDL_RWops* rwops;
++	SDL_IOStream* rwops;
+     if(size == 0)
+         return 0;
+-    rwops = SDL_RWFromConstMem(shader_source, size);
++    rwops = SDL_IOFromConstMem(shader_source, size);
+     return renderer->impl->CompileShader_RW(renderer, shader_type, rwops, 1);
+ }
+ 
+--- a/src/SDL_gpu.c
++++ b/src/SDL_gpu.c
+@@ -1,6 +1,5 @@
+ #include "SDL_gpu.h"
+ #include "SDL_gpu_RendererImpl.h"
+-#include "SDL_platform.h"
+ #include "stb_image.h"
+ #include "stb_image_write.h"
+ #include <stdlib.h>
+@@ -78,7 +77,7 @@
+ static int (*_gpu_print)(GPU_LogLevelEnum log_level, const char* format, va_list args) = &gpu_default_print;
+ 
+ 
+-SDL_version GPU_GetLinkedVersion(void)
++GPU_Version GPU_GetLinkedVersion(void)
+ {
+     return GPU_GetCompiledVersion();
+ }
+@@ -190,10 +189,10 @@
+ {
+     if(!_gpu_initialized_SDL)
+     {
+-        if(!_gpu_initialized_SDL_core && !SDL_WasInit(SDL_INIT_EVERYTHING))
++        if(!_gpu_initialized_SDL_core && !SDL_WasInit(0))
+         {
+             // Nothing has been set up, so init SDL and the video subsystem.
+-            if(SDL_Init(SDL_INIT_VIDEO) < 0)
++            if(!SDL_Init(SDL_INIT_VIDEO))
+             {
+                 GPU_PushErrorCode("GPU_Init", GPU_ERROR_BACKEND_ERROR, "Failed to initialize SDL video subsystem");
+                 return GPU_FALSE;
+@@ -202,7 +201,7 @@
+         }
+ 
+         // SDL is definitely ready now, but we're going to init the video subsystem to be sure that SDL_gpu keeps it available until GPU_Quit().
+-        if(SDL_InitSubSystem(SDL_INIT_VIDEO) < 0)
++        if(!SDL_InitSubSystem(SDL_INIT_VIDEO))
+         {
+             GPU_PushErrorCode("GPU_Init", GPU_ERROR_BACKEND_ERROR, "Failed to initialize SDL video subsystem");
+             return GPU_FALSE;
+@@ -524,7 +523,7 @@
+     if(target == NULL)
+         return GPU_FALSE;
+     return (SDL_GetWindowFlags(SDL_GetWindowFromID(target->context->windowID))
+-                   & (SDL_WINDOW_FULLSCREEN | SDL_WINDOW_FULLSCREEN_DESKTOP)) != 0;
++                   & SDL_WINDOW_FULLSCREEN) != 0;
+ #else
+     SDL_Surface* surf = SDL_GetVideoSurface();
+     if(surf == NULL)
+@@ -973,10 +972,10 @@
+ 
+ GPU_Image* GPU_LoadImage(const char* filename)
+ {
+-    return GPU_LoadImage_RW(SDL_RWFromFile(filename, "r"), 1);
++    return GPU_LoadImage_RW(SDL_IOFromFile(filename, "r"), 1);
+ }
+ 
+-GPU_Image* GPU_LoadImage_RW(SDL_RWops* rwops, GPU_bool free_rwops)
++GPU_Image* GPU_LoadImage_RW(SDL_IOStream* rwops, GPU_bool free_rwops)
+ {
+ 	GPU_Image* result;
+ 	SDL_Surface* surface;
+@@ -991,7 +990,7 @@
+     }
+ 
+     result = _gpu_current_renderer->impl->CopyImageFromSurface(_gpu_current_renderer, surface, NULL);
+-    SDL_FreeSurface(surface);
++    SDL_DestroySurface(surface);
+ 
+     return result;
+ }
+@@ -1012,7 +1011,7 @@
+     return _gpu_current_renderer->impl->SaveImage(_gpu_current_renderer, image, filename, format);
+ }
+ 
+-GPU_bool GPU_SaveImage_RW(GPU_Image* image, SDL_RWops* rwops, GPU_bool free_rwops, GPU_FileFormatEnum format)
++GPU_bool GPU_SaveImage_RW(GPU_Image* image, SDL_IOStream* rwops, GPU_bool free_rwops, GPU_FileFormatEnum format)
+ {
+     GPU_bool result;
+     if(_gpu_current_renderer == NULL || _gpu_current_renderer->current_context_target == NULL)
+@@ -1020,7 +1019,7 @@
+ 
+     SDL_Surface* surface = GPU_CopySurfaceFromImage(image);
+     result = GPU_SaveSurface_RW(surface, rwops, free_rwops, format);
+-    SDL_FreeSurface(surface);
++    SDL_DestroySurface(surface);
+     return result;
+ }
+ 
+@@ -1108,8 +1107,7 @@
+         break;
+     }
+ 
+-    result = SDL_CreateRGBSurface(SDL_SWSURFACE, width, height, channels*8, Rmask, Gmask, Bmask, Amask);
+-    //result = SDL_CreateRGBSurfaceFrom(data, width, height, channels * 8, width * channels, Rmask, Gmask, Bmask, Amask);
++    result = SDL_CreateSurface(width, height, SDL_GetPixelFormatForMasks(channels*8, Rmask, Gmask, Bmask, Amask));
+     if(result == NULL)
+     {
+         GPU_PushErrorCode(__func__, GPU_ERROR_DATA_ERROR, "Failed to create new %dx%d surface", width, height);
+@@ -1122,7 +1120,7 @@
+         memcpy((Uint8*)result->pixels + i*result->pitch, data + channels*width*i, channels*width);
+     }
+     
+-    if(result != NULL && result->format->palette != NULL)
++    if(result != NULL && SDL_ISPIXELFORMAT_INDEXED(result->format))
+     {
+         // SDL_CreateRGBSurface has no idea what palette to use, so it uses a blank one.
+         // We'll at least create a grayscale one, but it's not ideal...
+@@ -1136,7 +1134,7 @@
+ 
+         /* Set palette */
+ #ifdef SDL_GPU_USE_SDL2
+-        SDL_SetPaletteColors(result->format->palette, colors, 0, 256);
++        SDL_SetPaletteColors(SDL_CreateSurfacePalette(result), colors, 0, 256);
+ #else
+         SDL_SetPalette(result, SDL_LOGPAL, colors, 0, 256);
+ #endif
+@@ -1145,7 +1143,7 @@
+     return result;
+ }
+ 
+-SDL_Surface* GPU_LoadSurface_RW(SDL_RWops* rwops, GPU_bool free_rwops)
++SDL_Surface* GPU_LoadSurface_RW(SDL_IOStream* rwops, GPU_bool free_rwops)
+ {
+     int width, height, channels;
+     unsigned char* data;
+@@ -1161,13 +1159,13 @@
+     }
+ 
+     // Get count of bytes
+-    SDL_RWseek(rwops, 0, SEEK_SET);
+-    data_bytes = (int)SDL_RWseek(rwops, 0, SEEK_END);
+-    SDL_RWseek(rwops, 0, SEEK_SET);
++    SDL_SeekIO(rwops, 0, SDL_IO_SEEK_SET);
++    data_bytes = (int)SDL_SeekIO(rwops, 0, SDL_IO_SEEK_END);
++    SDL_SeekIO(rwops, 0, SDL_IO_SEEK_SET);
+     
+     // Read in the rwops data
+     c_data = (unsigned char*)SDL_malloc(data_bytes);
+-    SDL_RWread(rwops, c_data, 1, data_bytes);
++    SDL_ReadIO(rwops, c_data, data_bytes);
+     
+     // Load image
+     data = stbi_load_from_memory(c_data, data_bytes, &width, &height, &channels, 0);
+@@ -1175,7 +1173,7 @@
+     // Clean up temp data
+     SDL_free(c_data);
+     if(free_rwops)
+-        SDL_RWclose(rwops);
++        SDL_CloseIO(rwops);
+ 
+     if(data == NULL)
+     {
+@@ -1193,7 +1191,7 @@
+ 
+ SDL_Surface* GPU_LoadSurface(const char* filename)
+ {
+-    return GPU_LoadSurface_RW(SDL_RWFromFile(filename, "r"), 1);
++    return GPU_LoadSurface_RW(SDL_IOFromFile(filename, "r"), 1);
+ }
+ 
+ // From http://stackoverflow.com/questions/5309471/getting-file-extension-in-c
+@@ -1238,13 +1236,13 @@
+     switch(format)
+     {
+     case GPU_FILE_PNG:
+-        result = (stbi_write_png(filename, surface->w, surface->h, surface->format->BytesPerPixel, (const unsigned char *const)data, 0) > 0);
++        result = (stbi_write_png(filename, surface->w, surface->h, SDL_GetPixelFormatDetails(surface->format)->bytes_per_pixel, (const unsigned char *const)data, 0) > 0);
+         break;
+     case GPU_FILE_BMP:
+-        result = (stbi_write_bmp(filename, surface->w, surface->h, surface->format->BytesPerPixel, (void*)data) > 0);
++        result = (stbi_write_bmp(filename, surface->w, surface->h, SDL_GetPixelFormatDetails(surface->format)->bytes_per_pixel, (void*)data) > 0);
+         break;
+     case GPU_FILE_TGA:
+-        result = (stbi_write_tga(filename, surface->w, surface->h, surface->format->BytesPerPixel, (void*)data) > 0);
++        result = (stbi_write_tga(filename, surface->w, surface->h, SDL_GetPixelFormatDetails(surface->format)->bytes_per_pixel, (void*)data) > 0);
+         break;
+     default:
+         GPU_PushErrorCode(__func__, GPU_ERROR_DATA_ERROR, "Unsupported output file format");
+@@ -1257,10 +1255,10 @@
+ 
+ static void write_func(void *context, void *data, int size)
+ {
+-    SDL_RWwrite((SDL_RWops*)context, data, 1, size);
++    SDL_WriteIO((SDL_IOStream*)context, data, size);
+ }
+ 
+-GPU_bool GPU_SaveSurface_RW(SDL_Surface* surface, SDL_RWops* rwops, GPU_bool free_rwops, GPU_FileFormatEnum format)
++GPU_bool GPU_SaveSurface_RW(SDL_Surface* surface, SDL_IOStream* rwops, GPU_bool free_rwops, GPU_FileFormatEnum format)
+ {
+     GPU_bool result;
+     unsigned char* data;
+@@ -1283,13 +1281,13 @@
+     switch(format)
+     {
+     case GPU_FILE_PNG:
+-        result = (stbi_write_png_to_func(write_func, rwops, surface->w, surface->h, surface->format->BytesPerPixel, (const unsigned char *const)data, surface->pitch) > 0);
++        result = (stbi_write_png_to_func(write_func, rwops, surface->w, surface->h, SDL_GetPixelFormatDetails(surface->format)->bytes_per_pixel, (const unsigned char *const)data, surface->pitch) > 0);
+         break;
+     case GPU_FILE_BMP:
+-        result = (stbi_write_bmp_to_func(write_func, rwops, surface->w, surface->h, surface->format->BytesPerPixel, (const unsigned char *const)data) > 0);
++        result = (stbi_write_bmp_to_func(write_func, rwops, surface->w, surface->h, SDL_GetPixelFormatDetails(surface->format)->bytes_per_pixel, (const unsigned char *const)data) > 0);
+         break;
+     case GPU_FILE_TGA:
+-        result = (stbi_write_tga_to_func(write_func, rwops, surface->w, surface->h, surface->format->BytesPerPixel, (const unsigned char *const)data) > 0);
++        result = (stbi_write_tga_to_func(write_func, rwops, surface->w, surface->h, SDL_GetPixelFormatDetails(surface->format)->bytes_per_pixel, (const unsigned char *const)data) > 0);
+         break;
+     default:
+         GPU_PushErrorCode(__func__, GPU_ERROR_DATA_ERROR, "Unsupported output file format");
+@@ -1298,7 +1296,7 @@
+     }
+ 
+     if(result && free_rwops)
+-        SDL_RWclose(rwops);
++        SDL_CloseIO(rwops);
+     return result;
+ }
+ 
+@@ -2150,12 +2148,12 @@
+ // Shader API
+ 
+ 
+-Uint32 GPU_CompileShader_RW(GPU_ShaderEnum shader_type, SDL_RWops* shader_source, GPU_bool free_rwops)
++Uint32 GPU_CompileShader_RW(GPU_ShaderEnum shader_type, SDL_IOStream* shader_source, GPU_bool free_rwops)
+ {
+     if(_gpu_current_renderer == NULL || _gpu_current_renderer->current_context_target == NULL)
+     {
+         if(free_rwops)
+-            SDL_RWclose(shader_source);
++            SDL_CloseIO(shader_source);
+         return GPU_FALSE;
+     }
+ 
+@@ -2164,7 +2162,7 @@
+ 
+ Uint32 GPU_LoadShader(GPU_ShaderEnum shader_type, const char* filename)
+ {
+-    SDL_RWops* rwops;
++    SDL_IOStream* rwops;
+ 
+     if(filename == NULL)
+     {
+@@ -2172,7 +2170,7 @@
+         return 0;
+     }
+     
+-    rwops = SDL_RWFromFile(filename, "r");
++    rwops = SDL_IOFromFile(filename, "r");
+     if(rwops == NULL)
+     {
+         GPU_PushErrorCode(__func__, GPU_ERROR_FILE_NOT_FOUND, "%s", filename);
+--- a/src/SDL_gpu_renderer.c
++++ b/src/SDL_gpu_renderer.c
+@@ -1,5 +1,4 @@
+ #include "SDL_gpu.h"
+-#include "SDL_platform.h"
+ #include <string.h>
+ 
+ #ifndef _MSC_VER

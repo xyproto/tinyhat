@@ -1,0 +1,93 @@
+--- a/cmake/sdl.cmake
++++ b/cmake/sdl.cmake
+@@ -275,6 +275,9 @@
+ 
+     if(BUILD_SDLGPU)
+         target_link_libraries(${TIC80_TARGET} sdlgpu)
++        if(USE_GLES2)
++            target_compile_definitions(${TIC80_TARGET} PRIVATE USE_GLES2)
++        endif()
+         if(LINUX)
+             target_link_libraries(${TIC80_TARGET} pthread dl m)
+         endif()
+--- a/src/system/sdl/main.c
++++ b/src/system/sdl/main.c
+@@ -603,6 +603,15 @@
+         GPU_SetPreInitFlags(vsync ? GPU_INIT_ENABLE_VSYNC : GPU_INIT_DISABLE_VSYNC);
+         platform.screen.renderer.gpu = GPU_Init((Uint16)w, (Uint16)h, GPU_DEFAULT_INIT_FLAGS);
+ 
++        if(!platform.screen.renderer.gpu)
++            soft = ((StudioConfig*)studio_config(platform.studio))->soft = true;
++    }
++
++    if(!soft)
++    {
++        s32 w, h;
++        SDL_GetWindowSize(platform.window, &w, &h);
++
+         GPU_SetWindowResolution((Uint16)w, (Uint16)h);
+         GPU_SetVirtualResolution(platform.screen.renderer.gpu, (Uint16)w, (Uint16)h);
+ 
+@@ -1730,7 +1739,7 @@
+ static void loadCrtShader()
+ {
+     static const char VertextShader[] =
+-#if !defined(EMSCRIPTEN) && !defined(__SWITCH__)
++#if !defined(EMSCRIPTEN) && !defined(__SWITCH__) && !defined(USE_GLES2)
+         "#version 110"
+         "\n"
+ #endif
+@@ -1760,11 +1769,15 @@
+         "\n";
+ 
+     static const char PixelShader[] =
+-#if !defined(EMSCRIPTEN) && !defined(__SWITCH__)
++#if !defined(EMSCRIPTEN) && !defined(__SWITCH__) && !defined(USE_GLES2)
+         "#version 110"
+         "\n"
+ #else
+-        "precision highp float;"
++        "#ifdef GL_FRAGMENT_PRECISION_HIGH\n"
++        "precision highp float;\n"
++        "#else\n"
++        "precision mediump float;\n"
++        "#endif\n"
+         "\n"
+ #endif
+         "varying vec2 texCoord;"
+@@ -2163,6 +2176,9 @@
+         if(platform.screen.shader == 0)
+             loadCrtShader();
+ 
++        if(platform.screen.shader == 0)
++            ((StudioConfig*)studio_config(platform.studio))->options.crt = false;
++
+         GPU_ActivateShaderProgram(platform.screen.shader, &platform.screen.block);
+ 
+         static const char* Uniforms[] = {"trg_x", "trg_y", "trg_w", "trg_h"};
+@@ -2353,10 +2369,25 @@
+ #if defined(CRT_SHADER_SUPPORT)
+ 
+                 if(!studio_config(platform.studio)->soft)
++                {
++#if defined(USE_GLES2)
++                    SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_ES);
++                    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 2);
++                    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 0);
++#endif
+                     flags |= SDL_WINDOW_OPENGL;
++                }
+ #endif
+ 
+                 platform.window = SDL_CreateWindow(TIC_TITLE, Width, Height, flags);
++
++#if defined(CRT_SHADER_SUPPORT)
++                if(!platform.window && (flags & SDL_WINDOW_OPENGL))
++                {
++                    ((StudioConfig*)studio_config(platform.studio))->soft = true;
++                    platform.window = SDL_CreateWindow(TIC_TITLE, Width, Height, flags & ~SDL_WINDOW_OPENGL);
++                }
++#endif
+                 SDL_SetWindowPosition(platform.window, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED);
+ #if !defined(TOUCH_INPUT_SUPPORT)
+                 SDL_StartTextInput(platform.window);
