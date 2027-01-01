@@ -1,7 +1,7 @@
 pkgname = tinyhat-cc
 pkgver = 1
-pkgrel = 2
-pkgdesc = 'cc, c++ and cpp as clang until GCC is installed, and the clang bounds-safety profile'
+pkgrel = 3
+pkgdesc = 'cc, c89, c99, c17, c++ and cpp as clang until GCC is installed, and the clang bounds-safety profile'
 arch = any
 url = https://github.com/xyproto/tinyhat
 license = BSD-3-Clause
@@ -11,15 +11,22 @@ groups = tinyhat-replaceable
 source = (
     bounds-safety.cfg
     ptrcheck.h
+    c89
+    c99
+    c17
 )
 sha256sums = (
     f5c6b0cb3a408f20a67add4875ccb99ad3f56a61f737d3cec0c64da8aa82aa98
     a4f8ea6a15106fbf7f1518a93d3857251727850a61768294379682d4e543170f
+    3f0de3c6e685904a78ed1eebcb4bae4c1a4360ba3128aae33ec0b8b1313b429e
+    765614b3396d70bca3fa0ae4a813632486c6dca320e2bd13c8c39dca52be4a4c
+    efde8d11d099b10d42a3bb2dbfc55592b15b090309bbdacd20a1bac8c51a652f
 )
 
 package {
     install -dm755 $pkgdir/usr/bin
     ln -s clang $pkgdir/usr/bin/cc
+    install -Dm755 $srcdir/c89 $srcdir/c99 $srcdir/c17 -t $pkgdir/usr/bin/
     ln -s clang++ $pkgdir/usr/bin/c++
     ln -s clang $pkgdir/usr/bin/cpp
     install -Dm644 $srcdir/bounds-safety.cfg $pkgdir/etc/clang/bounds-safety.cfg
