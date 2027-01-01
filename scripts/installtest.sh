@@ -31,7 +31,8 @@ longcheck() {
 installer() {
 	name=$1
 	shift
-	printf '\n\n' | timeout 2400 su tinyhat -c "$*" >/run/th-installer.log 2>&1
+	run=/run/user/$(id -u tinyhat)
+	printf '\n\n' | timeout 2400 su tinyhat -c "XDG_RUNTIME_DIR=$run DBUS_SESSION_BUS_ADDRESS=unix:path=$run/bus WAYLAND_DISPLAY=wayland-0 XDG_CURRENT_DESKTOP=tinyhat $*" >/run/th-installer.log 2>&1
 	rc=$?
 	su tinyhat -c 'wineserver -k' >/dev/null 2>&1
 	result "$([ $rc = 0 ] && echo ok || echo FAILED)" "$name" "$(grep -v '^\s*$' /run/th-installer.log | tail -n 3)"
@@ -62,7 +63,7 @@ i?86)
 	check wine-version wine --version
 	check winetricks-version winetricks --version
 	if [ "$sse2" = yes ]; then
-		installer firefox /usr/bin/tinyhat-firefox --run
+		installer firefox /usr/bin/tinyhat-firefox --run win32
 		check firefox-windows-installed test -f "/home/tinyhat/.wine/drive_c/Program Files/Mozilla Firefox/firefox.exe"
 	else
 		check firefox-sse2-message sh -c 'printf "\n" | su tinyhat -c "/usr/bin/tinyhat-firefox --run" 2>&1 | grep -q "needs a CPU with SSE2"'
@@ -79,7 +80,7 @@ i?86)
 	check run-gnuchess sh -c 'gnuchess --version | head -n 1'
 	check run-pillow python3 -c 'import PIL; print(PIL.__version__)'
 	check run-featherpad env QT_QPA_PLATFORM=offscreen featherpad --version
-	installer firefox /usr/bin/tinyhat-firefox --run
+	installer firefox /usr/bin/tinyhat-firefox --run arch
 	check run-firefox firefox --version
 	installer cgoban3 /usr/bin/tinyhat-java --run
 	check cgoban3-jar test -f /usr/share/java/cgoban3/cgoban.jar

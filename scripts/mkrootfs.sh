@@ -67,7 +67,7 @@ case $mode in
       done
     done
 
-    scripts/fwprune.sh "$root"
+    [ ! -d "$root/usr/lib/firmware" ] || scripts/fwprune.sh "$root"
     find "$root/usr/lib" -name '*.opt-[12].pyc' -type f -delete
     for lib in "$root"/usr/lib/python3.*; do
       [ -d "$lib" ] || continue
@@ -239,7 +239,10 @@ systemctl set-default multi-user.target
     python3 scripts/elfshrink.py "$root"
     rm -f "$sfs"
     python3 scripts/distro.py caps "$root" > "$sfs.caps"
-    if [ "${TINYHAT_FAST_COMPRESSION:-}" = 1 ]; then
+    block=$(python3 scripts/distro.py platform "$platform" block_size 2> /dev/null) || block=256K
+    if [ "$(python3 scripts/distro.py platform "$platform" compression 2> /dev/null)" = lz4 ]; then
+      comp="-comp lz4 -Xhc"
+    elif [ "${TINYHAT_FAST_COMPRESSION:-}" = 1 ]; then
       comp="-comp zstd -Xcompression-level 3"
     else
       comp="-comp xz -Xbcj $bcj"
@@ -249,7 +252,7 @@ systemctl set-default multi-user.target
         export XZCACHE_DIR="$top/build/xzcache" TOOL_PRELOAD="$top/build/xzcache-$platform.so"
       fi
     fi
-    flock "$(dirname "$sfs")" scripts/x86_64-tool.sh mksquashfs "$root" "$sfs" $comp -b 256K -noappend -quiet -no-progress \
+    flock "$(dirname "$sfs")" scripts/x86_64-tool.sh mksquashfs "$root" "$sfs" $comp -b "$block" -noappend -quiet -no-progress \
       -xattrs-include '^security\.capability$' -pf "$sfs.caps" \
       -wildcards -e 'dev/*' 'proc/*' 'sys/*' 'run/*' 'tmp/*' 'usr/lib/udev/hwdb.d/20-*.hwdb'
     rm -f "$sfs.caps"

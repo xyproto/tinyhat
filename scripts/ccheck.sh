@@ -4,6 +4,7 @@ main() {
 	local rc=0 f d t libs missing l flags
 	for f in packages/{tiny,xdg-}*/*.c packages/png2xpm/*.c; do
 		d=${f%/*} t=${f%/*}/TINYBUILD
+		case $f in */tinywin16/native.c | */tinywin16/emulated.c) continue ;; esac
 		case $d in */tiny386 | */tinyhat-guru | */tinyhat-samples | */tinyhat-achievement | */tinyhat-wine | */tinyhat-watcom) continue ;; esac
 		[ -z "$1" ] || [ "$1" = "${d##*/}" ] || continue
 		libs=$(grep -oE 'pkg-config --cflags( --libs)?( [a-z][A-Za-z0-9.+-]+)+' "$t" | sed -E 's/^pkg-config --cflags( --libs)?//' | tr ' ' '\n' | sort -u)

@@ -543,7 +543,7 @@ def drop_unbuildable(groups):
         if not gone:
             break
         for k, m in sorted(gone.items()):
-            if any(k in groups[g] for g in ("rootfs-i486", "rootfs-i686", "cross")):
+            if any(k in groups[g] for g in groups if g.startswith("rootfs-") or g == "cross"):
                 sys.exit(f"build_planner.py: {k} is needed, but needs {' '.join(m)}, which is not in the plan")
             print(f"build_planner.py: leaving out {k}: it needs {' '.join(m)}, which is not in the plan", file=sys.stderr)
             del BUILDS[k]
@@ -719,7 +719,7 @@ def images_ninja(groups):
     ready = {}
     for name, p in plats.items():
         arch, kpkg = p["arch"], p["kernel"]
-        group = f"rootfs-{arch}" if p["build_env"] == "i486" else arch
+        group = f"rootfs-{name}" if p["build_env"] == "i486" else arch
         own = pkg.like_bases(arch)
         karch = arch if own is None or kpkg in own else pkg.LIKE[arch]
         missing = [x for x in (f"group {group}" if group not in groups else "",
@@ -788,8 +788,8 @@ def images_ninja(groups):
         kernel = f"build/vmlinuz-{name}" if fam == "x86" else f"build/Image-{name}"
         efi64 = "efi64" in p["boot"]
         if p["build_env"] == "i486":
-            build(lock, "check", f"build/pkg/group/rootfs-{arch} build/image.toml {kbuild}",
-                  f"python3 scripts/pkg.py local image {lock} build/repo {arch} && python3 scripts/pkg.py addpkg {lock} "
+            build(lock, "check", f"build/pkg/group/rootfs-{name} build/image.toml {kbuild}",
+                  f"python3 scripts/pkg.py local {p['packages']} {lock} build/repo {arch} && python3 scripts/pkg.py addpkg {lock} "
                   f"build/repo {arch} {kpkg}")
         else:
             variant = {"efi-aa64": " uefi", "rpi": " rpi"}.get(p["boot"][0], "")
@@ -883,10 +883,12 @@ def cmd_mk():
     i486_keys, tinyhat = [], []
 
     targets, lprefs, skip = pkg.list_config("image")
-    i486_targets, i486_prefs, i486_skip = pkg.list_config("image-i486") if "image-i486" in distro.load() else (targets, lprefs, skip)
-    rootfs_i486 = pkg.resolve_targets(i486_targets, idx, "i486", i486_prefs, i486_skip)
-    rootfs_i686 = pkg.resolve_targets(targets, idx, "i486", lprefs, skip)
-    image = {p["name"] for p in rootfs_i486} | {p["name"] for p in rootfs_i686}
+    plats32 = {n: p for n, p in distro.section("platform").items() if p["build_env"] == "i486"}
+    rootfs = {}
+    for n, p in plats32.items():
+        plat_targets, plat_prefs, plat_skip = pkg.list_config(p["packages"])
+        rootfs[n] = pkg.resolve_targets(plat_targets, idx, "i486", plat_prefs, plat_skip)
+    image = {p["name"] for sel in rootfs.values() for p in sel}
     # The i486 packages that "make cross" builds (the Orbiton image, the boot medium and the build environment) are
     # not built again: the i486 build of such a package directory is its cross build (fromcross)
     cross_built = cross_bases(by_base, cross_roots())[1]
@@ -919,7 +921,7 @@ def cmd_mk():
     prune_env(i486_plans, base_of, set(env.pkgs))
     prune_soft(i486_plans, base_of)
     # A dependency cycle among package directories that no image needs is not broken: they are left out
-    image_bases = {p["base"] for p in rootfs_i486 + rootfs_i686}
+    image_bases = {p["base"] for sel in rootfs.values() for p in sel}
     boot_first, dep_kind, unwanted = native_cycles(i486_plans, base_of, full, needed_package_dirs(infos, image_bases))
     if unwanted:
         print(f"build_planner.py: leaving out {' '.join(sorted(unwanted))}: a dependency cycle that no image needs",
@@ -946,7 +948,7 @@ def cmd_mk():
     # The i686 packages (SSE2) of the i686 image: each one built in the 32-bit build environment with the i486 builds
     # of what it needs, which have the same ABI
     i686_keys, i686_built = [], set()
-    sse_bases = {p["base"] for p in rootfs_i686} | {p["kernel"] for p in distro.section("platform").values()
+    sse_bases = {p["base"] for n, sel in rootfs.items() if plats32[n]["arch"] == "i686" for p in sel} | {p["kernel"] for p in distro.section("platform").values()
                                                     if p["arch"] == "i686"}
     for b in sorted(sse_bases):
         info = by_base.get(b)
@@ -972,16 +974,15 @@ def cmd_mk():
     x86_64_v3_keys = arch_rules("x86_64_v3", by_base, prefs)
     aarch64_keys = cross_rules(by_base, aarch64_roots(), "aarch64")
     cross_keys = cross_rules(by_base, cross_roots())
-    rootfs_i686 = sorted({stamp("i686" if p["base"] in i686_built else "i486", p["base"]) for p in rootfs_i686})
-    rootfs_i486 = keys_for(rootfs_i486)
+    rootfs = {f"rootfs-{n}": sorted({stamp("i686" if p["base"] in i686_built else "i486", p["base"]) for p in sel})
+              if plats32[n]["arch"] == "i686" else keys_for(sel) for n, sel in rootfs.items()}
     share_any(by_base)
     groups = drop_unbuildable({"i486": i486_keys, "i686": i686_keys, "aarch64": aarch64_keys, "x86_64": x86_64_keys,
-                               "x86_64_v3": x86_64_v3_keys, "cross": cross_keys, "rootfs-i486": rootfs_i486,
-                               "rootfs-i686": rootfs_i686})
+                               "x86_64_v3": x86_64_v3_keys, "cross": cross_keys, **rootfs})
     images = images_ninja(groups)
     # used: the 32-bit package directories that the root file systems and the image steps use, with what builds them;
     # needed: those and everything the TINYBUILDs of the images depend on, for every architecture (for autoupdate.py)
-    used = needed_bases(rootfs_i486 + rootfs_i686 + re.findall(r"build/pkg/((?:i486|i686)/[^\s|:]+)", images))
+    used = needed_bases([k for keys in rootfs.values() for k in keys] + re.findall(r"build/pkg/((?:i486|i686)/[^\s|:]+)", images))
     need = needed_package_dirs(infos, used)
     if unwanted & need:
         sys.exit(f"build_planner.py: the images need {' '.join(sorted(unwanted & need))}, a dependency cycle with no "

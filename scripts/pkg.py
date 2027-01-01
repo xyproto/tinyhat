@@ -464,7 +464,7 @@ def list_config(name):
     if name.startswith("image-"):
         base = distro.section("image")
         remove = set(s.get("remove", []))
-        targets = [t for t in base.get("packages", []) if t not in remove]
+        targets = [t for t in s.get("packages", base.get("packages", [])) if t not in remove]
         targets += [t for t in s.get("add", []) if t not in targets]
         targets += [t for v in VARIANTS for t in s.get(v, []) if t not in targets]
         skip |= set(base.get("skip", []))
@@ -549,8 +549,6 @@ def arch_db(arch):
 
 
 def cmd_local(name, lockfile, repodir, arch="i686"):
-    if f"{name}-{arch}" in distro.load():
-        name = f"{name}-{arch}"
     write_lock(resolve(name, repodir, arch), lockfile)
 
 

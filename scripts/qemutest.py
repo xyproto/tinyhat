@@ -62,7 +62,7 @@ def kind(img):
     p = distro.section("platform").get(name.removeprefix("tinyhat-").removesuffix(".img"), {"qemu": {"system": "i386", "timeout": 240}})
     if "qemu" not in p:
         sys.exit(f"qemutest.py: {name}: QEMU has no {p['label']}")
-    return {"machine": "", "dtb": "", "x86": p["qemu"]["system"] != "aarch64", **p["qemu"]}
+    return {"machine": "", "dtb": "", "x86": p["qemu"]["system"] != "aarch64", "old": p.get("kernel") == "linux-tinyhat-486", **p["qemu"]}
 
 
 def pi_boot_files(disk, k):
@@ -110,6 +110,11 @@ def qemu_command(img, disk, uefi, serial, sock):
         shutil.copyfile(OVMF_X64_VARS, vars_copy)
         firmware = ["-machine", "q35", "-drive", f"if=pflash,format=raw,readonly=on,file={OVMF_X64}",
                     "-drive", f"if=pflash,format=raw,file={vars_copy}"]
+    if k["old"]:
+        return [qemu, "-enable-kvm", "-cpu", "486", "-m", os.environ.get("QEMU_MEM", "64"), "-vga", "cirrus",
+                "-drive", f"if=none,id=stick,file={disk},format=raw", "-device", "piix3-usb-uhci,id=usb",
+                "-device", "usb-storage,bus=usb.0,drive=stick,bootindex=0", "-audiodev", "none,id=snd", "-device", "sb16,audiodev=snd",
+                "-netdev", "user,id=net", "-device", "ne2k_isa,netdev=net,irq=9,iobase=0x300"] + common
     cpu = os.environ.get("QEMU_CPU")
     accel = ["-accel", "tcg,thread=multi", "-cpu", cpu] if cpu else ["-enable-kvm", "-cpu", "host"]
     return [qemu] + accel + ["-smp", "1" if cpu == "486" else "2", "-m", os.environ.get("QEMU_MEM", "1024")] + firmware + [
@@ -266,7 +271,7 @@ def main():
                 time.sleep(5)
                 monitor(sock, f"screendump {shot}")
                 ok = True
-                if k["dtb"] or login_only:
+                if k["dtb"] or login_only or k["old"]:
                     break
                 slow = not k["x86"] or bool(os.environ.get("QEMU_CPU")) or os.getloadavg()[0] > (os.cpu_count() or 1) * 0.75
                 monitor(sock, "sendkey ctrl-alt-r")
@@ -315,6 +320,8 @@ def main():
                 ok = False
         elif k["dtb"]:
             print("qemutest: the emulated Raspberry Pi 4 has no USB, so there is no health report")
+        elif k["old"]:
+            print("qemutest: the test programs need more than a 486, so there is no health report")
         elif login_only:
             print("qemutest: an emulated 486 is too slow for the desktop test, so there is no health report")
         elif report is None:
@@ -364,7 +371,7 @@ def main():
                 print("  " + line)
             if not started or failed:
                 ok = False
-        if k["x86"] and not login_only:
+        if k["x86"] and not login_only and not k["old"]:
             if web_report is None:
                 print("qemutest: no TinySurf report on the serial port")
                 ok = False

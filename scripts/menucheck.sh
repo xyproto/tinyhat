@@ -24,7 +24,7 @@ main() {
 	for f in packages/*/*.desktop packages/*/root/usr/share/applications/*.desktop; do
 		icon=$(sed -n 's/^Icon=//p' "$f" | head -n 1)
 		[ -n "$icon" ] || continue
-		grep -qxF -e "$icon" <<<"$names" || grep -qE "(pixmaps|icons)/.*${icon//./\\.}\.(png|svg)" "$(cut -d/ -f1,2 <<<"$f")/TINYBUILD" ||
+		grep -qxF -e "$icon" <<<"$names" || grep -qsE "(pixmaps|icons)/.*${icon//./\\.}\.(png|svg)" "$(cut -d/ -f1,2 <<<"$f")"/{TINYBUILD,Makefile} ||
 			{ echo "$f: no icon named $icon" >&2; rc=1; }
 	done
 	[ "$rc" = 0 ] && echo "menu entries: ok"
