@@ -137,12 +137,12 @@ For `make autoupdate`, these packages are needed along with `git` and `python`:
 
 #### From Linux, UNIX or FreeBSD
 
-* Download the image for your computer from the [release page](https://github.com/xyproto/tinyhat/releases): `tinyhat-x86_64_v3-1.0.14.img.gz` for a 64-bit PC from about 2015 or newer (AVX2), `tinyhat-x86_64-1.0.14.img.gz` for other 64-bit PCs, `tinyhat-i686-1.0.14.img.gz` for a 32-bit PC with SSE2 and `tinyhat-i486-1.0.14.img.gz` for older ones, down to a 486 (or clone this repo, install the dependencies and run `make i686` and so on).
+* Download the image for your computer from the [release page](https://github.com/xyproto/tinyhat/releases): `tinyhat-x86_64_v3-1.0.15.img.gz` for a 64-bit PC from about 2015 or newer (AVX2), `tinyhat-x86_64-1.0.15.img.gz` for other 64-bit PCs, `tinyhat-i686-1.0.15.img.gz` for a 32-bit PC with SSE2 and `tinyhat-i486-1.0.15.img.gz` for older ones, down to a 486 (or clone this repo, install the dependencies and run `make i686` and so on).
 * Run `sudo fdisk -l` to list all drives, try to identify the USB drive you want to flash the image to.
 * Remember the drive name, for example `/dev/sdq`. Be 100% sure to use the USB drive and not an internal harddrive!
 * The `.img.gz` file is compressed, so never `dd` it directly to the drive. Unpack it on the fly instead, with this command, but replace `sdq` with your drive. Please wait and think for 3 seconds and double check the `of` value before pressing return:
-   * `gzip -dc tinyhat-i686-1.0.14.img.gz | sudo dd of=/dev/sdq bs=4M iflag=fullblock conv=fsync status=progress`
-* Or use `./burn.sh sdq tinyhat-i686-1.0.14.img.gz`, which unpacks the image by itself and refuses to write to drives that look like internal harddrives.
+   * `gzip -dc tinyhat-i686-1.0.15.img.gz | sudo dd of=/dev/sdq bs=4M iflag=fullblock conv=fsync status=progress`
+* Or use `./burn.sh sdq tinyhat-i686-1.0.15.img.gz`, which unpacks the image by itself and refuses to write to drives that look like internal harddrives.
 
 #### From Windows
 
@@ -154,7 +154,7 @@ For `make autoupdate`, these packages are needed along with `git` and `python`:
 
 * Just plop the USB drive into the x86 computer you wish to boot and turn on the computer.
 * The `.iso` file can be burned to a CD, or used in a virtual machine.
-* For a Raspberry Pi or a handheld, write `tinyhat-rpi3-1.0.14.img.gz`, `tinyhat-gpi1-1.0.14.img.gz`, `tinyhat-rpi4-1.0.14.img.gz`, `tinyhat-rpi5-1.0.14.img.gz` or `tinyhat-rg351v-1.0.14.img.gz` to an SD card instead (unpacked, as above, or with Raspberry Pi Imager, which unpacks it by itself), and plop that in. `tinyhat-aarch64-1.0.14.img.gz` is for other 64-bit ARM computers with UEFI.
+* For a Raspberry Pi or a handheld, write `tinyhat-rpi3-1.0.15.img.gz`, `tinyhat-gpi1-1.0.15.img.gz`, `tinyhat-rpi4-1.0.15.img.gz`, `tinyhat-rpi5-1.0.15.img.gz` or `tinyhat-rk3326-1.0.15.img.gz` to an SD card instead (unpacked, as above, or with Raspberry Pi Imager, which unpacks it by itself), and plop that in. `tinyhat-aarch64-1.0.15.img.gz` is for other 64-bit ARM computers with UEFI.
 * If needed, press F10, Del or F2 repeatedly at boot to get into the BIOS, where it is possible to select that the system should boot from the USB drive before the harddrive.
 
 ### Tooling
